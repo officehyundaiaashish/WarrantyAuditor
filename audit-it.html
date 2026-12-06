@@ -2089,18 +2089,31 @@
 
         /* --- COMPACT AUDIT ENTRY MODAL OVERRIDES --- */
         #audit-modal .modal-dialog {
-            max-width: 760px;
-            max-height: 95vh;
-            margin: 8px;
-            border-radius: 12px;
+            width: calc(100vw - 16px);
+            max-width: 720px;
+            max-height: 90dvh;
+            margin: 8px auto;
+            border-radius: 14px;
+            box-sizing: border-box;
         }
 
         #audit-modal .modal-header {
-            padding: 10px 16px;
+            padding: 8px 14px;
         }
 
         #audit-modal .modal-body {
-            padding: 10px 16px;
+            padding: 8px 14px;
+        }
+
+        .custom-select-wrapper.open-up .custom-options {
+            top: auto !important;
+            bottom: 100% !important;
+            margin-top: 0 !important;
+            margin-bottom: 6px !important;
+        }
+        .custom-options {
+            max-width: calc(100vw - 24px);
+            box-sizing: border-box;
         }
 
         #audit-modal .modal-columns-wrapper {
@@ -2127,16 +2140,62 @@
         @media (max-width: 600px) {
             #audit-modal .modal-columns-wrapper {
                 flex-direction: column;
-                gap: 0;
+                gap: 4px !important;
             }
-
-            #audit-modal .all-details-grid {
-                grid-template-columns: repeat(2, 1fr);
-            }
-
             #audit-modal .modal-dialog {
-                margin: 4px;
-                max-height: 98vh;
+                width: calc(100vw - 10px) !important;
+                margin: 5px !important;
+                max-height: 92dvh !important;
+                border-radius: 12px !important;
+            }
+            #audit-modal .modal-header {
+                padding: 6px 10px !important;
+            }
+            #audit-modal #modal-claim-no {
+                font-size: 0.98rem !important;
+            }
+            #audit-modal #modal-part-subtitle {
+                font-size: 0.66rem !important;
+                margin-top: 1px !important;
+            }
+            #audit-modal .modal-body {
+                padding: 6px 10px 10px !important;
+            }
+            #audit-modal .all-details-grid {
+                grid-template-columns: repeat(3, 1fr) !important;
+                gap: 3px 6px !important;
+                padding: 5px 6px !important;
+                margin-bottom: 6px !important;
+                font-size: 0.65rem !important;
+            }
+            #audit-modal #modal-batch-section {
+                padding: 6px 8px !important;
+                margin-top: 4px !important;
+                margin-bottom: 6px !important;
+                border-radius: 9px !important;
+            }
+            #audit-modal #modal-batch-section .grid-2 {
+                grid-template-columns: repeat(2, 1fr) !important;
+                gap: 6px !important;
+                margin-bottom: 6px !important;
+            }
+            #audit-modal label {
+                font-size: 0.64rem !important;
+                margin-bottom: 2px !important;
+            }
+            #audit-modal .input,
+            #audit-modal .custom-select-trigger {
+                padding: 5px 8px !important;
+                font-size: 0.76rem !important;
+                margin-bottom: 6px !important;
+                min-height: 30px !important;
+            }
+            #audit-modal .custom-select-wrapper {
+                margin-bottom: 6px !important;
+            }
+            #audit-modal .btn {
+                padding: 7px 10px !important;
+                font-size: 0.76rem !important;
             }
         }
 
@@ -3548,25 +3607,56 @@
             display: none;
         }
 
-        /* Compact Theme-Aware Floating Numpad */
+        /* Compact Theme-Aware Floating Numpad (Pin, Drag when Pinned, Pointer Arrow) */
         #floating-numpad {
             position: fixed;
-            z-index: 9600;
-            width: 212px;
+            z-index: 100000 !important;
+            width: 214px;
             max-width: calc(100vw - 16px);
             background: var(--surface);
             border: 1px solid var(--border);
             border-radius: 16px;
             padding: 8px;
-            box-shadow: 0 18px 40px -8px rgba(15, 23, 42, 0.28), 0 4px 12px rgba(15, 23, 42, 0.1);
+            box-shadow: 0 20px 44px -8px rgba(15, 23, 42, 0.3), 0 4px 12px rgba(15, 23, 42, 0.12);
             display: none;
             user-select: none;
             -webkit-user-select: none;
             touch-action: manipulation;
-            animation: npPopIn 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+        #floating-numpad.is-pinned {
+            border-color: var(--accent);
+            box-shadow: 0 20px 44px -8px rgba(42, 181, 165, 0.25), 0 0 0 1.5px var(--accent);
+        }
+        #floating-numpad.is-pinned .np-head {
+            cursor: grab;
+            touch-action: none;
+        }
+        #floating-numpad.is-pinned .np-head:active {
+            cursor: grabbing;
         }
         [data-theme="dark"] #floating-numpad {
-            box-shadow: 0 20px 44px -8px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.08);
+            box-shadow: 0 20px 44px -8px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.1);
+        }
+        #np-pointer {
+            position: absolute;
+            width: 12px;
+            height: 12px;
+            background: var(--surface);
+            border-right: 1px solid var(--border);
+            border-bottom: 1px solid var(--border);
+            transform: rotate(45deg);
+            bottom: -7px;
+            right: 28px;
+            pointer-events: none;
+        }
+        #floating-numpad.np-below #np-pointer {
+            bottom: auto;
+            top: -7px;
+            transform: rotate(225deg);
+        }
+        #floating-numpad.is-pinned #np-pointer,
+        #floating-numpad.is-dragged #np-pointer {
+            display: none;
         }
         @keyframes npPopIn {
             from { opacity: 0; transform: translateY(10px) scale(0.92); }
@@ -3576,12 +3666,37 @@
             display: flex;
             align-items: center;
             justify-content: space-between;
+            gap: 6px;
             padding: 2px 4px 6px;
-            font-size: 0.66rem;
-            font-weight: 700;
+            font-size: 0.65rem;
+            font-weight: 800;
             color: var(--text-muted);
             text-transform: uppercase;
             letter-spacing: 0.5px;
+        }
+        .np-head-actions {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .np-pin-btn {
+            background: var(--bg-base);
+            color: var(--text-muted);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 3px 6px;
+            font-size: 0.62rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+            transition: all 0.15s ease;
+        }
+        .np-pin-btn.active {
+            background: var(--accent);
+            color: #ffffff;
+            border-color: var(--accent);
         }
         .np-done {
             background: rgba(42, 181, 165, 0.14);
@@ -3589,7 +3704,7 @@
             border: none;
             border-radius: 6px;
             padding: 3px 8px;
-            font-size: 0.66rem;
+            font-size: 0.64rem;
             font-weight: 800;
             cursor: pointer;
         }
@@ -3627,6 +3742,167 @@
             color: var(--danger);
             background: rgba(239, 68, 68, 0.08);
             border-color: rgba(239, 68, 68, 0.25);
+        }
+
+        /* Remark overflow fix & Fixed mobile footer & Compactness levels */
+        .table-wrap td, .table-wrap th {
+            word-break: break-word;
+            overflow-wrap: anywhere;
+        }
+        @media (max-width: 600px) {
+            .table-wrap td {
+                max-width: 120px !important;
+            }
+            #screen-menu .app-footer {
+                position: fixed !important;
+                bottom: 0 !important;
+                left: 0 !important;
+                right: 0 !important;
+                z-index: 400 !important;
+                margin: 0 !important;
+                padding: 5px 10px calc(5px + env(safe-area-inset-bottom, 0px)) !important;
+                background: var(--surface) !important;
+                border-top: 1px solid var(--border) !important;
+                box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.08) !important;
+            }
+            #screen-menu .app-footer > div {
+                padding: 6px 10px !important;
+                border-radius: 10px !important;
+                border: none !important;
+                box-shadow: none !important;
+                background: transparent !important;
+            }
+            #screen-menu .app-footer img {
+                height: 28px !important;
+            }
+        }
+
+        /* User Compactness Levels: 2 = Compact, 3 = Aggressive */
+        [data-compact="2"] .stat-card,
+        [data-compact="2"] .stat-card.claim-card { padding: 4px 4px !important; border-radius: 8px !important; }
+        [data-compact="2"] .stat-value { font-size: 0.82rem !important; }
+        [data-compact="2"] .stat-card.claim-card .stat-value { font-size: 0.88rem !important; }
+        [data-compact="2"] .stat-label { font-size: 0.48rem !important; }
+        [data-compact="2"] th, [data-compact="2"] td { padding: 4px 6px !important; font-size: 0.68rem !important; }
+        [data-compact="2"] .menu-card { padding: 10px 8px !important; font-size: 0.75rem !important; }
+        [data-compact="2"] .menu-icon { width: 20px !important; height: 20px !important; }
+
+        [data-compact="3"] .screen.active { padding: 6px 6px calc(70px + env(safe-area-inset-bottom, 0px)) !important; }
+        [data-compact="3"] .screen > .flex-between { padding: 6px 10px !important; margin-bottom: 6px !important; border-radius: 10px !important; }
+        [data-compact="3"] .screen > .flex-between h3 { font-size: 0.85rem !important; }
+        [data-compact="3"] .card { padding: 8px !important; border-radius: 10px !important; }
+        [data-compact="3"] .stat-card,
+        [data-compact="3"] .stat-card.claim-card { padding: 3px 2px !important; border-radius: 7px !important; }
+        [data-compact="3"] .stat-value { font-size: 0.72rem !important; line-height: 1.05 !important; }
+        [data-compact="3"] .stat-card.claim-card .stat-value { font-size: 0.78rem !important; line-height: 1.05 !important; }
+        [data-compact="3"] .stat-label,
+        [data-compact="3"] .stat-card.claim-card .stat-label { font-size: 0.44rem !important; letter-spacing: 0.1px !important; }
+        [data-compact="3"] table { font-size: 0.62rem !important; }
+        [data-compact="3"] th, [data-compact="3"] td { padding: 3px 4px !important; line-height: 1.15 !important; }
+        [data-compact="3"] .menu-grid { gap: 5px !important; }
+        [data-compact="3"] .menu-card { padding: 8px 6px !important; gap: 4px !important; border-radius: 10px !important; font-size: 0.7rem !important; }
+        [data-compact="3"] .menu-icon { width: 18px !important; height: 18px !important; }
+        [data-compact="3"] .ws-btn, [data-compact="3"] .archive-btn { padding: 3px 6px !important; font-size: 0.64rem !important; }
+    
+        /* Custom Theme-Aware Calendar Date Picker */
+        #wa-calendar-popover {
+            position: fixed;
+            z-index: 100010 !important;
+            width: 268px;
+            max-width: calc(100vw - 16px);
+            background: var(--surface);
+            color: var(--text-main);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 10px;
+            box-shadow: 0 20px 44px -8px rgba(15, 23, 42, 0.28), 0 4px 12px rgba(15, 23, 42, 0.1);
+            display: none;
+            user-select: none;
+            animation: npPopIn 0.18s cubic-bezier(0.16, 1, 0.3, 1) both;
+        }
+        [data-theme="dark"] #wa-calendar-popover {
+            box-shadow: 0 20px 44px -8px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.1);
+        }
+        .wa-cal-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 4px;
+            margin-bottom: 8px;
+        }
+        .wa-cal-nav {
+            width: 28px;
+            height: 28px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: var(--bg-base);
+            color: var(--text-main);
+            font-weight: 800;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .wa-cal-title {
+            font-size: 0.82rem;
+            font-weight: 800;
+            color: var(--text-main);
+            display: flex;
+            gap: 4px;
+            align-items: center;
+        }
+        .wa-cal-title select {
+            background: var(--bg-base);
+            color: var(--text-main);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 2px 4px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .wa-cal-weekdays, .wa-cal-days {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 2px;
+            text-align: center;
+        }
+        .wa-cal-weekdays span {
+            font-size: 0.64rem;
+            font-weight: 700;
+            color: var(--text-muted);
+            padding: 4px 0;
+        }
+        .wa-cal-day {
+            height: 30px;
+            border-radius: 8px;
+            border: none;
+            background: transparent;
+            color: var(--text-main);
+            font-size: 0.76rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.12s ease, transform 0.08s ease;
+        }
+        .wa-cal-day:hover { background: var(--bg-base); }
+        .wa-cal-day.today { border: 1px solid var(--accent); color: var(--accent); font-weight: 800; }
+        .wa-cal-day.selected { background: var(--primary, #2ab5a5) !important; color: #ffffff !important; font-weight: 800; }
+        .wa-cal-foot {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 8px;
+            padding-top: 6px;
+            border-top: 1px solid var(--border);
+        }
+        .wa-cal-foot button {
+            background: var(--bg-base);
+            border: 1px solid var(--border);
+            border-radius: 7px;
+            padding: 4px 10px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            color: var(--text-main);
+            cursor: pointer;
         }
     </style>
 </head>
@@ -3853,6 +4129,19 @@
             </span>
             <span class="dp-label">Change Password</span>
         </button>
+        <div class="dp-divider"></div>
+        <div onclick="event.stopPropagation()" style="padding:6px 10px 8px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;font-size:0.68rem;font-weight:700;color:var(--text-muted);margin-bottom:4px;">
+                <span>UI Density</span>
+                <span id="compact-level-label" style="color:var(--accent);">Compact</span>
+            </div>
+            <input id="compact-level-slider" type="range" min="1" max="3" step="1" value="2"
+                oninput="applyCompactLevel(this.value)"
+                style="width:100%;accent-color:var(--accent);cursor:pointer;height:4px;">
+            <div style="display:flex;justify-content:space-between;font-size:0.58rem;color:var(--text-muted);margin-top:2px;">
+                <span>Normal</span><span>Compact</span><span>Aggressive</span>
+            </div>
+        </div>
         <div class="dp-divider"></div>
         <button class="dp-item" onclick="closeUserSheet();setTimeout(logoutUser,180);">
             <span class="dp-icon" style="background:rgba(239,68,68,0.1);">
@@ -4159,7 +4448,7 @@
                     <div class="stat-label">MRS Based Claims</div>
                 </div>
                 <div class="stat-card claim-card" id="dash-card-suspense"
-                    style="border-top: 4px solid var(--danger); display:none;" onclick="setDashFilter('suspense')">
+                    style="border-top: 4px solid var(--danger); display:none;" onclick="toggleSuspenseNotif('dash')">
                     <div class="stat-value" id="dash-suspense-count" style="color:var(--danger)">0</div>
                     <div class="stat-label">Suspense Urgent</div>
                 </div>
@@ -4223,7 +4512,7 @@
 
             <div id="dash-suspense-notif" class="notification-banner notif-shimmer shimmer-critical"
                 style="background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.25); border-left: 3px solid var(--danger); color: var(--danger); display: none; max-width: 100%; margin-bottom: 16px; cursor:pointer;"
-                onclick="setDashFilter('suspense')">
+                onclick="toggleSuspenseNotif('dash')">
                 <svg style="width:20px; height:20px; flex-shrink:0; stroke:currentColor; stroke-width:2; fill:none;"
                     viewBox="0 0 24 24">
                     <circle cx="12" cy="12" r="10"></circle>
@@ -5045,7 +5334,7 @@
 
         <div id="workspace-suspense-notif" class="notification-banner notif-shimmer shimmer-critical"
             style="background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.4); color: var(--danger); display: none; max-width: 100%; margin-bottom: 16px; cursor:pointer;"
-            onclick="setWorkspaceFilter('suspense')">
+            onclick="toggleSuspenseNotif('ws')">
             <svg style="width:20px; height:20px; flex-shrink:0; stroke:currentColor; stroke-width:2; fill:none;"
                 viewBox="0 0 24 24">
                 <circle cx="12" cy="12" r="10"></circle>
@@ -5501,25 +5790,66 @@
 
         // --- KEYBOARD TOGGLE HELPER ---
         let _npTargetId = null;
+        let _npPinned = false;
+        let _npDragged = false;
+
+        function applyCompactLevel(level) {
+            const lvl = Math.min(3, Math.max(1, parseInt(level, 10) || 1));
+            document.documentElement.setAttribute('data-compact', String(lvl));
+            localStorage.setItem('auditor_compact_level', String(lvl));
+            const sl = document.getElementById('compact-level-slider');
+            const lbl = document.getElementById('compact-level-label');
+            if (sl) sl.value = String(lvl);
+            if (lbl) lbl.textContent = lvl === 1 ? 'Normal' : (lvl === 2 ? 'Compact' : 'Aggressive');
+        }
+        (function initCompactLevel() {
+            const saved = localStorage.getItem('auditor_compact_level');
+            const defLvl = saved || (window.innerWidth <= 600 ? '2' : '1');
+            applyCompactLevel(defLvl);
+        })();
+
+        function toggleNumpadPin() {
+            _npPinned = !_npPinned;
+            const np = document.getElementById('floating-numpad');
+            const pinBtn = document.getElementById('np-pin-btn');
+            const grip = document.getElementById('np-grip-icon');
+            if (np) np.classList.toggle('is-pinned', _npPinned);
+            if (pinBtn) {
+                pinBtn.classList.toggle('active', _npPinned);
+                pinBtn.textContent = _npPinned ? 'Pinned' : 'Pin';
+            }
+            if (grip) grip.style.display = _npPinned ? 'inline-block' : 'none';
+            if (!_npPinned && np) {
+                _npDragged = false;
+                np.classList.remove('is-dragged');
+            }
+        }
 
         function positionFloatingNumpad(input) {
             const np = document.getElementById('floating-numpad');
             if (!np || !input) return;
+            if (np.parentElement !== document.body) document.body.appendChild(np);
             np.style.animation = 'none';
             np.style.display = 'block';
             void np.offsetHeight;
             np.style.animation = 'npPopIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) both';
+
+            if (_npPinned && _npDragged) return;
+
             const r = input.getBoundingClientRect();
-            const npW = np.offsetWidth || 212;
-            const npH = np.offsetHeight || 200;
-            // Place above the search field (opposite side of table below) so table stays 100% uncovered
-            let top = r.top - npH - 8;
-            if (top < 8) {
-                top = 60; // keep cleanly near top opposite the table if input is very high
+            const npW = np.offsetWidth || 214;
+            const npH = np.offsetHeight || 204;
+            let top = r.top - npH - 12;
+            let isBelow = false;
+            if (top < 10) {
+                top = Math.min(window.innerHeight - npH - 10, r.bottom + 12);
+                isBelow = true;
             }
             let left = r.right - npW;
             if (left < 8) left = 8;
             if (left + npW > window.innerWidth - 8) left = window.innerWidth - npW - 8;
+
+            np.classList.toggle('np-below', isBelow);
             np.style.top = Math.round(top) + 'px';
             np.style.left = Math.round(left) + 'px';
         }
@@ -5532,9 +5862,11 @@
             positionFloatingNumpad(input);
         }
 
-        function closeFloatingNumpad() {
+        function closeFloatingNumpad(force) {
+            if (_npPinned && !force) return;
             const np = document.getElementById('floating-numpad');
             if (np) np.style.display = 'none';
+            if (force && _npPinned) toggleNumpadPin();
             _npTargetId = null;
         }
 
@@ -5562,13 +5894,42 @@
             input.dispatchEvent(new Event('input', { bubbles: true }));
         }
 
+        // Dragging only when pinned
+        (function initNumpadDrag() {
+            let dragging = false, startX = 0, startY = 0, origL = 0, origT = 0;
+            document.addEventListener('pointerdown', (e) => {
+                if (!_npPinned) return;
+                const handle = e.target.closest('#np-drag-handle');
+                if (!handle || e.target.closest('button')) return;
+                const np = document.getElementById('floating-numpad');
+                if (!np || np.style.display !== 'block') return;
+                dragging = true;
+                _npDragged = true;
+                np.classList.add('is-dragged');
+                const rect = np.getBoundingClientRect();
+                startX = e.clientX; startY = e.clientY;
+                origL = rect.left; origT = rect.top;
+                e.preventDefault();
+            });
+            document.addEventListener('pointermove', (e) => {
+                if (!dragging) return;
+                const np = document.getElementById('floating-numpad');
+                if (!np) return;
+                const nx = Math.max(4, Math.min(window.innerWidth - np.offsetWidth - 4, origL + (e.clientX - startX)));
+                const ny = Math.max(4, Math.min(window.innerHeight - np.offsetHeight - 4, origT + (e.clientY - startY)));
+                np.style.left = Math.round(nx) + 'px';
+                np.style.top = Math.round(ny) + 'px';
+            });
+            document.addEventListener('pointerup', () => { dragging = false; });
+        })();
+
         document.addEventListener('pointerdown', function (e) {
             const np = document.getElementById('floating-numpad');
-            if (!np || np.style.display !== 'block') return;
+            if (!np || np.style.display !== 'block' || _npPinned) return;
             if (e.target.closest('#floating-numpad')) return;
             if (_npTargetId && e.target.id === _npTargetId) return;
             if (e.target.closest('[onclick*="toggleKeyboardMode"]')) return;
-            closeFloatingNumpad();
+            closeFloatingNumpad(false);
         });
 
         function toggleKeyboardMode(inputId, btn) {
@@ -5629,6 +5990,22 @@
                     if (w !== wrapper) w.classList.remove('open');
                 });
                 wrapper.classList.toggle('open');
+                if (wrapper.classList.contains('open') && wrapper.id !== 'wrap-modal-disc') {
+                    wrapper.classList.remove('open-up');
+                    const opts = wrapper.querySelector('.custom-options');
+                    if (opts) {
+                        opts.style.maxHeight = '';
+                        const rect = trigger.getBoundingClientRect();
+                        const spaceBelow = window.innerHeight - rect.bottom;
+                        const spaceAbove = rect.top;
+                        if (spaceBelow < 210 && spaceAbove > spaceBelow) {
+                            wrapper.classList.add('open-up');
+                            opts.style.maxHeight = Math.max(110, Math.min(240, spaceAbove - 16)) + 'px';
+                        } else {
+                            opts.style.maxHeight = Math.max(110, Math.min(260, spaceBelow - 16)) + 'px';
+                        }
+                    }
+                }
                 return;
             }
 
@@ -6891,6 +7268,14 @@
         function handleSearch() { applyWorkspaceFilters(); }
         function changePage(dir) { const maxPage = Math.ceil(currentFilteredData.length / pageSize) || 1; currentPage = Math.max(1, Math.min(currentPage + dir, maxPage)); renderTablePage(); }
 
+        function toggleSuspenseNotif(scope) {
+            if (scope === 'dash') {
+                setDashFilter(dashCurrentFilter === 'suspense' ? 'all' : 'suspense');
+            } else {
+                setWorkspaceFilter(workspaceCurrentFilter === 'suspense' ? 'all' : 'suspense');
+            }
+        }
+
         function setWorkspaceFilter(filterType) {
             workspaceCurrentFilter = filterType;
             document.querySelectorAll('.ws-filter-btn').forEach(b => b.classList.remove('active-filter'));
@@ -6994,7 +7379,7 @@
             </div>
             ${suspenseUrgent > 0 ? `
             <div style="display:flex; justify-content:center; margin-bottom:6px;">
-                <div class="stat-card claim-card ws-filter-btn ${workspaceCurrentFilter === 'suspense' ? 'active-filter' : ''}" id="ws-filter-suspense" onclick="setWorkspaceFilter('suspense')" style="border-top: 3px solid var(--danger); cursor: pointer; width:170px; text-align:center;">
+                <div class="stat-card claim-card ws-filter-btn ${workspaceCurrentFilter === 'suspense' ? 'active-filter' : ''}" id="ws-filter-suspense" onclick="toggleSuspenseNotif('ws')" style="border-top: 3px solid var(--danger); cursor: pointer; width:170px; text-align:center;">
                     <div class="stat-value" style="color:var(--danger);">${suspenseUrgent}</div>
                     <div class="stat-label">Suspense Urgent</div>
                 </div>
@@ -7806,7 +8191,7 @@ Upload the correct file.`);
                             <button class="btn primary archive-btn" onclick="resumeSession('${key}', ${meta.finalized})">Open</button>
                             <button class="btn danger archive-btn" onclick="deleteSession('${key}', ${meta.finalized})">Delete</button>`;
                         }
-                        const cancelHtml = cancelCount > 0 ? `<span style="padding:2px 7px;border-radius:10px;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.3);color:var(--danger);font-size:0.68rem;font-weight:700;">${cancelCount}Ãƒâ€” cancelled</span>` : '';
+                        const cancelHtml = cancelCount > 0 ? `<span style="padding:2px 7px;border-radius:10px;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.3);color:var(--danger);font-size:0.68rem;font-weight:700;">${cancelCount}× cancelled</span>` : '';
                         const auditNumHtml = auditNum
                             ? `<span style="font-family:monospace;font-weight:800;color:var(--success);background:rgba(16,185,129,0.1);padding:3px 8px;border-radius:6px;border:1px solid rgba(16,185,129,0.3);">${auditNum}</span>${cancelHtml}`
                             : `<span style="color:var(--text-muted);font-size:0.75rem;">Not generated</span>`;
@@ -10943,11 +11328,17 @@ Upload the correct file.`);
         })();
     </script>
 
-    <!-- Compact Floating Numpad (above opposite side of table) -->
+    <!-- Compact Floating Numpad (Pin, Drag when Pinned, Pointer Arrow) -->
     <div id="floating-numpad" role="dialog" aria-label="Floating Numpad" style="display:none;">
-        <div class="np-head">
-            <span>Numpad</span>
-            <button type="button" class="np-done" onclick="closeFloatingNumpad()">Done</button>
+        <div class="np-head" id="np-drag-handle">
+            <span style="display:inline-flex;align-items:center;gap:4px;">
+                <svg id="np-grip-icon" style="display:none;width:11px;height:11px;opacity:0.7;" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="2"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="9" cy="18" r="2"/><circle cx="15" cy="18" r="2"/></svg>
+                Numpad
+            </span>
+            <div class="np-head-actions">
+                <button type="button" id="np-pin-btn" class="np-pin-btn" onclick="toggleNumpadPin()" title="Pin Numpad (keeps open & enables drag)">Pin</button>
+                <button type="button" class="np-done" onclick="closeFloatingNumpad(true)">Done</button>
+            </div>
         </div>
         <div class="np-grid">
             <button type="button" class="np-key" onclick="npPress('1')">1</button>
@@ -10963,7 +11354,176 @@ Upload the correct file.`);
             <button type="button" class="np-key" onclick="npPress('0')">0</button>
             <button type="button" class="np-key np-act" onclick="npBackspace()" aria-label="Backspace">⌫</button>
         </div>
+        <div id="np-pointer"></div>
     </div>
+
+    <div id="wa-calendar-popover" style="display:none;" role="dialog" aria-label="Date Picker">
+        <div class="wa-cal-head">
+            <button type="button" class="wa-cal-nav" onclick="waCalMoveMonth(-1)">‹</button>
+            <div class="wa-cal-title">
+                <select id="wa-cal-month" onchange="waCalRender()"></select>
+                <select id="wa-cal-year" onchange="waCalRender()"></select>
+            </div>
+            <button type="button" class="wa-cal-nav" onclick="waCalMoveMonth(1)">›</button>
+        </div>
+        <div class="wa-cal-weekdays"><span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span></div>
+        <div class="wa-cal-days" id="wa-cal-days"></div>
+        <div class="wa-cal-foot">
+            <button type="button" onclick="waCalClear()" style="color:var(--danger);">Clear</button>
+            <button type="button" onclick="waCalToday()" style="color:var(--accent);">Today</button>
+        </div>
+    </div>
+    <script>
+        (function () {
+            const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+            let _calInput = null;
+            const pop = () => document.getElementById('wa-calendar-popover');
+
+            function ensureSelects() {
+                const mSel = document.getElementById('wa-cal-month');
+                const ySel = document.getElementById('wa-cal-year');
+                if (mSel && !mSel.options.length) {
+                    MONTHS.forEach((m, i) => {
+                        const o = document.createElement('option'); o.value = i; o.textContent = m; mSel.appendChild(o);
+                    });
+                }
+                if (ySel && !ySel.options.length) {
+                    const curY = new Date().getFullYear();
+                    for (let y = 1995; y <= curY + 5; y++) {
+                        const o = document.createElement('option'); o.value = y; o.textContent = y; ySel.appendChild(o);
+                    }
+                }
+            }
+
+            window.waCalRender = function () {
+                const mSel = document.getElementById('wa-cal-month');
+                const ySel = document.getElementById('wa-cal-year');
+                const daysEl = document.getElementById('wa-cal-days');
+                if (!mSel || !ySel || !daysEl) return;
+                const y = parseInt(ySel.value, 10);
+                const m = parseInt(mSel.value, 10);
+                const firstDay = new Date(y, m, 1).getDay();
+                const daysInMonth = new Date(y, m + 1, 0).getDate();
+                const todayIso = new Date().toISOString().split('T')[0];
+                const selIso = _calInput ? _calInput.value : '';
+
+                daysEl.innerHTML = '';
+                for (let i = 0; i < firstDay; i++) {
+                    const sp = document.createElement('span');
+                    daysEl.appendChild(sp);
+                }
+                for (let d = 1; d <= daysInMonth; d++) {
+                    const iso = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'wa-cal-day' + (iso === todayIso ? ' today' : '') + (iso === selIso ? ' selected' : '');
+                    btn.textContent = d;
+                    btn.onclick = () => {
+                        if (_calInput) {
+                            _calInput.value = iso;
+                            _calInput.dispatchEvent(new Event('input', { bubbles: true }));
+                            _calInput.dispatchEvent(new Event('change', { bubbles: true }));
+                        }
+                        pop().style.display = 'none';
+                    };
+                    daysEl.appendChild(btn);
+                }
+            };
+
+            window.waCalMoveMonth = function (delta) {
+                const mSel = document.getElementById('wa-cal-month');
+                const ySel = document.getElementById('wa-cal-year');
+                let m = parseInt(mSel.value, 10) + delta;
+                let y = parseInt(ySel.value, 10);
+                if (m < 0) { m = 11; y--; }
+                if (m > 11) { m = 0; y++; }
+                mSel.value = String(m);
+                ySel.value = String(y);
+                window.waCalRender();
+            };
+
+            window.waCalToday = function () {
+                const iso = new Date().toISOString().split('T')[0];
+                if (_calInput) {
+                    _calInput.value = iso;
+                    _calInput.dispatchEvent(new Event('input', { bubbles: true }));
+                    _calInput.dispatchEvent(new Event('change', { bubbles: true }));
+                }
+                pop().style.display = 'none';
+            };
+
+            window.waCalClear = function () {
+                if (_calInput) {
+                    _calInput.value = '';
+                    _calInput.dispatchEvent(new Event('input', { bubbles: true }));
+                    _calInput.dispatchEvent(new Event('change', { bubbles: true }));
+                }
+                pop().style.display = 'none';
+            };
+
+            function openCalFor(inp) {
+                ensureSelects();
+                _calInput = inp;
+                const p = pop();
+                if (p.parentElement !== document.body) document.body.appendChild(p);
+
+                const dt = (inp.value && /^\d{4}-\d{2}-\d{2}$/.test(inp.value)) ? new Date(inp.value + 'T00:00:00') : new Date();
+                document.getElementById('wa-cal-month').value = String(dt.getMonth());
+                document.getElementById('wa-cal-year').value = String(dt.getFullYear());
+                window.waCalRender();
+
+                p.style.display = 'block';
+                const r = inp.getBoundingClientRect();
+                const pW = p.offsetWidth || 268;
+                const pH = p.offsetHeight || 290;
+                let top = r.bottom + 6;
+                if (top + pH > window.innerHeight - 8) {
+                    top = Math.max(8, r.top - pH - 6);
+                }
+                let left = r.left;
+                if (left + pW > window.innerWidth - 8) left = window.innerWidth - pW - 8;
+                if (left < 8) left = 8;
+                p.style.top = Math.round(top) + 'px';
+                p.style.left = Math.round(left) + 'px';
+            }
+
+            function bindDateInput(el) {
+                if (!el || el.tagName !== 'INPUT' || el.type !== 'date' || el.dataset.waDate) return;
+                el.dataset.waDate = '1';
+                el.type = 'text';
+                el.readOnly = true;
+                if (!el.placeholder) el.placeholder = 'YYYY-MM-DD';
+                el.style.cursor = 'pointer';
+                el.addEventListener('click', (e) => { e.preventDefault(); openCalFor(el); });
+                el.addEventListener('focus', () => openCalFor(el));
+            }
+
+            function scanDates(root) {
+                (root || document).querySelectorAll('input[type="date"]').forEach(bindDateInput);
+            }
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', () => scanDates(document));
+            } else {
+                scanDates(document);
+            }
+            new MutationObserver(muts => {
+                muts.forEach(m => m.addedNodes.forEach(n => {
+                    if (n.nodeType === 1) {
+                        if (n.tagName === 'INPUT') bindDateInput(n);
+                        if (n.querySelectorAll) scanDates(n);
+                    }
+                }));
+            }).observe(document.documentElement, { childList: true, subtree: true });
+
+            document.addEventListener('pointerdown', (e) => {
+                const p = pop();
+                if (!p || p.style.display !== 'block') return;
+                if (e.target.closest('#wa-calendar-popover')) return;
+                if (_calInput && e.target === _calInput) return;
+                p.style.display = 'none';
+            });
+        })();
+    </script>
 </body>
 
 </html>
