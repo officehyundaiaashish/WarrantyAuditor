@@ -11215,23 +11215,62 @@ Upload the correct file.`);
         // ═══════════════════════════════════════════════════════ââ€¢
 
 
-        // PWA Install Prompt inside Dashboard
+        // PWA Install Prompt inside Dashboard (native browser install dialog + "Later" option)
         let _dashPwaPrompt = null;
+        function _isPwaStandalone() {
+            return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+        }
+        function _showPwaInstallBanner() {
+            if (_isPwaStandalone() || !_dashPwaPrompt) return;
+            const laterAt = Number(localStorage.getItem('pwa_install_later_at') || 0);
+            if (laterAt && (Date.now() - laterAt) < 24 * 60 * 60 * 1000) return;
+            if (document.getElementById('pwa-dash-banner')) return;
+
+            const bar = document.createElement('div');
+            bar.id = 'pwa-dash-banner';
+            bar.style.cssText = 'position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:99995;width:calc(100vw - 24px);max-width:380px;background:var(--surface);color:var(--text-main);border:1px solid var(--border);border-radius:14px;padding:10px 12px;box-shadow:0 16px 36px rgba(15,23,42,0.24);display:flex;align-items:center;justify-content:space-between;gap:10px;animation:npPopIn 0.22s cubic-bezier(0.16,1,0.3,1) both;';
+            bar.innerHTML = `
+                <div style="display:flex;align-items:center;gap:9px;min-width:0;">
+                    <img src="./icon-192.png" alt="Audit-it" style="width:32px;height:32px;border-radius:8px;flex-shrink:0;">
+                    <div style="min-width:0;">
+                        <div style="font-size:0.78rem;font-weight:800;line-height:1.2;">Install Audit-it App</div>
+                        <div style="font-size:0.66rem;color:var(--text-muted);line-height:1.2;">Quick access with app icon</div>
+                    </div>
+                </div>
+                <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+                    <button type="button" onclick="dismissDashboardPwaInstall()" style="padding:5px 9px;border-radius:8px;border:1px solid var(--border);background:var(--bg-base);color:var(--text-muted);font-size:0.7rem;font-weight:700;cursor:pointer;">Later</button>
+                    <button type="button" onclick="triggerDashboardPwaInstall()" style="padding:5px 11px;border-radius:8px;border:none;background:var(--primary,#2ab5a5);color:#fff;font-size:0.7rem;font-weight:800;cursor:pointer;">Install</button>
+                </div>`;
+            document.body.appendChild(bar);
+        }
+        function dismissDashboardPwaInstall() {
+            localStorage.setItem('pwa_install_later_at', String(Date.now()));
+            const bar = document.getElementById('pwa-dash-banner');
+            if (bar) bar.remove();
+        }
         window.addEventListener('beforeinstallprompt', (e) => {
             e.preventDefault();
             _dashPwaPrompt = e;
             const btn = document.getElementById('sheet-install-btn');
             if (btn) btn.style.display = 'flex';
+            setTimeout(_showPwaInstallBanner, 1200);
         });
         window.addEventListener('appinstalled', () => {
             _dashPwaPrompt = null;
             const btn = document.getElementById('sheet-install-btn');
             if (btn) btn.style.display = 'none';
+            const bar = document.getElementById('pwa-dash-banner');
+            if (bar) bar.remove();
         });
         function triggerDashboardPwaInstall() {
+            const bar = document.getElementById('pwa-dash-banner');
+            if (bar) bar.remove();
             if (!_dashPwaPrompt) return showToast('Use browser menu → Add to Home screen / Install App.', 'info', 3500);
             _dashPwaPrompt.prompt();
-            _dashPwaPrompt.userChoice.then(() => {
+            _dashPwaPrompt.userChoice.then((choice) => {
+                if (choice && choice.outcome === 'dismissed') {
+                    localStorage.setItem('pwa_install_later_at', String(Date.now()));
+                }
                 _dashPwaPrompt = null;
                 const btn = document.getElementById('sheet-install-btn');
                 if (btn) btn.style.display = 'none';
