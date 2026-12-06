@@ -634,7 +634,16 @@
         button:active, .btn:active {
             transform: scale(0.975) !important;
         }
-    </style>
+    
+        input[type="search"]::-webkit-search-cancel-button,
+        input[type="search"]::-webkit-search-decoration,
+        input[type="search"]::-webkit-search-results-button,
+        input[type="search"]::-webkit-search-results-decoration {
+            -webkit-appearance: none;
+            appearance: none;
+            display: none;
+        }
+</style>
         <div style="display:flex; align-items:center; gap:12px; max-width:500px; margin:0 auto;">
             <div style="background:rgba(255,255,255,0.2); border-radius:12px; padding:8px; flex-shrink:0;">
                 <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -686,7 +695,7 @@
             const eyeIcon = document.getElementById('login-eye-icon');
             const eyeOffIcon = document.getElementById('login-eye-off-icon');
             const isHidden = input.type === 'password' || input.style.webkitTextSecurity !== 'none';
-            input.type = 'text';
+            input.type = 'search';
             if (isHidden) {
                 input.style.webkitTextSecurity = 'none';
                 input.style.textSecurity = 'none';
@@ -1342,9 +1351,11 @@
                 if (el.tagName === 'INPUT' && !TEXT_LIKE.has(t)) return;
 
                 if (t === 'password') {
-                    el.setAttribute('type', 'text');
                     el.style.webkitTextSecurity = 'disc';
                     el.style.textSecurity = 'disc';
+                }
+                if (el.tagName === 'INPUT' && t !== 'search') {
+                    el.setAttribute('type', 'search');
                 }
                 el.setAttribute('autocomplete', 'off');
                 el.setAttribute('autocorrect', 'off');
@@ -1357,24 +1368,7 @@
                 el.setAttribute('data-form-type', 'other');
                 if (!el.dataset.nfBound) {
                     el.dataset.nfBound = '1';
-                    if (!el.getAttribute('name')) {
-                        el.setAttribute('name', 'wa_nf_' + (_nfSeq++));
-                    }
-                    if (el.hasAttribute('readonly')) {
-                        el.dataset.origRo = '1';
-                    } else {
-                        el.setAttribute('readonly', 'readonly');
-                        const unlock = () => {
-                            if (el.dataset.origRo !== '1') el.removeAttribute('readonly');
-                        };
-                        const relock = () => {
-                            if (el.dataset.origRo !== '1') el.setAttribute('readonly', 'readonly');
-                        };
-                        el.addEventListener('pointerdown', unlock, { passive: true });
-                        el.addEventListener('touchstart', unlock, { passive: true });
-                        el.addEventListener('focus', unlock);
-                        el.addEventListener('blur', relock);
-                    }
+                    el.setAttribute('name', 'wa_q_' + (_nfSeq++));
                 }
             }
             function scanAll(root) {
