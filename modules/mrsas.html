@@ -2020,6 +2020,15 @@
                 height: calc(100vh - 230px) !important;
             }
         }
+    
+        input[type="search"]::-webkit-search-cancel-button,
+        input[type="search"]::-webkit-search-decoration,
+        input[type="search"]::-webkit-search-results-button,
+        input[type="search"]::-webkit-search-results-decoration {
+            -webkit-appearance: none;
+            appearance: none;
+            display: none;
+        }
     </style>
 </head>
 
@@ -5091,15 +5100,6 @@
     body { padding: 10px; }
     @page { margin: 12mm; size: A4 landscape; }
   }
-
-        input[type="search"]::-webkit-search-cancel-button,
-        input[type="search"]::-webkit-search-decoration,
-        input[type="search"]::-webkit-search-results-button,
-        input[type="search"]::-webkit-search-results-decoration {
-            -webkit-appearance: none;
-            appearance: none;
-            display: none;
-        }
 </style></head><body>
 <div class="print-header">
   <div>
