@@ -3607,7 +3607,7 @@
             display: none;
         }
 
-        /* Compact Theme-Aware Floating Numpad (Pin, Drag when Pinned, Pointer Arrow) */
+        /* Compact Theme-Aware Floating Numpad (Smooth Open/Close, Pin, Drag, Pointer) */
         #floating-numpad {
             position: fixed;
             z-index: 100000 !important;
@@ -3619,9 +3619,17 @@
             padding: 8px;
             box-shadow: 0 20px 44px -8px rgba(15, 23, 42, 0.3), 0 4px 12px rgba(15, 23, 42, 0.12);
             display: none;
+            opacity: 0;
+            transform: translateY(10px) scale(0.93);
+            transition: opacity 0.18s ease, transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
             user-select: none;
             -webkit-user-select: none;
             touch-action: manipulation;
+            will-change: transform, opacity;
+        }
+        #floating-numpad.np-open {
+            opacity: 1;
+            transform: translateY(0) scale(1);
         }
         #floating-numpad.is-pinned {
             border-color: var(--accent);
@@ -3803,6 +3811,101 @@
         [data-compact="3"] .menu-card { padding: 8px 6px !important; gap: 4px !important; border-radius: 10px !important; font-size: 0.7rem !important; }
         [data-compact="3"] .menu-icon { width: 18px !important; height: 18px !important; }
         [data-compact="3"] .ws-btn, [data-compact="3"] .archive-btn { padding: 3px 6px !important; font-size: 0.64rem !important; }
+
+        /* Level 4: Too Much Aggressive */
+        [data-compact="4"] .screen.active { padding: 4px 4px calc(62px + env(safe-area-inset-bottom, 0px)) !important; }
+        [data-compact="4"] .screen > .flex-between { padding: 4px 8px !important; margin-bottom: 4px !important; border-radius: 8px !important; }
+        [data-compact="4"] .screen > .flex-between h3 { font-size: 0.78rem !important; }
+        [data-compact="4"] .screen > .flex-between .btn { padding: 3px 10px !important; font-size: 0.68rem !important; }
+        [data-compact="4"] .card { padding: 6px !important; border-radius: 8px !important; margin-bottom: 6px !important; }
+        [data-compact="4"] .stat-card,
+        [data-compact="4"] .stat-card.claim-card { padding: 2px 2px !important; border-radius: 5px !important; }
+        [data-compact="4"] .stat-value { font-size: 0.64rem !important; line-height: 1 !important; }
+        [data-compact="4"] .stat-card.claim-card .stat-value { font-size: 0.7rem !important; line-height: 1 !important; }
+        [data-compact="4"] .stat-label,
+        [data-compact="4"] .stat-card.claim-card .stat-label { font-size: 0.4rem !important; letter-spacing: 0 !important; }
+        [data-compact="4"] #dash-content-area .grid-2,
+        [data-compact="4"] #dash-amount-stats > div,
+        [data-compact="4"] #workspace-stats > div { gap: 2px !important; }
+        [data-compact="4"] table { font-size: 0.56rem !important; }
+        [data-compact="4"] th, [data-compact="4"] td { padding: 2px 3px !important; line-height: 1.1 !important; }
+        [data-compact="4"] .menu-grid { gap: 4px !important; }
+        [data-compact="4"] .menu-card { padding: 6px 4px !important; gap: 3px !important; border-radius: 8px !important; font-size: 0.64rem !important; }
+        [data-compact="4"] .menu-icon { width: 15px !important; height: 15px !important; }
+        [data-compact="4"] .ws-btn, [data-compact="4"] .archive-btn { padding: 2px 5px !important; font-size: 0.58rem !important; }
+
+        /* Enhanced Context Menu (#user-sheet) & Range Slider Styling */
+        #user-sheet .dp-user-row {
+            background: var(--bg-base);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 10px !important;
+            margin-bottom: 6px !important;
+        }
+        #user-sheet .dp-divider {
+            margin: 5px 4px !important;
+            opacity: 0.65;
+        }
+        #user-sheet .dp-item {
+            padding: 8px 10px !important;
+            gap: 10px !important;
+            font-weight: 600;
+        }
+        #user-sheet .dp-icon {
+            width: 30px !important;
+            height: 30px !important;
+            border-radius: 9px !important;
+        }
+        #compact-level-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 5px !important;
+            border-radius: 999px;
+            background: var(--bg-base);
+            border: 1px solid var(--border);
+            outline: none;
+        }
+        #compact-level-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 15px;
+            height: 15px;
+            border-radius: 50%;
+            background: var(--accent);
+            border: 2px solid var(--surface);
+            box-shadow: 0 2px 6px rgba(42, 181, 165, 0.45);
+            cursor: pointer;
+            transition: transform 0.12s ease;
+        }
+        #compact-level-slider::-webkit-slider-thumb:active {
+            transform: scale(1.18);
+        }
+
+        /* Complete UI Density Coverage: Notifications, Archive Cards, Inputs, Buttons, Headers */
+        [data-compact="2"] .notification-banner { padding: 8px 10px !important; font-size: 0.74rem !important; margin-bottom: 8px !important; border-radius: 10px !important; }
+        [data-compact="2"] .archive-card { padding: 10px !important; margin-bottom: 8px !important; border-radius: 12px !important; }
+        [data-compact="2"] .archive-card-header { gap: 6px !important; margin-bottom: 4px !important; }
+        [data-compact="2"] .input, [data-compact="2"] .custom-select-trigger { padding: 7px 10px !important; font-size: 0.8rem !important; }
+
+        [data-compact="3"] .notification-banner { padding: 6px 8px !important; font-size: 0.68rem !important; margin-bottom: 6px !important; border-radius: 8px !important; gap: 6px !important; }
+        [data-compact="3"] .archive-card { padding: 8px !important; margin-bottom: 6px !important; border-radius: 10px !important; font-size: 0.72rem !important; }
+        [data-compact="3"] .archive-card-header { gap: 4px !important; margin-bottom: 3px !important; }
+        [data-compact="3"] .input, [data-compact="3"] .custom-select-trigger { padding: 6px 8px !important; font-size: 0.74rem !important; min-height: 32px !important; }
+        [data-compact="3"] .legend-hint { padding: 3px 6px !important; font-size: 0.62rem !important; margin-bottom: 4px !important; }
+        [data-compact="3"] .pagination .btn { padding: 4px 8px !important; font-size: 0.66rem !important; }
+        [data-compact="3"] .app-header { padding: 6px 10px !important; }
+
+        [data-compact="4"] .notification-banner { padding: 4px 7px !important; font-size: 0.62rem !important; margin-bottom: 4px !important; border-radius: 7px !important; gap: 5px !important; }
+        [data-compact="4"] .notification-banner svg { width: 13px !important; height: 13px !important; }
+        [data-compact="4"] .archive-card { padding: 6px 8px !important; margin-bottom: 4px !important; border-radius: 8px !important; font-size: 0.65rem !important; }
+        [data-compact="4"] .archive-card-header { gap: 3px !important; margin-bottom: 2px !important; }
+        [data-compact="4"] .input, [data-compact="4"] .custom-select-trigger { padding: 4px 7px !important; font-size: 0.68rem !important; min-height: 28px !important; margin-bottom: 4px !important; }
+        [data-compact="4"] .legend-hint { padding: 2px 5px !important; font-size: 0.56rem !important; margin-bottom: 3px !important; gap: 6px !important; }
+        [data-compact="4"] .pagination { padding: 4px 0 !important; gap: 4px !important; }
+        [data-compact="4"] .pagination .btn { padding: 3px 7px !important; font-size: 0.6rem !important; }
+        [data-compact="4"] .app-header { padding: 4px 8px !important; }
+        [data-compact="4"] #dash-chart-container { padding: 8px 10px !important; margin-bottom: 6px !important; }
     
         /* Custom Theme-Aware Calendar Date Picker */
         #wa-calendar-popover {
@@ -4135,11 +4238,11 @@
                 <span>UI Density</span>
                 <span id="compact-level-label" style="color:var(--accent);">Compact</span>
             </div>
-            <input id="compact-level-slider" type="range" min="1" max="3" step="1" value="2"
+            <input id="compact-level-slider" type="range" min="1" max="4" step="1" value="2"
                 oninput="applyCompactLevel(this.value)"
                 style="width:100%;accent-color:var(--accent);cursor:pointer;height:4px;">
-            <div style="display:flex;justify-content:space-between;font-size:0.58rem;color:var(--text-muted);margin-top:2px;">
-                <span>Normal</span><span>Compact</span><span>Aggressive</span>
+            <div style="display:flex;justify-content:space-between;font-size:0.54rem;color:var(--text-muted);margin-top:2px;">
+                <span>Normal</span><span>Compact</span><span>Very Agg.</span><span>Ultra</span>
             </div>
         </div>
         <div class="dp-divider"></div>
@@ -5794,13 +5897,14 @@
         let _npDragged = false;
 
         function applyCompactLevel(level) {
-            const lvl = Math.min(3, Math.max(1, parseInt(level, 10) || 1));
+            const lvl = Math.min(4, Math.max(1, parseInt(level, 10) || 1));
             document.documentElement.setAttribute('data-compact', String(lvl));
             localStorage.setItem('auditor_compact_level', String(lvl));
             const sl = document.getElementById('compact-level-slider');
             const lbl = document.getElementById('compact-level-label');
             if (sl) sl.value = String(lvl);
-            if (lbl) lbl.textContent = lvl === 1 ? 'Normal' : (lvl === 2 ? 'Compact' : 'Aggressive');
+            const names = { 1: 'Normal', 2: 'Compact', 3: 'Very Aggressive', 4: 'Ultra Aggressive' };
+            if (lbl) lbl.textContent = names[lvl] || 'Compact';
         }
         (function initCompactLevel() {
             const saved = localStorage.getItem('auditor_compact_level');
@@ -5825,33 +5929,41 @@
             }
         }
 
+        let _npCloseTimer = null;
+
         function positionFloatingNumpad(input) {
             const np = document.getElementById('floating-numpad');
             if (!np || !input) return;
+            if (_npCloseTimer) { clearTimeout(_npCloseTimer); _npCloseTimer = null; }
             if (np.parentElement !== document.body) document.body.appendChild(np);
-            np.style.animation = 'none';
+
+            const wasHidden = np.style.display === 'none' || !np.classList.contains('np-open');
             np.style.display = 'block';
-            void np.offsetHeight;
-            np.style.animation = 'npPopIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) both';
 
-            if (_npPinned && _npDragged) return;
+            if (!(_npPinned && _npDragged)) {
+                const r = input.getBoundingClientRect();
+                const npW = np.offsetWidth || 214;
+                const npH = np.offsetHeight || 204;
+                let top = r.top - npH - 12;
+                let isBelow = false;
+                if (top < 10) {
+                    top = Math.min(window.innerHeight - npH - 10, r.bottom + 12);
+                    isBelow = true;
+                }
+                let left = r.right - npW;
+                if (left < 8) left = 8;
+                if (left + npW > window.innerWidth - 8) left = window.innerWidth - npW - 8;
 
-            const r = input.getBoundingClientRect();
-            const npW = np.offsetWidth || 214;
-            const npH = np.offsetHeight || 204;
-            let top = r.top - npH - 12;
-            let isBelow = false;
-            if (top < 10) {
-                top = Math.min(window.innerHeight - npH - 10, r.bottom + 12);
-                isBelow = true;
+                np.classList.toggle('np-below', isBelow);
+                np.style.top = Math.round(top) + 'px';
+                np.style.left = Math.round(left) + 'px';
             }
-            let left = r.right - npW;
-            if (left < 8) left = 8;
-            if (left + npW > window.innerWidth - 8) left = window.innerWidth - npW - 8;
 
-            np.classList.toggle('np-below', isBelow);
-            np.style.top = Math.round(top) + 'px';
-            np.style.left = Math.round(left) + 'px';
+            if (wasHidden) {
+                requestAnimationFrame(() => requestAnimationFrame(() => np.classList.add('np-open')));
+            } else {
+                np.classList.add('np-open');
+            }
         }
 
         function openFloatingNumpad(inputId) {
@@ -5865,7 +5977,13 @@
         function closeFloatingNumpad(force) {
             if (_npPinned && !force) return;
             const np = document.getElementById('floating-numpad');
-            if (np) np.style.display = 'none';
+            if (np) {
+                np.classList.remove('np-open');
+                if (_npCloseTimer) clearTimeout(_npCloseTimer);
+                _npCloseTimer = setTimeout(() => {
+                    if (!np.classList.contains('np-open')) np.style.display = 'none';
+                }, 200);
+            }
             if (force && _npPinned) toggleNumpadPin();
             _npTargetId = null;
         }
