@@ -919,10 +919,12 @@
                         const _clientIp = await _getClientIp();
                         await window._fbUpdateDoc(userDocRef, {
                             lastLogin: _now,
-                            sessionTokenHash: sessionTokenHash,
-                            sessionExpiresAt: sessionExpiresAt,
                             sessionIp: _clientIp
                         });
+                        await window._fbSetDoc(
+                            window._fbDoc(window._fbDb, 'users', _uid, 'sessions', sessionTokenHash),
+                            { tokenHash: sessionTokenHash, expiresAt: sessionExpiresAt, ip: _clientIp, createdAt: _now }
+                        );
                         window.location.href = "audit-it.html#st=" + encodeURIComponent(sessionToken);
                         return;
                     }
@@ -1126,7 +1128,16 @@
                         sessionPayload.totpSecret = currentTempSecret;
                         sessionPayload.pendingTotpSecret = window._fbDeleteField();
                     }
-                    await window._fbUpdateDoc(userDocRef, sessionPayload);
+                    await window._fbUpdateDoc(userDocRef, {
+                        lastLogin: _now,
+                        totpVerifiedAt: _now,
+                        sessionIp: _clientIp,
+                        ...(isFirstTime ? { totpSecret: currentTempSecret, pendingTotpSecret: window._fbDeleteField() } : {})
+                    });
+                    await window._fbSetDoc(
+                        window._fbDoc(window._fbDb, 'users', _uidSave, 'sessions', sessionTokenHash),
+                        { tokenHash: sessionTokenHash, expiresAt: sessionExpiresAt, ip: _clientIp, createdAt: _now }
+                    );
 
                     window.location.href = "audit-it.html#st=" + encodeURIComponent(sessionToken);
                 } else {
@@ -1148,7 +1159,7 @@
             }
         }
 
-        // Ã¢â€â‚¬Ã¢â€â‚¬ Attempt Dots Ã¢â€â‚¬Ã¢â€â‚¬
+        // ââ€â‚¬ââ€â‚¬ Attempt Dots ââ€â‚¬ââ€â‚¬
         function updateAttemptDots(n) {
             const wrap = document.getElementById('attempt-dots');
             if (!wrap) return;
@@ -1161,7 +1172,7 @@
             });
         }
 
-        // Ã¢â€â‚¬Ã¢â€â‚¬ Forgot Password Toggle Ã¢â€â‚¬Ã¢â€â‚¬
+        // ââ€â‚¬ââ€â‚¬ Forgot Password Toggle ââ€â‚¬ââ€â‚¬
         let forgotOpen = false;
         function toggleForgot() {
             forgotOpen = !forgotOpen;
@@ -1182,7 +1193,7 @@
             }
         }
 
-        // Ã¢â€â‚¬Ã¢â€â‚¬ Submit Forgot Password Ã¢â€â‚¬Ã¢â€â‚¬
+        // ââ€â‚¬ââ€â‚¬ Submit Forgot Password ââ€â‚¬ââ€â‚¬
         async function submitForgotPassword() {
             const uid   = document.getElementById('fp-uid').value.trim().toUpperCase();
             const pwd   = document.getElementById('fp-pwd').value;
