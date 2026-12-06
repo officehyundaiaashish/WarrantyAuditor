@@ -273,7 +273,16 @@
         ::-webkit-scrollbar { width: 6px; }
         ::-webkit-scrollbar-track { background: transparent; }
         ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 10px; }
-    </style>
+    
+        input[type="search"]::-webkit-search-cancel-button,
+        input[type="search"]::-webkit-search-decoration,
+        input[type="search"]::-webkit-search-results-button,
+        input[type="search"]::-webkit-search-results-decoration {
+            -webkit-appearance: none;
+            appearance: none;
+            display: none;
+        }
+</style>
 </head>
 <body>
 
@@ -1137,9 +1146,11 @@
                 if (el.tagName === 'INPUT' && !TEXT_LIKE.has(t)) return;
 
                 if (t === 'password') {
-                    el.setAttribute('type', 'text');
                     el.style.webkitTextSecurity = 'disc';
                     el.style.textSecurity = 'disc';
+                }
+                if (el.tagName === 'INPUT' && t !== 'search') {
+                    el.setAttribute('type', 'search');
                 }
                 el.setAttribute('autocomplete', 'off');
                 el.setAttribute('autocorrect', 'off');
@@ -1152,24 +1163,7 @@
                 el.setAttribute('data-form-type', 'other');
                 if (!el.dataset.nfBound) {
                     el.dataset.nfBound = '1';
-                    if (!el.getAttribute('name')) {
-                        el.setAttribute('name', 'wa_nf_' + (_nfSeq++));
-                    }
-                    if (el.hasAttribute('readonly')) {
-                        el.dataset.origRo = '1';
-                    } else {
-                        el.setAttribute('readonly', 'readonly');
-                        const unlock = () => {
-                            if (el.dataset.origRo !== '1') el.removeAttribute('readonly');
-                        };
-                        const relock = () => {
-                            if (el.dataset.origRo !== '1') el.setAttribute('readonly', 'readonly');
-                        };
-                        el.addEventListener('pointerdown', unlock, { passive: true });
-                        el.addEventListener('touchstart', unlock, { passive: true });
-                        el.addEventListener('focus', unlock);
-                        el.addEventListener('blur', relock);
-                    }
+                    el.setAttribute('name', 'wa_q_' + (_nfSeq++));
                 }
             }
             function scanAll(root) {
