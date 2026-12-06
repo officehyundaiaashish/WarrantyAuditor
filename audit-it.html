@@ -4086,7 +4086,7 @@
                     <circle cx="11" cy="11" r="8"></circle>
                     <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                 </svg>
-                <input type="text" id="dash-search" inputmode="numeric" class="input"
+                <input type="text" id="dash-search" inputmode="search" class="input"
                     placeholder="Enter Claim Number..." oninput="handleDashSearch()"
                     style="padding-left:40px; padding-right:44px; margin-bottom:0;">
                 <button onclick="toggleKeyboardMode('dash-search', this)"
@@ -4833,7 +4833,7 @@
                 <circle cx="11" cy="11" r="8"></circle>
                 <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
             </svg>
-            <input type="text" id="search-claim" inputmode="numeric" class="input" placeholder="Search Claim No..."
+            <input type="text" id="search-claim" inputmode="search" class="input" placeholder="Search Claim No..."
                 oninput="handleSearch()" style="padding-left:40px; padding-right:44px; margin-bottom:0;">
             <button onclick="toggleKeyboardMode('search-claim', this)"
                 style="position:absolute; right:8px; top:50%; transform:translateY(-50%); background:var(--bg-base); border:1px solid var(--border); border-radius:6px; width:32px; height:32px; display:flex; align-items:center; justify-content:center; cursor:pointer; color:var(--text-muted); transition:0.2s;"
@@ -7455,7 +7455,7 @@ Upload the correct file.`);
                                 <button class="btn danger archive-btn" onclick="deleteSession('${key}', ${meta.finalized})">Delete</button>`;
                             } else {
                                 cardActions = `
-                                <span style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:6px;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.4);color:var(--success);font-size:0.75rem;font-weight:700;">ðÅ¸—â€™ Frozen</span>
+                                <span style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:6px;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.4);color:var(--success);font-size:0.75rem;font-weight:700;"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> Frozen</span>
                                 <button class="btn danger archive-btn" onclick="cancelAuditNumber('${key}')">Cancel No.</button>`;
                             }
                         } else {
