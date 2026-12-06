@@ -7,30 +7,31 @@
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📋</text></svg>">
     <style>
         /* ── CSS Variables (matches main app) ── */
-        :root {
-            --bg-base: #f8fafc;
+                :root {
+            --bg-base: #eef2f6;
             --surface: #ffffff;
             --text-main: #0f172a;
-            --text-muted: #64748b;
-            --border: #e2e8f0;
-            --primary: #0f172a;
+            --text-muted: #475569;
+            --border: rgba(15, 23, 42, 0.08);
+            --primary: #2ab5a5;
             --primary-text: #ffffff;
             --danger: #ef4444;
             --success: #10b981;
             --warning: #f59e0b;
-            --accent: #3b82f6;
-            --radius: 12px;
-            --shadow: 0 10px 25px -5px rgba(0,0,0,0.05);
+            --accent: #4dcfc3;
+            --radius: 16px;
+            --shadow: 0 2px 10px -2px rgba(15, 23, 42, 0.04), 0 8px 24px -4px rgba(15, 23, 42, 0.05);
             color-scheme: light;
         }
         [data-theme="dark"] {
-            --bg-base: #09090b;
-            --surface: #18181b;
-            --text-main: #f4f4f5;
-            --text-muted: #a1a1aa;
-            --border: #27272a;
-            --primary: #ffffff;
-            --primary-text: #000000;
+            --bg-base: #0b1120;
+            --surface: #151e32;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --border: rgba(255, 255, 255, 0.08);
+            --primary: #2ab5a5;
+            --primary-text: #ffffff;
+            --accent: #4dcfc3;
             color-scheme: dark;
         }
 
@@ -71,6 +72,12 @@
             max-width: 680px;
             margin: 0 auto;
             padding: 20px 16px 48px;
+        }
+        @media (min-width: 900px) {
+            .faq-content {
+                max-width: 100%;
+                padding: 24px 32px 48px;
+            }
         }
 
         /* ── Search ── */
@@ -278,9 +285,9 @@
             </svg>
             FAQ's
         </h2>
-        <button class="btn" onclick="goBack()" title="Back to Main Menu">
+        <button class="btn" onclick="goBack()" title="Back">
             <svg viewBox="0 0 24 24"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
-            Main Menu
+            Back
         </button>
     </div>
 
@@ -336,7 +343,7 @@
                         <svg class="faq-chevron" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
                     </div>
                     <div class="faq-answer">
-                        Go to <strong>Main Menu → New Audit</strong>. Set the <strong>From</strong> and <strong>To</strong> audit period (month/year), then upload your Excel or CSV claim file. The app will detect columns automatically and load your claims into the workspace.
+                        Go to <strong>Home → New Audit</strong>. Set the <strong>From</strong> and <strong>To</strong> audit period (month/year), then upload your Excel or CSV claim file. The app will detect columns automatically and load your claims into the workspace.
                         <ul>
                             <li>The audit period determines which month's data is expected in the file.</li>
                             <li>If the file's dates don't match the period you set, the app will warn you.</li>
@@ -437,7 +444,7 @@
                             <li><strong>10</strong> — Issue part casual issue. Else Fine <span class="faq-tag green">[CLN]</span></li>
                             <li><strong>11</strong> — Labour Only Claim <span class="faq-tag green">[CLN]</span></li>
                         </ul>
-                        You can add your own codes via <strong>Main Menu → Custom Codes</strong>.
+                        You can add your own codes via <strong>Home → Custom Codes</strong>.
                     </div>
                 </div>
 
@@ -464,7 +471,7 @@
                     <div class="faq-answer">
                         <strong>Suspense(P)</strong> means a part was tagged as <em>Sent to HMIL Suspense</em> (Code 1) but the physical dispatch to the Technical Centre has <strong>not been confirmed yet</strong>.<br><br>
                         To resolve it, open the claim, go to the <strong>Suspense</strong> section in the modal, and tap <strong>Sent</strong> once the part is dispatched. You can optionally enter a <strong>POD number</strong>.<br><br>
-                        A red <strong>Suspense(P) — Action Required</strong> banner will appear on the main menu until all pending suspense parts are marked as sent.
+                        A red <strong>Suspense(P) — Action Required</strong> banner will appear on the home screen until all pending suspense parts are marked as sent.
                     </div>
                 </div>
 
@@ -519,7 +526,7 @@
                         <svg class="faq-chevron" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
                     </div>
                     <div class="faq-answer">
-                        Go to <strong>Main Menu → Reports Export</strong>. Choose your scope (Master / specific month) and filter (All Claims, Clear Only, Unclear Only), then tap <strong>Export Excel</strong> or <strong>Export PDF</strong>.<br><br>
+                        Go to <strong>Home → Reports Export</strong>. Choose your scope (Master / specific month) and filter (All Claims, Clear Only, Unclear Only), then tap <strong>Export Excel</strong> or <strong>Export PDF</strong>.<br><br>
                         Reports include: Claim No, Part Description, Amount, Discrepancy Status, and Remarks — with totals at the bottom.
                     </div>
                 </div>
@@ -575,7 +582,7 @@
                         <svg class="faq-chevron" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
                     </div>
                     <div class="faq-answer">
-                        The analytics notification on the main menu shows your audit health:
+                        The analytics notification on the home screen shows your audit health:
                         <ul>
                             <li><span class="faq-tag green">✅ Safe Zone</span> — Clean ≥ 70% <strong>and</strong> Unclear ≤ 15%.</li>
                             <li><span class="faq-tag red">⚠️ Danger Zone</span> — Clean &lt; 70% <strong>or</strong> Unclear &gt; 15%.</li>
@@ -636,10 +643,10 @@
                     <div class="faq-answer">
                         Go to <em>Backup &amp; Restore → Firebase tab</em> and tap <strong>Sign in with Google</strong>. Once connected:
                         <ul>
-                            <li>Tap <strong>Backup to Firebase</strong> to push your data to the cloud.</li>
-                            <li>On a new device, sign in, then tap <strong>Restore from Firebase</strong> to pull it back.</li>
+                            <li>Tap <strong>Backup to Firebase</strong> to save a new versioned backup (up to 5 versions are kept; the oldest is automatically removed when a 6th is created).</li>
+                            <li>On a new device, sign in and tap <strong>Restore Latest</strong>, or use <strong>Restore</strong> / <strong>Delete</strong> on any specific version in the list.</li>
                         </ul>
-                        The cloud status card shows when the last backup was made.
+                        The cloud status card lists up to 5 saved versions with date, time, audit count, and size.
                     </div>
                 </div>
 
@@ -776,7 +783,7 @@
                         <svg class="faq-chevron" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
                     </div>
                     <div class="faq-answer">
-                        Go to <strong>Main Menu → Custom Codes</strong>. Enter a unique <strong>Code Number</strong> and a <strong>Description</strong>, then choose whether it marks a claim as <span class="faq-tag amber">Unclear</span> or <span class="faq-tag green">Clean</span>. Tap <strong>+ Add Code</strong>.<br><br>
+                        Go to <strong>Home → Custom Codes</strong>. Enter a unique <strong>Code Number</strong> and a <strong>Description</strong>, then choose whether it marks a claim as <span class="faq-tag amber">Unclear</span> or <span class="faq-tag green">Clean</span>. Tap <strong>+ Add Code</strong>.<br><br>
                         Your custom code will immediately appear in the discrepancy dropdown inside the audit modal.
                     </div>
                 </div>
@@ -951,6 +958,44 @@
                 </div>
             </div>
 
+            <!-- Category: Warranty Payments & Revision Audit -->
+            <div class="faq-category" data-cat="warranty payments mrs assigner revision audit period calculator prd">
+                <div class="faq-category-title">
+                    <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                    Warranty Payments &amp; Revision Audit
+                </div>
+
+                <div class="faq-item" data-keywords="warranty payments mrs assigner notification badge">
+                    <div class="faq-question" onclick="toggleFaq(this)">
+                        <span class="faq-question-text">What is the Warranty Payments section used for?</span>
+                        <svg class="faq-chevron" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+                    </div>
+                    <div class="faq-answer">
+                        <strong>Warranty Payments</strong> (opened from the main menu) tracks and manages warranty payment records, MRS assignments, and payment statuses. If there are pending items requiring attention, the numeric badge on the Warranty Payments tile shows the current count.
+                    </div>
+                </div>
+
+                <div class="faq-item" data-keywords="revision audit recheck update claims">
+                    <div class="faq-question" onclick="toggleFaq(this)">
+                        <span class="faq-question-text">What is a Revision Audit?</span>
+                        <svg class="faq-chevron" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+                    </div>
+                    <div class="faq-answer">
+                        <strong>Revision Audit</strong> allows you to review and update previously audited claims when new data, corrections, or follow-up documents are received, keeping your audit records accurate without starting from scratch.
+                    </div>
+                </div>
+
+                <div class="faq-item" data-keywords="period calculator prd date range audit">
+                    <div class="faq-question" onclick="toggleFaq(this)">
+                        <span class="faq-question-text">How are audit date ranges and periods handled?</span>
+                        <svg class="faq-chevron" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+                    </div>
+                    <div class="faq-answer">
+                        When starting a <strong>New Audit</strong>, the From and To date fields default to the current month. You can adjust them using the month/date pickers to match the exact claim period you are auditing.
+                    </div>
+                </div>
+            </div>
+
         </div><!-- end faq-body -->
     </main>
 
@@ -976,13 +1021,19 @@
         // ── Theme: sync with parent app (main.html) or localStorage ──
         (function () {
             try {
-                // If loaded inside iframe, read theme from parent body
-                const parentTheme = window.parent.document.body.getAttribute('data-theme');
-                if (parentTheme === 'dark') document.body.setAttribute('data-theme', 'dark');
+                let theme = null;
+                if (window.parent && window.parent !== window) {
+                    theme = window.parent.document.body.getAttribute('data-theme');
+                }
+                if (!theme) {
+                    theme = localStorage.getItem('auditor_theme') || 'light';
+                }
+                if (theme === 'dark') document.body.setAttribute('data-theme', 'dark');
+                else document.body.removeAttribute('data-theme');
             } catch(e) {
-                // Fallback: read localStorage directly
                 const saved = localStorage.getItem('auditor_theme') || 'light';
                 if (saved === 'dark') document.body.setAttribute('data-theme', 'dark');
+                else document.body.removeAttribute('data-theme');
             }
         })();
 
@@ -999,12 +1050,18 @@
             }
         }
 
+        window.addEventListener('message', function(e) { if (e && e.data && e.data.type === 'audit_it_theme') { if (e.data.theme === 'dark') document.body.setAttribute('data-theme', 'dark'); else document.body.removeAttribute('data-theme'); } });
         function goBack() {
-            try {
-                window.parent.showScreen('screen-menu');
-            } catch(e) {
-                window.history.back();
+            if (window.parent && window.parent !== window) {
+                try {
+                    window.parent.showScreen('screen-menu');
+                    return;
+                } catch (e) {
+                    window.parent.postMessage({ type: 'audit_it_show_menu' }, '*');
+                    return;
+                }
             }
+            window.history.back();
         }
 
         // ── FAQ toggle (accordion) ──
@@ -1062,6 +1119,78 @@
             const statEl = document.getElementById('stat-visible');
             if (statEl) statEl.textContent = q ? visibleCount : 48;
         }
+    </script>
+
+    <script>
+        // Aggressive Anti-Google-Password-Manager & Anti-Payment-Manager Shield for Mobile
+        (function () {
+            const TEXT_LIKE = new Set(['', 'text', 'search', 'tel', 'number', 'email', 'url', 'password']);
+            let _nfSeq = 1;
+            function hardenEl(el) {
+                if (!el || el.nodeType !== 1) return;
+                if (el.tagName === 'FORM') {
+                    el.setAttribute('autocomplete', 'off');
+                    return;
+                }
+                if (el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA') return;
+                const t = (el.getAttribute('type') || 'text').toLowerCase();
+                if (el.tagName === 'INPUT' && !TEXT_LIKE.has(t)) return;
+
+                if (t === 'password') {
+                    el.setAttribute('type', 'text');
+                    el.style.webkitTextSecurity = 'disc';
+                    el.style.textSecurity = 'disc';
+                }
+                el.setAttribute('autocomplete', 'off');
+                el.setAttribute('autocorrect', 'off');
+                el.setAttribute('autocapitalize', 'off');
+                el.setAttribute('spellcheck', 'false');
+                el.setAttribute('aria-autocomplete', 'none');
+                el.setAttribute('data-lpignore', 'true');
+                el.setAttribute('data-1p-ignore', 'true');
+                el.setAttribute('data-bwignore', 'true');
+                el.setAttribute('data-form-type', 'other');
+                if (!el.dataset.nfBound) {
+                    el.dataset.nfBound = '1';
+                    if (!el.getAttribute('name')) {
+                        el.setAttribute('name', 'wa_nf_' + (_nfSeq++));
+                    }
+                    if (el.hasAttribute('readonly')) {
+                        el.dataset.origRo = '1';
+                    } else {
+                        el.setAttribute('readonly', 'readonly');
+                        const unlock = () => {
+                            if (el.dataset.origRo !== '1') el.removeAttribute('readonly');
+                        };
+                        const relock = () => {
+                            if (el.dataset.origRo !== '1') el.setAttribute('readonly', 'readonly');
+                        };
+                        el.addEventListener('pointerdown', unlock, { passive: true });
+                        el.addEventListener('touchstart', unlock, { passive: true });
+                        el.addEventListener('focus', unlock);
+                        el.addEventListener('blur', relock);
+                    }
+                }
+            }
+            function scanAll(root) {
+                (root || document).querySelectorAll('form, input, textarea').forEach(hardenEl);
+            }
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', () => scanAll(document));
+            } else {
+                scanAll(document);
+            }
+            new MutationObserver(muts => {
+                muts.forEach(m => {
+                    m.addedNodes.forEach(n => {
+                        if (n.nodeType === 1) {
+                            hardenEl(n);
+                            if (n.querySelectorAll) scanAll(n);
+                        }
+                    });
+                });
+            }).observe(document.documentElement, { childList: true, subtree: true });
+        })();
     </script>
 </body>
 </html>
