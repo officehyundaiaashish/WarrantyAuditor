@@ -12,7 +12,7 @@
     }
 
     .btn-revision-audit {
-        background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%);
+        background: linear-gradient(135deg, var(--primary, #2ab5a5) 0%, var(--accent, #0ea5e9) 100%);
         color: #ffffff;
         border: none;
         font-weight: 600;
@@ -25,12 +25,12 @@
         cursor: pointer;
         transition: all 0.18s ease;
         white-space: nowrap;
-        box-shadow: 0 2px 5px rgba(99, 102, 241, 0.25);
+        box-shadow: 0 2px 8px rgba(42, 181, 165, 0.28);
     }
 
     .btn-revision-audit:hover {
-        background: linear-gradient(135deg, #4338ca 0%, #4f46e5 100%);
-        box-shadow: 0 4px 10px rgba(99, 102, 241, 0.35);
+        background: linear-gradient(135deg, #21998b 0%, var(--primary, #2ab5a5) 100%);
+        box-shadow: 0 4px 12px rgba(42, 181, 165, 0.36);
         transform: translateY(-1px);
     }
 
@@ -51,8 +51,9 @@
         left: 0;
         width: 100vw;
         height: 100vh;
-        background: rgba(15, 23, 42, 0.65);
-        backdrop-filter: blur(4px);
+        background: rgba(11, 17, 32, 0.65);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
         z-index: 9900;
         display: flex;
         align-items: center;
@@ -69,12 +70,12 @@
     }
 
     .rev-modal-sheet {
-        background: var(--bg-card, #ffffff);
+        background: var(--surface, #ffffff);
         color: var(--text-main, #0f172a);
         width: 100%;
         max-width: 520px;
-        border-radius: 16px;
-        box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(255, 255, 255, 0.1);
+        border-radius: 20px;
+        box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.08);
         border: 1px solid var(--border, #e2e8f0);
         overflow: hidden;
         transform: scale(0.96);
@@ -112,7 +113,7 @@
         background: rgba(148, 163, 184, 0.1);
         border: none;
         font-size: 1.2rem;
-        color: #64748b;
+        color: var(--text-muted, #64748b);
         cursor: pointer;
         width: 28px;
         height: 28px;
@@ -132,10 +133,12 @@
     /* Segmented Navigation Controls */
     .rev-modal-tabs {
         display: flex;
-        background: var(--bg-base, #f8fafc);
-        padding: 4px;
-        gap: 4px;
-        border-bottom: 1px solid var(--border, #e2e8f0);
+        background: var(--bg-base, #eef2f6);
+        padding: 5px;
+        gap: 5px;
+        margin: 12px 20px 0 20px;
+        border-radius: 12px;
+        border: 1px solid var(--border, rgba(15,23,42,0.08));
     }
 
     .rev-tab-btn {
@@ -160,8 +163,8 @@
     }
 
     .rev-tab-btn.active {
-        background: var(--bg-card, #ffffff);
-        color: #4f46e5;
+        background: var(--surface, #ffffff);
+        color: var(--primary, #2ab5a5);
         box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
         font-weight: 700;
     }
@@ -194,13 +197,13 @@
     }
 
     .rev-card:hover {
-        border-color: #818cf8;
-        box-shadow: 0 4px 12px rgba(99, 102, 241, 0.06);
+        border-color: var(--primary, #2ab5a5);
+        box-shadow: 0 4px 14px rgba(42, 181, 165, 0.1);
     }
 
     .rev-card.active-rev {
-        background: rgba(99, 102, 241, 0.04);
-        border-color: #6366f1;
+        background: rgba(42, 181, 165, 0.08);
+        border-color: var(--primary, #2ab5a5);
     }
 
     .rev-card-title {
@@ -232,8 +235,8 @@
     }
 
     .rev-status-pill.draft {
-        background: rgba(100, 116, 139, 0.15);
-        color: #475569;
+        background: rgba(148, 163, 184, 0.18);
+        color: var(--text-muted, #64748b);
     }
 
     .rev-card-sub {
@@ -256,7 +259,7 @@
         font-weight: 700;
         border: 1px solid #6366f1;
         background: #ffffff;
-        color: #4f46e5;
+        color: var(--primary, #2ab5a5);
         border-radius: 7px;
         cursor: pointer;
         transition: 0.15s ease;
@@ -264,9 +267,9 @@
     }
 
     .rev-switch-btn:hover {
-        background: #4f46e5;
+        background: var(--primary, #2ab5a5);
         color: #ffffff;
-        box-shadow: 0 2px 6px rgba(79, 70, 229, 0.2);
+        box-shadow: 0 2px 8px rgba(42, 181, 165, 0.28);
     }
 
     .rev-delete-btn {
@@ -307,7 +310,7 @@
     }
 
     .rev-btn-new-trigger {
-        background: #4f46e5;
+        background: var(--primary, #2ab5a5);
         color: #ffffff;
         border: none;
         font-size: 0.8rem;
@@ -322,7 +325,7 @@
     }
 
     .rev-btn-new-trigger:hover {
-        background: #4338ca;
+        background: #21998b;
     }
 
     /* Create Revision Options */
@@ -348,24 +351,24 @@
         display: flex;
         align-items: flex-start;
         gap: 12px;
-        background: var(--bg-base, #ffffff);
+        background: var(--bg-base, #f8fafc);
         transition: 0.15s;
     }
 
     .rev-option-item:hover {
-        border-color: #6366f1;
-        background: rgba(99, 102, 241, 0.02);
+        border-color: var(--primary, #2ab5a5);
+        background: rgba(42, 181, 165, 0.05);
     }
 
     .rev-option-item.selected {
-        border-color: #6366f1;
-        background: rgba(99, 102, 241, 0.04);
-        box-shadow: 0 0 0 1px #6366f1;
+        border-color: var(--primary, #2ab5a5);
+        background: rgba(42, 181, 165, 0.08);
+        box-shadow: 0 0 0 1px var(--primary, #2ab5a5);
     }
 
     .rev-option-item input[type="radio"] {
         margin-top: 3px;
-        accent-color: #4f46e5;
+        accent-color: var(--primary, #2ab5a5);
     }
 
     .rev-option-label {
@@ -388,7 +391,7 @@
         margin-top: 6px;
         font-size: 0.78rem;
         font-weight: 600;
-        color: #4338ca;
+        color: var(--primary, #2ab5a5);
     }
 
     .rev-next-notice {
@@ -415,8 +418,8 @@
         font-size: 0.8rem;
         font-weight: 600;
         border: 1px solid var(--border, #cbd5e1);
-        background: #ffffff;
-        color: #475569;
+        background: var(--bg-base, #f1f5f9);
+        color: var(--text-main, #0f172a);
         border-radius: 7px;
         cursor: pointer;
     }
@@ -426,7 +429,7 @@
         font-size: 0.8rem;
         font-weight: 700;
         border: none;
-        background: #4f46e5;
+        background: var(--primary, #2ab5a5);
         color: #ffffff;
         border-radius: 7px;
         cursor: pointer;
@@ -434,7 +437,7 @@
     }
 
     .rev-btn-confirm:hover {
-        background: #4338ca;
+        background: #21998b;
     }
 
     .rev-notif-toggle {
@@ -452,7 +455,7 @@
     .rev-toggle-track {
         width: 30px;
         height: 16px;
-        background: #cbd5e1;
+        background: rgba(148, 163, 184, 0.35);
         border-radius: 20px;
         position: relative;
         flex-shrink: 0;
@@ -473,7 +476,7 @@
     }
 
     .rev-notif-toggle.on .rev-toggle-track {
-        background: #4f46e5;
+        background: var(--primary, #2ab5a5);
     }
 
     .rev-notif-toggle.on .rev-toggle-track::after {
@@ -712,7 +715,7 @@
         const family = getRevisionFamily(activeKey);
 
         if (family.length === 0) {
-            cardsContainer.innerHTML = `<div style="padding: 20px; text-align: center; color: #64748b; font-size: 0.84rem;">No revisions recorded.</div>`;
+            cardsContainer.innerHTML = `<div style="padding: 20px; text-align: center; color: var(--text-muted, #64748b); font-size: 0.84rem;">No revisions recorded.</div>`;
             return;
         }
 
