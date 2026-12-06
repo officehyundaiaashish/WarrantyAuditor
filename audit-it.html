@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 
 <head>
@@ -3325,7 +3325,7 @@
             transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease !important;
         }
 
-        /* Ensure dialog alerts display in front of modals */
+        /* Ensure dialog alerts display in front of modals, and floating widgets sit above dialogs */
         #app-dialog {
             z-index: 999999 !important;
         }
@@ -3609,7 +3609,7 @@
         /* Compact Theme-Aware Floating Numpad (Smooth Open/Close, Pin, Drag, Pointer) */
         #floating-numpad {
             position: fixed;
-            z-index: 100000 !important;
+            z-index: 1000100 !important;
             width: 214px;
             max-width: calc(100vw - 16px);
             background: var(--surface);
@@ -3825,7 +3825,7 @@
         /* Custom Theme-Aware Calendar Date Picker */
         #wa-calendar-popover {
             position: fixed;
-            z-index: 100010 !important;
+            z-index: 1000050 !important;
             width: 268px;
             max-width: calc(100vw - 16px);
             background: var(--surface);
@@ -6169,7 +6169,30 @@
         // ═══════════════════════════════════════════════════════ââ€¢
         // JS § 2 — DIALOG / ALERT / CONFIRM / PROMPT
         // ═══════════════════════════════════════════════════════ââ€¢
-        function closeDialog() { document.getElementById('app-dialog').classList.remove('active'); const di = document.getElementById('dialog-input'); di.value = ''; di.style.cssText = 'text-align:center; letter-spacing:4px; font-size:1.2rem; margin:0; padding-right:44px; -webkit-text-security:disc; text-security:disc;'; di.placeholder = '••••••••'; di.setAttribute('inputmode', 'numeric'); window._lastDialogClosedAt = Date.now(); }
+        function closeDialog() {
+            if (typeof closeFloatingNumpad === 'function' && typeof _npTargetId !== 'undefined' && _npTargetId === 'dialog-input') {
+                closeFloatingNumpad(true);
+            }
+            document.getElementById('app-dialog').classList.remove('active');
+            const di = document.getElementById('dialog-input');
+            if (di) {
+                di.value = '';
+                di.dataset.kbMode = 'numeric';
+                di.style.cssText = 'text-align:center; letter-spacing:4px; font-size:1.2rem; margin:0; padding-right:44px; -webkit-text-security:disc; text-security:disc;';
+                di.placeholder = '••••••••';
+                di.setAttribute('inputmode', 'numeric');
+            }
+            const kbBtn = document.getElementById('kb-toggle');
+            if (kbBtn) {
+                kbBtn.style.display = 'flex';
+                kbBtn.style.background = 'var(--bg-base)';
+                kbBtn.style.color = 'var(--text-muted)';
+                kbBtn.style.borderColor = 'var(--border)';
+                kbBtn.title = 'Numpad (tap for Textpad)';
+                kbBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>`;
+            }
+            window._lastDialogClosedAt = Date.now();
+        }
         function showAppAlert(msg) {
             const iconEl = document.getElementById('dialog-icon');
             if (iconEl) iconEl.innerHTML = '<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#6366f1" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
@@ -6192,7 +6215,7 @@
             const inputWrap = document.getElementById('dialog-input-wrapper'); const input = document.getElementById('dialog-input'); const kbBtn = document.getElementById('kb-toggle');
 
             input.type = 'search'; input.style.webkitTextSecurity = isPassword ? 'disc' : 'none'; input.style.textSecurity = isPassword ? 'disc' : 'none'; input.setAttribute('autocomplete', 'off'); input.setAttribute('data-lpignore', 'true'); input.setAttribute('data-form-type', 'other');
-            input.inputMode = 'numeric'; kbBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>`; kbBtn.style.background = 'var(--bg-base)';
+            input.dataset.kbMode = 'numeric'; input.inputMode = 'numeric'; kbBtn.style.display = 'flex'; kbBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>`; kbBtn.style.background = 'var(--bg-base)'; kbBtn.style.color = 'var(--text-muted)'; kbBtn.style.borderColor = 'var(--border)'; kbBtn.title = 'Numpad (tap for Textpad)';
             input.placeholder = isPassword ? '••••••••' : '';
 
             inputWrap.style.display = 'block'; input.value = '';
@@ -8128,15 +8151,57 @@ Upload the correct file.`);
             };
         }
 
+        function _formatArchivePeriod(key, meta) {
+            const fmtDate = (iso) => {
+                if (!iso) return '';
+                const s = String(iso).trim();
+                const dt = /^\d{4}-\d{2}-\d{2}$/.test(s) ? new Date(s + 'T00:00:00') : new Date(s);
+                return isNaN(dt) ? s : dt.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+            };
+            let displayPeriod = (meta && meta.month) ? meta.month : '';
+            const km = String(key || '').match(/^audit_(\d{4}-\d{2}-\d{2})_(\d{4}-\d{2}-\d{2})/);
+            if (km) {
+                const f1 = fmtDate(km[1]), f2 = fmtDate(km[2]);
+                displayPeriod = f1 === f2 ? f1 : f1 + ' – ' + f2;
+            }
+            return displayPeriod;
+        }
+
+        function _formatArchiveSavedDate(raw) {
+            if (!raw) return '';
+            const s = String(raw).trim();
+            let dt = null;
+            // Handle DD/MM/YYYY, HH:MM(:SS) am/pm saved by mobile/en-IN locales unambiguously
+            const dmy = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})(?:,\s*(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(am|pm)?)?/i);
+            if (dmy) {
+                const day = parseInt(dmy[1], 10);
+                const mon = parseInt(dmy[2], 10) - 1;
+                const yr = parseInt(dmy[3], 10);
+                let hr = dmy[4] ? parseInt(dmy[4], 10) : 0;
+                const mn = dmy[5] ? parseInt(dmy[5], 10) : 0;
+                const sc = dmy[6] ? parseInt(dmy[6], 10) : 0;
+                const ap = (dmy[7] || '').toLowerCase();
+                if (ap === 'pm' && hr < 12) hr += 12;
+                if (ap === 'am' && hr === 12) hr = 0;
+                dt = new Date(yr, mon, day, hr, mn, sc);
+            } else {
+                dt = /^\d{4}-\d{2}-\d{2}$/.test(s) ? new Date(s + 'T00:00:00') : new Date(s);
+            }
+            if (!dt || isNaN(dt)) return s;
+            return dt.toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true });
+        }
+
         function renderArchivePage() {
             const tbody = document.getElementById('archive-tbody');
             tbody.innerHTML = '';
 
             const pagination = document.getElementById('archive-pagination');
+            const cardsContainer = document.getElementById('archive-cards');
             if (!pagination) return; // safety
 
             if (currentArchiveData.length === 0) {
                 tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; color:var(--text-muted); padding: 20px;">No records found.</td></tr>`;
+                if (cardsContainer) cardsContainer.innerHTML = `<div style="text-align:center;color:var(--text-muted);padding:20px;">No records found.</div>`;
                 pagination.style.display = 'none';
                 return;
             }
@@ -8186,19 +8251,11 @@ Upload the correct file.`);
                 const cancelBadge = cancelCount > 0
                     ? `<span style="display:inline-flex;align-items:center;gap:3px;margin-left:6px;padding:2px 7px;border-radius:10px;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.3);color:var(--danger);font-size:0.65rem;font-weight:700;" title="Audit number cancelled ${cancelCount} time(s)"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:middle;margin-right:3px;flex-shrink:0;"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>${cancelCount}x cancelled</span>` : '';
 
-                const _fmtAuditDate = (iso) => {
-                    const dt = new Date(iso);
-                    return isNaN(dt) ? iso : dt.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
-                };
-                let displayPeriod = meta.month || '';
-                const km = key.match(/^audit_(\d{4}-\d{2}-\d{2})_(\d{4}-\d{2}-\d{2})/);
-                if (km) {
-                    const f1 = _fmtAuditDate(km[1]), f2 = _fmtAuditDate(km[2]);
-                    displayPeriod = f1 === f2 ? f1 : f1 + ' – ' + f2;
-                }
+                const displayPeriod = _formatArchivePeriod(key, meta);
+                const displaySavedDate = _formatArchiveSavedDate(meta.last_saved);
                 tr.innerHTML = `
                 <td style="font-weight:600;">${displayPeriod}<br>
-                    <span style="font-size:0.7rem; color:var(--text-muted); font-weight:normal;">${(() => { const d = new Date(meta.last_saved); return isNaN(d) ? (meta.last_saved || '') : d.toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }); })()}</span>
+                    <span style="font-size:0.7rem; color:var(--text-muted); font-weight:normal;">${displaySavedDate}</span>
                     ${meta.audit_remark ? `<br><span style="font-size:0.7rem; color:var(--accent); font-weight:600; font-style:italic;">"${meta.audit_remark}"</span>` : ''}
                 </td>
                 <td style="font-size:0.8rem;">
@@ -8212,7 +8269,6 @@ Upload the correct file.`);
             tbody.appendChild(frag);
 
             // --- MOBILE CARDS ---
-            const cardsContainer = document.getElementById('archive-cards');
             if (cardsContainer) {
                 cardsContainer.innerHTML = '';
                 if (currentArchiveData.length === 0) {
@@ -8223,6 +8279,8 @@ Upload the correct file.`);
                         const isFrozen = !!meta.audit_number;
                         const cancelCount = meta.audit_cancel_count || 0;
                         const isClosedDisplay = archiveShowFinalized || meta.finalized;
+                        const displayPeriod = _formatArchivePeriod(key, meta);
+                        const displaySavedDate = _formatArchiveSavedDate(meta.last_saved);
                         let cardActions = '';
                         if (archiveShowFinalized) {
                             if (!isFrozen) {
@@ -8249,8 +8307,8 @@ Upload the correct file.`);
                         card.innerHTML = `
                             <div class="archive-card-header">
                                 <div>
-                                    <div class="archive-card-period">${meta.month}${meta.revision_number ? ` <span style="font-size:0.75rem;font-weight:700;color:#6366f1;background:rgba(99,102,241,0.1);padding:1px 6px;border-radius:4px;">Audit ${meta.revision_number}</span>` : ''}</div>
-                                    <div class="archive-card-date">${meta.last_saved}</div>
+                                    <div class="archive-card-period">${displayPeriod}${meta.revision_number ? ` <span style="font-size:0.75rem;font-weight:700;color:#6366f1;background:rgba(99,102,241,0.1);padding:1px 6px;border-radius:4px;">Audit ${meta.revision_number}</span>` : ''}</div>
+                                    <div class="archive-card-date">${displaySavedDate}</div>
                                     ${meta.audit_remark ? `<div class="archive-card-remark">"${meta.audit_remark}"</div>` : ''}
                                 </div>
                                 <span class="badge ${isClosedDisplay ? 'status-clear' : 'status-unclear'}" style="flex-shrink:0;">${isClosedDisplay ? 'Closed' : 'Draft'}</span>
