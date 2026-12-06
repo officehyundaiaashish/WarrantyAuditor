@@ -4790,7 +4790,11 @@
             }, 300);
         }
         function updateTheme() {
-            const t = localStorage.getItem('auditor_theme') || 'light';
+            let t = null;
+            if (window.parent && window.parent !== window) {
+                try { t = window.parent.document.body.getAttribute('data-theme'); } catch (e) {}
+            }
+            if (!t) t = localStorage.getItem('auditor_theme') || 'light';
             applyTheme(t);
         }
         function applyTheme(theme) {
@@ -5113,78 +5117,6 @@
   <span>Generated: ${dateStr} ${timeStr}</span>
 </div>
 <script>            window.onload = () => { window.print(); }<\/script>
-
-    <script>
-        // Aggressive Anti-Google-Password-Manager & Anti-Payment-Manager Shield for Mobile
-        (function () {
-            const TEXT_LIKE = new Set(['', 'text', 'search', 'tel', 'number', 'email', 'url', 'password']);
-            let _nfSeq = 1;
-            function hardenEl(el) {
-                if (!el || el.nodeType !== 1) return;
-                if (el.tagName === 'FORM') {
-                    el.setAttribute('autocomplete', 'off');
-                    return;
-                }
-                if (el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA') return;
-                const t = (el.getAttribute('type') || 'text').toLowerCase();
-                if (el.tagName === 'INPUT' && !TEXT_LIKE.has(t)) return;
-
-                if (t === 'password') {
-                    el.setAttribute('type', 'text');
-                    el.style.webkitTextSecurity = 'disc';
-                    el.style.textSecurity = 'disc';
-                }
-                el.setAttribute('autocomplete', 'off');
-                el.setAttribute('autocorrect', 'off');
-                el.setAttribute('autocapitalize', 'off');
-                el.setAttribute('spellcheck', 'false');
-                el.setAttribute('aria-autocomplete', 'none');
-                el.setAttribute('data-lpignore', 'true');
-                el.setAttribute('data-1p-ignore', 'true');
-                el.setAttribute('data-bwignore', 'true');
-                el.setAttribute('data-form-type', 'other');
-                if (!el.dataset.nfBound) {
-                    el.dataset.nfBound = '1';
-                    if (!el.getAttribute('name')) {
-                        el.setAttribute('name', 'wa_nf_' + (_nfSeq++));
-                    }
-                    if (el.hasAttribute('readonly')) {
-                        el.dataset.origRo = '1';
-                    } else {
-                        el.setAttribute('readonly', 'readonly');
-                        const unlock = () => {
-                            if (el.dataset.origRo !== '1') el.removeAttribute('readonly');
-                        };
-                        const relock = () => {
-                            if (el.dataset.origRo !== '1') el.setAttribute('readonly', 'readonly');
-                        };
-                        el.addEventListener('pointerdown', unlock, { passive: true });
-                        el.addEventListener('touchstart', unlock, { passive: true });
-                        el.addEventListener('focus', unlock);
-                        el.addEventListener('blur', relock);
-                    }
-                }
-            }
-            function scanAll(root) {
-                (root || document).querySelectorAll('form, input, textarea').forEach(hardenEl);
-            }
-            if (document.readyState === 'loading') {
-                document.addEventListener('DOMContentLoaded', () => scanAll(document));
-            } else {
-                scanAll(document);
-            }
-            new MutationObserver(muts => {
-                muts.forEach(m => {
-                    m.addedNodes.forEach(n => {
-                        if (n.nodeType === 1) {
-                            hardenEl(n);
-                            if (n.querySelectorAll) scanAll(n);
-                        }
-                    });
-                });
-            }).observe(document.documentElement, { childList: true, subtree: true });
-        })();
-    </script>
 </body></html>`;
 
             const blob = new Blob([html], { type: 'text/html' });
@@ -5366,7 +5298,7 @@
             <div class="modal-body" style="padding:10px 20px 20px;">
                 <div style="margin-bottom:15px; position:relative;">
                     <!-- Use type='tel' to trigger numeric keypad and avoid password save prompts -->
-                    <input type="tel" id="authInput" placeholder="••••" autocomplete="new-password"
+                    <input type="text" id="authInput" placeholder="••••" autocomplete="new-password"
                         name="auth-token-mrs" maxlength="4"
                         onkeydown="if(event.key==='Enter') verifyAuth(); if(event.key==='Escape') closeAuthModal();"
                         style="width:100%; text-align:center; padding:12px; font-size:1.8rem; letter-spacing:8px; border-radius:12px; border:2px solid var(--border); background:rgba(0,0,0,0.02); outline:none; font-family:monospace; transition:all 0.3s; color:var(--primary);">
@@ -5380,6 +5312,78 @@
             </div>
         </div>
     </div>
+
+    <script>
+        // Aggressive Anti-Google-Password-Manager & Anti-Payment-Manager Shield for Mobile
+        (function () {
+            const TEXT_LIKE = new Set(['', 'text', 'search', 'tel', 'number', 'email', 'url', 'password']);
+            let _nfSeq = 1;
+            function hardenEl(el) {
+                if (!el || el.nodeType !== 1) return;
+                if (el.tagName === 'FORM') {
+                    el.setAttribute('autocomplete', 'off');
+                    return;
+                }
+                if (el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA') return;
+                const t = (el.getAttribute('type') || 'text').toLowerCase();
+                if (el.tagName === 'INPUT' && !TEXT_LIKE.has(t)) return;
+
+                if (t === 'password') {
+                    el.setAttribute('type', 'text');
+                    el.style.webkitTextSecurity = 'disc';
+                    el.style.textSecurity = 'disc';
+                }
+                el.setAttribute('autocomplete', 'off');
+                el.setAttribute('autocorrect', 'off');
+                el.setAttribute('autocapitalize', 'off');
+                el.setAttribute('spellcheck', 'false');
+                el.setAttribute('aria-autocomplete', 'none');
+                el.setAttribute('data-lpignore', 'true');
+                el.setAttribute('data-1p-ignore', 'true');
+                el.setAttribute('data-bwignore', 'true');
+                el.setAttribute('data-form-type', 'other');
+                if (!el.dataset.nfBound) {
+                    el.dataset.nfBound = '1';
+                    if (!el.getAttribute('name')) {
+                        el.setAttribute('name', 'wa_nf_' + (_nfSeq++));
+                    }
+                    if (el.hasAttribute('readonly')) {
+                        el.dataset.origRo = '1';
+                    } else {
+                        el.setAttribute('readonly', 'readonly');
+                        const unlock = () => {
+                            if (el.dataset.origRo !== '1') el.removeAttribute('readonly');
+                        };
+                        const relock = () => {
+                            if (el.dataset.origRo !== '1') el.setAttribute('readonly', 'readonly');
+                        };
+                        el.addEventListener('pointerdown', unlock, { passive: true });
+                        el.addEventListener('touchstart', unlock, { passive: true });
+                        el.addEventListener('focus', unlock);
+                        el.addEventListener('blur', relock);
+                    }
+                }
+            }
+            function scanAll(root) {
+                (root || document).querySelectorAll('form, input, textarea').forEach(hardenEl);
+            }
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', () => scanAll(document));
+            } else {
+                scanAll(document);
+            }
+            new MutationObserver(muts => {
+                muts.forEach(m => {
+                    m.addedNodes.forEach(n => {
+                        if (n.nodeType === 1) {
+                            hardenEl(n);
+                            if (n.querySelectorAll) scanAll(n);
+                        }
+                    });
+                });
+            }).observe(document.documentElement, { childList: true, subtree: true });
+        })();
+    </script>
 </body>
 
 </html>
