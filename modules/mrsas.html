@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Warranty Payment Ledger — Audit-it</title>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📋</text></svg>">
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap"
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700&display=swap"
         rel="stylesheet">
     <script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/localforage@1.10.0/dist/localforage.min.js"></script>
@@ -15,11 +15,11 @@
            §1 — VARIABLES (mirrors main.html exactly)
            ══════════════════════════════════════════ */
         :root {
-            --bg-base: #f4f7f6;
+            --bg-base: #eef2f6;
             --surface: #ffffff;
-            --text-main: #1f2937;
-            --text-muted: #6b7280;
-            --border: #e5e7eb;
+            --text-main: #0f172a;
+            --text-muted: #475569;
+            --border: rgba(15, 23, 42, 0.08);
             --primary: #2ab5a5;
             --primary-hover: #1e9587;
             --primary-text: #ffffff;
@@ -28,29 +28,29 @@
             --warning: #f59e0b;
             --accent: #4dcfc3;
             --radius: 16px;
-            --shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.05);
-            --modal-overlay: rgba(0, 0, 0, 0.4);
+            --shadow: 0 2px 10px -2px rgba(15, 23, 42, 0.04), 0 8px 24px -4px rgba(15, 23, 42, 0.05);
+            --modal-overlay: rgba(15, 23, 42, 0.45);
             color-scheme: light;
             --surface-rgb: 255, 255, 255;
         }
 
         [data-theme="dark"] {
-            --bg-base: #111827;
-            --surface: #1f2937;
-            --text-main: #f9fafb;
-            --text-muted: #9ca3af;
-            --border: #374151;
+            --bg-base: #0b1120;
+            --surface: #151e32;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --border: rgba(255, 255, 255, 0.08);
             --primary: #2ab5a5;
             --primary-hover: #4dcfc3;
             --primary-text: #ffffff;
-            --danger: #ef4444;
-            --success: #10b981;
-            --warning: #f59e0b;
+            --danger: #f87171;
+            --success: #34d399;
+            --warning: #fbbf24;
             --accent: #4dcfc3;
-            --shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.7);
-            --modal-overlay: rgba(0, 0, 0, 0.7);
+            --shadow: 0 8px 30px -4px rgba(0, 0, 0, 0.6);
+            --modal-overlay: rgba(2, 6, 23, 0.75);
             color-scheme: dark;
-            --surface-rgb: 31, 41, 55;
+            --surface-rgb: 21, 30, 50;
         }
 
         /* ══════════════════════════════════════════
@@ -143,14 +143,23 @@
         }
 
         .header-title-text {
-            font-size: 1.4rem;
+            font-size: 1.35rem;
             font-weight: 800;
-            letter-spacing: -0.5px;
+            letter-spacing: -0.4px;
             background: linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%);
             -webkit-background-clip: text;
             background-clip: text;
             -webkit-text-fill-color: transparent;
-            line-height: 1;
+            line-height: 1.25;
+            padding: 2px 0;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .header-title-text .stat-badge {
+            -webkit-text-fill-color: initial;
         }
 
         .header-subtitle {
@@ -168,7 +177,7 @@
             gap: 6px;
             height: 36px;
             padding: 0 14px;
-            border-radius: 10px;
+            border-radius: 9999px;
             border: 1px solid var(--border);
             background: var(--surface);
             cursor: pointer;
@@ -717,7 +726,7 @@
             padding: 8px 18px;
             font-size: 0.82rem;
             font-weight: 700;
-            border-radius: 10px;
+            border-radius: 9999px;
             border: 1.5px solid var(--border);
             background: var(--surface);
             color: var(--text-main);
@@ -1261,10 +1270,10 @@
         .claim-info-box strong {
             color: var(--text-main);
             font-weight: 700;
-            font-size: 0.7rem;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
+            font-size: 0.74rem;
+            white-space: normal;
+            word-break: break-word;
+            overflow: visible;
         }
 
         /* ── Custom Date Picker (Calendar) ── */
@@ -2032,7 +2041,7 @@
                 <line x1="3" y1="12" x2="21" y2="12" />
                 <line x1="3" y1="18" x2="21" y2="18" />
             </svg>
-            <span class="btn-label">Main Menu</span>
+            <span class="btn-label">Back</span>
         </button>
     </header>
 
@@ -5104,6 +5113,78 @@
   <span>Generated: ${dateStr} ${timeStr}</span>
 </div>
 <script>            window.onload = () => { window.print(); }<\/script>
+
+    <script>
+        // Aggressive Anti-Google-Password-Manager & Anti-Payment-Manager Shield for Mobile
+        (function () {
+            const TEXT_LIKE = new Set(['', 'text', 'search', 'tel', 'number', 'email', 'url', 'password']);
+            let _nfSeq = 1;
+            function hardenEl(el) {
+                if (!el || el.nodeType !== 1) return;
+                if (el.tagName === 'FORM') {
+                    el.setAttribute('autocomplete', 'off');
+                    return;
+                }
+                if (el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA') return;
+                const t = (el.getAttribute('type') || 'text').toLowerCase();
+                if (el.tagName === 'INPUT' && !TEXT_LIKE.has(t)) return;
+
+                if (t === 'password') {
+                    el.setAttribute('type', 'text');
+                    el.style.webkitTextSecurity = 'disc';
+                    el.style.textSecurity = 'disc';
+                }
+                el.setAttribute('autocomplete', 'off');
+                el.setAttribute('autocorrect', 'off');
+                el.setAttribute('autocapitalize', 'off');
+                el.setAttribute('spellcheck', 'false');
+                el.setAttribute('aria-autocomplete', 'none');
+                el.setAttribute('data-lpignore', 'true');
+                el.setAttribute('data-1p-ignore', 'true');
+                el.setAttribute('data-bwignore', 'true');
+                el.setAttribute('data-form-type', 'other');
+                if (!el.dataset.nfBound) {
+                    el.dataset.nfBound = '1';
+                    if (!el.getAttribute('name')) {
+                        el.setAttribute('name', 'wa_nf_' + (_nfSeq++));
+                    }
+                    if (el.hasAttribute('readonly')) {
+                        el.dataset.origRo = '1';
+                    } else {
+                        el.setAttribute('readonly', 'readonly');
+                        const unlock = () => {
+                            if (el.dataset.origRo !== '1') el.removeAttribute('readonly');
+                        };
+                        const relock = () => {
+                            if (el.dataset.origRo !== '1') el.setAttribute('readonly', 'readonly');
+                        };
+                        el.addEventListener('pointerdown', unlock, { passive: true });
+                        el.addEventListener('touchstart', unlock, { passive: true });
+                        el.addEventListener('focus', unlock);
+                        el.addEventListener('blur', relock);
+                    }
+                }
+            }
+            function scanAll(root) {
+                (root || document).querySelectorAll('form, input, textarea').forEach(hardenEl);
+            }
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', () => scanAll(document));
+            } else {
+                scanAll(document);
+            }
+            new MutationObserver(muts => {
+                muts.forEach(m => {
+                    m.addedNodes.forEach(n => {
+                        if (n.nodeType === 1) {
+                            hardenEl(n);
+                            if (n.querySelectorAll) scanAll(n);
+                        }
+                    });
+                });
+            }).observe(document.documentElement, { childList: true, subtree: true });
+        })();
+    </script>
 </body></html>`;
 
             const blob = new Blob([html], { type: 'text/html' });
@@ -5112,9 +5193,18 @@
             if (!win) showToast('Allow popups to print/save PDF.', 'warn');
         }
 
+        window.addEventListener('message', function(e) { if (e && e.data && e.data.type === 'audit_it_theme') { if (e.data.theme === 'dark') document.body.setAttribute('data-theme', 'dark'); else document.body.removeAttribute('data-theme'); } });
         function goBack() {
-            try { window.parent.showScreen('screen-menu'); }
-            catch (ex) { window.history.back(); }
+            if (window.parent && window.parent !== window) {
+                try {
+                    window.parent.showScreen('screen-menu');
+                    return;
+                } catch (ex) {
+                    window.parent.postMessage({ type: 'audit_it_show_menu' }, '*');
+                    return;
+                }
+            }
+            window.history.back();
         }
 
         // ══════════════════════════
