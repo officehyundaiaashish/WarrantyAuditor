@@ -8480,55 +8480,124 @@ Upload the correct file.`);
                 </button>`).join('')}
             </div>
             <style>@keyframes pickerFadeIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}
-        /* Mobile Responsive Safeguards — Zero Horizontal Clipping */
+        /* Mobile Responsive Safeguards — Ultra-Compact & Zero Clipping */
         @media (max-width: 600px) {
             html, body {
                 max-width: 100vw !important;
                 overflow-x: hidden !important;
             }
             .screen.active {
-                padding: 10px 10px calc(72px + env(safe-area-inset-bottom, 0px)) !important;
+                padding: 8px 8px calc(84px + env(safe-area-inset-bottom, 0px)) !important;
                 max-width: 100vw !important;
                 overflow-x: hidden !important;
             }
             .screen > .flex-between {
-                padding: 10px 12px !important;
-                gap: 8px !important;
+                padding: 8px 10px !important;
+                margin-bottom: 8px !important;
+                border-radius: 12px !important;
+                gap: 6px !important;
                 flex-wrap: wrap !important;
             }
             .screen > .flex-between h3 {
-                font-size: 0.98rem !important;
+                font-size: 0.92rem !important;
             }
             .card, .table-wrap, .notification-banner {
                 max-width: 100% !important;
                 box-sizing: border-box !important;
             }
+            .card {
+                padding: 12px !important;
+                border-radius: 14px !important;
+            }
+            /* Ultra-compact stat cards on mobile */
+            .stat-card,
+            .stat-card.claim-card {
+                padding: 4px 3px !important;
+                border-radius: 8px !important;
+            }
+            .stat-value {
+                font-size: 0.78rem !important;
+                line-height: 1.1 !important;
+                margin-bottom: 1px !important;
+            }
+            .stat-card.claim-card .stat-value {
+                font-size: 0.86rem !important;
+                line-height: 1.1 !important;
+                margin-bottom: 1px !important;
+            }
+            .stat-label,
+            .stat-card.claim-card .stat-label {
+                font-size: 0.46rem !important;
+                letter-spacing: 0.15px !important;
+                line-height: 1.1 !important;
+            }
+            #dash-content-area .grid-2,
+            #dash-amount-stats > div,
+            #workspace-stats > div {
+                gap: 4px !important;
+            }
+            #workspace-stats,
+            #dash-amount-stats {
+                margin-bottom: 6px !important;
+            }
+            /* Compact audit workspace controls */
+            .legend-hint {
+                font-size: 0.66rem !important;
+                gap: 8px !important;
+                margin-bottom: 6px !important;
+                padding: 4px 8px !important;
+            }
+            #search-claim,
+            #dash-search {
+                padding: 7px 38px 7px 34px !important;
+                font-size: 0.8rem !important;
+                border-radius: 10px !important;
+            }
+            .ws-btn {
+                padding: 5px 7px !important;
+                font-size: 0.68rem !important;
+                border-radius: 8px !important;
+            }
+            .archive-btn {
+                padding: 4px 7px !important;
+                font-size: 0.68rem !important;
+            }
+            /* Compact & unclipped tables */
             .table-wrap {
                 overflow-x: auto !important;
-                -webkit-overflow-scrolling: touch !important;
-            }
-            #screen-archive .table-wrap {
-                max-height: none !important;
                 overflow-y: visible !important;
+                max-height: none !important;
+                -webkit-overflow-scrolling: touch !important;
+                border-radius: 10px !important;
+            }
+            table {
+                font-size: 0.68rem !important;
+            }
+            th, td {
+                padding: 5px 6px !important;
+                line-height: 1.25 !important;
+            }
+            .pagination {
+                gap: 6px !important;
+                padding: 8px 0 !important;
+                flex-wrap: wrap !important;
+            }
+            .pagination .btn {
+                padding: 5px 10px !important;
+                font-size: 0.72rem !important;
             }
             .grid-2 {
                 grid-template-columns: 1fr !important;
             }
-            #dash-amount-stats > div,
-            #workspace-stats > div {
-                gap: 5px !important;
-            }
-            .ws-btn {
-                padding: 6px 8px !important;
-                font-size: 0.72rem !important;
-            }
-            .archive-btn {
-                padding: 4px 8px !important;
-                font-size: 0.7rem !important;
-            }
             #user-sheet {
                 max-width: calc(100vw - 24px) !important;
                 right: 12px !important;
+            }
+            .modal-content,
+            #app-dialog > div {
+                max-width: calc(100vw - 20px) !important;
+                max-height: 88dvh !important;
+                overflow-y: auto !important;
             }
         }
 
