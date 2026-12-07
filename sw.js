@@ -1,4 +1,4 @@
-const CACHE_NAME = 'audit-it-v2026-12-07-v6';
+const CACHE_NAME = 'audit-it-auto-cache';
 const CORE_ASSETS = [
   './audit-it.html',
   './login.html',
@@ -15,7 +15,15 @@ const CORE_ASSETS = [
 self.addEventListener('install', (event) => {
   self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS)).catch(() => {})
+    caches.open(CACHE_NAME).then((cache) =>
+      Promise.all(
+        CORE_ASSETS.map((asset) =>
+          fetch(asset, { cache: 'reload' })
+            .then((res) => (res && res.ok ? cache.put(asset, res) : null))
+            .catch(() => null)
+        )
+      )
+    ).catch(() => {})
   );
 });
 
@@ -33,9 +41,14 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // Network-first strategy so updates arrive immediately, with offline fallback
+  // Always revalidate HTML/JS/CSS/JSON with the server so updates arrive automatically
+  const shouldRevalidate = req.mode === 'navigate' || /\.(html|js|css|json)$/i.test(url.pathname);
+  const fetchReq = shouldRevalidate
+    ? new Request(req.url, { cache: 'no-cache', credentials: 'same-origin' })
+    : req;
+
   event.respondWith(
-    fetch(req)
+    fetch(fetchReq)
       .then((res) => {
         if (res && res.status === 200) {
           const copy = res.clone();
@@ -43,6 +56,9 @@ self.addEventListener('fetch', (event) => {
         }
         return res;
       })
-      .catch(() => caches.match(req))
+      .catch(async () => {
+        const cached = await caches.match(req);
+        return cached || caches.match(req, { ignoreSearch: true });
+      })
   );
 });
