@@ -169,7 +169,7 @@
                         const sessSnap = await getDoc(doc(db, 'users', expectedUid, 'sessions', tokenHash));
                         if (sessSnap.exists()) {
                             const sData = sessSnap.data() || {};
-                            if (sData.active !== false) {
+                            if (sData.active !== false && (!sData.expiresAt || Date.now() <= Number(sData.expiresAt))) {
                                 sessValid = true;
                             } else {
                                 why = 'expired';
