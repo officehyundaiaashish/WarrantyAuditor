@@ -4456,6 +4456,17 @@
                 </svg>
                 <span>Warranty Payments</span>
             </div>
+            <div class="menu-card" tabindex="0" onclick="showScreen('screen-freight-claims')"
+                onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showScreen('screen-freight-claims');}">
+                <svg class="menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="1" y="3" width="15" height="13"></rect>
+                    <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon>
+                    <circle cx="5.5" cy="18.5" r="2.5"></circle>
+                    <circle cx="18.5" cy="18.5" r="2.5"></circle>
+                </svg>
+                <span>Freight Claim Entries</span>
+            </div>
         </div>
 
         <footer class="app-footer" style="margin-top: 18px;">
@@ -5353,6 +5364,12 @@
             </div>
         </div>
     </div>
+
+
+    <!-- ═══════════════════════════════════════════════════════
+         HTML § 7B — SCREEN: FREIGHT CLAIM ENTRIES
+         ═══════════════════════════════════════════════════════ -->
+    <div id="screen-freight-claims" class="screen"></div>
 
 
     <!-- ═══════════════════════════════════════════════════════ââ€¢
@@ -9844,7 +9861,7 @@ Upload the correct file.`);
             if (e.key === 'Escape') {
                 e.preventDefault();
                 if (workspaceActive) { requestExitWorkspace(); return; } // #8
-                const screens = ['screen-dashboard', 'screen-archive', 'screen-reports', 'screen-security', 'screen-backup', 'screen-settings', 'screen-new-audit'];
+                const screens = ['screen-dashboard', 'screen-archive', 'screen-reports', 'screen-security', 'screen-backup', 'screen-settings', 'screen-new-audit', 'screen-freight-claims'];
                 for (const sid of screens) {
                     if (document.getElementById(sid).classList.contains('active')) {
                         showScreen('screen-menu'); return;
@@ -11464,6 +11481,8 @@ Upload the correct file.`);
 
     <!-- Revision Audit Module (Self-Contained Module Script) -->
     <script src="modules/revision_audit/revision_audit.js"></script>
+    <!-- Freight Claim Entries Module (Self-Contained Module Script) -->
+    <script src="modules/freight_claims/freight_claims.js"></script>
     <script>
         window.addEventListener('message', function (e) {
             if (e && e.data && e.data.type === 'audit_it_show_menu' && typeof showScreen === 'function') {
