@@ -53,13 +53,17 @@
         window._fbCreateUser = createUserWithEmailAndPassword;
 
         // Removed login bypass check — always show login
-        (async () => {
+        // Ensure any leftover session is cleanly signed out once auth is ready
+        const _initSignOutPromise = (async () => {
+            try {
+                if (auth.currentUser) {
+                    await signOut(auth);
+                }
+            } catch (_) {}
             document.getElementById('page-shroud').style.display = 'none';
             document.body.classList.add('auth-ready');
         })();
-
-        // Ensure user is signed out when arriving on the login page
-        signOut(auth);
+        window._fbInitSignOutPromise = _initSignOutPromise;
     </script>
 
     <!-- Tailwind CSS CDN with config -->
@@ -451,6 +455,10 @@
                             <input 
                                 type="text" 
                                 id="usrId"
+                                autocomplete="off"
+                                autocorrect="off"
+                                autocapitalize="characters"
+                                spellcheck="false"
                                 placeholder="User ID"
                                 class="w-full py-3.5 pl-12 pr-5 rounded-full bg-[#f3f5f8] border border-transparent text-sm font-medium text-slate-700 placeholder:text-slate-400 outline-none focus:bg-white focus:border-[#2ab5a5]/40 focus:ring-2 focus:ring-slate-300/60 transition-all"
                             />
@@ -465,9 +473,12 @@
                                 </svg>
                             </div>
                             <input 
-                                type="text" 
+                                type="password" 
                                 id="usrPswd"
-                                style="-webkit-text-security:disc;text-security:disc;"
+                                autocomplete="new-password"
+                                autocorrect="off"
+                                autocapitalize="none"
+                                spellcheck="false"
                                 placeholder="Password"
                                 class="w-full py-3.5 pl-12 pr-12 rounded-full bg-[#f3f5f8] border border-transparent text-sm font-medium text-slate-700 placeholder:text-slate-400 outline-none focus:bg-white focus:border-[#2ab5a5]/40 focus:ring-2 focus:ring-slate-300/60 transition-all"
                             />
@@ -696,26 +707,66 @@
             const input = document.getElementById('usrPswd');
             const eyeIcon = document.getElementById('login-eye-icon');
             const eyeOffIcon = document.getElementById('login-eye-off-icon');
-            const isHidden = input.type === 'password' || input.style.webkitTextSecurity !== 'none';
-            input.type = 'search';
+            const isHidden = input.type === 'password';
             if (isHidden) {
-                input.style.webkitTextSecurity = 'none';
-                input.style.textSecurity = 'none';
+                input.type = 'text';
                 eyeIcon.classList.add('hidden');
                 eyeOffIcon.classList.remove('hidden');
             } else {
-                input.style.webkitTextSecurity = 'disc';
-                input.style.textSecurity = 'disc';
+                input.type = 'password';
                 eyeIcon.classList.remove('hidden');
                 eyeOffIcon.classList.add('hidden');
             }
         }
 
+        function getFriendlyAuthError(err) {
+            const code = (err && err.code) ? String(err.code) : '';
+            switch (code) {
+                case 'auth/invalid-credential':
+                case 'auth/wrong-password':
+                case 'auth/user-not-found':
+                case 'auth/invalid-email':
+                    return 'Incorrect User ID or Password. Please check your credentials and try again.';
+                case 'auth/too-many-requests':
+                    return 'Too many login attempts right now. Please wait a few minutes and try again.';
+                case 'auth/user-disabled':
+                    return 'Your account has been disabled. Please contact your administrator.';
+                case 'auth/network-request-failed':
+                case 'unavailable':
+                case 'deadline-exceeded':
+                    return 'Unable to connect to the server. Please check your internet connection and try again.';
+                case 'permission-denied':
+                    return 'Access could not be verified with the server. Please contact your administrator.';
+                case 'resource-exhausted':
+                case 'quota-exceeded':
+                    return 'The service is temporarily busy. Please try again in a moment.';
+                default:
+                    return 'Unable to sign in right now. Please check your internet connection and try again.';
+            }
+        }
+
+        function isCredentialMismatchError(err) {
+            const code = (err && err.code) ? String(err.code) : '';
+            return code === 'auth/invalid-credential' ||
+                code === 'auth/wrong-password' ||
+                code === 'auth/user-not-found' ||
+                code === 'auth/invalid-email';
+        }
+
         // Handle URL parameters for errors
         window.addEventListener('DOMContentLoaded', () => {
             const params = new URLSearchParams(window.location.search);
-            if (params.get('reason')) {
-                showError('login-error', 'Session ended: ' + params.get('reason'));
+            const reason = params.get('reason');
+            if (reason) {
+                const reasonMessages = {
+                    'verify_error': 'Unable to verify your session. Please check your connection and log in again.',
+                    'no_uid': 'Your account profile could not be loaded. Please contact your administrator.',
+                    'no_user_doc': 'Your account profile could not be found. Please contact your administrator.',
+                    'expired': 'Your previous session ended. Please log in again.'
+                };
+                if (reasonMessages[reason]) {
+                    showError('login-error', reasonMessages[reason]);
+                }
             }
             if (params.get('error') === 'blocked') {
                 showError('login-error', "Access Denied: Your account has been blocked. Please contact the administrator.");
@@ -733,16 +784,14 @@
                 }));
             }
 
-            // Restore attempt dots from backend Firestore guard (cannot be bypassed by reload)
+            // Restore local per-device attempt dots if any
             if (_lastUid) {
-                _getServerLoginGuard(_lastUid).then(g => {
-                    if (g.failedAttempts > 0) updateAttemptDots(g.failedAttempts);
-                    if (g.failedAttempts >= 3) {
-                        const remMs = Math.max(0, LOCK_WINDOW_MS - (Date.now() - g.lastFailedMs));
-                        const mins = Math.ceil(remMs / 60000);
-                        showError('login-error', `Account temporarily locked due to 3 failed attempts. Try again in ${mins} min.`);
+                try {
+                    const _fd = JSON.parse(localStorage.getItem('wa_fail_' + _lastUid) || '{"c":0,"t":0}');
+                    if (_fd.c > 0 && (Date.now() - _fd.t) < LOCK_WINDOW_MS) {
+                        updateAttemptDots(Math.min(_fd.c, 3));
                     }
-                });
+                } catch (_) {}
             }
 
             // Hide banner + reset dots when user changes UID
@@ -770,9 +819,10 @@
             return Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('');
         }
 
-        function setSessionCookie(name, value, maxAgeSec) {
+        function setSessionCookie(name, value) {
             const secure = location.protocol === 'https:' ? '; Secure' : '';
-            document.cookie = name + '=' + encodeURIComponent(value) + '; path=/; max-age=' + maxAgeSec + '; SameSite=Strict' + secure;
+            // Session cookie (no max-age): persists while session is open, clears when browser/session closes
+            document.cookie = name + '=' + encodeURIComponent(value) + '; path=/; SameSite=Strict' + secure;
         }
 
         const LOCK_WINDOW_MS = 30 * 60 * 1000; // 30 minutes standard lockout window
@@ -861,7 +911,7 @@
             const pswd = document.getElementById('usrPswd').value;
 
             if (!uidInput || !pswd) {
-                showError('login-error', "Please enter User ID and Password");
+                showError('login-error', "Please enter your User ID and Password.");
                 return;
             }
 
@@ -870,58 +920,56 @@
 
             // Transform ID to pseudo-email for Firebase Auth
             authEmail = uidInput.toLowerCase() + "@warrantyauditor.app";
-
             const _uidUpper = uidInput.toUpperCase();
-            const preGuard = await _getServerLoginGuard(_uidUpper);
-            if (preGuard.failedAttempts >= 3) {
-                const remMs = Math.max(0, LOCK_WINDOW_MS - (Date.now() - preGuard.lastFailedMs));
-                const mins = Math.floor(remMs / 60000);
-                const secs = Math.ceil((remMs % 60000) / 1000);
-                updateAttemptDots(3);
-                hideLoading();
-                showError('login-error', `Account locked for 30 minutes due to 3 wrong attempts. Try again in ${mins}m ${secs}s.`);
-                return;
-            }
 
+            // Ensure any initial sign-out or lingering Auth session is settled before signing in
             try {
-                // Authenticate strictly via Firebase Auth (no hardcoded credentials)
+                if (window._fbInitSignOutPromise) await window._fbInitSignOutPromise;
+                if (window._fbAuth && window._fbAuth.currentUser) {
+                    await window._fbAuth.signOut();
+                }
+            } catch (_) {}
+
+            let authSucceeded = false;
+            try {
+                // Authenticate strictly via Firebase Auth (never pre-block valid credentials)
                 const userCredential = await window._fbSignInWithEmail(window._fbAuth, authEmail, pswd);
+                authSucceeded = true;
                 const user = userCredential.user;
                 currentUserId = user.uid;
 
                 // Fetch user data from Firestore using DealerID (Uppercase) as key
-                userDocRef = window._fbDoc(window._fbDb, "users", uidInput.toUpperCase());
+                userDocRef = window._fbDoc(window._fbDb, "users", _uidUpper);
                 const docSnap = await window._fbGetDoc(userDocRef);
 
                 if (docSnap.exists()) {
                     const userData = docSnap.data();
 
                     if (userData.status === 'blocked') {
-                        window._fbAuth.signOut(); // Disconnect immediately
+                        try { await window._fbAuth.signOut(); } catch (_) {}
                         hideLoading();
-                        showError('login-error', "Account is blocked. Please contact the administrator.");
+                        showError('login-error', "Your account has been blocked. Please contact your administrator.");
                         return;
                     }
 
-                    // Reset failed attempts upon successful password entry (both userDoc & loginGuard)
+                    // Reset failed attempts upon successful password entry (best-effort)
                     if (userData.failedAttempts > 0) {
-                        await window._fbUpdateDoc(userDocRef, { failedAttempts: 0 });
+                        try { await window._fbUpdateDoc(userDocRef, { failedAttempts: 0 }); } catch (_) {}
                     }
-                    await _resetServerLoginGuard(uidInput.toUpperCase());
-                    localStorage.setItem('wa_last_uid', uidInput.toUpperCase());
-                    localStorage.removeItem('wa_fail_' + uidInput.toUpperCase());
+                    _resetServerLoginGuard(_uidUpper);
+                    localStorage.setItem('wa_last_uid', _uidUpper);
+                    localStorage.removeItem('wa_fail_' + _uidUpper);
                     updateAttemptDots(0);
 
                     // TOTP disabled by admin — skip 2FA entirely
                                         if (userData.totpDisabled === true) {
                         const _now = new Date().toISOString();
-                        const _uid = uidInput.toUpperCase();
+                        const _uid = _uidUpper;
                         const sessionToken = generateSessionToken();
                         const sessionTokenHash = await sha256Hex(sessionToken);
-                        const sessionExpiresAt = Date.now() + (3 * 60 * 60 * 1000);
-                        setSessionCookie('audit_session', sessionToken, 10800);
+                        setSessionCookie('audit_session', sessionToken);
                         sessionStorage.setItem('audit_session_token', sessionToken);
-                        localStorage.setItem('audit_session_token', sessionToken);
+                        localStorage.removeItem('audit_session_token');
                         localStorage.setItem('totp_verified_at', _now);
                         localStorage.setItem('totp_verified_uid', _uid);
                         sessionStorage.setItem('totp_verified', 'true');
@@ -934,7 +982,7 @@
                         });
                         await window._fbSetDoc(
                             window._fbDoc(window._fbDb, 'users', _uid, 'sessions', sessionTokenHash),
-                            { tokenHash: sessionTokenHash, expiresAt: sessionExpiresAt, ip: _clientIp, createdAt: _now }
+                            { tokenHash: sessionTokenHash, active: true, ip: _clientIp, createdAt: _now }
                         );
                         window.location.href = "audit-it.html#st=" + encodeURIComponent(sessionToken);
                         return;
@@ -1008,26 +1056,21 @@
                     });
                 }
             } catch (error) {
-                // Record failed attempt in Firestore backend loginGuards (persists across reloads/browsers)
-                const _uid = document.getElementById('usrId').value.trim().toUpperCase();
-                let failCount = 1;
-                try {
-                    failCount = await _recordServerFailedAttempt(_uid);
-                } catch (_) {
-                    const _key = 'wa_fail_' + _uid;
-                    let _fd = JSON.parse(localStorage.getItem(_key) || '{"c":0,"t":0}');
+                // Only count actual credential-mismatch errors; never penalize network/server errors
+                if (!authSucceeded && isCredentialMismatchError(error)) {
+                    const _key = 'wa_fail_' + _uidUpper;
+                    let _fd = { c: 0, t: 0 };
+                    try { _fd = JSON.parse(localStorage.getItem(_key) || '{"c":0,"t":0}'); } catch (_) {}
                     if (Date.now() - _fd.t >= LOCK_WINDOW_MS) _fd.c = 0;
                     _fd.c++; _fd.t = Date.now();
                     localStorage.setItem(_key, JSON.stringify(_fd));
-                    failCount = _fd.c;
+                    updateAttemptDots(Math.min(_fd.c, 3));
+                } else if (authSucceeded) {
+                    // Roll back half-completed sign-in so user can retry cleanly
+                    try { await window._fbAuth.signOut(); } catch (_) {}
                 }
-                updateAttemptDots(failCount);
 
-                if (failCount >= 3) {
-                    showError('login-error', 'Too many failed attempts (3/3). Account locked for 30 minutes.');
-                } else {
-                    showError('login-error', 'Invalid User ID or Password. (' + failCount + '/3 attempts — resets after 30 min)');
-                }
+                showError('login-error', getFriendlyAuthError(error));
             }
 
             hideLoading();
@@ -1109,14 +1152,13 @@
                     const _now = new Date().toISOString();
                     const _uidSave = document.getElementById('usrId').value.trim().toUpperCase();
 
-                                        // Generate cryptographic session token & store in cookie + sessionStorage
+                    // Generate cryptographic session token & store in session cookie + sessionStorage
                     const sessionToken = generateSessionToken();
                     const sessionTokenHash = await sha256Hex(sessionToken);
-                    const sessionExpiresAt = Date.now() + (3 * 60 * 60 * 1000);
 
-                    setSessionCookie('audit_session', sessionToken, 10800);
+                    setSessionCookie('audit_session', sessionToken);
                     sessionStorage.setItem('audit_session_token', sessionToken);
-                    localStorage.setItem('audit_session_token', sessionToken);
+                    localStorage.removeItem('audit_session_token');
 
                     localStorage.removeItem('wa_fail_' + _uidSave);
                     localStorage.setItem('wa_last_uid', _uidSave);
@@ -1128,17 +1170,6 @@
 
                     // Persist hashed session token & TOTP verification on Firestore
                     const _clientIp = await _getClientIp();
-                    const sessionPayload = {
-                        lastLogin: _now,
-                        totpVerifiedAt: _now,
-                        sessionTokenHash: sessionTokenHash,
-                        sessionExpiresAt: sessionExpiresAt,
-                        sessionIp: _clientIp
-                    };
-                    if (isFirstTime) {
-                        sessionPayload.totpSecret = currentTempSecret;
-                        sessionPayload.pendingTotpSecret = window._fbDeleteField();
-                    }
                     await window._fbUpdateDoc(userDocRef, {
                         lastLogin: _now,
                         totpVerifiedAt: _now,
@@ -1147,7 +1178,7 @@
                     });
                     await window._fbSetDoc(
                         window._fbDoc(window._fbDb, 'users', _uidSave, 'sessions', sessionTokenHash),
-                        { tokenHash: sessionTokenHash, expiresAt: sessionExpiresAt, ip: _clientIp, createdAt: _now }
+                        { tokenHash: sessionTokenHash, active: true, ip: _clientIp, createdAt: _now }
                     );
 
                     window.location.href = "audit-it.html#st=" + encodeURIComponent(sessionToken);
@@ -1165,7 +1196,7 @@
                 }
             } catch (e) {
                 console.error(e);
-                showError('totp-error', "An unexpected error occurred.");
+                showError('totp-error', getFriendlyAuthError(e));
                 hideLoading();
             }
         }
@@ -1262,9 +1293,9 @@
             } catch(e) {
                 hideLoading();
                 if (e && e.code === 'permission-denied') {
-                    showFpErr('Request rejected by backend: Master ID resets or duplicate requests are not permitted via this form.');
+                    showFpErr('Password reset requests are not allowed for this account. Please contact your administrator.');
                 } else {
-                    showFpErr('Something went wrong. Please try again.');
+                    showFpErr(getFriendlyAuthError(e));
                 }
             }
         }
@@ -1352,11 +1383,19 @@
                 const t = (el.getAttribute('type') || 'text').toLowerCase();
                 if (el.tagName === 'INPUT' && !TEXT_LIKE.has(t)) return;
 
-                if (t === 'password') {
-                    el.style.webkitTextSecurity = 'disc';
-                    el.style.textSecurity = 'disc';
+                if (t === 'password' || el.id === 'usrPswd') {
+                    // Keep type="password" so mobile keyboards stay in strict password mode (no autocorrect/autocap)
+                    el.setAttribute('autocomplete', 'new-password');
+                    el.setAttribute('autocorrect', 'off');
+                    el.setAttribute('autocapitalize', 'none');
+                    el.setAttribute('spellcheck', 'false');
+                    el.setAttribute('data-lpignore', 'true');
+                    el.setAttribute('data-1p-ignore', 'true');
+                    el.setAttribute('data-bwignore', 'true');
+                    el.setAttribute('data-form-type', 'other');
+                    return;
                 }
-                if (el.tagName === 'INPUT' && t !== 'search') {
+                if (el.tagName === 'INPUT' && t !== 'search' && el.id !== 'usrId') {
                     el.setAttribute('type', 'search');
                 }
                 el.setAttribute('autocomplete', 'off');
