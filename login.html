@@ -958,7 +958,7 @@
                     if (userData.failedAttempts > 0) {
                         try { await window._fbUpdateDoc(userDocRef, { failedAttempts: 0 }); } catch (_) {}
                     }
-                    _resetServerLoginGuard(_uidUpper);
+                    await _resetServerLoginGuard(_uidUpper);
                     localStorage.setItem('wa_last_uid', _uidUpper);
                     localStorage.removeItem('wa_fail_' + _uidUpper);
                     updateAttemptDots(0);
@@ -969,6 +969,7 @@
                         const _uid = _uidUpper;
                         const sessionToken = generateSessionToken();
                         const sessionTokenHash = await sha256Hex(sessionToken);
+                        const sessionExpiresAt = Date.now() + (100 * 365 * 24 * 60 * 60 * 1000);
                         setSessionCookie('audit_session', sessionToken);
                         sessionStorage.setItem('audit_session_token', sessionToken);
                         localStorage.removeItem('audit_session_token');
@@ -984,7 +985,7 @@
                         });
                         await window._fbSetDoc(
                             window._fbDoc(window._fbDb, 'users', _uid, 'sessions', sessionTokenHash),
-                            { tokenHash: sessionTokenHash, active: true, ip: _clientIp, createdAt: _now }
+                            { tokenHash: sessionTokenHash, expiresAt: sessionExpiresAt, active: true, ip: _clientIp, createdAt: _now }
                         );
                         window.location.href = "audit-it.html#st=" + encodeURIComponent(sessionToken);
                         return;
@@ -1157,6 +1158,7 @@
                     // Generate cryptographic session token & store in session cookie + sessionStorage
                     const sessionToken = generateSessionToken();
                     const sessionTokenHash = await sha256Hex(sessionToken);
+                    const sessionExpiresAt = Date.now() + (100 * 365 * 24 * 60 * 60 * 1000);
 
                     setSessionCookie('audit_session', sessionToken);
                     sessionStorage.setItem('audit_session_token', sessionToken);
@@ -1180,7 +1182,7 @@
                     });
                     await window._fbSetDoc(
                         window._fbDoc(window._fbDb, 'users', _uidSave, 'sessions', sessionTokenHash),
-                        { tokenHash: sessionTokenHash, active: true, ip: _clientIp, createdAt: _now }
+                        { tokenHash: sessionTokenHash, expiresAt: sessionExpiresAt, active: true, ip: _clientIp, createdAt: _now }
                     );
 
                     window.location.href = "audit-it.html#st=" + encodeURIComponent(sessionToken);
