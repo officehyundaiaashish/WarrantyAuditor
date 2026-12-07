@@ -20,7 +20,7 @@
             var hasHash = window.location.hash && window.location.hash.indexOf('st=') !== -1;
             var hasCookie = document.cookie.indexOf('audit_session=') !== -1;
             var hasStorage = false;
-            try { hasStorage = !!(sessionStorage.getItem('audit_session_token') || localStorage.getItem('audit_session_token')); } catch (e) {}
+            try { hasStorage = !!sessionStorage.getItem('audit_session_token'); } catch (e) {}
             if (!hasHash && !hasCookie && !hasStorage) {
                 window.location.replace('login.html?reason=no_local_token');
             }
@@ -86,10 +86,11 @@
 
         // Auth state — fires on EVERY page load/refresh SILENTLY
         // No popup, no login page — Firebase restores session automatically
-                function getSessionCookie(name) {
+        function getSessionCookie(name) {
             const m = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'));
             return m ? decodeURIComponent(m[1]) : '';
         }
+        window._getSessionCookie = getSessionCookie;
 
         function clearSessionCookie(name) {
             const secure = location.protocol === 'https:' ? '; Secure' : '';
@@ -100,6 +101,7 @@
             const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
             return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
         }
+        window._sha256Hex = sha256HexModule;
 
         function clearAllLocalSession() {
             clearSessionCookie('audit_session');
@@ -145,20 +147,21 @@
                         return;
                     }
 
-                    // Verify real session cookie/token against Firestore sessionTokenHash
+                    // Verify real session cookie/token against Firestore session
                     let hashToken = '';
                     if (window.location.hash && window.location.hash.includes('st=')) {
                         const hm = window.location.hash.match(/st=([^&]+)/);
                         if (hm) {
                             hashToken = decodeURIComponent(hm[1]);
                             sessionStorage.setItem('audit_session_token', hashToken);
-                            localStorage.setItem('audit_session_token', hashToken);
+                            localStorage.removeItem('audit_session_token');
                             const sec = location.protocol === 'https:' ? '; Secure' : '';
-                            document.cookie = 'audit_session=' + encodeURIComponent(hashToken) + '; path=/; max-age=10800; SameSite=Strict' + sec;
+                            // Session cookie (no max-age): persists while session is open, clears when browser/session closes
+                            document.cookie = 'audit_session=' + encodeURIComponent(hashToken) + '; path=/; SameSite=Strict' + sec;
                             try { history.replaceState(null, '', window.location.pathname + window.location.search); } catch (e) {}
                         }
                     }
-                    const rawSessionToken = hashToken || getSessionCookie('audit_session') || sessionStorage.getItem('audit_session_token') || localStorage.getItem('audit_session_token') || '';
+                    const rawSessionToken = hashToken || getSessionCookie('audit_session') || sessionStorage.getItem('audit_session_token') || '';
                     const tokenHash = rawSessionToken ? await sha256HexModule(rawSessionToken) : '';
                     let sessValid = false;
                     let why = 'no_local_token';
@@ -166,12 +169,12 @@
                         const sessSnap = await getDoc(doc(db, 'users', expectedUid, 'sessions', tokenHash));
                         if (sessSnap.exists()) {
                             const sData = sessSnap.data() || {};
-                            if (Date.now() <= Number(sData.expiresAt || 0)) {
+                            if (sData.active !== false) {
                                 sessValid = true;
                             } else {
                                 why = 'expired';
                             }
-                        } else if (data.sessionTokenHash && data.sessionTokenHash === tokenHash && Date.now() <= Number(data.sessionExpiresAt || 0)) {
+                        } else if (data.sessionTokenHash && data.sessionTokenHash === tokenHash) {
                             sessValid = true;
                         } else {
                             why = 'no_server_session';
@@ -205,11 +208,11 @@
                     }
                 } catch (e) {
                     console.warn("Session verification error:", e.message);
-                    // Only allow offline cached session if offline and TOTP timestamp is valid
-                    if (navigator.onLine) {
+                    // Only allow offline cached session if offline
+                    if (navigator.onLine && !window._isLoggingOut) {
                         clearAllLocalSession();
                         await signOut(auth);
-                        window.location.href = 'login.html?reason=' + encodeURIComponent(e.message || 'verify_error');
+                        window.location.href = 'login.html?reason=verify_error';
                         return;
                     }
                 } finally {
@@ -220,7 +223,7 @@
                 window._fbUser = null;
                 window._fbIsMaster = false;
                 window._fbUserPerms = [];
-                if (!window.location.pathname.endsWith('login.html')) {
+                if (!window._isLoggingOut && !window.location.pathname.endsWith('login.html')) {
                     window.location.href = 'login.html?reason=firebase_no_user';
                 }
             }
@@ -10038,7 +10041,7 @@ Upload the correct file.`);
             } catch (e) {
                 showLoader(false);
                 if (e.code !== 'auth/popup-closed-by-user') {
-                    showAppAlert("Sign-In Failed: " + e.message);
+                    showAppAlert("Sign-In Failed: " + getFriendlyFirebaseError(e, "Could not complete sign-in. Please try again."));
                 }
             }
         }
@@ -10672,7 +10675,7 @@ Upload the correct file.`);
                 });
             }, (err) => {
                 showLoader(false);
-                showAppAlert("Failed to load users: " + err.message);
+                showAppAlert(getFriendlyFirebaseError(err, "Unable to load users. Please check your connection and try again."));
             });
         }
 
@@ -10735,7 +10738,7 @@ Upload the correct file.`);
                 setTimeout(openUserManagement, 500);
             } catch (e) {
                 showLoader(false);
-                showAppAlert('Approval failed: ' + e.message);
+                showAppAlert(getFriendlyFirebaseError(e, "Could not approve the password reset. Please try again."));
             }
         }
 
@@ -10796,7 +10799,7 @@ Upload the correct file.`);
                 showToast('Password reset queued for ' + dealerID + '. They will use new password on next login.', 'success', 4000);
             } catch (e) {
                 showLoader(false);
-                showAppAlert('Failed to set password: ' + e.message);
+                showAppAlert(getFriendlyFirebaseError(e, "Could not update the password. Please try again."));
             }
         }
 
@@ -10811,7 +10814,7 @@ Upload the correct file.`);
                 showToast('Permissions saved for ' + uid, 'success', 3000);
             } catch (e) {
                 showLoader(false);
-                showAppAlert("Failed to save: " + e.message);
+                showAppAlert(getFriendlyFirebaseError(e, "Could not save permissions. Please try again."));
             }
         }
 
@@ -10872,7 +10875,7 @@ Upload the correct file.`);
                 openUserManagement();
             } catch (e) {
                 showLoader(false);
-                showAppAlert("Failed to create user: " + e.message);
+                showAppAlert(getFriendlyFirebaseError(e, "Could not create the user account. Please try again."));
             }
         }
 
@@ -10890,7 +10893,7 @@ Upload the correct file.`);
                     openUserManagement();
                 } catch (e) {
                     showLoader(false);
-                    showAppAlert("Failed: " + e.message);
+                    showAppAlert(getFriendlyFirebaseError(e, "Could not reset 2FA. Please try again."));
                 }
             });
         }
@@ -10911,7 +10914,7 @@ Upload the correct file.`);
                     openUserManagement();
                 } catch (e) {
                     showLoader(false);
-                    showAppAlert(`${action} 2FA failed: ` + e.message);
+                    showAppAlert(getFriendlyFirebaseError(e, `Could not ${action.toLowerCase()} 2FA. Please try again.`));
                 }
             });
         }
@@ -10929,7 +10932,7 @@ Upload the correct file.`);
                     openUserManagement();
                 } catch (e) {
                     showLoader(false);
-                    showAppAlert("Failed: " + e.message);
+                    showAppAlert(getFriendlyFirebaseError(e, `Could not ${action.toLowerCase()} the user account. Please try again.`));
                 }
             });
         }
@@ -10945,7 +10948,7 @@ Upload the correct file.`);
                     openUserManagement();
                 } catch (e) {
                     showLoader(false);
-                    showAppAlert("Failed: " + e.message);
+                    showAppAlert(getFriendlyFirebaseError(e, "Could not delete the user account. Please try again."));
                 }
             });
         }
@@ -10958,6 +10961,41 @@ Upload the correct file.`);
         // ═══════════════════════════════════════════════════════ââ€¢
         // JS § 19 — AUTH: LOGOUT, DROPDOWN MENU, INACTIVITY
         // ═══════════════════════════════════════════════════════ââ€¢
+        function getFriendlyFirebaseError(err, fallback) {
+            const code = (err && err.code) ? String(err.code) : '';
+            switch (code) {
+                case 'auth/invalid-credential':
+                case 'auth/wrong-password':
+                    return 'The current password you entered is incorrect.';
+                case 'auth/user-not-found':
+                case 'auth/invalid-email':
+                    return 'Account details could not be found. Please check and try again.';
+                case 'auth/email-already-in-use':
+                    return 'This User ID already exists. Please choose a different User ID.';
+                case 'auth/weak-password':
+                    return 'Please choose a stronger password (at least 8 characters with letters and numbers).';
+                case 'auth/too-many-requests':
+                    return 'Too many attempts right now. Please wait a few minutes and try again.';
+                case 'auth/requires-recent-login':
+                    return 'For your security, please log out and log back in before making this change.';
+                case 'auth/user-disabled':
+                    return 'This account has been disabled. Please contact your administrator.';
+                case 'auth/network-request-failed':
+                case 'unavailable':
+                case 'deadline-exceeded':
+                    return 'Unable to connect to the server. Please check your internet connection and try again.';
+                case 'permission-denied':
+                    return 'You do not have permission to perform this action. Please contact your administrator.';
+                case 'not-found':
+                    return 'The requested record could not be found.';
+                case 'resource-exhausted':
+                case 'quota-exceeded':
+                    return 'The service is temporarily busy. Please try again in a moment.';
+                default:
+                    return fallback || 'Something went wrong while communicating with the server. Please try again.';
+            }
+        }
+
         function openChangePasswordSheet() {
             const s = document.getElementById('change-pwd-sheet');
             const b = document.getElementById('change-pwd-backdrop');
@@ -11005,23 +11043,22 @@ Upload the correct file.`);
                 showToast('Password updated successfully!', 'success', 3000);
             } catch (e) {
                 showLoader(false);
-                const msg = e.code === 'auth/wrong-password' ? 'Current password is incorrect.' :
-                    e.code === 'auth/too-many-requests' ? 'Too many attempts. Try again later.' : e.message;
-                showAppAlert('Password change failed: ' + msg);
+                showAppAlert(getFriendlyFirebaseError(e, 'Could not change your password. Please try again.'));
             }
         }
 
         async function logoutUser() {
             showAppConfirm("Are you sure you want to logout?", async () => {
+                window._isLoggingOut = true;
+                const _rawTok = (window._getSessionCookie ? window._getSessionCookie('audit_session') : '') || sessionStorage.getItem('audit_session_token') || localStorage.getItem('audit_session_token') || '';
                 document.cookie = 'audit_session=; path=/; max-age=0; SameSite=Strict' + (location.protocol === 'https:' ? '; Secure' : '');
                 sessionStorage.removeItem('audit_session_token');
-            localStorage.removeItem('audit_session_token');
-                if (window._fbUser && window._fbDb && window._fbDoc && window._fbUpdateDoc) {
+                localStorage.removeItem('audit_session_token');
+                if (window._fbUser && window._fbDb && window._fbDoc && window._fbDeleteDoc) {
                     try {
                         const _luid = window._fbUser.email.split('@')[0].toUpperCase();
-                        const _rawTok = getSessionCookie('audit_session') || sessionStorage.getItem('audit_session_token') || localStorage.getItem('audit_session_token') || '';
-                        if (_rawTok && window._fbDeleteDoc) {
-                            const _tokHash = await sha256HexModule(_rawTok);
+                        if (_rawTok && window._sha256Hex) {
+                            const _tokHash = await window._sha256Hex(_rawTok);
                             await window._fbDeleteDoc(window._fbDoc(window._fbDb, 'users', _luid, 'sessions', _tokHash));
                         }
                     } catch (e) {}
@@ -11196,23 +11233,7 @@ Upload the correct file.`);
             // User info shown in dropdown only
         }
 
-        // Auto-logout after 30 minutes of inactivity
-        const AUTO_LOGOUT_MS = 30 * 60 * 1000; // 30 minutes
-        let _inactivityTimer = null;
-
-        function resetInactivityTimer() {
-            clearTimeout(_inactivityTimer);
-            _inactivityTimer = setTimeout(() => {
-                showAppAlert("Session expired due to inactivity. You will be logged out.");
-                setTimeout(logoutUser, 2000);
-            }, AUTO_LOGOUT_MS);
-        }
-
-        // Reset timer on any user interaction
-        ['click', 'keydown', 'mousemove', 'touchstart', 'scroll'].forEach(evt => {
-            document.addEventListener(evt, resetInactivityTimer, { passive: true });
-        });
-        resetInactivityTimer(); // Start the timer on page load
+        // Sessions persist without inactivity timeout until explicit logout or session close.
 
         // ◀◀ RACE CONDITION FIX ◀◀
         // updateMenuRBAC ko yahan se NAHI bulana chahiye.
