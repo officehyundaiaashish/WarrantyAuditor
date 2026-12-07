@@ -1,4 +1,4 @@
-const CACHE_NAME = 'audit-it-v2026-12-07-v2';
+const CACHE_NAME = 'audit-it-v2026-12-07-v3';
 const CORE_ASSETS = [
   './audit-it.html',
   './login.html',
