@@ -2854,29 +2854,62 @@
             color: var(--text-muted);
         }
 
-        /* Tooltip on table rows */
-        .row-tooltip {
-            position: absolute;
-            right: 8px;
-            top: 50%;
-            transform: translateY(-50%);
-            background: var(--primary);
-            color: var(--primary-text);
-            padding: 3px 8px;
+        /* Keep claim details inside their own columns at every display density. */
+        .claim-table .audit-month,
+        .claim-table .claim-status,
+        .claim-table .claim-findings,
+        .claim-table .claim-remarks {
+            white-space: normal;
+            word-break: normal;
+            overflow-wrap: anywhere;
+        }
+
+        .claim-table .audit-month {
+            min-width: 7rem;
+            max-width: 14rem;
+        }
+
+        .claim-table td.audit-month {
+            font-size: 0.75rem;
+            color: var(--accent);
+            font-weight: 600;
+        }
+
+        .claim-table .audit-status {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .claim-table .claim-status-pill {
+            display: inline-block;
+            max-width: 100%;
+            padding: 2px 8px;
             border-radius: 6px;
             font-size: 0.68rem;
-            font-weight: 700;
-            white-space: nowrap;
-            pointer-events: none;
-            opacity: 0;
-            transition: opacity 0.15s;
-            z-index: 10;
+            font-weight: 800;
         }
 
-        tr:hover .row-tooltip {
-            opacity: 1;
+        .claim-table .claim-findings,
+        .claim-table .claim-remarks {
+            min-width: 7rem;
+            max-width: 16rem;
         }
 
+        .claim-table td.claim-findings,
+        .claim-table td.claim-remarks {
+            white-space: pre-line;
+        }
+
+        .claim-table td.claim-findings {
+            color: var(--text-muted);
+        }
+
+        .claim-table td.claim-remarks {
+            color: var(--accent);
+            font-style: italic;
+        }
 
         /* ◀◀ Workspace compact action buttons ◀◀ */
         .ws-btn {
@@ -4783,21 +4816,21 @@
             </div>
 
             <div class="table-wrap" id="dash-table-wrap">
-                <table id="dash-table">
+                <table id="dash-table" class="claim-table">
                     <thead>
                         <tr>
                             <th style="cursor:pointer;" onclick="dashSortTable(0)">Claim No ↕</th>
-                            <th>Audit Month</th>
+                            <th class="audit-month">Audit Month</th>
                             <th style="cursor:pointer;" onclick="dashSortTable(1)">Status ↕</th>
-                            <th>Claim Status</th>
+                            <th class="claim-status">Claim Status</th>
                             <th>R/O No</th>
                             <th>Type</th>
                             <th>Causal Part</th>
                             <th>Part Desc</th>
                             <th style="cursor:pointer;" onclick="dashSortTable(7)">Prod Date ↕</th>
                             <th style="cursor:pointer;" onclick="dashSortTable(8)">Amount ↕</th>
-                            <th>Findings</th>
-                            <th>Remarks</th>
+                            <th class="claim-findings">Findings</th>
+                            <th class="claim-remarks">Remarks</th>
                         </tr>
                     </thead>
                     <tbody id="dash-tbody"></tbody>
@@ -5551,20 +5584,20 @@
         </div>
 
         <div class="table-wrap">
-            <table id="claims-table">
+            <table id="claims-table" class="claim-table">
                 <thead>
                     <tr>
                         <th>Claim No</th>
                         <th>Status</th>
-                        <th>Claim Status</th>
+                        <th class="claim-status">Claim Status</th>
                         <th>R/O No</th>
                         <th>Type</th>
                         <th>Causal Part</th>
                         <th>Part Desc</th>
                         <th>Prod Date</th>
                         <th>Amount</th>
-                        <th>Findings</th>
-                        <th>Remarks</th>
+                        <th class="claim-findings">Findings</th>
+                        <th class="claim-remarks">Remarks</th>
                     </tr>
                 </thead>
                 <tbody id="claims-tbody"></tbody>
@@ -6084,28 +6117,25 @@
             _npTargetId = null;
         }
 
-        function npPress(ch) {
+        function editNumpadValue(edit) {
             if (!_npTargetId) return;
             const input = document.getElementById(_npTargetId);
             if (!input) return;
-            input.value = (input.value || '') + ch;
+            navigator.vibrate?.(8);
+            input.value = edit(input.value);
             input.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+
+        function npPress(ch) {
+            editNumpadValue(value => value + ch);
         }
 
         function npBackspace() {
-            if (!_npTargetId) return;
-            const input = document.getElementById(_npTargetId);
-            if (!input) return;
-            input.value = (input.value || '').slice(0, -1);
-            input.dispatchEvent(new Event('input', { bubbles: true }));
+            editNumpadValue(value => value.slice(0, -1));
         }
 
         function npClear() {
-            if (!_npTargetId) return;
-            const input = document.getElementById(_npTargetId);
-            if (!input) return;
-            input.value = '';
-            input.dispatchEvent(new Event('input', { bubbles: true }));
+            editNumpadValue(() => '');
         }
 
         // Dragging only when pinned
@@ -6925,7 +6955,11 @@
             else if (sl.includes('deni') || sl.includes('reject') || sl.includes('cancel')) stStyle = 'background:rgba(225,29,72,0.14);color:#be123c;border:1px solid rgba(225,29,72,0.4);';
             else if (sl.includes('return')) stStyle = 'background:rgba(168,85,247,0.14);color:#7e22ce;border:1px solid rgba(168,85,247,0.4);';
             else if (sl.includes('submit')) stStyle = 'background:rgba(79,70,229,0.12);color:#4338ca;border:1px solid rgba(79,70,229,0.35);';
-            return `<span style="display:inline-flex;align-items:center;padding:2px 8px;font-size:0.68rem;font-weight:800;border-radius:6px;white-space:nowrap;${stStyle}">${st}</span>`;
+            const pill = document.createElement('span');
+            pill.className = 'claim-status-pill';
+            pill.style.cssText = stStyle;
+            pill.textContent = st;
+            return pill.outerHTML;
         }
 
         // --- READ-ONLY DASHBOARD ENGINE ---
@@ -7413,13 +7447,13 @@
                 else if (entry.audited) statusHtml = `<span class="status-unclear">Unc</span>`;
 
                 // Add urgent flag for suspense pending
-                if (isSuspensePending) statusHtml += ' <span style="background:var(--danger); color:white; padding:2px 6px; border-radius:4px; font-size:0.7rem; font-weight:700; margin-left:4px;">URGENT</span>';
+                if (isSuspensePending) statusHtml += ' <span style="background:var(--danger); color:white; padding:2px 6px; border-radius:4px; font-size:0.7rem; font-weight:700;">URGENT</span>';
                 if (window.FreightClaimsModule && typeof window.FreightClaimsModule.renderBadgeHtml === 'function') {
                     statusHtml += window.FreightClaimsModule.renderBadgeHtml(claimNo, isCode1);
                 }
                 const dashSubletAmt = getSubletAmount(row, dashColMap);
                 if (dashSubletAmt > 0) {
-                    statusHtml += ` <span style="display:inline-flex;align-items:center;margin-left:5px;padding:2px 8px;font-size:0.68rem;font-weight:800;border-radius:999px;background:rgba(16,185,129,0.14);color:#059669;border:1px solid rgba(16,185,129,0.4);vertical-align:middle;" title="Sublet Amount: ${fmtAmt(dashSubletAmt)}">Sublet</span>`;
+                    statusHtml += ` <span style="display:inline-flex;align-items:center;padding:2px 8px;font-size:0.68rem;font-weight:800;border-radius:999px;background:rgba(16,185,129,0.14);color:#059669;border:1px solid rgba(16,185,129,0.4);vertical-align:middle;" title="Sublet Amount: ${fmtAmt(dashSubletAmt)}">Sublet</span>`;
                 }
                 const dashClaimStatusHtml = renderClaimStatusPill(dashColMap && dashColMap.status ? row[dashColMap.status] : '');
 
@@ -7433,7 +7467,23 @@
                     entry.findings && entry.findings[0] ? entry.findings[0].split(' [')[0].split(' (')[0] : ''
                 ].filter(Boolean).join(' · ');
                 const auditMonthLabel = dashClaimMonthMap[claimNo] || '-';
-                tr.innerHTML = `<td>${claimNo}</td><td style="white-space:nowrap;font-size:0.75rem;color:var(--accent);font-weight:600;">${auditMonthLabel}</td><td>${statusHtml}</td><td>${dashClaimStatusHtml}</td><td>${row[dashColMap.ro_no] || '-'}</td><td>${row[dashColMap.claim_type] || '-'}</td><td>${row[dashColMap.causal_part] || '-'}</td><td style="color:var(--text-muted); max-width:100px; overflow:hidden; text-overflow:ellipsis;">${row[dashColMap.part_desc] || '-'}</td><td style="white-space:nowrap;">${row[dashColMap.prod_date] || '-'}</td><td>${row[dashColMap.amount] || '-'}</td><td style="color:var(--text-muted);">${(entry.findings || []).join('; ')}</td><td style="color:var(--accent); font-style:italic; max-width:120px; overflow:hidden; text-overflow:ellipsis;">${entry.optional_remark || '-'}</td><td style="position:relative;padding:0;width:0;border:none;"><span class="row-tooltip">${dTooltip}</span></td>`;
+                tr.innerHTML = `
+                    <td>${claimNo}</td>
+                    <td class="audit-month"></td>
+                    <td><div class="audit-status">${statusHtml}</div></td>
+                    <td class="claim-status">${dashClaimStatusHtml}</td>
+                    <td>${row[dashColMap.ro_no] || '-'}</td>
+                    <td>${row[dashColMap.claim_type] || '-'}</td>
+                    <td>${row[dashColMap.causal_part] || '-'}</td>
+                    <td style="color:var(--text-muted);max-width:100px;overflow:hidden;text-overflow:ellipsis;">${row[dashColMap.part_desc] || '-'}</td>
+                    <td>${row[dashColMap.prod_date] || '-'}</td>
+                    <td>${row[dashColMap.amount] || '-'}</td>
+                    <td class="claim-findings"></td>
+                    <td class="claim-remarks"></td>`;
+                tr.title = dTooltip;
+                tr.querySelector('.audit-month').textContent = auditMonthLabel;
+                tr.querySelector('.claim-findings').textContent = (entry.findings || []).join('; ');
+                tr.querySelector('.claim-remarks').textContent = entry.optional_remark || '-';
                 frag.appendChild(tr);
             }); tbody.appendChild(frag);
 
@@ -7804,13 +7854,13 @@
                 else if (entry.audited) statusHtml = `<span class="status-unclear">Unc</span>`;
 
                 // Add urgent flag for suspense pending
-                if (isSuspensePending) statusHtml += ' <span style="background:var(--danger); color:white; padding:2px 6px; border-radius:4px; font-size:0.7rem; font-weight:700; margin-left:4px;">URGENT</span>';
+                if (isSuspensePending) statusHtml += ' <span style="background:var(--danger); color:white; padding:2px 6px; border-radius:4px; font-size:0.7rem; font-weight:700;">URGENT</span>';
                 if (window.FreightClaimsModule && typeof window.FreightClaimsModule.renderBadgeHtml === 'function') {
                     statusHtml += window.FreightClaimsModule.renderBadgeHtml(claimNo, isCode1);
                 }
                 const wsSubletAmt = getSubletAmount(row, colMap);
                 if (wsSubletAmt > 0) {
-                    statusHtml += ` <span style="display:inline-flex;align-items:center;margin-left:5px;padding:2px 8px;font-size:0.68rem;font-weight:800;border-radius:999px;background:rgba(16,185,129,0.14);color:#059669;border:1px solid rgba(16,185,129,0.4);vertical-align:middle;" title="Sublet Amount: ${fmtAmt(wsSubletAmt)}">Sublet</span>`;
+                    statusHtml += ` <span style="display:inline-flex;align-items:center;padding:2px 8px;font-size:0.68rem;font-weight:800;border-radius:999px;background:rgba(16,185,129,0.14);color:#059669;border:1px solid rgba(16,185,129,0.4);vertical-align:middle;" title="Sublet Amount: ${fmtAmt(wsSubletAmt)}">Sublet</span>`;
                 }
                 const wsClaimStatusHtml = renderClaimStatusPill(colMap && colMap.status ? row[colMap.status] : '');
 
@@ -7823,7 +7873,21 @@
                     row[colMap.amount] ? fmtAmt(row[colMap.amount]) : '',
                     entry.findings && entry.findings[0] ? entry.findings[0].split(' [')[0].split(' (')[0] : ''
                 ].filter(Boolean).join(' · ');
-                tr.innerHTML = `<td>${claimNo}</td><td>${statusHtml}</td><td>${wsClaimStatusHtml}</td><td>${row[colMap.ro_no] || '-'}</td><td>${row[colMap.claim_type] || '-'}</td><td>${row[colMap.causal_part] || '-'}</td><td style="color:var(--text-muted); max-width:100px; overflow:hidden; text-overflow:ellipsis;">${row[colMap.part_desc] || '-'}</td><td style="white-space:nowrap;">${row[colMap.prod_date] || '-'}</td><td>${row[colMap.amount] || '-'}</td><td style="color:var(--text-muted);">${(entry.findings || []).join('; ')}</td><td style="color:var(--accent); font-style:italic; max-width:120px; overflow:hidden; text-overflow:ellipsis;">${entry.optional_remark || '-'}</td><td style="position:relative;padding:0;width:0;border:none;"><span class="row-tooltip">${tooltipText}</span></td>`;
+                tr.innerHTML = `
+                    <td>${claimNo}</td>
+                    <td><div class="audit-status">${statusHtml}</div></td>
+                    <td class="claim-status">${wsClaimStatusHtml}</td>
+                    <td>${row[colMap.ro_no] || '-'}</td>
+                    <td>${row[colMap.claim_type] || '-'}</td>
+                    <td>${row[colMap.causal_part] || '-'}</td>
+                    <td style="color:var(--text-muted);max-width:100px;overflow:hidden;text-overflow:ellipsis;">${row[colMap.part_desc] || '-'}</td>
+                    <td>${row[colMap.prod_date] || '-'}</td>
+                    <td>${row[colMap.amount] || '-'}</td>
+                    <td class="claim-findings"></td>
+                    <td class="claim-remarks"></td>`;
+                tr.title = tooltipText;
+                tr.querySelector('.claim-findings').textContent = (entry.findings || []).join('; ');
+                tr.querySelector('.claim-remarks').textContent = entry.optional_remark || '-';
                 frag.appendChild(tr);
             }); tbody.appendChild(frag);
             const maxPage = Math.ceil(currentFilteredData.length / pageSize) || 1; document.getElementById('page-indicator').innerText = `${currentPage} / ${maxPage}`;
