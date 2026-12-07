@@ -4074,6 +4074,15 @@
             </div>
         </h1>
         <div style="display:flex;gap:6px;align-items:center;">
+            <!-- Refresh button (PC installed PWA only) -->
+            <button class="theme-toggle" id="header-refresh-btn" onclick="refreshInstalledApp()" title="Refresh App" aria-label="Refresh App" style="display:none;">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                    stroke-linejoin="round" style="width:16px;height:16px;position:relative;">
+                    <polyline points="23 4 23 10 17 10"></polyline>
+                    <polyline points="1 20 1 14 7 14"></polyline>
+                    <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+                </svg>
+            </button>
             <button class="theme-toggle" onclick="toggleTheme()" title="Toggle Theme">
                 <svg class="icon-sun" viewBox="0 0 24 24">
                     <circle cx="12" cy="12" r="5"></circle>
@@ -10153,7 +10162,7 @@ Upload the correct file.`);
                     </div>`;
                 }
             } catch (e) {
-                statusBody.innerHTML = `<div style="color:var(--danger);font-size:0.76rem;">Could not check status: ${e.message}</div>`;
+                statusBody.innerHTML = `<div style="color:var(--danger);font-size:0.76rem;">${getFriendlyFirebaseError(e, 'Could not check cloud backup status. Please check your connection.')}</div>`;
             } finally {
                 if (refreshBtn) refreshBtn.classList.remove('is-refreshing');
             }
@@ -10172,7 +10181,7 @@ Upload the correct file.`);
                     showToast("Backup version deleted.", "success", 3000);
                 } catch (e) {
                     showLoader(false);
-                    showAppAlert("Delete failed: " + e.message);
+                    showAppAlert(getFriendlyFirebaseError(e, "Could not delete the cloud backup. Please try again."));
                 }
             });
         }
@@ -10312,7 +10321,7 @@ Upload the correct file.`);
                 showToast(`Backup version saved (${sizeMB} MB, ${totalChunks} chunks) — ${ds}`, 'success', 5000);
             } catch (e) {
                 showLoader(false);
-                showAppAlert("Backup Failed: " + e.message + "\n\nYour existing cloud backups are still safe.");
+                showAppAlert(getFriendlyFirebaseError(e, "Could not complete the cloud backup. Your existing cloud backups are still safe."));
             }
         }
 
@@ -10408,7 +10417,7 @@ Upload the correct file.`);
                     setTimeout(() => window.location.reload(), 2500);
                 } catch (e) {
                     showLoader(false);
-                    showAppAlert("Restore Failed: " + e.message + "\n\nYour local data is untouched.");
+                    showAppAlert(getFriendlyFirebaseError(e, "Could not restore the cloud backup. Your local data is untouched."));
                 }
             });
         }
@@ -11297,8 +11306,46 @@ Upload the correct file.`);
         // PWA Install Prompt inside Dashboard (native browser install dialog + "Later" option)
         let _dashPwaPrompt = null;
         function _isPwaStandalone() {
-            return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+            return window.matchMedia('(display-mode: standalone)').matches ||
+                window.matchMedia('(display-mode: window-controls-overlay)').matches ||
+                window.navigator.standalone === true;
         }
+        function _isPcDevice() {
+            const isMobileUa = /Android|iPhone|iPad|iPod|Mobile|Tablet|Silk|Kindle/i.test(navigator.userAgent || '');
+            const hasFinePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+            return !isMobileUa && hasFinePointer;
+        }
+        function _updatePcRefreshButton() {
+            const refreshBtn = document.getElementById('header-refresh-btn');
+            if (!refreshBtn) return;
+            refreshBtn.style.display = (_isPwaStandalone() && _isPcDevice()) ? 'flex' : 'none';
+        }
+        async function refreshInstalledApp() {
+            const refreshBtn = document.getElementById('header-refresh-btn');
+            const icon = refreshBtn ? refreshBtn.querySelector('svg') : null;
+            if (icon) {
+                icon.style.transition = 'transform 0.55s ease';
+                icon.style.transform = 'rotate(360deg)';
+            }
+            if ('serviceWorker' in navigator) {
+                try {
+                    const reg = await Promise.race([
+                        navigator.serviceWorker.getRegistration(),
+                        new Promise(r => setTimeout(() => r(null), 300))
+                    ]);
+                    if (reg && typeof reg.update === 'function') {
+                        await Promise.race([reg.update(), new Promise(r => setTimeout(r, 300))]);
+                    }
+                } catch (_) {}
+            }
+            window.location.reload();
+        }
+        _updatePcRefreshButton();
+        try {
+            window.matchMedia('(display-mode: standalone)').addEventListener('change', _updatePcRefreshButton);
+            window.matchMedia('(hover: hover) and (pointer: fine)').addEventListener('change', _updatePcRefreshButton);
+        } catch (_) {}
+        window.addEventListener('appinstalled', _updatePcRefreshButton);
         function _showPwaInstallBanner() {
             if (_isPwaStandalone() || !_dashPwaPrompt) return;
             const laterAt = Number(localStorage.getItem('pwa_install_later_at') || 0);
