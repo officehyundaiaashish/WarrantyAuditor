@@ -392,6 +392,15 @@
     </div>
 
     <div id="login-page" class="min-h-screen flex items-center justify-center p-4 md:p-8 relative overflow-hidden">
+        <!-- Refresh button (PC installed PWA only) -->
+        <button type="button" id="login-refresh-btn" onclick="refreshInstalledLogin()" title="Refresh App" aria-label="Refresh App"
+            style="display:none; position:fixed; top:16px; right:16px; z-index:40; width:38px; height:38px; border-radius:9999px; border:1px solid rgba(15,23,42,0.08); background:rgba(255,255,255,0.9); color:#334155; align-items:center; justify-content:center; cursor:pointer; box-shadow:0 4px 12px rgba(15,23,42,0.08); transition:all 0.2s ease;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="23 4 23 10 17 10"></polyline>
+                <polyline points="1 20 1 14 7 14"></polyline>
+                <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+            </svg>
+        </button>
         <!-- The Main Card Container -->
         <div id="login-card" class="bg-white rounded-[28px] shadow-[0_25px_70px_-15px_rgba(15,23,42,0.14)] border border-white/80 overflow-hidden flex flex-col md:flex-row w-full max-w-[880px] min-h-[540px]">
 
@@ -1355,6 +1364,48 @@
         }
 
         // Already installed
+        function _isPwaStandaloneLogin() {
+            return window.matchMedia('(display-mode: standalone)').matches ||
+                window.matchMedia('(display-mode: window-controls-overlay)').matches ||
+                window.navigator.standalone === true;
+        }
+        function _isPcDeviceLogin() {
+            const isMobileUa = /Android|iPhone|iPad|iPod|Mobile|Tablet|Silk|Kindle/i.test(navigator.userAgent || '');
+            const hasFinePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+            return !isMobileUa && hasFinePointer;
+        }
+        function _updateLoginRefreshButton() {
+            const btn = document.getElementById('login-refresh-btn');
+            if (!btn) return;
+            btn.style.display = (_isPwaStandaloneLogin() && _isPcDeviceLogin()) ? 'flex' : 'none';
+        }
+        async function refreshInstalledLogin() {
+            const btn = document.getElementById('login-refresh-btn');
+            const icon = btn ? btn.querySelector('svg') : null;
+            if (icon) {
+                icon.style.transition = 'transform 0.55s ease';
+                icon.style.transform = 'rotate(360deg)';
+            }
+            if ('serviceWorker' in navigator) {
+                try {
+                    const reg = await Promise.race([
+                        navigator.serviceWorker.getRegistration(),
+                        new Promise(r => setTimeout(() => r(null), 300))
+                    ]);
+                    if (reg && typeof reg.update === 'function') {
+                        await Promise.race([reg.update(), new Promise(r => setTimeout(r, 300))]);
+                    }
+                } catch (_) {}
+            }
+            window.location.reload();
+        }
+        _updateLoginRefreshButton();
+        try {
+            window.matchMedia('(display-mode: standalone)').addEventListener('change', _updateLoginRefreshButton);
+            window.matchMedia('(hover: hover) and (pointer: fine)').addEventListener('change', _updateLoginRefreshButton);
+        } catch (_) {}
+        window.addEventListener('appinstalled', _updateLoginRefreshButton);
+
         if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone) {
             localStorage.setItem('pwa_dismissed', 'permanent');
         }
