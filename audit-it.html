@@ -3668,35 +3668,61 @@
         }
         .np-opacity {
             margin-top: 6px;
+            padding: 0 8px;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            background: var(--bg-base);
             font-size: 0.75rem;
         }
 
         .np-opacity summary {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-height: 30px;
             cursor: pointer;
+            list-style: none;
+        }
+
+        .np-opacity summary::-webkit-details-marker { display: none; }
+
+        .np-opacity summary::after {
+            content: '';
+            width: 6px;
+            height: 6px;
+            border-right: 1px solid currentColor;
+            border-bottom: 1px solid currentColor;
+            transform: rotate(45deg);
+        }
+
+        .np-opacity[open] summary::after { transform: rotate(225deg); }
+
+        .np-opacity output {
+            margin-left: auto;
+            color: var(--accent);
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
         }
 
         .np-opacity input {
             display: block;
             width: 100%;
+            height: 24px;
+            margin: 0 0 4px;
+            accent-color: var(--accent);
         }
 
         @media (max-width: 600px) {
-            .fc-table-wrap, .sc-table-wrap {
+            #screen-freight-claims .fc-table-wrap,
+            #screen-sublet-claims .sc-table-wrap {
                 max-height: none;
                 flex: 0 0 auto;
             }
 
-            .fc-table, .sc-table {
-                font-size: 14px !important;
-            }
-
-            html[data-compact] :is(.fc-table, .sc-table) :is(th, td) {
-                padding: 10px 14px !important;
-                line-height: 1.35 !important;
-            }
-
-            .fc-table th, .sc-table th {
-                font-size: 0.75rem !important;
+            #screen-freight-claims .fc-ledger-card,
+            #screen-sublet-claims .sc-card {
+                padding-inline: 0;
+                border-inline: none;
             }
         }
 
@@ -6132,6 +6158,7 @@
         function setNumpadOpacity(value, remember = false) {
             const slider = document.getElementById('np-opacity-slider');
             slider.value = value ?? slider.defaultValue;
+            document.getElementById('np-opacity-value').value = slider.value + '%';
             document.getElementById('floating-numpad')
                 .style.setProperty('--numpad-opacity', Number(slider.value) / 100);
             if (remember) {
@@ -12109,7 +12136,7 @@ Upload the correct file.`);
             <button type="button" class="np-key np-act" onclick="npBackspace()" aria-label="Backspace">⌫</button>
         </div>
         <details class="np-opacity" ontoggle="if (_npTargetId) positionFloatingNumpad(document.getElementById(_npTargetId))">
-            <summary>Keypad opacity</summary>
+            <summary>Keypad opacity <output id="np-opacity-value" for="np-opacity-slider">100%</output></summary>
             <input type="range" id="np-opacity-slider" min="65" max="100" value="100"
                 aria-label="Keypad opacity" oninput="setNumpadOpacity(this.value, true)">
         </details>
