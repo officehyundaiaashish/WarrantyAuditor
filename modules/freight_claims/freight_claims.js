@@ -1,0 +1,1741 @@
+/**
+ * Warranty Auditor — Freight Claim Entries & Ledger Module
+ * Self-contained module for uploading Suspense (P) Freight Claim lists
+ * into a deduplicated, persistent ledger.
+ */
+
+(function (root, factory) {
+    if (typeof define === 'function' && define.amd) {
+        define([], factory);
+    } else if (typeof module === 'object' && module.exports) {
+        module.exports = factory();
+    } else {
+        root.FreightClaimsModule = factory();
+    }
+}(typeof self !== 'undefined' ? self : this, function () {
+    'use strict';
+
+    const STORAGE_KEY = 'freight_claims_ledger';
+    const PAGE_SIZE = 50;
+
+    // Priority display order for columns (any extra columns appear after these)
+    const PREFERRED_COL_ORDER = [
+        'Claim No',
+        'Claim Date',
+        'Part No',
+        'Part Description',
+        'Freight Claim No',
+        'Freight Date',
+        'POD / Consignment No',
+        'Consignment Date',
+        'Transporter No',
+        'Freight Amount',
+        'Freight Approval Amount',
+        'Freight Claim Status',
+        'Stage',
+        'Invoice No',
+        'Remarks'
+    ];
+
+    // Secondary/tax/hash columns hidden in Compact View (still stored & exported, visible via "All Columns")
+    const SECONDARY_COLS = new Set([
+        'Send To',
+        'Package Count',
+        'By Hand',
+        'Invoice Date',
+        'SAC Code',
+        'Tax Rate',
+        'Tax Amount',
+        'CGST Amount',
+        'SGST Amount',
+        'IGST Amount',
+        'IRN No'
+    ]);
+
+    let ledgerState = {
+        claims: [],       // Array of { _entryKey, _claimKey, _addedAt, _sourceFile, data: { ... } }
+        columns: [],      // Ordered list of all column names seen across uploads
+        claimCol: '',     // Primary Claim No column name
+        partCol: '',      // Primary Part No column name
+        lastUpdated: null
+    };
+
+    let selectedFile = null;
+    let searchQuery = '';
+    let searchField = 'claim'; // 'claim' (Part Claim No, default) | 'freight' | 'part' | 'pod' | 'ro' | 'all'
+    let currentPage = 1;
+    let showAllColumns = false;
+    let expandedClaims = new Set(); // Multi-part claims collapsed by default
+    let lastUploadSummary = null; // { added, duplicates, skippedEmpty, fileName }
+    let initialized = false;
+
+    // ── 1. SCOPED STYLES ──
+    const styles = `
+    #screen-freight-claims .fc-upload-card {
+        width: 100%;
+        max-width: 100%;
+        margin: 0 0 14px 0;
+        padding: 14px 18px;
+    }
+    #screen-freight-claims .fc-upload-row {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 12px;
+        align-items: center;
+    }
+    @media (max-width: 640px) {
+        #screen-freight-claims .fc-upload-row {
+            grid-template-columns: 1fr;
+        }
+    }
+    #screen-freight-claims .fc-upload-card .file-upload-wrapper {
+        margin-bottom: 0;
+    }
+    #screen-freight-claims .fc-upload-card .file-upload-btn {
+        min-height: 54px;
+        padding: 10px 16px;
+        flex-direction: row;
+        gap: 10px;
+    }
+    #screen-freight-claims .fc-upload-card .file-upload-btn svg {
+        width: 20px;
+        height: 20px;
+        margin-bottom: 0;
+    }
+    #screen-freight-claims .fc-upload-actions {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+    }
+    #screen-freight-claims .fc-upload-actions .btn {
+        margin: 0;
+        width: auto;
+        min-width: 110px;
+        padding: 11px 18px;
+    }
+    #screen-freight-claims #fc-file-card {
+        margin-top: 10px;
+    }
+    #screen-freight-claims .fc-ledger-card {
+        width: 100%;
+        flex: 1;
+        min-height: 0;
+        background: var(--surface, #ffffff);
+        border: 1px solid var(--border, #e2e8f0);
+        border-radius: 16px;
+        padding: 16px 18px;
+        box-shadow: var(--shadow, 0 4px 12px rgba(0,0,0,0.06));
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+    .fc-ledger-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+    }
+    .fc-ledger-title-group {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+    .fc-ledger-title-group h4 {
+        margin: 0;
+        font-size: 1rem;
+        font-weight: 800;
+        color: var(--text-main, #0f172a);
+    }
+    .fc-count-badge {
+        background: rgba(42, 181, 165, 0.14);
+        color: var(--primary, #2ab5a5);
+        font-size: 0.74rem;
+        font-weight: 800;
+        padding: 3px 10px;
+        border-radius: 999px;
+    }
+    .fc-ledger-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+    .fc-btn-sm {
+        padding: 6px 12px;
+        font-size: 0.76rem;
+        font-weight: 700;
+        border-radius: 8px;
+        border: 1px solid var(--border, #e2e8f0);
+        background: var(--bg-base, #f8fafc);
+        color: var(--text-main, #0f172a);
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        transition: all 0.15s ease;
+    }
+    .fc-btn-sm:hover:not(:disabled) {
+        border-color: var(--primary, #2ab5a5);
+        color: var(--primary, #2ab5a5);
+    }
+    .fc-btn-sm.active {
+        background: rgba(42, 181, 165, 0.12);
+        border-color: var(--primary, #2ab5a5);
+        color: var(--primary, #2ab5a5);
+    }
+    .fc-btn-sm.danger:hover:not(:disabled) {
+        border-color: var(--danger, #ef4444);
+        color: var(--danger, #ef4444);
+    }
+    .fc-btn-sm.fc-btn-danger-solid {
+        background: var(--danger, #ef4444);
+        border-color: var(--danger, #ef4444);
+        color: #ffffff;
+        box-shadow: 0 2px 6px rgba(239, 68, 68, 0.25);
+    }
+    .fc-btn-sm.fc-btn-danger-solid:hover:not(:disabled) {
+        background: #dc2626;
+        border-color: #dc2626;
+        color: #ffffff;
+    }
+    .fc-btn-sm:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+    }
+    .fc-toolbar-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+    }
+    .fc-stats-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+    .fc-stat-pill {
+        background: var(--bg-base, #f8fafc);
+        border: 1px solid var(--border, #e2e8f0);
+        border-radius: 8px;
+        padding: 5px 10px;
+        font-size: 0.75rem;
+        color: var(--text-muted, #64748b);
+        display: flex;
+        align-items: center;
+        gap: 5px;
+    }
+    .fc-stat-pill b {
+        color: var(--text-main, #0f172a);
+        font-weight: 800;
+    }
+    .fc-search-input {
+        min-width: 240px;
+        flex: 1;
+        max-width: 360px;
+        padding: 8px 12px;
+        border-radius: 10px;
+        border: 1px solid var(--border, #e2e8f0);
+        background: var(--bg-base, #f8fafc);
+        color: var(--text-main, #0f172a);
+        font-size: 0.82rem;
+        outline: none;
+    }
+    .fc-search-input:focus {
+        border-color: var(--primary, #2ab5a5);
+    }
+    .fc-search-group {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex: 1;
+        min-width: 280px;
+        max-width: 540px;
+    }
+    .fc-search-dropdown {
+        width: 175px !important;
+        margin-bottom: 0 !important;
+        flex-shrink: 0;
+    }
+    .fc-search-dropdown .custom-select-trigger {
+        padding: 8px 11px;
+        font-size: 0.78rem;
+        font-weight: 700;
+        border-radius: 10px;
+        min-height: 36px;
+    }
+    .fc-search-dropdown .custom-options {
+        min-width: 190px;
+        z-index: 60;
+    }
+    .fc-table-wrap {
+        width: 100%;
+        flex: 1;
+        overflow-x: auto;
+        border: 1px solid var(--border, #e2e8f0);
+        border-radius: 12px;
+        max-height: 58vh;
+        overflow-y: auto;
+    }
+    .fc-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.78rem;
+        text-align: left;
+    }
+    .fc-table thead th {
+        position: sticky;
+        top: 0;
+        background: var(--bg-base, #f8fafc);
+        color: var(--text-muted, #64748b);
+        font-weight: 700;
+        font-size: 0.7rem;
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+        padding: 10px 12px;
+        border-bottom: 1px solid var(--border, #e2e8f0);
+        white-space: nowrap;
+        z-index: 2;
+    }
+    .fc-table thead th:first-child {
+        position: sticky;
+        left: 0;
+        z-index: 4;
+        background: var(--bg-base, #f8fafc);
+        border-right: 1px solid var(--border, #e2e8f0);
+    }
+    .fc-table tbody td {
+        padding: 8px 12px;
+        border-bottom: 1px solid var(--border, #e2e8f0);
+        color: var(--text-main, #0f172a);
+        white-space: nowrap;
+        max-width: 240px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .fc-table tbody td:first-child {
+        position: sticky;
+        left: 0;
+        z-index: 1;
+        background: var(--surface, #ffffff);
+        border-right: 1px solid var(--border, #e2e8f0);
+        font-weight: 700;
+        color: var(--text-muted, #64748b);
+    }
+    .fc-table tbody tr:hover {
+        background: rgba(42, 181, 165, 0.05);
+    }
+    .fc-table tbody tr:hover td:first-child {
+        background: var(--bg-base, #f8fafc);
+    }
+    .fc-table tbody tr:last-child td {
+        border-bottom: none;
+    }
+    .fc-claim-cell {
+        font-weight: 800;
+        color: var(--primary, #2ab5a5);
+    }
+    .fc-multipart-tag {
+        display: inline-block;
+        margin-left: 6px;
+        padding: 1px 6px;
+        font-size: 0.66rem;
+        font-weight: 700;
+        border-radius: 999px;
+        background: rgba(14, 165, 233, 0.14);
+        color: var(--accent, #0ea5e9);
+        vertical-align: middle;
+    }
+    .fc-group-row {
+        cursor: pointer;
+    }
+    .fc-expand-icon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 18px;
+        height: 18px;
+        margin-right: 4px;
+        border-radius: 4px;
+        background: rgba(42, 181, 165, 0.12);
+        color: var(--primary, #2ab5a5);
+        font-size: 0.72rem;
+        font-weight: 800;
+        vertical-align: middle;
+        transition: transform 0.15s ease;
+    }
+    .fc-group-row.expanded .fc-expand-icon {
+        transform: rotate(90deg);
+        background: var(--primary, #2ab5a5);
+        color: #ffffff;
+    }
+    .fc-child-row {
+        background: rgba(42, 181, 165, 0.035);
+    }
+    .fc-child-row td:first-child {
+        background: var(--bg-base, #f8fafc);
+        font-size: 0.72rem;
+        padding-left: 16px;
+    }
+    .fc-summary-hint {
+        color: var(--text-muted, #64748b);
+        font-style: italic;
+        font-size: 0.74rem;
+    }
+    .fc-del-row-btn {
+        background: transparent;
+        border: none;
+        color: var(--text-muted, #64748b);
+        cursor: pointer;
+        padding: 4px 6px;
+        border-radius: 6px;
+        font-size: 0.8rem;
+        transition: all 0.15s ease;
+    }
+    .fc-del-row-btn:hover {
+        color: var(--danger, #ef4444);
+        background: rgba(239, 68, 68, 0.1);
+    }
+    .fc-empty-state {
+        text-align: center;
+        padding: 36px 16px;
+        color: var(--text-muted, #64748b);
+        font-size: 0.85rem;
+    }
+    .fc-pagination {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding-top: 2px;
+    }
+    /* Workspace non-clickable status badge for claims found in Freight Claims Ledger */
+    .fc-ws-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        margin-left: 5px;
+        padding: 2px 7px;
+        font-size: 0.68rem;
+        font-weight: 800;
+        border-radius: 999px;
+        border: 1px solid rgba(14, 165, 233, 0.45);
+        background: rgba(14, 165, 233, 0.14);
+        color: #0284c7;
+        vertical-align: middle;
+        pointer-events: none;
+    }
+    .fc-ws-badge.fc-badge-send {
+        border-color: rgba(245, 158, 11, 0.55);
+        background: rgba(245, 158, 11, 0.14);
+        color: #d97706;
+    }
+    .fc-modal-ledger-banner {
+        margin-bottom: 12px;
+        padding: 10px 12px;
+        border-radius: 10px;
+        background: rgba(14, 165, 233, 0.08);
+        border: 1px solid rgba(14, 165, 233, 0.3);
+        font-size: 0.78rem;
+        color: var(--text-main, #0f172a);
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 14px;
+        align-items: center;
+    }
+    .fc-modal-ledger-banner b {
+        color: #0284c7;
+    }
+    `;
+
+    function injectStyles() {
+        if (document.getElementById('fc-module-styles')) return;
+        const styleEl = document.createElement('style');
+        styleEl.id = 'fc-module-styles';
+        styleEl.textContent = styles;
+        document.head.appendChild(styleEl);
+    }
+
+    // ── 2. HELPERS ──
+    function normalizeClaimKey(val) {
+        if (val === null || val === undefined) return '';
+        return String(val).trim().toUpperCase();
+    }
+
+    function escapeHtml(str) {
+        if (str === null || str === undefined) return '';
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function detectClaimColumn(headers) {
+        if (!headers || !headers.length) return '';
+        const norm = h => String(h).toLowerCase().replace(/[\s_.\-]/g, '');
+        const exactTerms = ['claimno', 'claimnumber', 'clmno', 'clm#', 'claimid', 'claim'];
+        for (const t of exactTerms) {
+            const idx = headers.findIndex(h => norm(h) === t);
+            if (idx !== -1) return headers[idx];
+        }
+        for (const t of exactTerms) {
+            const idx = headers.findIndex(h => {
+                const n = norm(h);
+                return !n.includes('freight') && n.includes(t);
+            });
+            if (idx !== -1) return headers[idx];
+        }
+        return '';
+    }
+
+    function detectPartColumn(headers) {
+        if (!headers || !headers.length) return '';
+        const norm = h => String(h).toLowerCase().replace(/[\s_.\-]/g, '');
+        const exactTerms = ['partno', 'partnumber', 'causalpart', 'causalpartno', 'causalpartnumber', 'itemno', 'partcode'];
+        for (const t of exactTerms) {
+            const idx = headers.findIndex(h => norm(h) === t);
+            if (idx !== -1) return headers[idx];
+        }
+        for (const t of exactTerms) {
+            const idx = headers.findIndex(h => norm(h).includes(t));
+            if (idx !== -1) return headers[idx];
+        }
+        return '';
+    }
+
+    function buildEntryKey(claimKey, row, partCol) {
+        if (!claimKey) return '';
+        if (partCol && row && row[partCol] !== undefined && row[partCol] !== null) {
+            const partKey = normalizeClaimKey(row[partCol]);
+            if (partKey) return `${claimKey}||${partKey}`;
+        }
+        return claimKey;
+    }
+
+    function getOrderedVisibleColumns() {
+        const all = ledgerState.columns || [];
+        const preferred = PREFERRED_COL_ORDER.filter(c => all.includes(c));
+        const others = all.filter(c => !PREFERRED_COL_ORDER.includes(c));
+        const ordered = [...preferred, ...others];
+        if (showAllColumns) return ordered;
+        const compact = ordered.filter(c => !SECONDARY_COLS.has(c));
+        return compact.length > 0 ? compact : ordered;
+    }
+
+    function isHtmlSpreadsheet(uint8) {
+        const len = Math.min(uint8.length, 512);
+        let prefix = '';
+        for (let i = 0; i < len; i++) {
+            prefix += String.fromCharCode(uint8[i]);
+        }
+        const trimmed = prefix.replace(/^\xef\xbb\xbf/, '').trim().toLowerCase();
+        return trimmed.startsWith('<html') || trimmed.startsWith('<!doctype') || trimmed.startsWith('<table') || trimmed.includes('<tr');
+    }
+
+    function parseHtmlTableToRows(htmlText) {
+        const doc = new DOMParser().parseFromString(htmlText, 'text/html');
+        const tables = doc.querySelectorAll('table');
+        if (!tables.length) throw new Error('No table found in HTML Excel file.');
+
+        let targetTable = tables[0];
+        tables.forEach(t => {
+            if (t.querySelectorAll('tr').length > targetTable.querySelectorAll('tr').length) {
+                targetTable = t;
+            }
+        });
+
+        const trs = Array.from(targetTable.querySelectorAll('tr'));
+        const grid = [];
+        const occupied = [];
+
+        for (let r = 0; r < trs.length; r++) {
+            if (!grid[r]) grid[r] = [];
+            if (!occupied[r]) occupied[r] = [];
+            const cells = Array.from(trs[r].children).filter(el => el.tagName === 'TD' || el.tagName === 'TH');
+            let c = 0;
+            for (const cell of cells) {
+                while (occupied[r][c]) c++;
+                const rowspan = parseInt(cell.getAttribute('rowspan') || '1', 10) || 1;
+                const colspan = parseInt(cell.getAttribute('colspan') || '1', 10) || 1;
+                const text = (cell.textContent || '').replace(/\s+/g, ' ').trim();
+
+                for (let dr = 0; dr < rowspan; dr++) {
+                    if (!grid[r + dr]) grid[r + dr] = [];
+                    if (!occupied[r + dr]) occupied[r + dr] = [];
+                    for (let dc = 0; dc < colspan; dc++) {
+                        grid[r + dr][c + dc] = text;
+                        occupied[r + dr][c + dc] = true;
+                    }
+                }
+                c += colspan;
+            }
+        }
+
+        return extractObjectsFromGrid(grid, trs);
+    }
+
+    function parseSheetJsToRows(uint8) {
+        const workbook = window.XLSX.read(uint8, { type: 'array' });
+        const sheet = workbook.Sheets[workbook.SheetNames[0]];
+        const grid = window.XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+
+        const merges = sheet['!merges'] || [];
+        for (const m of merges) {
+            const topVal = (grid[m.s.r] && grid[m.s.r][m.s.c] !== undefined) ? grid[m.s.r][m.s.c] : '';
+            for (let r = m.s.r; r <= m.e.r; r++) {
+                if (!grid[r]) grid[r] = [];
+                for (let c = m.s.c; c <= m.e.c; c++) {
+                    if (grid[r][c] === '' || grid[r][c] === undefined) {
+                        grid[r][c] = topVal;
+                    }
+                }
+            }
+        }
+
+        return extractObjectsFromGrid(grid, null);
+    }
+
+    function extractObjectsFromGrid(grid, trs) {
+        if (!grid || grid.length === 0) return [];
+
+        let headerIdx = -1;
+        for (let r = 0; r < Math.min(grid.length, 25); r++) {
+            const row = grid[r] || [];
+            if (trs && trs[r] && trs[r].querySelectorAll('th').length >= 2) {
+                headerIdx = r;
+                break;
+            }
+            if (row.length >= 2 && detectClaimColumn(row.map(v => String(v || '').trim()))) {
+                headerIdx = r;
+                break;
+            }
+        }
+        if (headerIdx === -1) headerIdx = 0;
+
+        const rawHeaders = (grid[headerIdx] || []).map((h, idx) => {
+            const clean = String(h || '').trim();
+            return clean || `Column_${idx + 1}`;
+        });
+
+        const objects = [];
+        for (let r = headerIdx + 1; r < grid.length; r++) {
+            const row = grid[r] || [];
+            if (row.every(cell => cell === '' || cell === null || cell === undefined)) continue;
+            const obj = {};
+            for (let c = 0; c < rawHeaders.length; c++) {
+                obj[rawHeaders[c]] = row[c] !== undefined && row[c] !== null ? row[c] : '';
+            }
+            objects.push(obj);
+        }
+        return objects;
+    }
+
+    function formatFileSize(bytes) {
+        if (bytes > 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+        return (bytes / 1024).toFixed(2) + ' KB';
+    }
+
+    // ── 3. MERGE ENGINE & PERSISTENCE ──
+    function mergeRowsIntoLedger(rows, sourceFileName) {
+        if (!rows || rows.length === 0) {
+            throw new Error('The uploaded file is empty.');
+        }
+
+        const headers = Object.keys(rows[0]);
+        const detectedClaimCol = detectClaimColumn(headers);
+        if (!detectedClaimCol) {
+            throw new Error('Could not detect a Claim No column in this file.');
+        }
+        const detectedPartCol = detectPartColumn(headers);
+
+        const colSet = new Set(ledgerState.columns);
+        headers.forEach(h => colSet.add(h));
+        ledgerState.columns = Array.from(colSet);
+        if (!ledgerState.claimCol) ledgerState.claimCol = detectedClaimCol;
+        if (!ledgerState.partCol && detectedPartCol) ledgerState.partCol = detectedPartCol;
+
+        const partColToUse = detectedPartCol || ledgerState.partCol || '';
+        const existingKeys = new Set(
+            ledgerState.claims.map(c => c._entryKey || buildEntryKey(c._claimKey, c.data, partColToUse))
+        );
+
+        let addedCount = 0;
+        let duplicateCount = 0;
+        let skippedEmpty = 0;
+        const nowStr = new Date().toLocaleString();
+
+        for (const row of rows) {
+            const rawClaim = row[detectedClaimCol];
+            const normClaim = normalizeClaimKey(rawClaim);
+            if (!normClaim) {
+                skippedEmpty++;
+                continue;
+            }
+            const entryKey = buildEntryKey(normClaim, row, partColToUse);
+            if (existingKeys.has(entryKey)) {
+                duplicateCount++;
+                continue;
+            }
+            existingKeys.add(entryKey);
+            ledgerState.claims.push({
+                _entryKey: entryKey,
+                _claimKey: normClaim,
+                _addedAt: nowStr,
+                _sourceFile: sourceFileName || 'Upload',
+                data: { ...row }
+            });
+            addedCount++;
+        }
+
+        lastUploadSummary = {
+            added: addedCount,
+            duplicates: duplicateCount,
+            skippedEmpty: skippedEmpty,
+            fileName: sourceFileName || 'Upload'
+        };
+
+        return lastUploadSummary;
+    }
+
+    async function loadLedgerFromStorage() {
+        try {
+            let saved = null;
+            if (typeof window.localforage !== 'undefined') {
+                saved = await window.localforage.getItem(STORAGE_KEY);
+            } else {
+                const lsRaw = localStorage.getItem(STORAGE_KEY);
+                if (lsRaw) saved = JSON.parse(lsRaw);
+            }
+
+            if (saved && Array.isArray(saved.claims)) {
+                const savedPartCol = saved.partCol || detectPartColumn(saved.columns || []);
+                // If upgrading from older single-part-only cache (claims < seed rows and same sourceFile), re-seed missing parts
+                ledgerState = {
+                    claims: saved.claims.map(c => ({
+                        ...c,
+                        _entryKey: c._entryKey || buildEntryKey(c._claimKey, c.data, savedPartCol)
+                    })),
+                    columns: Array.isArray(saved.columns) ? saved.columns : [],
+                    claimCol: saved.claimCol || '',
+                    partCol: savedPartCol,
+                    lastUpdated: saved.lastUpdated || null
+                };
+                // Merge any missing multi-part rows from initial seed if ledger was imported before multi-part fix
+                if (window.FREIGHT_CLAIMS_SEED && Array.isArray(window.FREIGHT_CLAIMS_SEED.rows) &&
+                    ledgerState.claims.length > 0 && ledgerState.claims.length < window.FREIGHT_CLAIMS_SEED.rows.length &&
+                    ledgerState.claims.some(c => c._sourceFile === window.FREIGHT_CLAIMS_SEED.sourceFile)) {
+                    mergeRowsIntoLedger(window.FREIGHT_CLAIMS_SEED.rows, window.FREIGHT_CLAIMS_SEED.sourceFile);
+                    await saveLedgerToStorage();
+                }
+                return;
+            }
+
+            // First-time initialization: seed from Technical_Center_Claims if available
+            if (!saved && window.FREIGHT_CLAIMS_SEED && Array.isArray(window.FREIGHT_CLAIMS_SEED.rows) && window.FREIGHT_CLAIMS_SEED.rows.length > 0) {
+                mergeRowsIntoLedger(window.FREIGHT_CLAIMS_SEED.rows, window.FREIGHT_CLAIMS_SEED.sourceFile);
+                await saveLedgerToStorage();
+            }
+        } catch (err) {
+            console.warn('FreightClaimsModule: Failed to load ledger:', err);
+        }
+    }
+
+    async function saveLedgerToStorage() {
+        ledgerState.lastUpdated = new Date().toISOString();
+        try {
+            if (typeof window.localforage !== 'undefined') {
+                await window.localforage.setItem(STORAGE_KEY, ledgerState);
+            } else {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(ledgerState));
+            }
+            if (typeof window.loadDashboardNotifications === 'function') {
+                window.loadDashboardNotifications();
+            }
+        } catch (err) {
+            console.error('FreightClaimsModule: Failed to save ledger:', err);
+        }
+    }
+
+    // ── 4. SCREEN RENDERING ──
+    function renderScreenShell() {
+        const container = document.getElementById('screen-freight-claims');
+        if (!container) return;
+
+        container.innerHTML = `
+            <div class="flex-between">
+                <h3>Freight Claim Entries</h3>
+                <button class="btn" style="width:auto;" onclick="showScreen('screen-menu')">Back</button>
+            </div>
+
+            <div class="card fc-upload-card">
+                <label style="margin-bottom:8px; display:block;">Source Excel File (Suspense P Freight Claim List)</label>
+                <div class="fc-upload-row">
+                    <div class="file-upload-wrapper">
+                        <input type="file" id="fc-file" accept=".xlsx, .xls, .csv">
+                        <label for="fc-file" class="file-upload-btn">
+                            <svg viewBox="0 0 24 24">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                <polyline points="17 8 12 3 7 8"></polyline>
+                                <line x1="12" y1="3" x2="12" y2="15"></line>
+                            </svg>
+                            <span>Browse File to Add Claims</span>
+                        </label>
+                    </div>
+                    <div class="fc-upload-actions">
+                        <button class="btn primary" id="fc-load-btn">Import Data</button>
+                        <button class="btn" onclick="showScreen('screen-menu')">Cancel</button>
+                    </div>
+                </div>
+                <div id="fc-file-card" style="display: none;"></div>
+            </div>
+
+            <div class="fc-ledger-card">
+                <div class="fc-ledger-header">
+                    <div class="fc-ledger-title-group">
+                        <h4>Suspense (P) Freight Claims Ledger</h4>
+                        <span class="fc-count-badge" id="fc-total-badge">0 Claims</span>
+                    </div>
+                    <div class="fc-ledger-actions">
+                        <button class="fc-btn-sm" id="fc-cols-toggle-btn">All Columns</button>
+                        <button class="fc-btn-sm" id="fc-export-btn" disabled>Export Excel</button>
+                        <button class="fc-btn-sm fc-btn-danger-solid" id="fc-clear-btn" disabled>Clear Ledger</button>
+                    </div>
+                </div>
+
+                <div class="fc-toolbar-row">
+                    <div class="fc-stats-row" id="fc-stats-row"></div>
+                    <div class="fc-search-group">
+                        <div class="custom-select-wrapper fc-search-dropdown has-value" id="fc-search-by-wrap">
+                            <input type="hidden" id="fc-search-by" value="claim">
+                            <div class="custom-select-trigger" title="Select field to search">
+                                <span class="trigger-text">Part Claim No</span>
+                                <svg class="arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                            </div>
+                            <div class="custom-options">
+                                <div class="custom-option selected" data-value="claim"><span class="opt-text">Part Claim No</span></div>
+                                <div class="custom-option" data-value="freight"><span class="opt-text">Freight Claim No</span></div>
+                                <div class="custom-option" data-value="pod"><span class="opt-text">POD / Consignment</span></div>
+                                <div class="custom-option" data-value="ro"><span class="opt-text">RO No</span></div>
+                                <div class="custom-option" data-value="part"><span class="opt-text">Part No / Desc</span></div>
+                                <div class="custom-option" data-value="all"><span class="opt-text">All Fields</span></div>
+                            </div>
+                        </div>
+                        <div style="position:relative; flex:1; min-width:170px;">
+                            <svg style="position:absolute; left:11px; top:50%; transform:translateY(-50%); width:17px; height:17px; stroke:var(--text-muted); stroke-width:2; fill:none; z-index:5; pointer-events:none;" viewBox="0 0 24 24">
+                                <circle cx="11" cy="11" r="8"></circle>
+                                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                            </svg>
+                            <input type="text" id="fc-search" inputmode="numeric" class="fc-search-input" style="width:100%; max-width:none; padding-left:36px; padding-right:42px; margin-bottom:0;" placeholder="Search Part Claim No...">
+                            <button type="button" id="fc-kb-toggle" onclick="if(typeof toggleKeyboardMode==='function') toggleKeyboardMode('fc-search', this)"
+                                style="position:absolute; right:6px; top:50%; transform:translateY(-50%); background:var(--bg-base); border:1px solid var(--border); border-radius:6px; width:30px; height:30px; display:flex; align-items:center; justify-content:center; cursor:pointer; color:var(--text-muted); transition:0.2s;"
+                                title="Numpad (tap for Textpad / Floating Numpad)">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <rect x="2" y="3" width="20" height="14" rx="2" />
+                                    <line x1="8" y1="21" x2="16" y2="21" />
+                                    <line x1="12" y1="17" x2="12" y2="21" />
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="fc-table-wrap" id="fc-table-wrap"></div>
+
+                <div class="fc-pagination" id="fc-pagination" style="display:none;">
+                    <button class="fc-btn-sm" id="fc-prev-btn">Prev</button>
+                    <span id="fc-page-indicator" style="font-size:0.78rem; color:var(--text-muted); font-weight:700;">Page 1 / 1</span>
+                    <button class="fc-btn-sm" id="fc-next-btn">Next</button>
+                </div>
+            </div>
+        `;
+
+        bindEvents();
+    }
+
+    function bindEvents() {
+        const fileInput = document.getElementById('fc-file');
+        const loadBtn = document.getElementById('fc-load-btn');
+        const searchInput = document.getElementById('fc-search');
+        const searchByWrap = document.getElementById('fc-search-by-wrap');
+        const colsBtn = document.getElementById('fc-cols-toggle-btn');
+        const exportBtn = document.getElementById('fc-export-btn');
+        const clearBtn = document.getElementById('fc-clear-btn');
+        const prevBtn = document.getElementById('fc-prev-btn');
+        const nextBtn = document.getElementById('fc-next-btn');
+
+        if (fileInput) fileInput.addEventListener('change', handleFileChange);
+        if (loadBtn) loadBtn.addEventListener('click', handleUploadAndMerge);
+        if (searchInput) {
+            searchInput.addEventListener('input', function (e) {
+                searchQuery = e.target.value.trim().toLowerCase();
+                currentPage = 1;
+                renderLedger();
+            });
+        }
+        if (searchByWrap) {
+            const placeholders = {
+                claim: 'Search Part Claim No...',
+                freight: 'Search Freight Claim No...',
+                pod: 'Search POD / Consignment No...',
+                ro: 'Search RO No...',
+                part: 'Search Part No or Description...',
+                all: 'Search across all fields...'
+            };
+            searchByWrap.querySelectorAll('.custom-option').forEach(opt => {
+                opt.addEventListener('click', function () {
+                    const val = this.getAttribute('data-value') || 'claim';
+                    searchField = val;
+                    if (searchInput) {
+                        searchInput.placeholder = placeholders[searchField] || 'Search...';
+                        setTimeout(() => searchInput.focus(), 0);
+                    }
+                    currentPage = 1;
+                    renderLedger();
+                });
+            });
+        }
+        if (colsBtn) {
+            colsBtn.addEventListener('click', function () {
+                showAllColumns = !showAllColumns;
+                this.classList.toggle('active', showAllColumns);
+                this.textContent = showAllColumns ? 'Compact View' : 'All Columns';
+                renderLedger();
+            });
+        }
+        if (exportBtn) exportBtn.addEventListener('click', exportLedgerToExcel);
+        if (clearBtn) clearBtn.addEventListener('click', confirmClearLedger);
+        if (prevBtn) {
+            prevBtn.addEventListener('click', function () {
+                if (currentPage > 1) {
+                    currentPage--;
+                    renderLedger();
+                }
+            });
+        }
+            if (nextBtn) {
+                nextBtn.addEventListener('click', function () {
+                    const filtered = getFilteredClaims();
+                    const uniqueGroupCount = new Set(filtered.map(c => c._claimKey)).size;
+                    const maxPage = Math.ceil(uniqueGroupCount / PAGE_SIZE) || 1;
+                    if (currentPage < maxPage) {
+                        currentPage++;
+                        renderLedger();
+                    }
+                });
+            }
+
+        // Auto-focus search on typing (matching Audit Workspace behavior)
+        if (!window._fcKeydownBound) {
+            window._fcKeydownBound = true;
+            document.addEventListener('keydown', function (e) {
+                const screenEl = document.getElementById('screen-freight-claims');
+                if (!screenEl || !screenEl.classList.contains('active')) return;
+                if (document.querySelector('.modal-backdrop.active, .dialog-backdrop.active, #app-dialog[style*="flex"]')) return;
+
+                const tag = document.activeElement && document.activeElement.tagName;
+                const searchEl = document.getElementById('fc-search');
+                const isTypingInSearch = document.activeElement === searchEl;
+                if (!isTypingInSearch && (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT')) return;
+
+                if (e.key === 'ArrowLeft' && !isTypingInSearch) {
+                    e.preventDefault();
+                    if (currentPage > 1) { currentPage--; renderLedger(); }
+                    return;
+                }
+                if (e.key === 'ArrowRight' && !isTypingInSearch) {
+                    e.preventDefault();
+                    const uniqueGroupCount = new Set(getFilteredClaims().map(c => c._claimKey)).size;
+                    const maxPage = Math.ceil(uniqueGroupCount / PAGE_SIZE) || 1;
+                    if (currentPage < maxPage) { currentPage++; renderLedger(); }
+                    return;
+                }
+                if (!isTypingInSearch && searchEl) {
+                    if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) {
+                        e.preventDefault();
+                        searchEl.focus();
+                        searchEl.value += e.key;
+                        searchQuery = searchEl.value.trim().toLowerCase();
+                        currentPage = 1;
+                        renderLedger();
+                    } else if (e.key === 'Backspace') {
+                        e.preventDefault();
+                        searchEl.focus();
+                    }
+                }
+            });
+        }
+    }
+
+    function handleFileChange(event) {
+        const file = event.target.files && event.target.files[0];
+        if (!file) return;
+        selectedFile = file;
+
+        const cardEl = document.getElementById('fc-file-card');
+        if (!cardEl) return;
+
+        cardEl.innerHTML = `
+            <div class="file-card">
+                <div class="file-card-icon">
+                    <svg viewBox="0 0 24 24"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"></path><polyline points="13 2 13 9 20 9"></polyline></svg>
+                </div>
+                <div class="file-card-info">
+                    <div class="file-card-name">${escapeHtml(file.name)}</div>
+                    <div class="file-card-size"><span style="color:var(--accent); font-weight:700;">&#10003; Ready</span> &middot; ${formatFileSize(file.size)}</div>
+                </div>
+                <div class="file-card-remove" id="fc-file-remove" title="Change file">
+                    <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                </div>
+            </div>
+        `;
+        cardEl.style.display = 'block';
+
+        const removeBtn = document.getElementById('fc-file-remove');
+        if (removeBtn) {
+            removeBtn.addEventListener('click', clearSelectedFile);
+        }
+    }
+
+    function clearSelectedFile() {
+        selectedFile = null;
+        const inputEl = document.getElementById('fc-file');
+        const cardEl = document.getElementById('fc-file-card');
+        if (inputEl) inputEl.value = '';
+        if (cardEl) {
+            cardEl.style.display = 'none';
+            cardEl.innerHTML = '';
+        }
+    }
+
+    // ── 5. UPLOAD, PARSE & DEDUPLICATE ──
+    function handleUploadAndMerge() {
+        const fileInput = document.getElementById('fc-file');
+        const file = selectedFile || (fileInput && fileInput.files[0]);
+
+        if (!file) {
+            if (typeof window.highlightError === 'function' && fileInput) {
+                window.highlightError(fileInput);
+            }
+            if (typeof window.showAppAlert === 'function') {
+                return window.showAppAlert('Please select an Excel file to upload.');
+            }
+            return alert('Please select an Excel file to upload.');
+        }
+
+        if (typeof window.showLoader === 'function') window.showLoader(true);
+
+        const reader = new FileReader();
+        reader.onload = async function (e) {
+            try {
+                const data = new Uint8Array(e.target.result);
+                let jsonData;
+                if (isHtmlSpreadsheet(data)) {
+                    const htmlText = new TextDecoder('utf-8').decode(data);
+                    jsonData = parseHtmlTableToRows(htmlText);
+                } else {
+                    if (typeof window.XLSX === 'undefined') {
+                        throw new Error('Excel parser (XLSX) is not loaded.');
+                    }
+                    jsonData = parseSheetJsToRows(data);
+                }
+
+                const summary = mergeRowsIntoLedger(jsonData, file.name);
+                await saveLedgerToStorage();
+                clearSelectedFile();
+                currentPage = 1;
+                renderLedger();
+
+                if (typeof window.showLoader === 'function') window.showLoader(false);
+
+                const msg = summary.added > 0
+                    ? `Added ${summary.added} part row(s) to ledger.${summary.duplicates > 0 ? ` ${summary.duplicates} duplicate(s) skipped.` : ''}`
+                    : `No new entries added (${summary.duplicates} duplicate(s) already in ledger).`;
+                if (typeof window.showToast === 'function') {
+                    window.showToast(msg, summary.added > 0 ? 'success' : 'warning', 4000);
+                }
+            } catch (err) {
+                if (typeof window.showLoader === 'function') window.showLoader(false);
+                if (typeof window.showAppAlert === 'function') {
+                    window.showAppAlert(err.message || 'Failed to read file.');
+                } else {
+                    alert(err.message || 'Failed to read file.');
+                }
+            }
+        };
+
+        setTimeout(() => reader.readAsArrayBuffer(file), 40);
+    }
+
+    // ── 6. LEDGER RENDERING & ACTIONS ──
+    function findMatchingKeys(data, patterns) {
+        if (!data) return [];
+        return Object.keys(data).filter(k => {
+            const nk = k.toLowerCase().replace(/[\s_.\-/]/g, '');
+            return patterns.some(p => nk.includes(p));
+        });
+    }
+
+    function getFilteredClaims() {
+        if (!searchQuery) return ledgerState.claims;
+        return ledgerState.claims.filter(entry => {
+            const d = entry.data || {};
+            if (searchField === 'claim') {
+                return entry._claimKey.toLowerCase().includes(searchQuery);
+            }
+            if (searchField === 'freight') {
+                const keys = findMatchingKeys(d, ['freightclaim']);
+                return keys.some(k => String(d[k] || '').toLowerCase().includes(searchQuery));
+            }
+            if (searchField === 'pod') {
+                const keys = findMatchingKeys(d, ['pod', 'consignment']);
+                return keys.some(k => String(d[k] || '').toLowerCase().includes(searchQuery));
+            }
+            if (searchField === 'ro') {
+                const keys = findMatchingKeys(d, ['rono', 'repairorder']);
+                return keys.some(k => String(d[k] || '').toLowerCase().includes(searchQuery));
+            }
+            if (searchField === 'part') {
+                const keys = findMatchingKeys(d, ['partno', 'partnumber', 'partdesc', 'causalpart']);
+                return keys.some(k => String(d[k] || '').toLowerCase().includes(searchQuery));
+            }
+            if (entry._claimKey.toLowerCase().includes(searchQuery)) return true;
+            for (const val of Object.values(d)) {
+                if (String(val).toLowerCase().includes(searchQuery)) return true;
+            }
+            return false;
+        });
+    }
+
+    function renderLedger() {
+        const badgeEl = document.getElementById('fc-total-badge');
+        const statsEl = document.getElementById('fc-stats-row');
+        const tableWrap = document.getElementById('fc-table-wrap');
+        const exportBtn = document.getElementById('fc-export-btn');
+        const clearBtn = document.getElementById('fc-clear-btn');
+        const pagEl = document.getElementById('fc-pagination');
+        const pageInd = document.getElementById('fc-page-indicator');
+        const prevBtn = document.getElementById('fc-prev-btn');
+        const nextBtn = document.getElementById('fc-next-btn');
+
+        const total = ledgerState.claims.length;
+        const claimCounts = {};
+        const freightSet = new Set();
+        ledgerState.claims.forEach(c => {
+            claimCounts[c._claimKey] = (claimCounts[c._claimKey] || 0) + 1;
+            const fcNo = c.data && c.data['Freight Claim No'];
+            if (fcNo) freightSet.add(String(fcNo).trim());
+        });
+        const uniqueClaims = Object.keys(claimCounts).length;
+
+        if (badgeEl) badgeEl.textContent = `${uniqueClaims} Claim${uniqueClaims === 1 ? '' : 's'} · ${total} Part${total === 1 ? '' : 's'}`;
+        if (exportBtn) exportBtn.disabled = total === 0;
+        if (clearBtn) clearBtn.disabled = total === 0;
+
+        if (statsEl) {
+            const pills = [];
+            pills.push(`<div class="fc-stat-pill">Unique Claims: <b>${uniqueClaims}</b></div>`);
+            pills.push(`<div class="fc-stat-pill">Total Part Rows: <b>${total}</b></div>`);
+            if (freightSet.size > 0) {
+                pills.push(`<div class="fc-stat-pill">Freight Batches: <b>${freightSet.size}</b></div>`);
+            }
+            if (lastUploadSummary) {
+                pills.push(`<div class="fc-stat-pill">Last Import: <b>+${lastUploadSummary.added}</b> (${lastUploadSummary.duplicates} dup skipped)</div>`);
+            } else if (ledgerState.lastUpdated) {
+                pills.push(`<div class="fc-stat-pill">Last Updated: <b>${new Date(ledgerState.lastUpdated).toLocaleDateString()}</b></div>`);
+            }
+            statsEl.innerHTML = pills.join('');
+        }
+
+        if (!tableWrap) return;
+
+        if (total === 0) {
+            tableWrap.innerHTML = `<div class="fc-empty-state">No freight claim entries yet. Upload an Excel file above to populate the Suspense (P) ledger.</div>`;
+            if (pagEl) pagEl.style.display = 'none';
+            return;
+        }
+
+        const filtered = getFilteredClaims();
+        if (filtered.length === 0) {
+            tableWrap.innerHTML = `<div class="fc-empty-state" style="color:var(--danger, #ef4444); font-weight:700;">Not Found in Freight Ledger — No sent parts match "${escapeHtml(searchQuery)}".</div>`;
+            if (pagEl) pagEl.style.display = 'none';
+            return;
+        }
+
+        // Group filtered rows by Claim No so multi-part claims can collapse/expand
+        const groupMap = new Map();
+        filtered.forEach(entry => {
+            if (!groupMap.has(entry._claimKey)) groupMap.set(entry._claimKey, []);
+            groupMap.get(entry._claimKey).push(entry);
+        });
+        const groups = Array.from(groupMap.entries()).map(([claimKey, entries]) => ({ claimKey, entries }));
+
+        const maxPage = Math.ceil(groups.length / PAGE_SIZE) || 1;
+        if (currentPage > maxPage) currentPage = maxPage;
+        const startIdx = (currentPage - 1) * PAGE_SIZE;
+        const pageGroups = groups.slice(startIdx, startIdx + PAGE_SIZE);
+
+        const cols = getOrderedVisibleColumns();
+        const claimCol = ledgerState.claimCol;
+        const partCol = ledgerState.partCol || 'Part No';
+
+        let html = `<table class="fc-table"><thead><tr><th>#</th>`;
+        for (const col of cols) {
+            html += `<th>${escapeHtml(col)}</th>`;
+        }
+        html += `<th></th></tr></thead><tbody>`;
+
+        pageGroups.forEach((grp, i) => {
+            const rowNum = startIdx + i + 1;
+            const entries = grp.entries;
+            const totalPartsForClaim = claimCounts[grp.claimKey] || entries.length;
+
+            if (entries.length === 1) {
+                const entry = entries[0];
+                html += `<tr><td>${rowNum}</td>`;
+                for (const col of cols) {
+                    const val = entry.data && entry.data[col] !== undefined ? entry.data[col] : '';
+                    const safeVal = escapeHtml(val);
+                    if (col === claimCol) {
+                        const tag = totalPartsForClaim > 1 ? `<span class="fc-multipart-tag">${totalPartsForClaim} parts</span>` : '';
+                        html += `<td class="fc-claim-cell" title="${safeVal}">${safeVal}${tag}</td>`;
+                    } else {
+                        html += `<td title="${safeVal}">${safeVal}</td>`;
+                    }
+                }
+                html += `<td><button class="fc-del-row-btn" data-entry-key="${escapeHtml(entry._entryKey || entry._claimKey)}" data-claim-key="${escapeHtml(entry._claimKey)}" title="Remove entry">&#10005;</button></td>`;
+                html += `</tr>`;
+                return;
+            }
+
+            // Multi-part claim group (collapsed by default)
+            const isExpanded = expandedClaims.has(grp.claimKey);
+            const first = entries[0];
+            html += `<tr class="fc-group-row${isExpanded ? ' expanded' : ''}" data-group-claim="${escapeHtml(grp.claimKey)}" title="Click to ${isExpanded ? 'collapse' : 'expand'} ${entries.length} parts">`;
+            html += `<td>${rowNum}</td>`;
+            for (const col of cols) {
+                if (col === claimCol) {
+                    const safeVal = escapeHtml(first.data && first.data[col] !== undefined ? first.data[col] : grp.claimKey);
+                    html += `<td class="fc-claim-cell" title="${safeVal}"><span class="fc-expand-icon">&#9654;</span>${safeVal}<span class="fc-multipart-tag">${entries.length} parts</span></td>`;
+                } else if (col === partCol) {
+                    const firstPart = escapeHtml((first.data && first.data[col]) || '');
+                    html += `<td title="${firstPart} (+${entries.length - 1} more)">${firstPart} <span class="fc-summary-hint">(+${entries.length - 1} more)</span></td>`;
+                } else if (col === 'Part Description') {
+                    const allDescs = entries.map(e => (e.data && e.data[col]) || '').filter(Boolean).join(', ');
+                    const safeDescs = escapeHtml(allDescs);
+                    html += `<td title="${safeDescs}">${escapeHtml((first.data && first.data[col]) || '')} <span class="fc-summary-hint">(+${entries.length - 1})</span></td>`;
+                } else {
+                    const val = first.data && first.data[col] !== undefined ? first.data[col] : '';
+                    const safeVal = escapeHtml(val);
+                    html += `<td title="${safeVal}">${safeVal}</td>`;
+                }
+            }
+            html += `<td></td></tr>`;
+
+            if (isExpanded) {
+                entries.forEach((entry, subIdx) => {
+                    html += `<tr class="fc-child-row"><td>${rowNum}.${subIdx + 1}</td>`;
+                    for (const col of cols) {
+                        const val = entry.data && entry.data[col] !== undefined ? entry.data[col] : '';
+                        const safeVal = escapeHtml(val);
+                        if (col === claimCol) {
+                            html += `<td class="fc-claim-cell" style="opacity:0.75; padding-left:28px;" title="${safeVal}">&#8627; ${safeVal}</td>`;
+                        } else {
+                            html += `<td title="${safeVal}">${safeVal}</td>`;
+                        }
+                    }
+                    html += `<td><button class="fc-del-row-btn" data-entry-key="${escapeHtml(entry._entryKey || entry._claimKey)}" data-claim-key="${escapeHtml(entry._claimKey)}" title="Remove part entry">&#10005;</button></td>`;
+                    html += `</tr>`;
+                });
+            }
+        });
+
+        html += `</tbody></table>`;
+        tableWrap.innerHTML = html;
+
+        tableWrap.querySelectorAll('.fc-group-row').forEach(tr => {
+            tr.addEventListener('click', function () {
+                const key = this.getAttribute('data-group-claim');
+                if (!key) return;
+                if (expandedClaims.has(key)) expandedClaims.delete(key);
+                else expandedClaims.add(key);
+                renderLedger();
+            });
+        });
+
+        tableWrap.querySelectorAll('.fc-del-row-btn').forEach(btn => {
+            btn.addEventListener('click', function (e) {
+                e.stopPropagation();
+                const entryKey = this.getAttribute('data-entry-key');
+                const claimKey = this.getAttribute('data-claim-key');
+                removeEntryByKey(entryKey, claimKey);
+            });
+        });
+
+        if (pagEl) {
+            pagEl.style.display = groups.length > PAGE_SIZE ? 'flex' : 'none';
+            if (pageInd) pageInd.textContent = `Page ${currentPage} / ${maxPage} (${groups.length} claims · ${filtered.length} parts)`;
+            if (prevBtn) prevBtn.disabled = currentPage <= 1;
+            if (nextBtn) nextBtn.disabled = currentPage >= maxPage;
+        }
+    }
+
+    function requireMasterPin(onVerified) {
+        if (typeof window.verifyPasswordFlow === 'function') {
+            window.verifyPasswordFlow(onVerified);
+        } else if (typeof window.showAppAlert === 'function') {
+            window.showAppAlert('Master PIN verification service is unavailable.');
+        }
+    }
+
+    async function removeEntryByKey(entryKey, claimKey) {
+        const doDelete = async () => {
+            ledgerState.claims = ledgerState.claims.filter(c => (c._entryKey || c._claimKey) !== entryKey);
+            await saveLedgerToStorage();
+            renderLedger();
+            if (typeof window.showToast === 'function') {
+                window.showToast(`Removed entry for ${claimKey} from ledger.`, 'info', 2500);
+            }
+        };
+
+        const proceedWithPin = () => requireMasterPin(doDelete);
+
+        if (typeof window.showAppConfirm === 'function') {
+            window.showAppConfirm(`Remove this part entry for claim "${claimKey}" from the Freight Claims Ledger?`, proceedWithPin);
+        } else if (confirm(`Remove this part entry for claim "${claimKey}" from the Freight Claims Ledger?`)) {
+            proceedWithPin();
+        }
+    }
+
+    function confirmClearLedger() {
+        const doClear = async () => {
+            ledgerState = { claims: [], columns: [], claimCol: '', partCol: '', lastUpdated: null };
+            lastUploadSummary = null;
+            searchQuery = '';
+            currentPage = 1;
+            const searchEl = document.getElementById('fc-search');
+            if (searchEl) searchEl.value = '';
+            await saveLedgerToStorage();
+            renderLedger();
+            if (typeof window.showToast === 'function') {
+                window.showToast('Freight Claims Ledger cleared.', 'info', 2500);
+            }
+        };
+
+        const proceedWithPin = () => requireMasterPin(doClear);
+
+        if (typeof window.showAppConfirm === 'function') {
+            window.showAppConfirm('Clear all entries from the Freight Claims Ledger? This cannot be undone.', proceedWithPin);
+        } else if (confirm('Clear all entries from the Freight Claims Ledger? This cannot be undone.')) {
+            proceedWithPin();
+        }
+    }
+
+    function exportLedgerToExcel() {
+        if (!ledgerState.claims.length) return;
+        const uniqueCount = new Set(ledgerState.claims.map(c => c._claimKey)).size;
+        const doExport = () => {
+            _performExportLedgerToExcel();
+        };
+        if (typeof window.showAppConfirm === 'function') {
+            window.showAppConfirm(`Export Freight Claims Ledger (${uniqueCount} claims, ${ledgerState.claims.length} part rows) to Excel?`, doExport);
+        } else if (confirm(`Export Freight Claims Ledger (${uniqueCount} claims, ${ledgerState.claims.length} part rows) to Excel?`)) {
+            doExport();
+        }
+    }
+
+    function _performExportLedgerToExcel() {
+        if (!ledgerState.claims.length) return;
+
+        const allCols = [...ledgerState.columns, 'Added On', 'Source File'];
+        const textColPatterns = ['claim', 'partno', 'pod', 'consignment', 'invoice', 'transporter', 'sac', 'irn', 'rono', 'ro'];
+        const isTextCol = col => {
+            const n = col.toLowerCase().replace(/[\s_.\-/]/g, '');
+            return textColPatterns.some(p => n.includes(p)) && !n.includes('date') && !n.includes('amount') && !n.includes('status');
+        };
+
+        // Columns that belong to the Freight Claim batch (eligible for rowspan grouping)
+        const freightBatchCols = new Set([
+            'Freight Claim No', 'Freight Date', 'Freight Claim Status', 'Stage', 'Send To',
+            'Transporter No', 'POD / Consignment No', 'Consignment Date', 'Package Count',
+            'By Hand', 'Freight Amount', 'Freight Approval Amount', 'Invoice No', 'Invoice Date',
+            'SAC Code', 'Tax Rate', 'Tax Amount', 'CGST Amount', 'SGST Amount', 'IGST Amount',
+            'IRN No', 'Remarks'
+        ]);
+
+        // Build flat row objects
+        const flatRows = ledgerState.claims.map(entry => {
+            const out = {};
+            for (const col of ledgerState.columns) {
+                out[col] = entry.data && entry.data[col] !== undefined ? String(entry.data[col]) : '';
+            }
+            out['Added On'] = entry._addedAt || '';
+            out['Source File'] = entry._sourceFile || '';
+            return out;
+        });
+
+        // Compute optimal column widths in px
+        const colWidths = allCols.map(col => {
+            let maxLen = col.length;
+            for (const r of flatRows) {
+                const len = (r[col] || '').length;
+                if (len > maxLen) maxLen = len;
+            }
+            return Math.min(Math.max(maxLen * 8 + 26, 95), 420);
+        });
+
+        const colgroupHtml = '<colgroup>' + colWidths.map(w => `<col width="${w}" style="width:${w}px;mso-width-source:userset;">`).join('') + '</colgroup>';
+
+        const uniqueClaimsCount = new Set(ledgerState.claims.map(c => c._claimKey)).size;
+        const summaryRow = `<tr><td class="dr" colspan="2">Freight Claims Ledger</td><td class="dr" colspan="${Math.max(allCols.length - 2, 1)}" style="text-align:left;">Exported: ${escapeHtml(new Date().toLocaleString())} &nbsp;|&nbsp; ${uniqueClaimsCount} Unique Claims &nbsp;|&nbsp; ${flatRows.length} Part Rows</td></tr>`;
+        const headerRow = '<tr>' + allCols.map(c => `<th>${escapeHtml(c)}</th>`).join('') + '</tr>';
+
+        // Group consecutive rows by Freight Claim No for clean rowspan formatting
+        const hasFreightCol = allCols.includes('Freight Claim No');
+        const bodyRowsHtml = [];
+        let i = 0;
+        let groupIdx = 0;
+
+        while (i < flatRows.length) {
+            const fcNo = hasFreightCol ? flatRows[i]['Freight Claim No'] : '';
+            let span = 1;
+            if (hasFreightCol && fcNo) {
+                while (i + span < flatRows.length && flatRows[i + span]['Freight Claim No'] === fcNo) {
+                    span++;
+                }
+            }
+            const altClass = (groupIdx % 2 === 1) ? 'alt' : '';
+            groupIdx++;
+
+            for (let k = 0; k < span; k++) {
+                const row = flatRows[i + k];
+                let tr = '<tr>';
+                for (const col of allCols) {
+                    const isBatchCol = span > 1 && freightBatchCols.has(col);
+                    if (isBatchCol && k > 0) continue; // covered by rowspan from k === 0
+
+                    const classes = [];
+                    if (altClass) classes.push(altClass);
+                    if (isTextCol(col)) classes.push('txt');
+                    const classAttr = classes.length ? ` class="${classes.join(' ')}"` : '';
+                    const spanAttr = (isBatchCol && k === 0) ? ` rowspan="${span}"` : '';
+                    tr += `<td${spanAttr}${classAttr}>${escapeHtml(row[col])}</td>`;
+                }
+                tr += '</tr>';
+                bodyRowsHtml.push(tr);
+            }
+            i += span;
+        }
+
+        const htmlDoc = `\ufeff<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+<meta charset="UTF-8">
+<!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>Freight Claims Ledger</x:Name><x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]-->
+<style>
+    table { border-collapse: collapse; font-family: Calibri, Arial, sans-serif; font-size: 11pt; }
+    th, td { border: .5pt solid #000000; text-align: center; vertical-align: middle; padding: 5px 8px; white-space: nowrap; }
+    th { background-color: #0072c6; color: #ffffff; font-weight: bold; height: 28px; }
+    td { height: 22px; }
+    .alt { background-color: #f5f8fc; }
+    .dr { background-color: #e8f1fa; font-weight: bold; }
+    .txt { mso-number-format: "\\@"; }
+</style>
+</head>
+<body>
+<table>
+${colgroupHtml}
+${summaryRow}
+${headerRow}
+${bodyRowsHtml.join('')}
+</table>
+</body>
+</html>`;
+
+        const blob = new Blob([htmlDoc], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const stamp = new Date().toISOString().slice(0, 10);
+        a.href = url;
+        a.download = `Freight_Claims_Ledger_${stamp}.xls`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    // ── 7. PUBLIC LIFECYCLE & API ──
+    async function init() {
+        if (initialized) return;
+        initialized = true;
+        injectStyles();
+        await loadLedgerFromStorage();
+        renderScreenShell();
+        renderLedger();
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+    } else {
+        init();
+    }
+
+    return {
+        name: 'FreightClaimsModule',
+        version: '1.1.0',
+        init: init,
+        getLedger: function () {
+            return {
+                claims: ledgerState.claims.slice(),
+                columns: ledgerState.columns.slice(),
+                claimCol: ledgerState.claimCol,
+                lastUpdated: ledgerState.lastUpdated
+            };
+        },
+        getClaimNumbers: function () {
+            return Array.from(new Set(ledgerState.claims.map(c => c._claimKey)));
+        },
+        hasClaim: function (claimNo) {
+            const key = normalizeClaimKey(claimNo);
+            return key ? ledgerState.claims.some(c => c._claimKey === key) : false;
+        },
+        getClaim: function (claimNo) {
+            const key = normalizeClaimKey(claimNo);
+            return key ? (ledgerState.claims.find(c => c._claimKey === key) || null) : null;
+        },
+        getClaims: function (claimNo) {
+            const key = normalizeClaimKey(claimNo);
+            return key ? ledgerState.claims.filter(c => c._claimKey === key) : [];
+        },
+        getClaimSummary: function (claimNo) {
+            const key = normalizeClaimKey(claimNo);
+            if (!key) return null;
+            const rows = ledgerState.claims.filter(c => c._claimKey === key);
+            if (!rows.length) return null;
+            const first = rows[0].data || {};
+            const pick = (patterns) => {
+                for (const k of Object.keys(first)) {
+                    const nk = k.toLowerCase().replace(/[\s_.\-/]/g, '');
+                    if (patterns.some(p => nk.includes(p)) && first[k]) return String(first[k]).trim();
+                }
+                return '';
+            };
+            return {
+                found: true,
+                claimNo: key,
+                partsCount: rows.length,
+                pod: pick(['pod', 'consignmentno']),
+                freightClaimNo: pick(['freightclaimno']),
+                freightDate: pick(['freightdate']),
+                consignmentDate: pick(['consignmentdate']),
+                transporterNo: pick(['transporterno']),
+                stage: pick(['stage']),
+                status: pick(['freightclaimstatus']),
+                parts: rows.map(r => ({
+                    partNo: (r.data && (r.data['Part No'] || r.data[ledgerState.partCol])) || '',
+                    partDesc: (r.data && r.data['Part Description']) || ''
+                }))
+            };
+        },
+        isSendToHmi: function (claimNo) {
+            const summary = this.getClaimSummary(claimNo);
+            if (!summary) return false;
+            return (summary.stage || '').trim().toLowerCase() === 'part prepare';
+        },
+        renderBadgeHtml: function (claimNo, isAlreadyCode1) {
+            if (isAlreadyCode1) return '';
+            const summary = this.getClaimSummary(claimNo);
+            if (!summary) return '';
+            const stageNorm = (summary.stage || '').trim().toLowerCase();
+            const statusNorm = (summary.status || '').trim().toUpperCase();
+            const isFinished = stageNorm === 'finished' || (statusNorm === 'A' && !stageNorm);
+            const isPartPrepare = stageNorm === 'part prepare';
+
+            if (!isFinished && !isPartPrepare) return '';
+
+            const label = isFinished ? 'Sent HMIL' : 'Send to HMI';
+            const cls = isFinished ? 'fc-ws-badge' : 'fc-ws-badge fc-badge-send';
+            const title = isFinished
+                ? 'Sent to HMIL (Finished) — Open row to auto-fill Clean (Sent HMIL Suspense)'
+                : 'Send to HMI (Part Prepare) — Open row to auto-fill Clean (Sent HMIL Suspense)';
+            return `<span class="${cls}" title="${escapeHtml(title)}">${label}</span>`;
+        },
+        applyModalAutofill: function (claimNo, forceOverride) {
+            const summary = this.getClaimSummary(claimNo);
+            if (!summary) return;
+
+            // Always show Freight Ledger info banner inside the marking modal
+            const modalDetails = document.getElementById('modal-all-details');
+            if (modalDetails && modalDetails.parentNode) {
+                let banner = document.getElementById('fc-modal-ledger-banner');
+                if (!banner) {
+                    banner = document.createElement('div');
+                    banner.id = 'fc-modal-ledger-banner';
+                    banner.className = 'fc-modal-ledger-banner';
+                    modalDetails.parentNode.insertBefore(banner, modalDetails.nextSibling);
+                }
+                banner.innerHTML = [
+                    `<span><b>Freight Ledger Match</b> (${summary.partsCount} part${summary.partsCount > 1 ? 's' : ''})</span>`,
+                    summary.freightClaimNo ? `<span>Freight No: <b>${escapeHtml(summary.freightClaimNo)}</b></span>` : '',
+                    summary.pod ? `<span>POD: <b>${escapeHtml(summary.pod)}</b></span>` : '',
+                    summary.consignmentDate ? `<span>Consignment: <b>${escapeHtml(summary.consignmentDate)}</b></span>` : '',
+                    summary.stage ? `<span>Stage: <b>${escapeHtml(summary.stage)}</b></span>` : ''
+                ].filter(Boolean).join('');
+            }
+
+            if (!forceOverride) return;
+
+            // 1. Set Discrepancy Status to '1' — Part is clean (Sent HMIL Suspense)
+            if (typeof window.setCustomSelectValue === 'function') {
+                window.setCustomSelectValue('wrap-modal-disc', '1');
+            }
+
+            // 2. Fill POD Number in Discrepancy extra box
+            const extraInput = document.getElementById('modal-extra-text');
+            if (extraInput && summary.pod) {
+                extraInput.value = summary.pod;
+            }
+
+            // 3. If Suspense(P) box is visible, mark as Sent ('done') and fill Suspense POD
+            const suspenseBox = document.getElementById('modal-suspense-box');
+            if (suspenseBox && suspenseBox.style.display !== 'none') {
+                if (typeof window.selectSuspenseStatus === 'function') {
+                    window.selectSuspenseStatus('done');
+                }
+                const suspensePod = document.getElementById('suspense-pod');
+                if (suspensePod && summary.pod) {
+                    suspensePod.value = summary.pod;
+                }
+            }
+
+            // 4. Pre-fill remark with Freight Claim reference if remark is empty
+            const remarkInput = document.getElementById('modal-remark');
+            if (remarkInput && !remarkInput.value.trim()) {
+                const parts = [];
+                if (summary.freightClaimNo) parts.push(`Freight: ${summary.freightClaimNo}`);
+                if (summary.consignmentDate) parts.push(`Sent: ${summary.consignmentDate}`);
+                else if (summary.freightDate) parts.push(`Dt: ${summary.freightDate}`);
+                if (parts.length) remarkInput.value = parts.join(' | ');
+            }
+        },
+        onAuditModalOpened: function (claimNo, existingEntry) {
+            const shouldAutofill = !existingEntry || !existingEntry.audited;
+            this.applyModalAutofill(claimNo, shouldAutofill);
+        },
+        syncFinalizedSession: function (session, rows, colMapObj) {
+            if (!session || !session.finalized || !Array.isArray(rows) || !colMapObj || !colMapObj.claim_no) {
+                return 0;
+            }
+            if (!session.audit_data) session.audit_data = {};
+            let updatedCount = 0;
+
+            for (const row of rows) {
+                const claimNo = row[colMapObj.claim_no];
+                if (!claimNo) continue;
+                const summary = this.getClaimSummary(claimNo);
+                if (!summary) continue;
+
+                const stageNorm = (summary.stage || '').trim().toLowerCase();
+                const statusNorm = (summary.status || '').trim().toUpperCase();
+                const isSentOrPrepare = stageNorm === 'finished' || stageNorm === 'part prepare' || (statusNorm === 'A' && !stageNorm);
+                if (!isSentOrPrepare) continue;
+
+                const existing = session.audit_data[claimNo];
+                const isAlreadyCode1 = existing && existing.audited && (
+                    existing.discrepancy_code === '1' ||
+                    (existing.findings && existing.findings[0] && existing.findings[0].includes('Sent HMIL Suspense'))
+                );
+                const isSuspenseNotSent = existing && (existing.suspense_pending || existing.suspense_sent === 'no');
+                const needsPodFill = isAlreadyCode1 && summary.pod && (!existing.pod_number || !existing.suspense_pod);
+                const needsMarkSent = !existing || !existing.audited || isSuspenseNotSent || !isAlreadyCode1;
+
+                if (!needsMarkSent && !needsPodFill) continue;
+
+                const podVal = summary.pod || (existing && (existing.pod_number || existing.suspense_pod)) || '';
+                const findingStr = 'Part is clean (Sent HMIL Suspense)' + (podVal ? ` [POD: ${podVal}]` : '');
+                const autoRemarkParts = [];
+                if (summary.freightClaimNo) autoRemarkParts.push(`Freight: ${summary.freightClaimNo}`);
+                if (summary.consignmentDate) autoRemarkParts.push(`Sent: ${summary.consignmentDate}`);
+                else if (summary.freightDate) autoRemarkParts.push(`Dt: ${summary.freightDate}`);
+
+                const nextEntry = {
+                    ...(existing || {}),
+                    audited: true,
+                    timestamp: new Date().toISOString(),
+                    discrepancy_code: '1',
+                    pod_number: podVal,
+                    remarks: 'Sent to Hmil Suspense (P)',
+                    courier_provider: (existing && existing.courier_provider) || 'Track-On Couriers',
+                    findings: [findingStr],
+                    suspense_sent: 'done',
+                    suspense_pending: false
+                };
+                if (podVal) nextEntry.suspense_pod = podVal;
+                if (!nextEntry.optional_remark && autoRemarkParts.length) {
+                    nextEntry.optional_remark = autoRemarkParts.join(' | ');
+                }
+
+                session.audit_data[claimNo] = nextEntry;
+                updatedCount++;
+            }
+
+            return updatedCount;
+        },
+        syncFromNdmsUpdates: async function (updatesByClaim) {
+            if (!updatesByClaim || typeof updatesByClaim !== 'object') return 0;
+            let changed = 0;
+            const colSet = new Set(ledgerState.columns);
+            for (const entry of ledgerState.claims) {
+                const upd = updatesByClaim[entry._claimKey];
+                if (!upd) continue;
+                if (upd.status) {
+                    if (!colSet.has('NDMS Status')) {
+                        colSet.add('NDMS Status');
+                    }
+                    entry.data['NDMS Status'] = upd.status;
+                    changed++;
+                }
+                if (upd.partDesc && entry.data['Part Description'] !== undefined) {
+                    entry.data['Part Description'] = upd.partDesc;
+                }
+                if (upd.claimDate && entry.data['Claim Date'] !== undefined) {
+                    entry.data['Claim Date'] = upd.claimDate;
+                }
+            }
+            if (changed > 0) {
+                ledgerState.columns = Array.from(colSet);
+                await saveLedgerToStorage();
+                renderLedger();
+            }
+            return changed;
+        },
+        openMarkingForClaim: function (rowIndex, claimNoArg) {
+            const wsActive = document.getElementById('screen-workspace') && document.getElementById('screen-workspace').classList.contains('active');
+            if (!wsActive) {
+                const summary = this.getClaimSummary(claimNoArg);
+                if (summary && typeof window.showAppAlert === 'function') {
+                    window.showAppAlert(
+                        `Freight Claims Ledger — ${summary.claimNo}\n\n` +
+                        `Stage: ${summary.stage || 'N/A'}\n` +
+                        `Freight Claim No: ${summary.freightClaimNo || 'N/A'}\n` +
+                        `POD / Consignment: ${summary.pod || 'N/A'}\n` +
+                        `Consignment Date: ${summary.consignmentDate || 'N/A'}\n` +
+                        `Parts: ${summary.partsCount}`
+                    );
+                }
+                return;
+            }
+            if (typeof window._doOpenAuditModal !== 'function') return;
+            window._doOpenAuditModal(rowIndex);
+
+            const claimNo = claimNoArg || (document.getElementById('modal-claim-no') ? document.getElementById('modal-claim-no').innerText : '');
+            this.applyModalAutofill(claimNo, true);
+
+            if (typeof window.showToast === 'function') {
+                window.showToast(`Pre-filled Clean (Sent HMIL Suspense) from Freight Ledger for ${claimNo}.`, 'info', 2500);
+            }
+        }
+    };
+}));
