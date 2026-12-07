@@ -443,7 +443,7 @@
                         <div class="att-dot" id="adot3"></div>
                     </div>
 
-                    <form class="w-full space-y-4" autocomplete="off" onsubmit="event.preventDefault()">
+                    <form id="login-form" class="w-full space-y-4" autocomplete="on" onsubmit="event.preventDefault()">
                         <!-- User ID Input -->
                         <div class="relative group">
                             <div class="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-[#2ab5a5] transition-colors">
@@ -455,7 +455,8 @@
                             <input 
                                 type="text" 
                                 id="usrId"
-                                autocomplete="off"
+                                name="username"
+                                autocomplete="username"
                                 autocorrect="off"
                                 autocapitalize="characters"
                                 spellcheck="false"
@@ -475,7 +476,8 @@
                             <input 
                                 type="password" 
                                 id="usrPswd"
-                                autocomplete="new-password"
+                                name="password"
+                                autocomplete="current-password"
                                 autocorrect="off"
                                 autocapitalize="none"
                                 spellcheck="false"
@@ -1375,6 +1377,10 @@
             let _nfSeq = 1;
             function hardenEl(el) {
                 if (!el || el.nodeType !== 1) return;
+                // Allow Google Password Manager / autofill on the main login form only
+                if (el.id === 'login-form' || el.id === 'usrId' || el.id === 'usrPswd') {
+                    return;
+                }
                 if (el.tagName === 'FORM') {
                     el.setAttribute('autocomplete', 'off');
                     return;
@@ -1383,8 +1389,7 @@
                 const t = (el.getAttribute('type') || 'text').toLowerCase();
                 if (el.tagName === 'INPUT' && !TEXT_LIKE.has(t)) return;
 
-                if (t === 'password' || el.id === 'usrPswd') {
-                    // Keep type="password" so mobile keyboards stay in strict password mode (no autocorrect/autocap)
+                if (t === 'password') {
                     el.setAttribute('autocomplete', 'new-password');
                     el.setAttribute('autocorrect', 'off');
                     el.setAttribute('autocapitalize', 'none');
@@ -1395,7 +1400,7 @@
                     el.setAttribute('data-form-type', 'other');
                     return;
                 }
-                if (el.tagName === 'INPUT' && t !== 'search' && el.id !== 'usrId') {
+                if (el.tagName === 'INPUT' && t !== 'search') {
                     el.setAttribute('type', 'search');
                 }
                 el.setAttribute('autocomplete', 'off');
