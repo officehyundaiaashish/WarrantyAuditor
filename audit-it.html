@@ -3763,6 +3763,15 @@
             .table-wrap td {
                 max-width: 120px !important;
             }
+            #screen-menu.active {
+                /* Keep the viewport as the containing block for the fixed footer. */
+                animation-name: menuFadeIn;
+                padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)) !important;
+            }
+            @keyframes menuFadeIn {
+                from { opacity: 0; }
+                to { opacity: 1; }
+            }
             #screen-menu .app-footer {
                 position: fixed !important;
                 bottom: 0 !important;
