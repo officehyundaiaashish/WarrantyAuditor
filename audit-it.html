@@ -11406,7 +11406,7 @@ Upload the correct file.`);
         // Service Worker registration
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('./sw.js')
+                navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
                     .then(reg => { reg.update(); })
                     .catch(e => console.warn('SW failed:', e));
             });
