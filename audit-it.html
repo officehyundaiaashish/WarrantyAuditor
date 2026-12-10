@@ -4680,6 +4680,11 @@
                     <div class="stat-value" id="dash-clean" style="color:var(--success)">0</div>
                     <div class="stat-label">Total Claims Clean</div>
                 </div>
+                <div class="stat-card claim-card" id="dash-card-clean_sent_hmil"
+                    style="border-top: 4px solid #6366f1;" onclick="setDashFilter('clean_sent_hmil')">
+                    <div class="stat-value" id="dash-clean-sent-hmil" style="color:#6366f1">0</div>
+                    <div class="stat-label">Clean Sent to HMIL</div>
+                </div>
                 <div class="stat-card claim-card" id="dash-card-unclear" style="border-top: 4px solid var(--warning);"
                     onclick="setDashFilter('unclear')">
                     <div class="stat-value" id="dash-unclear" style="color:var(--warning)">0</div>
@@ -7081,6 +7086,98 @@
             return getSubletAmount(row, colMapObj) > 0;
         }
 
+        function isTmaLabourOnlyRow(row, cm) {
+            if (!row || typeof row !== 'object') return false;
+            const keys = Object.keys(row);
+            const findVal = (colKey, patterns) => {
+                if (colKey && row[colKey] !== undefined) return row[colKey];
+                for (const k of keys) {
+                    const nk = k.toLowerCase().replace(/[\s_.\-/]/g, '');
+                    if (patterns.some(p => nk.includes(p))) return row[k];
+                }
+                return undefined;
+            };
+
+            const claimTypeRaw = findVal(cm && cm.claim_type, ['claimtype', 'clmtype', 'typeofclaim']);
+            const claimTypeStr = String(claimTypeRaw || '').trim().toUpperCase();
+            if (!/\bTMA\b/.test(claimTypeStr)) return false;
+
+            let hasPartAmtCol = false;
+            let partAmtVal = 0;
+            let hasLabourAmtCol = false;
+            let labourAmtVal = 0;
+
+            for (const k of keys) {
+                const nk = k.toLowerCase().replace(/[\s_.\-/]/g, '');
+                if (!hasPartAmtCol && (nk === 'partamt' || nk === 'partamount' || nk === 'partsamt' || nk === 'partsamount' || nk === 'partcost' || nk === 'parttotal')) {
+                    hasPartAmtCol = true;
+                    partAmtVal = parseAmt(row[k]);
+                }
+                if (!hasLabourAmtCol && (nk === 'labouramt' || nk === 'labouramount' || nk === 'laboramt' || nk === 'laboramount' || nk === 'labourcharge' || nk === 'laborcharge' || nk === 'labourcharges' || nk === 'laborcharges' || nk === 'labourcost' || nk === 'laborcost' || nk === 'labourtotal' || nk === 'labortotal')) {
+                    hasLabourAmtCol = true;
+                    labourAmtVal = parseAmt(row[k]);
+                }
+            }
+
+            if (hasPartAmtCol && partAmtVal > 0) return false;
+            if (hasPartAmtCol && hasLabourAmtCol) {
+                return partAmtVal <= 0 && labourAmtVal > 0;
+            }
+
+            const causalRaw = findVal(cm && cm.causal_part, ['causalpart']);
+            const descRaw = findVal(cm && cm.part_desc, ['partdesc', 'partdescription', 'partname', 'itemdesc']);
+            const causalStr = String(causalRaw || '').trim().toUpperCase();
+            const descStr = String(descRaw || '').trim().toUpperCase();
+
+            const emptyTokens = new Set(['', '-', '—', '0', 'NA', 'N/A', 'NONE', 'NIL', 'NULL']);
+            const isCausalEmpty = emptyTokens.has(causalStr) || causalStr.includes('LABOUR') || causalStr.includes('LABOR');
+            const isDescEmptyOrLabour = emptyTokens.has(descStr) || descStr.includes('LABOUR ONLY') || descStr.includes('LABOR ONLY') || descStr === 'LABOUR' || descStr === 'LABOR';
+
+            if (hasLabourAmtCol && labourAmtVal > 0 && isCausalEmpty) {
+                return true;
+            }
+            if (descStr.includes('LABOUR ONLY') || descStr.includes('LABOR ONLY') || causalStr.includes('LABOUR ONLY') || causalStr.includes('LABOR ONLY')) {
+                return true;
+            }
+            if (hasPartAmtCol && partAmtVal <= 0 && isCausalEmpty) {
+                return true;
+            }
+            if (isCausalEmpty && isDescEmptyOrLabour) {
+                const totalAmt = cm && cm.amount ? parseAmt(row[cm.amount]) : 0;
+                return totalAmt > 0 || (hasLabourAmtCol && labourAmtVal > 0);
+            }
+            return false;
+        }
+
+        function autoMarkTmaLabourClaims(session, rows, colMapObj) {
+            if (!session || !Array.isArray(rows) || rows.length === 0) return 0;
+            const cm = colMapObj || session.col_map || {};
+            if (!cm.claim_no) return 0;
+            if (!session.audit_data) session.audit_data = {};
+            let updatedCount = 0;
+
+            for (const row of rows) {
+                const claimNo = row[cm.claim_no];
+                if (!claimNo) continue;
+                const existing = session.audit_data[claimNo];
+                if (existing && existing.audited) continue;
+                if (!isTmaLabourOnlyRow(row, cm)) continue;
+
+                const label = (typeof DISCREPANCY_TYPES !== 'undefined' && DISCREPANCY_TYPES['11']) || 'Labour Only Claim [CLN]';
+                session.audit_data[claimNo] = {
+                    audited: true,
+                    timestamp: new Date().toISOString(),
+                    discrepancy_code: '11',
+                    findings: [label],
+                    remarks: 'Auto-marked: TMA Labour Only Claim'
+                };
+                updatedCount++;
+            }
+            return updatedCount;
+        }
+        window.isTmaLabourOnlyRow = isTmaLabourOnlyRow;
+        window.autoMarkTmaLabourClaims = autoMarkTmaLabourClaims;
+
         function renderClaimStatusPill(rawStatus) {
             const st = String(rawStatus || '').trim();
             if (!st) return '<span style="color:var(--text-muted);">-</span>';
@@ -7124,11 +7221,14 @@
                         const notifRows = session.filtered_data && session.filtered_data.length > 0
                             ? session.filtered_data
                             : (session.raw_data && session.raw_data.length > 0 ? applyAuditFilter(session.raw_data, session.col_map) : []);
+                        let notifSynced = 0;
                         if (session.finalized && window.FreightClaimsModule && typeof window.FreightClaimsModule.syncFinalizedSession === 'function') {
-                            if (window.FreightClaimsModule.syncFinalizedSession(session, notifRows, session.col_map) > 0) {
-                                session.last_saved = new Date().toLocaleString();
-                                await saveSessionToDB(session, key);
-                            }
+                            notifSynced += window.FreightClaimsModule.syncFinalizedSession(session, notifRows, session.col_map);
+                        }
+                        notifSynced += autoMarkTmaLabourClaims(session, notifRows, session.col_map);
+                        if (notifSynced > 0) {
+                            session.last_saved = new Date().toLocaleString();
+                            await saveSessionToDB(session, key);
                         }
                         let aud = 0; let clr = 0; let susp = 0;
                         notifRows.forEach(row => {
@@ -7376,11 +7476,14 @@
                     if (window.FreightClaimsModule && typeof window.FreightClaimsModule.whenReady === 'function') {
                         await window.FreightClaimsModule.whenReady();
                     }
+                    let dashSyncedAll = 0;
                     if (window.FreightClaimsModule && typeof window.FreightClaimsModule.syncSession === 'function') {
-                        if (window.FreightClaimsModule.syncSession(s, rows, s.col_map) > 0) {
-                            s.last_saved = new Date().toLocaleString();
-                            await saveSessionToDB(s, k);
-                        }
+                        dashSyncedAll += window.FreightClaimsModule.syncSession(s, rows, s.col_map);
+                    }
+                    dashSyncedAll += autoMarkTmaLabourClaims(s, rows, s.col_map);
+                    if (dashSyncedAll > 0) {
+                        s.last_saved = new Date().toLocaleString();
+                        await saveSessionToDB(s, k);
                     }
                     const monthLabel = (dbIndex[k] && dbIndex[k].month) ? formatSessionLabel(k, { hideStatus: true }) : k;
                     rows.forEach(r => { const cn = r[s.col_map && s.col_map.claim_no]; if (cn) dashClaimMonthMap[cn] = monthLabel; });
@@ -7396,11 +7499,14 @@
                 const rows = session.filtered_data && session.filtered_data.length > 0
                     ? session.filtered_data
                     : (session.raw_data && session.raw_data.length > 0 ? applyAuditFilter(session.raw_data, session.col_map) : []);
+                let dashSyncedSingle = 0;
                 if (window.FreightClaimsModule && typeof window.FreightClaimsModule.syncSession === 'function') {
-                    if (window.FreightClaimsModule.syncSession(session, rows, session.col_map) > 0) {
-                        session.last_saved = new Date().toLocaleString();
-                        await saveSessionToDB(session, sessionKey);
-                    }
+                    dashSyncedSingle += window.FreightClaimsModule.syncSession(session, rows, session.col_map);
+                }
+                dashSyncedSingle += autoMarkTmaLabourClaims(session, rows, session.col_map);
+                if (dashSyncedSingle > 0) {
+                    session.last_saved = new Date().toLocaleString();
+                    await saveSessionToDB(session, sessionKey);
                 }
                 if (rows.length === 0) { showLoader(false); return showAppAlert("No filtered data for this audit."); }
                 const singleMonthLabel = (dbIndex[sessionKey] && dbIndex[sessionKey].month) ? formatSessionLabel(sessionKey, { hideStatus: true }) : '';
@@ -7409,13 +7515,16 @@
                 document.getElementById('dash-search').value = '';
             }
 
-            let aud = 0; let clr = 0; let suspenseUrgent = 0; let sendToHmiCount = 0; let subletCount = 0;
+            let aud = 0; let clr = 0; let cleanSentHmilCount = 0; let suspenseUrgent = 0; let sendToHmiCount = 0; let subletCount = 0;
             let amtAudited = 0, amtUnclear = 0, amtPending = 0;
 
             dashCurrentData.forEach(row => {
                 const claimNo = row[dashColMap.claim_no];
                 const entry = dashAuditData[claimNo];
                 const amt = parseAmt(row[dashColMap.amount]);
+                if (isCode1Claim(entry)) {
+                    cleanSentHmilCount++;
+                }
                 if (window.FreightClaimsModule && typeof window.FreightClaimsModule.isSendToHmi === 'function' && window.FreightClaimsModule.isSendToHmi(claimNo)) {
                     sendToHmiCount++;
                 }
@@ -7446,6 +7555,8 @@
             }
 
             document.getElementById('dash-total').innerText = dashCurrentData.length; document.getElementById('dash-clean').innerText = clr;
+            const dashCleanSentHmilEl = document.getElementById('dash-clean-sent-hmil');
+            if (dashCleanSentHmilEl) dashCleanSentHmilEl.innerText = cleanSentHmilCount;
             document.getElementById('dash-unclear').innerText = aud - clr; document.getElementById('dash-pending').innerText = dashCurrentData.length - aud;
             const dashSendHmiEl = document.getElementById('dash-send-to-hmi');
             if (dashSendHmiEl) dashSendHmiEl.innerText = sendToHmiCount;
@@ -7565,6 +7676,7 @@
                 const isAudited = entry.audited;
 
                 if (dashCurrentFilter === 'clean') return isClear;
+                if (dashCurrentFilter === 'clean_sent_hmil') return isCode1Claim(entry);
                 if (dashCurrentFilter === 'unclear') return isAudited && !isClear;
                 if (dashCurrentFilter === 'pending') return !isAudited;
                 if (dashCurrentFilter === 'suspense') return entry.suspense_pending && entry.suspense_sent === 'no';
@@ -7805,8 +7917,9 @@
                     }
                     if (window.FreightClaimsModule && typeof window.FreightClaimsModule.syncSession === 'function') {
                         window.FreightClaimsModule.syncSession(sessionToSave, filteredData, colMap);
-                        currentAuditData = sessionToSave.audit_data;
                     }
+                    autoMarkTmaLabourClaims(sessionToSave, filteredData, colMap);
+                    currentAuditData = sessionToSave.audit_data;
                     await saveSessionToDB(sessionToSave);
                     showToast(`${filteredData.length} claims loaded (filtered).`, 'success', 3000);
                     document.getElementById('workspace-title').innerText = periodString; showLoader(false); showScreen('screen-workspace'); updateStats(); renderTablePage();
@@ -7893,6 +8006,7 @@
                 const isAudited = entry.audited;
 
                 if (workspaceCurrentFilter === 'clean') return isClear;
+                if (workspaceCurrentFilter === 'clean_sent_hmil') return isCode1Claim(entry);
                 if (workspaceCurrentFilter === 'unclear') return isAudited && !isClear;
                 if (workspaceCurrentFilter === 'pending') return !isAudited;
                 if (workspaceCurrentFilter === 'suspense') { const e2 = currentAuditData[claimNo] || {}; return e2.suspense_pending && e2.suspense_sent === 'no'; }
@@ -7914,13 +8028,16 @@
         }
 
         function updateStats() {
-            let audited = 0; let clear = 0; let suspenseUrgent = 0; let sendToHmiCount = 0; let subletCount = 0;
+            let audited = 0; let clear = 0; let cleanSentHmilCount = 0; let suspenseUrgent = 0; let sendToHmiCount = 0; let subletCount = 0;
             let amtAudited = 0, amtUnclear = 0, amtPending = 0;
 
             currentData.forEach(row => {
                 const claimNo = row[colMap.claim_no];
                 const entry = currentAuditData[claimNo];
                 const amt = parseAmt(row[colMap.amount]);
+                if (isCode1Claim(entry)) {
+                    cleanSentHmilCount++;
+                }
                 if (window.FreightClaimsModule && window.FreightClaimsModule.isSendToHmi && window.FreightClaimsModule.isSendToHmi(claimNo)) {
                     sendToHmiCount++;
                 }
@@ -7951,12 +8068,15 @@
             }
 
             const html = `
-            <div style="display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-bottom: 6px;">
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 6px; margin-bottom: 6px;">
                 <div class="stat-card claim-card ws-filter-btn ${workspaceCurrentFilter === 'all' ? 'active-filter' : ''}" id="ws-filter-all" onclick="setWorkspaceFilter('all')" style="border-top: 3px solid var(--accent); cursor: pointer; min-width: 0;">
                     <div class="stat-value">${currentData.length}</div><div class="stat-label">Total</div>
                 </div>
                 <div class="stat-card claim-card ws-filter-btn ${workspaceCurrentFilter === 'clean' ? 'active-filter' : ''}" id="ws-filter-clean" onclick="setWorkspaceFilter('clean')" style="border-top: 3px solid var(--success); cursor: pointer; min-width: 0;">
                     <div class="stat-value" style="color:var(--success);">${clear}</div><div class="stat-label">Clean</div>
+                </div>
+                <div class="stat-card claim-card ws-filter-btn ${workspaceCurrentFilter === 'clean_sent_hmil' ? 'active-filter' : ''}" id="ws-filter-clean_sent_hmil" onclick="setWorkspaceFilter('clean_sent_hmil')" style="border-top: 3px solid #6366f1; cursor: pointer; min-width: 0;">
+                    <div class="stat-value" style="color:#6366f1;">${cleanSentHmilCount}</div><div class="stat-label">Clean Sent to HMIL</div>
                 </div>
                 <div class="stat-card claim-card ws-filter-btn ${workspaceCurrentFilter === 'unclear' ? 'active-filter' : ''}" id="ws-filter-unclear" onclick="setWorkspaceFilter('unclear')" style="border-top: 3px solid var(--warning); cursor: pointer; min-width: 0;">
                     <div class="stat-value" style="color:var(--warning);">${audited - clear}</div><div class="stat-label">Unclear</div>
@@ -9005,14 +9125,23 @@ Upload the correct file.`);
             }
             workspaceCurrentFilter = 'all'; currentFilteredData = [...currentData];
             currentAuditData = session.audit_data || {}; colMap = session.col_map || {}; currentPage = 1; _isNewSession = false;
+            let loadSyncedCount = 0;
+            let fcSynced = 0;
             if (window.FreightClaimsModule && typeof window.FreightClaimsModule.syncSession === 'function') {
-                const fcSynced = window.FreightClaimsModule.syncSession(session, currentData, colMap);
+                fcSynced = window.FreightClaimsModule.syncSession(session, currentData, colMap);
+                loadSyncedCount += fcSynced;
+            }
+            const tmaSynced = autoMarkTmaLabourClaims(session, currentData, colMap);
+            loadSyncedCount += tmaSynced;
+            if (loadSyncedCount > 0) {
+                currentAuditData = session.audit_data;
+                session.last_saved = new Date().toLocaleString();
+                await saveSessionToDB(session, key);
+                if (typeof loadDashboardNotifications === 'function') loadDashboardNotifications();
                 if (fcSynced > 0) {
-                    currentAuditData = session.audit_data;
-                    session.last_saved = new Date().toLocaleString();
-                    await saveSessionToDB(session, key);
-                    if (typeof loadDashboardNotifications === 'function') loadDashboardNotifications();
                     showToast(`Auto-updated ${fcSynced} claim(s) to Sent (HMIL) with POD from Freight Ledger.`, 'success', 3500);
+                } else if (tmaSynced > 0) {
+                    showToast(`Auto-marked ${tmaSynced} TMA Labour Only claim(s) as Clean.`, 'success', 3500);
                 }
             }
             _sessionSnapshot = JSON.parse(JSON.stringify(currentAuditData || {}));
@@ -9161,6 +9290,7 @@ Upload the correct file.`);
                     window.FreightClaimsModule.syncFinalizedSession(sessionData, exportRows, sessionData.col_map);
                 }
             }
+            autoMarkTmaLabourClaims(sessionData, exportRows, sessionData.col_map);
 
             exportRows.forEach(row => {
                 const claimNo = row[sessionData.col_map.claim_no];
@@ -11177,9 +11307,14 @@ Upload the correct file.`);
                 setTimeout(initGdriveUI, 80);
             }
             if (id === 'screen-workspace') {
-                if (currentSessionKey && Array.isArray(currentData) && currentData.length > 0 && window.FreightClaimsModule && typeof window.FreightClaimsModule.syncSession === 'function') {
+                if (currentSessionKey && Array.isArray(currentData) && currentData.length > 0) {
                     const activeSession = { finalized: false, col_map: colMap, audit_data: currentAuditData };
-                    if (window.FreightClaimsModule.syncSession(activeSession, currentData, colMap) > 0) {
+                    let wsSynced = 0;
+                    if (window.FreightClaimsModule && typeof window.FreightClaimsModule.syncSession === 'function') {
+                        wsSynced += window.FreightClaimsModule.syncSession(activeSession, currentData, colMap);
+                    }
+                    wsSynced += autoMarkTmaLabourClaims(activeSession, currentData, colMap);
+                    if (wsSynced > 0) {
                         currentAuditData = activeSession.audit_data;
                         if (typeof applyWorkspaceFilters === 'function') applyWorkspaceFilters(true);
                         if (typeof updateStats === 'function') updateStats();
