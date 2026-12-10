@@ -7128,6 +7128,12 @@
                 audit_remark: sessionData.audit_remark || '',
                 auditor_id: sessionData.auditor_id || dbIndex[keyToUse]?.auditor_id || '',
                 auditor_name: sessionData.auditor_name || dbIndex[keyToUse]?.auditor_name || '',
+                auditor_dealer_code: sessionData.auditor_dealer_code || dbIndex[keyToUse]?.auditor_dealer_code || '',
+                auditor_designation: sessionData.auditor_designation || dbIndex[keyToUse]?.auditor_designation || '',
+                auditor_phone: sessionData.auditor_phone || dbIndex[keyToUse]?.auditor_phone || '',
+                auditor_email: sessionData.auditor_email || dbIndex[keyToUse]?.auditor_email || '',
+                auditor_dob: sessionData.auditor_dob || dbIndex[keyToUse]?.auditor_dob || '',
+                auditor_marital_status: sessionData.auditor_marital_status || dbIndex[keyToUse]?.auditor_marital_status || '',
                 audit_number: sessionData.audit_number || dbIndex[keyToUse]?.audit_number || undefined,
                 audit_cancel_count: sessionData.audit_cancel_count || dbIndex[keyToUse]?.audit_cancel_count || 0,
                 audit_cancel_history: sessionData.audit_cancel_history || dbIndex[keyToUse]?.audit_cancel_history || [],
@@ -8914,7 +8920,13 @@
                 session.finalized = true;
                 session.auditor_id = chosen.auditorId;
                 session.auditor_name = chosen.name;
-                session.auditor_emp_code = chosen.employeeCode || '';
+                session.auditor_emp_code = chosen.employeeCode || chosen.auditorId || '';
+                session.auditor_dealer_code = chosen.dealerCode || '';
+                session.auditor_designation = chosen.designation || '';
+                session.auditor_phone = chosen.phone || '';
+                session.auditor_email = chosen.email || '';
+                session.auditor_dob = chosen.dob || '';
+                session.auditor_marital_status = chosen.maritalStatus || '';
                 session.last_saved = new Date().toISOString();
                 if (auditRemark) session.audit_remark = auditRemark;
                 await saveSessionToDB(session);
@@ -9700,7 +9712,7 @@ Upload the correct file.`);
                     aPen += amt;
                 }
 
-                let fRow = formatRowForExport(row, entry, sessionData.col_map, sessionData.auditor_name);
+                let fRow = formatRowForExport(row, entry, sessionData.col_map, sessionData.auditor_id ? `${sessionData.auditor_name || 'Auditor'} (${sessionData.auditor_id})` : sessionData.auditor_name);
                 if (isClear) clearRows.push(fRow);
                 else unclearRows.push(fRow);
             });
@@ -9788,14 +9800,27 @@ Upload the correct file.`);
 
                     const aoa = []; let r = 0;
 
-                    const scopeAuditorName = scope !== 'master' && dbIndex[scope] && dbIndex[scope].auditor_name ? dbIndex[scope].auditor_name : 'Aashish Giri H';
-                    const scopeAuditorId = scope !== 'master' && dbIndex[scope] && dbIndex[scope].auditor_id ? ` (${dbIndex[scope].auditor_id})` : '';
+                    const scopeMeta = scope !== 'master' && dbIndex[scope] ? dbIndex[scope] : null;
+                    const scopeAuditorName = scopeMeta && scopeMeta.auditor_name ? scopeMeta.auditor_name : 'Aashish Giri H';
+                    const scopeAuditorId = scopeMeta && scopeMeta.auditor_id ? scopeMeta.auditor_id : '';
+                    const scopeAudMetaParts = [];
+                    if (scopeAuditorId) scopeAudMetaParts.push(`ID: ${scopeAuditorId}`);
+                    if (scopeMeta && scopeMeta.auditor_dealer_code) scopeAudMetaParts.push(`Dealer: ${scopeMeta.auditor_dealer_code}`);
+                    if (scopeMeta && scopeMeta.auditor_designation) scopeAudMetaParts.push(scopeMeta.auditor_designation);
+                    if (scopeMeta && scopeMeta.auditor_phone) scopeAudMetaParts.push(`Ph: ${scopeMeta.auditor_phone}`);
+                    if (scopeMeta && scopeMeta.auditor_email) scopeAudMetaParts.push(scopeMeta.auditor_email);
+                    if (scopeMeta && scopeMeta.auditor_dob) scopeAudMetaParts.push(`DOB: ${scopeMeta.auditor_dob}`);
+                    if (scopeMeta && scopeMeta.auditor_marital_status) scopeAudMetaParts.push(scopeMeta.auditor_marital_status);
+                    const scopeAudProfileLine = scopeAudMetaParts.join('  |  ');
                     // Row 0: Title
                     aoa.push([`WARRANTY AUDIT REPORT — ${periodLabel}${scopeAuditNum ? '  |  Audit No: ' + scopeAuditNum : ''}`]);
                     // Row 1: Meta
-                    aoa.push([`Generated: ${new Date().toLocaleString()}   |   Auditor: ${scopeAuditorName}${scopeAuditorId}   |   Filter: ${filter}`]);
-                    // Row 2: Remark (if any)
-                    if (scopeRemark) aoa.push([`Auditor Remark: ${scopeRemark}`]); else aoa.push(['']);
+                    aoa.push([`Generated: ${new Date().toLocaleString()}   |   Auditor: ${scopeAuditorName}${scopeAuditorId ? ' (' + scopeAuditorId + ')' : ''}   |   Filter: ${filter}`]);
+                    // Row 2: Auditor Details & Remark
+                    const row2Parts = [];
+                    if (scopeAudProfileLine) row2Parts.push(`Auditor Details: ${scopeAudProfileLine}`);
+                    if (scopeRemark) row2Parts.push(`Auditor Remark: ${scopeRemark}`);
+                    aoa.push([row2Parts.join('   |   ')]);
                     // Row 3: blank
                     aoa.push(['']);
                     // Row 4: Amount summary labels
@@ -9944,8 +9969,19 @@ Upload the correct file.`);
                         const tSublet = subletRows.reduce((sum, r) => sum + (parseAmt(r['Sublet Amount']) || 0), 0);
 
                         // ◀◀ Modern Header Bar with Teal Accent Stripe ◀◀
-                        const scopeAuditNum = scope !== 'master' && dbIndex[scope] && dbIndex[scope].audit_number ? dbIndex[scope].audit_number : null;
-                        const headerH = scopeAuditNum ? 34 : 28;
+                        const scopeMetaPdf = scope !== 'master' && dbIndex[scope] ? dbIndex[scope] : null;
+                        const scopeAuditNum = scopeMetaPdf && scopeMetaPdf.audit_number ? scopeMetaPdf.audit_number : null;
+                        const scopeAuditorName = scopeMetaPdf && scopeMetaPdf.auditor_name ? scopeMetaPdf.auditor_name : 'Aashish Giri H';
+                        const scopeAuditorId = scopeMetaPdf && scopeMetaPdf.auditor_id ? scopeMetaPdf.auditor_id : '';
+                        const pdfAudDetailParts = [];
+                        if (scopeMetaPdf && scopeMetaPdf.auditor_dealer_code) pdfAudDetailParts.push(`Dealer: ${scopeMetaPdf.auditor_dealer_code}`);
+                        if (scopeMetaPdf && scopeMetaPdf.auditor_designation) pdfAudDetailParts.push(scopeMetaPdf.auditor_designation);
+                        if (scopeMetaPdf && scopeMetaPdf.auditor_phone) pdfAudDetailParts.push(`Ph: ${scopeMetaPdf.auditor_phone}`);
+                        if (scopeMetaPdf && scopeMetaPdf.auditor_email) pdfAudDetailParts.push(scopeMetaPdf.auditor_email);
+                        if (scopeMetaPdf && scopeMetaPdf.auditor_dob) pdfAudDetailParts.push(`DOB: ${scopeMetaPdf.auditor_dob}`);
+                        if (scopeMetaPdf && scopeMetaPdf.auditor_marital_status) pdfAudDetailParts.push(scopeMetaPdf.auditor_marital_status);
+                        const scopeAudDetailsStr = pdfAudDetailParts.join('  |  ');
+                        const headerH = (scopeAuditNum || scopeAudDetailsStr) ? 35 : 28;
                         doc.setFillColor(15, 23, 42);
                         doc.rect(0, 0, pageW, headerH, 'F');
                         doc.setFillColor(42, 181, 165);
@@ -9963,10 +9999,15 @@ Upload the correct file.`);
                             doc.setFont(undefined, 'normal');
                             doc.setTextColor(255, 255, 255);
                         }
-                        const scopeAuditorName = scope !== 'master' && dbIndex[scope] && dbIndex[scope].auditor_name ? dbIndex[scope].auditor_name : 'Aashish Giri H';
                         doc.setFontSize(9.5);
-                        doc.text(`Auditor: ${scopeAuditorName}`, pageW - 14, 18.5, { align: 'right' });
+                        doc.text(`Auditor: ${scopeAuditorName}${scopeAuditorId ? ' (' + scopeAuditorId + ')' : ''}`, pageW - 14, 18.5, { align: 'right' });
                         doc.text(`Filter: ${filter}  |  Total Claims: ${totalClaims}`, pageW - 14, 24, { align: 'right' });
+                        if (scopeAudDetailsStr) {
+                            doc.setFontSize(8);
+                            doc.setTextColor(203, 213, 225);
+                            doc.text(scopeAudDetailsStr, pageW - 14, 30.5, { align: 'right' });
+                            doc.setTextColor(255, 255, 255);
+                        }
 
                         // ◀◀ Modern 5-Card Amount Summary (TCA, ACA, UCA, PCA, SUBLET) ◀◀
                         doc.setTextColor(30, 41, 59);
@@ -10154,7 +10195,7 @@ Upload the correct file.`);
                         for (let i = 1; i <= pageCount; i++) {
                             doc.setPage(i);
                             doc.setFontSize(7); doc.setFont(undefined, 'normal'); doc.setTextColor(148, 163, 184);
-                            doc.text(`Audit-it  |  ${scopeAuditorName}  |  Page ${i} of ${pageCount}`, pageW / 2, doc.internal.pageSize.getHeight() - 5, { align: 'center' });
+                            doc.text(`Audit-it  |  ${scopeAuditorName}${scopeAuditorId ? ' (' + scopeAuditorId + ')' : ''}  |  Page ${i} of ${pageCount}`, pageW / 2, doc.internal.pageSize.getHeight() - 5, { align: 'center' });
                         }
 
                         doc.save(fileName + ".pdf");
@@ -11897,21 +11938,23 @@ Upload the correct file.`);
                     </div>`));
 
                 return `
-                <div style="background:var(--bg-base); border:1px solid var(--border); border-radius:12px; padding:14px 16px; margin-bottom:12px;">
-                    <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap;">
+                <div style="background:var(--bg-base); border:1px solid var(--border); border-radius:14px; padding:16px 18px; margin-bottom:14px;">
+                    <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
                         <div>
-                            <div style="font-weight:800; font-size:0.98rem;">${escapeHtml(p.name)}</div>
-                            <div style="font-size:0.76rem; color:var(--text-muted); margin-top:2px; line-height:1.5;">
-                                ID: <b style="color:var(--accent);">${escapeHtml(p.auditorId)}</b>
-                                ${p.dealerCode ? ` &nbsp;|&nbsp; Dealer: ${escapeHtml(p.dealerCode)}` : ''}
-                                ${p.designation ? ` &nbsp;|&nbsp; ${escapeHtml(p.designation)}` : ''}
-                                ${p.phone ? ` &nbsp;|&nbsp; ${escapeHtml(p.phone)}` : ''}
-                                ${p.email ? ` &nbsp;|&nbsp; ${escapeHtml(p.email)}` : ''}
-                                ${p.dob ? ` &nbsp;|&nbsp; DOB: ${escapeHtml(p.dob)}` : ''}
-                                ${p.maritalStatus ? ` &nbsp;|&nbsp; ${escapeHtml(p.maritalStatus)}` : ''}
-                            </div>
+                            <div style="font-weight:800; font-size:1.02rem; margin-bottom:5px;">${escapeHtml(p.name)}</div>
+                            <span style="display:inline-flex; align-items:center; gap:6px; background:rgba(59,130,246,0.12); border:1px solid rgba(59,130,246,0.34); color:var(--accent); padding:3px 10px; border-radius:8px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:0.75rem; font-weight:800; letter-spacing:0.4px;">
+                                EMP ID: ${escapeHtml(p.auditorId)}
+                            </span>
                         </div>
                         ${badgeHtml}
+                    </div>
+                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:6px 14px; font-size:0.77rem; color:var(--text-muted); padding:9px 12px; background:var(--surface); border:1px solid var(--border); border-radius:10px;">
+                        ${p.dealerCode ? `<div><b style="color:var(--text-main);">Dealer Code:</b> ${escapeHtml(p.dealerCode)}</div>` : ''}
+                        ${p.designation ? `<div><b style="color:var(--text-main);">Designation:</b> ${escapeHtml(p.designation)}</div>` : ''}
+                        ${p.phone ? `<div><b style="color:var(--text-main);">Phone:</b> ${escapeHtml(p.phone)}</div>` : ''}
+                        ${p.email ? `<div><b style="color:var(--text-main);">Email:</b> ${escapeHtml(p.email)}</div>` : ''}
+                        ${p.dob ? `<div><b style="color:var(--text-main);">DOB:</b> ${escapeHtml(p.dob)}</div>` : ''}
+                        ${p.maritalStatus ? `<div><b style="color:var(--text-main);">Marital Status:</b> ${escapeHtml(p.maritalStatus)}</div>` : ''}
                     </div>
                     ${editFormHtml}
                 </div>`;
@@ -12217,9 +12260,12 @@ Upload the correct file.`);
                             ? '<span style="color:#d97706;font-weight:700;">Edit Requested</span>'
                             : (a.frozen === true ? '<span style="color:var(--danger);font-weight:700;">Locked</span>' : '<span style="color:var(--accent);font-weight:700;">Active</span>'));
                     return `
-                        <div style="border:1px solid var(--border);border-radius:8px;padding:9px 11px;margin-top:8px;font-size:0.75rem;line-height:1.45;">
-                            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-                                <div><b>${escapeHtml(a.name)}</b> &nbsp;<span style="color:var(--accent);font-weight:700;">${escapeHtml(a.auditorId)}</span></div>
+                        <div style="border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-top:8px;font-size:0.75rem;line-height:1.5;">
+                            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:5px;">
+                                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                                    <b style="font-size:0.84rem;">${escapeHtml(a.name)}</b>
+                                    <span style="display:inline-block;background:rgba(59,130,246,0.12);border:1px solid rgba(59,130,246,0.32);color:var(--accent);padding:1px 8px;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:0.71rem;font-weight:800;">${escapeHtml(a.auditorId)}</span>
+                                </div>
                                 <div>${statusLabel} &nbsp;|&nbsp; Edits: <b>${editCount}/3</b></div>
                             </div>
                             <div style="color:var(--text-muted);margin-top:3px;">
