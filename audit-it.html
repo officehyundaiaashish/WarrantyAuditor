@@ -6250,6 +6250,94 @@
             closeFloatingNumpad(false);
         });
 
+        function getSavedKeyboardMode(inputId) {
+            if (!inputId) return null;
+            try {
+                const mode = localStorage.getItem('auditor_kb_mode_' + inputId);
+                return (mode === 'numeric' || mode === 'text' || mode === 'floating') ? mode : null;
+            } catch (_) {
+                return null;
+            }
+        }
+
+        function saveKeyboardMode(inputId, mode) {
+            if (!inputId) return;
+            try {
+                localStorage.setItem('auditor_kb_mode_' + inputId, mode);
+            } catch (_) {}
+        }
+
+        function applyKeyboardMode(inputId, btn, mode, shouldFocus = false) {
+            const input = document.getElementById(inputId);
+            if (!input) return;
+            const next = (mode === 'text' || mode === 'floating') ? mode : 'numeric';
+            input.dataset.kbMode = next;
+
+            if (next === 'text') {
+                if (shouldFocus) closeFloatingNumpad();
+                input.inputMode = 'text';
+                if (btn) {
+                    btn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg>`;
+                    btn.style.background = 'var(--surface)';
+                    btn.style.color = 'var(--text-muted)';
+                    btn.style.borderColor = 'var(--border)';
+                    btn.title = 'Textpad (tap for Floating Numpad)';
+                }
+                if (shouldFocus) input.focus();
+            } else if (next === 'floating') {
+                input.inputMode = 'none';
+                if (btn) {
+                    btn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="5" height="5" rx="1"/><rect x="9.5" y="3" width="5" height="5" rx="1"/><rect x="16" y="3" width="5" height="5" rx="1"/><rect x="3" y="9.5" width="5" height="5" rx="1"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><rect x="16" y="9.5" width="5" height="5" rx="1"/><rect x="9.5" y="16" width="5" height="5" rx="1"/></svg>`;
+                    btn.style.background = 'rgba(42,181,165,0.14)';
+                    btn.style.color = 'var(--accent)';
+                    btn.style.borderColor = 'var(--accent)';
+                    btn.title = 'Floating Numpad (tap for Native Numpad)';
+                }
+                if (!input.dataset.npBound) {
+                    input.dataset.npBound = '1';
+                    const openIfFloating = () => {
+                        if (input.dataset.kbMode === 'floating') openFloatingNumpad(inputId);
+                    };
+                    input.addEventListener('focus', openIfFloating);
+                    input.addEventListener('click', openIfFloating);
+                }
+                if (shouldFocus) {
+                    input.focus();
+                    openFloatingNumpad(inputId);
+                }
+            } else {
+                if (shouldFocus) closeFloatingNumpad();
+                input.inputMode = 'numeric';
+                if (btn) {
+                    btn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>`;
+                    btn.style.background = 'var(--bg-base)';
+                    btn.style.color = 'var(--text-muted)';
+                    btn.style.borderColor = 'var(--border)';
+                    btn.title = 'Numpad (tap for Textpad)';
+                }
+                if (shouldFocus) input.focus();
+            }
+        }
+
+        function restoreSavedKeyboardModes(rootEl) {
+            const root = rootEl || document;
+            root.querySelectorAll('[onclick*="toggleKeyboardMode"]').forEach(btn => {
+                const attr = btn.getAttribute('onclick') || '';
+                const m = attr.match(/toggleKeyboardMode\(\s*['"]([^'"]+)['"]/);
+                if (!m) return;
+                const inputId = m[1];
+                const saved = getSavedKeyboardMode(inputId);
+                if (saved) applyKeyboardMode(inputId, btn, saved, false);
+            });
+        }
+        window.restoreSavedKeyboardModes = restoreSavedKeyboardModes;
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', () => restoreSavedKeyboardModes(document));
+        } else {
+            restoreSavedKeyboardModes(document);
+        }
+
         function toggleKeyboardMode(inputId, btn) {
             const input = document.getElementById(inputId);
             if (!input) return;
@@ -6259,43 +6347,8 @@
             else if (cur === 'text') next = 'floating';
             else next = 'numeric';
 
-            input.dataset.kbMode = next;
-            if (next === 'text') {
-                closeFloatingNumpad();
-                input.inputMode = 'text';
-                btn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg>`;
-                btn.style.background = 'var(--surface)';
-                btn.style.color = 'var(--text-muted)';
-                btn.style.borderColor = 'var(--border)';
-                btn.title = 'Textpad (tap for Floating Numpad)';
-                input.focus();
-            } else if (next === 'floating') {
-                input.inputMode = 'none';
-                btn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="5" height="5" rx="1"/><rect x="9.5" y="3" width="5" height="5" rx="1"/><rect x="16" y="3" width="5" height="5" rx="1"/><rect x="3" y="9.5" width="5" height="5" rx="1"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><rect x="16" y="9.5" width="5" height="5" rx="1"/><rect x="9.5" y="16" width="5" height="5" rx="1"/></svg>`;
-                btn.style.background = 'rgba(42,181,165,0.14)';
-                btn.style.color = 'var(--accent)';
-                btn.style.borderColor = 'var(--accent)';
-                btn.title = 'Floating Numpad (tap for Native Numpad)';
-                if (!input.dataset.npBound) {
-                    input.dataset.npBound = '1';
-                    const openIfFloating = () => {
-                        if (input.dataset.kbMode === 'floating') openFloatingNumpad(inputId);
-                    };
-                    input.addEventListener('focus', openIfFloating);
-                    input.addEventListener('click', openIfFloating);
-                }
-                input.focus();
-                openFloatingNumpad(inputId);
-            } else {
-                closeFloatingNumpad();
-                input.inputMode = 'numeric';
-                btn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>`;
-                btn.style.background = 'var(--bg-base)';
-                btn.style.color = 'var(--text-muted)';
-                btn.style.borderColor = 'var(--border)';
-                btn.title = 'Numpad (tap for Textpad)';
-                input.focus();
-            }
+            saveKeyboardMode(inputId, next);
+            applyKeyboardMode(inputId, btn, next, true);
         }
 
         // --- CUSTOM DROPDOWN ENGINE ---
@@ -6444,22 +6497,17 @@
             }
             document.getElementById('app-dialog').classList.remove('active');
             const di = document.getElementById('dialog-input');
+            const kbBtn = document.getElementById('kb-toggle');
+            const savedDialogMode = getSavedKeyboardMode('dialog-input') || 'numeric';
             if (di) {
                 di.value = '';
-                di.dataset.kbMode = 'numeric';
                 di.style.cssText = 'text-align:center; letter-spacing:4px; font-size:1.2rem; margin:0; padding-right:44px; -webkit-text-security:disc; text-security:disc;';
                 di.placeholder = '••••••••';
-                di.setAttribute('inputmode', 'numeric');
             }
-            const kbBtn = document.getElementById('kb-toggle');
             if (kbBtn) {
                 kbBtn.style.display = 'flex';
-                kbBtn.style.background = 'var(--bg-base)';
-                kbBtn.style.color = 'var(--text-muted)';
-                kbBtn.style.borderColor = 'var(--border)';
-                kbBtn.title = 'Numpad (tap for Textpad)';
-                kbBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>`;
             }
+            applyKeyboardMode('dialog-input', kbBtn, savedDialogMode, false);
             window._lastDialogClosedAt = Date.now();
         }
         function showAppAlert(msg) {
@@ -6484,7 +6532,8 @@
             const inputWrap = document.getElementById('dialog-input-wrapper'); const input = document.getElementById('dialog-input'); const kbBtn = document.getElementById('kb-toggle');
 
             input.type = 'search'; input.style.webkitTextSecurity = isPassword ? 'disc' : 'none'; input.style.textSecurity = isPassword ? 'disc' : 'none'; input.setAttribute('autocomplete', 'off'); input.setAttribute('data-lpignore', 'true'); input.setAttribute('data-form-type', 'other');
-            input.dataset.kbMode = 'numeric'; input.inputMode = 'numeric'; kbBtn.style.display = 'flex'; kbBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>`; kbBtn.style.background = 'var(--bg-base)'; kbBtn.style.color = 'var(--text-muted)'; kbBtn.style.borderColor = 'var(--border)'; kbBtn.title = 'Numpad (tap for Textpad)';
+            kbBtn.style.display = 'flex';
+            applyKeyboardMode('dialog-input', kbBtn, getSavedKeyboardMode('dialog-input') || 'numeric', false);
             input.placeholder = isPassword ? '••••••••' : '';
 
             inputWrap.style.display = 'block'; input.value = '';
@@ -6831,6 +6880,19 @@
             await localforage.setItem('db_index', dbIndex);
             await localforage.setItem(keyToUse, sessionData);
         }
+
+        window.syncActiveWorkspaceFromDB = function (sessionKey, updatedSession) {
+            if (!sessionKey || currentSessionKey !== sessionKey || !updatedSession) return;
+            currentAuditData = updatedSession.audit_data || {};
+            if (Array.isArray(updatedSession.filtered_data)) {
+                currentData = updatedSession.filtered_data;
+            }
+            if (updatedSession.col_map) {
+                colMap = updatedSession.col_map;
+            }
+            if (typeof applyWorkspaceFilters === 'function') applyWorkspaceFilters(true);
+            if (typeof updateStats === 'function') updateStats();
+        };
 
         // ═══════════════════════════════════════════════════════ââ€¢
         // JS § 5 — CORE: showLoader, showScreen (base)
