@@ -857,6 +857,9 @@
                         window.FreightClaimsModule.syncFinalizedSession(session, session.filtered_data, session.col_map);
                     }
                 }
+                if (typeof window.autoMarkTmaLabourClaims === 'function') {
+                    window.autoMarkTmaLabourClaims(session, session.filtered_data, session.col_map);
+                }
                 if (typeof window.saveSessionToDB === 'function') {
                     await window.saveSessionToDB(session, sessionKey);
                 } else {
