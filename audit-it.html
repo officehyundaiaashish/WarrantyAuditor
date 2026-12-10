@@ -4091,13 +4091,30 @@
             gap: 4px;
             align-items: center;
         }
-        .wa-cal-title select {
+        .wa-cal-title .custom-select-wrapper {
+            margin: 0;
+            width: auto;
+        }
+        .wa-cal-title .custom-select-trigger {
+            padding: 3px 8px;
+            font-size: 0.76rem;
+            font-weight: 700;
+            border-radius: 7px;
+            min-height: 26px;
+            gap: 4px;
             background: var(--bg-base);
-            color: var(--text-main);
             border: 1px solid var(--border);
-            border-radius: 6px;
-            padding: 2px 4px;
-            font-size: 0.75rem;
+        }
+        .wa-cal-title .custom-options {
+            min-width: 82px;
+            max-height: 190px;
+            overflow-y: auto;
+            z-index: 1000060;
+        }
+        .wa-cal-title .custom-option {
+            padding: 6px 10px;
+            font-size: 0.76rem;
+        }
             font-weight: 700;
             cursor: pointer;
         }
@@ -6618,6 +6635,7 @@
 
                 if (hiddenInput.id === 'modal-discrepancy') handleDiscrepancyChange(val);
                 if (hiddenInput.id === 'dash-scope') loadDashboardMonth(val);
+                if ((hiddenInput.id === 'wa-cal-month' || hiddenInput.id === 'wa-cal-year') && typeof window.waCalRender === 'function') window.waCalRender();
                 return;
             }
 
@@ -12115,6 +12133,7 @@ Upload the correct file.`);
                     updatedAt: new Date().toISOString()
                 });
                 await loadAdminAuditorEditRequests();
+                await loadUserCardAuditors(dealerId);
                 showAppAlert(`Approved 1 edit for ${auditorId} (${dealerId}).`);
             } catch (err) {
                 showAppAlert("Approval failed: " + (err.message || err));
@@ -12137,12 +12156,84 @@ Upload the correct file.`);
                     updatedAt: new Date().toISOString()
                 });
                 await loadAdminAuditorEditRequests();
-                showAppAlert(`Rejected edit request and kept ${auditorId} frozen.`);
+                await loadUserCardAuditors(dealerId);
+                showAppAlert(`Rejected edit request and kept ${auditorId} locked.`);
             } catch (err) {
                 showAppAlert("Reject failed: " + (err.message || err));
             } finally {
                 showLoader(false);
             }
+        }
+
+        async function loadUserCardAuditors(dealerId) {
+            const titleEl = document.getElementById('user-auditors-title-' + dealerId);
+            const listEl = document.getElementById('user-auditors-list-' + dealerId);
+            if (!listEl || !window._fbDb || !window._fbGetDocs || !window._fbCollection) return;
+            try {
+                const snap = await window._fbGetDocs(window._fbCollection(window._fbDb, 'users', dealerId, 'auditors'));
+                const auditors = [];
+                snap.forEach(d => {
+                    const a = d.data();
+                    if (a && a.auditorId) auditors.push(a);
+                });
+                auditors.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+                if (titleEl) {
+                    const reqCount = auditors.filter(a => a.editRequested === true && a.editApproved !== true).length;
+                    titleEl.innerHTML = `Auditor Profiles (${auditors.length})${reqCount > 0 ? ` <span style="background:rgba(245,158,11,0.18);color:#d97706;padding:1px 7px;border-radius:999px;font-size:0.7rem;">${reqCount} edit req</span>` : ''}`;
+                }
+                if (auditors.length === 0) {
+                    listEl.innerHTML = '<div style="font-size:0.76rem;color:var(--text-muted);padding:6px 0;">No auditor profiles registered for this login ID.</div>';
+                    return;
+                }
+                listEl.innerHTML = auditors.map(a => {
+                    const editCount = Number(a.editCount || 0);
+                    const statusLabel = a.editApproved === true
+                        ? '<span style="color:var(--success);font-weight:700;">Approved (1 Edit)</span>'
+                        : (a.editRequested === true
+                            ? '<span style="color:#d97706;font-weight:700;">Edit Requested</span>'
+                            : (a.frozen === true ? '<span style="color:var(--danger);font-weight:700;">Locked</span>' : '<span style="color:var(--accent);font-weight:700;">Active</span>'));
+                    return `
+                        <div style="border:1px solid var(--border);border-radius:8px;padding:9px 11px;margin-top:8px;font-size:0.75rem;line-height:1.45;">
+                            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                                <div><b>${escapeHtml(a.name)}</b> &nbsp;<span style="color:var(--accent);font-weight:700;">${escapeHtml(a.auditorId)}</span></div>
+                                <div>${statusLabel} &nbsp;|&nbsp; Edits: <b>${editCount}/3</b></div>
+                            </div>
+                            <div style="color:var(--text-muted);margin-top:3px;">
+                                ${a.dealerCode ? `Dealer: ${escapeHtml(a.dealerCode)} &nbsp;|&nbsp; ` : ''}${a.designation ? `${escapeHtml(a.designation)} &nbsp;|&nbsp; ` : ''}${a.phone ? `${escapeHtml(a.phone)} &nbsp;|&nbsp; ` : ''}${a.email ? `${escapeHtml(a.email)}` : ''}
+                                ${a.dob ? ` &nbsp;|&nbsp; DOB: ${escapeHtml(a.dob)}` : ''}${a.maritalStatus ? ` &nbsp;|&nbsp; ${escapeHtml(a.maritalStatus)}` : ''}
+                            </div>
+                            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:7px;">
+                                ${a.editRequested === true && a.editApproved !== true ? `
+                                    <button class="btn primary" style="width:auto;margin:0;padding:4px 10px;font-size:0.72rem;" onclick="approveAuditorEdit('${escapeAttr(dealerId)}', '${escapeAttr(a.auditorId)}')">Approve 1 Edit</button>
+                                    <button class="btn danger" style="width:auto;margin:0;padding:4px 10px;font-size:0.72rem;" onclick="rejectAuditorEdit('${escapeAttr(dealerId)}', '${escapeAttr(a.auditorId)}')">Reject</button>
+                                ` : (a.frozen === true && a.editApproved !== true ? `
+                                    <button class="btn" style="width:auto;margin:0;padding:4px 10px;font-size:0.72rem;" onclick="approveAuditorEdit('${escapeAttr(dealerId)}', '${escapeAttr(a.auditorId)}')">Grant 1 Edit</button>
+                                ` : '')}
+                                <button class="btn danger" style="width:auto;margin:0;padding:4px 10px;font-size:0.72rem;" onclick="deleteAdminAuditorProfile('${escapeAttr(dealerId)}', '${escapeAttr(a.auditorId)}')">Delete</button>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            } catch (err) {
+                listEl.innerHTML = `<div style="font-size:0.75rem;color:var(--danger);">Unable to load auditor profiles: ${escapeHtml(err.message || err)}</div>`;
+            }
+        }
+
+        async function deleteAdminAuditorProfile(dealerId, auditorId) {
+            if (!window._fbIsMaster || !window._fbDeleteDoc || !window._fbDoc) return;
+            showAppConfirm(`Delete auditor profile ${auditorId} (${dealerId})?`, async () => {
+                showLoader(true);
+                try {
+                    await window._fbDeleteDoc(window._fbDoc(window._fbDb, 'users', dealerId, 'auditors', auditorId));
+                    await loadAdminAuditorEditRequests();
+                    await loadUserCardAuditors(dealerId);
+                    showAppAlert(`Deleted auditor profile ${auditorId}.`);
+                } catch (err) {
+                    showAppAlert("Failed to delete auditor profile: " + (err.message || err));
+                } finally {
+                    showLoader(false);
+                }
+            });
         }
 
         let _userMgmtUnsubscribe = null; // holds realtime listener cleanup
@@ -12243,6 +12334,18 @@ Upload the correct file.`);
                             </div>
                         </div>
 
+                        <!-- Auditor Profiles section -->
+                        <div style="background:var(--bg-base);border-radius:10px;border:1px solid var(--border);overflow:hidden;margin-bottom:12px;">
+                            <button onclick="this.nextElementSibling.style.display=this.nextElementSibling.style.display==='none'?'block':'none'; this.querySelector('.aud-arrow').style.transform=this.nextElementSibling.style.display==='none'?'rotate(0deg)':'rotate(180deg)';"
+                                style="width:100%;display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:transparent;border:none;cursor:pointer;font-size:0.82rem;font-weight:700;color:var(--text-main);">
+                                <span id="user-auditors-title-${escapeAttr(uid)}" style="display:flex;align-items:center;gap:6px;">Auditor Profiles (...)</span>
+                                <svg class="aud-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="transition:transform 0.2s ease;flex-shrink:0;"><polyline points="6 9 12 15 18 9"/></svg>
+                            </button>
+                            <div id="user-auditors-list-${escapeAttr(uid)}" style="display:none;padding:8px 14px 12px;border-top:1px solid var(--border);">
+                                <div style="font-size:0.76rem;color:var(--text-muted);">Loading auditor profiles...</div>
+                            </div>
+                        </div>
+
                         <div class="user-actions" style="display:flex !important; flex-wrap:wrap; gap:8px; margin-top:12px; border-top: 1px dashed var(--border); padding-top: 12px; visibility:visible !important; opacity:1 !important;">
                             <button class="btn" style="flex:1; min-width:80px; padding:6px 12px; font-size:0.75rem;" onclick="resetUserTOTP('${uid}', '${u.dealerID}')">Reset TOTP</button>
                             <button class="btn" style="flex:1; min-width:80px; padding:6px 12px; font-size:0.75rem; color:#f59e0b; border-color:#f59e0b;" onclick="toggleUser2FA('${uid}', '${u.dealerID}', ${!!u.totpDisabled})">${u.totpDisabled === true ? 'Enable 2FA' : 'Disable 2FA'}</button>
@@ -12260,6 +12363,7 @@ Upload the correct file.`);
                         </div>
                     `;
                     container.appendChild(card);
+                    loadUserCardAuditors(uid);
                 });
             }, (err) => {
                 showLoader(false);
@@ -13192,8 +13296,16 @@ Upload the correct file.`);
         <div class="wa-cal-head">
             <button type="button" class="wa-cal-nav" onclick="waCalMoveMonth(-1)">‹</button>
             <div class="wa-cal-title">
-                <select id="wa-cal-month" onchange="waCalRender()"></select>
-                <select id="wa-cal-year" onchange="waCalRender()"></select>
+                <div class="custom-select-wrapper has-value" id="wrap-wa-cal-month">
+                    <input type="hidden" id="wa-cal-month" value="0">
+                    <div class="custom-select-trigger"><span class="trigger-text">Jan</span><svg style="width:12px;height:12px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="6 9 12 15 18 9"></polyline></svg></div>
+                    <div class="custom-options" id="wa-cal-month-options"></div>
+                </div>
+                <div class="custom-select-wrapper has-value" id="wrap-wa-cal-year">
+                    <input type="hidden" id="wa-cal-year" value="2000">
+                    <div class="custom-select-trigger"><span class="trigger-text">2000</span><svg style="width:12px;height:12px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="6 9 12 15 18 9"></polyline></svg></div>
+                    <div class="custom-options" id="wa-cal-year-options"></div>
+                </div>
             </div>
             <button type="button" class="wa-cal-nav" onclick="waCalMoveMonth(1)">›</button>
         </div>
@@ -13211,18 +13323,18 @@ Upload the correct file.`);
             const pop = () => document.getElementById('wa-calendar-popover');
 
             function ensureSelects() {
-                const mSel = document.getElementById('wa-cal-month');
-                const ySel = document.getElementById('wa-cal-year');
-                if (mSel && !mSel.options.length) {
-                    MONTHS.forEach((m, i) => {
-                        const o = document.createElement('option'); o.value = i; o.textContent = m; mSel.appendChild(o);
-                    });
+                const mOpts = document.getElementById('wa-cal-month-options');
+                const yOpts = document.getElementById('wa-cal-year-options');
+                if (mOpts && !mOpts.children.length) {
+                    mOpts.innerHTML = MONTHS.map((m, i) => `<div class="custom-option" data-value="${i}">${m}</div>`).join('');
                 }
-                if (ySel && !ySel.options.length) {
+                if (yOpts && !yOpts.children.length) {
                     const curY = new Date().getFullYear();
+                    const ys = [];
                     for (let y = 1950; y <= curY + 5; y++) {
-                        const o = document.createElement('option'); o.value = y; o.textContent = y; ySel.appendChild(o);
+                        ys.push(`<div class="custom-option" data-value="${y}">${y}</div>`);
                     }
+                    yOpts.innerHTML = ys.join('');
                 }
             }
 
@@ -13268,8 +13380,13 @@ Upload the correct file.`);
                 let y = parseInt(ySel.value, 10);
                 if (m < 0) { m = 11; y--; }
                 if (m > 11) { m = 0; y++; }
-                mSel.value = String(m);
-                ySel.value = String(y);
+                if (typeof setCustomSelectValue === 'function') {
+                    setCustomSelectValue('wrap-wa-cal-month', String(m));
+                    setCustomSelectValue('wrap-wa-cal-year', String(y));
+                } else {
+                    mSel.value = String(m);
+                    ySel.value = String(y);
+                }
                 window.waCalRender();
             };
 
@@ -13299,8 +13416,13 @@ Upload the correct file.`);
                 if (p.parentElement !== document.body) document.body.appendChild(p);
 
                 const dt = (inp.value && /^\d{4}-\d{2}-\d{2}$/.test(inp.value)) ? new Date(inp.value + 'T00:00:00') : new Date();
-                document.getElementById('wa-cal-month').value = String(dt.getMonth());
-                document.getElementById('wa-cal-year').value = String(dt.getFullYear());
+                if (typeof setCustomSelectValue === 'function') {
+                    setCustomSelectValue('wrap-wa-cal-month', String(dt.getMonth()));
+                    setCustomSelectValue('wrap-wa-cal-year', String(dt.getFullYear()));
+                } else {
+                    document.getElementById('wa-cal-month').value = String(dt.getMonth());
+                    document.getElementById('wa-cal-year').value = String(dt.getFullYear());
+                }
                 window.waCalRender();
 
                 p.style.display = 'block';
