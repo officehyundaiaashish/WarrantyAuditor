@@ -2333,16 +2333,44 @@
             line-height: 1.15 !important;
         }
 
+        .audit-subfilter-heading {
+            font-size: 0.64rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--text-muted);
+            margin: 8px 0 4px 2px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .audit-subfilter-heading::after {
+            content: '';
+            flex: 1;
+            height: 1px;
+            background: var(--border);
+            opacity: 0.7;
+        }
         #dash-content-area .grid-2 {
-            grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)) !important;
+            grid-template-columns: repeat(4, 1fr) !important;
             gap: 6px !important;
             margin-bottom: 6px !important;
+        }
+        #dash-content-area .dash-subfilters-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+            gap: 6px;
+            margin-bottom: 8px;
         }
 
         @media (max-width: 600px) {
             #dash-content-area .grid-2 {
-                grid-template-columns: repeat(3, 1fr) !important;
-                gap: 5px !important;
+                grid-template-columns: repeat(4, 1fr) !important;
+                gap: 4px !important;
+            }
+            #dash-content-area .dash-subfilters-grid {
+                grid-template-columns: repeat(3, 1fr);
+                gap: 4px;
             }
             .stat-card,
             .stat-card.claim-card {
@@ -4669,7 +4697,7 @@
         </div>
 
         <div id="dash-content-area" style="display:none; animation: none;">
-            <div class="grid-2" style="margin-bottom: 8px;">
+            <div class="grid-2" style="margin-bottom: 6px;">
                 <div class="stat-card claim-card active-filter" id="dash-card-all"
                     style="border-top: 4px solid var(--accent);" onclick="setDashFilter('all')">
                     <div class="stat-value" id="dash-total">0</div>
@@ -4680,11 +4708,6 @@
                     <div class="stat-value" id="dash-clean" style="color:var(--success)">0</div>
                     <div class="stat-label">Total Claims Clean</div>
                 </div>
-                <div class="stat-card claim-card" id="dash-card-clean_sent_hmil"
-                    style="border-top: 4px solid #6366f1;" onclick="setDashFilter('clean_sent_hmil')">
-                    <div class="stat-value" id="dash-clean-sent-hmil" style="color:#6366f1">0</div>
-                    <div class="stat-label">Clean Sent to HMIL</div>
-                </div>
                 <div class="stat-card claim-card" id="dash-card-unclear" style="border-top: 4px solid var(--warning);"
                     onclick="setDashFilter('unclear')">
                     <div class="stat-value" id="dash-unclear" style="color:var(--warning)">0</div>
@@ -4694,6 +4717,15 @@
                     style="border-top: 4px solid var(--text-muted);" onclick="setDashFilter('pending')">
                     <div class="stat-value" id="dash-pending">0</div>
                     <div class="stat-label">Total Claims Pending</div>
+                </div>
+            </div>
+
+            <div class="audit-subfilter-heading">Other Filters (Subsets of Total)</div>
+            <div class="dash-subfilters-grid">
+                <div class="stat-card claim-card" id="dash-card-clean_sent_hmil"
+                    style="border-top: 4px solid #6366f1;" onclick="setDashFilter('clean_sent_hmil')">
+                    <div class="stat-value" id="dash-clean-sent-hmil" style="color:#6366f1">0</div>
+                    <div class="stat-label">Clean Sent to HMIL</div>
                 </div>
                 <div class="stat-card claim-card" id="dash-card-send_to_hmi"
                     style="border-top: 4px solid #d97706;" onclick="setDashFilter('send_to_hmi')">
@@ -8068,15 +8100,12 @@
             }
 
             const html = `
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 6px; margin-bottom: 6px;">
+            <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 6px;">
                 <div class="stat-card claim-card ws-filter-btn ${workspaceCurrentFilter === 'all' ? 'active-filter' : ''}" id="ws-filter-all" onclick="setWorkspaceFilter('all')" style="border-top: 3px solid var(--accent); cursor: pointer; min-width: 0;">
                     <div class="stat-value">${currentData.length}</div><div class="stat-label">Total</div>
                 </div>
                 <div class="stat-card claim-card ws-filter-btn ${workspaceCurrentFilter === 'clean' ? 'active-filter' : ''}" id="ws-filter-clean" onclick="setWorkspaceFilter('clean')" style="border-top: 3px solid var(--success); cursor: pointer; min-width: 0;">
                     <div class="stat-value" style="color:var(--success);">${clear}</div><div class="stat-label">Clean</div>
-                </div>
-                <div class="stat-card claim-card ws-filter-btn ${workspaceCurrentFilter === 'clean_sent_hmil' ? 'active-filter' : ''}" id="ws-filter-clean_sent_hmil" onclick="setWorkspaceFilter('clean_sent_hmil')" style="border-top: 3px solid #6366f1; cursor: pointer; min-width: 0;">
-                    <div class="stat-value" style="color:#6366f1;">${cleanSentHmilCount}</div><div class="stat-label">Clean Sent to HMIL</div>
                 </div>
                 <div class="stat-card claim-card ws-filter-btn ${workspaceCurrentFilter === 'unclear' ? 'active-filter' : ''}" id="ws-filter-unclear" onclick="setWorkspaceFilter('unclear')" style="border-top: 3px solid var(--warning); cursor: pointer; min-width: 0;">
                     <div class="stat-value" style="color:var(--warning);">${audited - clear}</div><div class="stat-label">Unclear</div>
@@ -8084,20 +8113,24 @@
                 <div class="stat-card claim-card ws-filter-btn ${workspaceCurrentFilter === 'pending' ? 'active-filter' : ''}" id="ws-filter-pending" onclick="setWorkspaceFilter('pending')" style="border-top: 3px solid var(--text-muted); cursor: pointer; min-width: 0;">
                     <div class="stat-value">${currentData.length - audited}</div><div class="stat-label">Pending</div>
                 </div>
+            </div>
+            <div class="audit-subfilter-heading">Other Filters (Subsets of Total)</div>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 6px; margin-bottom: 6px;">
+                <div class="stat-card claim-card ws-filter-btn ${workspaceCurrentFilter === 'clean_sent_hmil' ? 'active-filter' : ''}" id="ws-filter-clean_sent_hmil" onclick="setWorkspaceFilter('clean_sent_hmil')" style="border-top: 3px solid #6366f1; cursor: pointer; min-width: 0;">
+                    <div class="stat-value" style="color:#6366f1;">${cleanSentHmilCount}</div><div class="stat-label">Clean Sent to HMIL</div>
+                </div>
                 <div class="stat-card claim-card ws-filter-btn ${workspaceCurrentFilter === 'send_to_hmi' ? 'active-filter' : ''}" id="ws-filter-send_to_hmi" onclick="setWorkspaceFilter('send_to_hmi')" style="border-top: 3px solid #d97706; cursor: pointer; min-width: 0;">
                     <div class="stat-value" style="color:#d97706;">${sendToHmiCount}</div><div class="stat-label">Send to HMI</div>
                 </div>
                 <div class="stat-card claim-card ws-filter-btn ${workspaceCurrentFilter === 'sublet' ? 'active-filter' : ''}" id="ws-filter-sublet" onclick="setWorkspaceFilter('sublet')" style="border-top: 3px solid var(--success); cursor: pointer; min-width: 0;">
                     <div class="stat-value" style="color:var(--success);">${subletCount}</div><div class="stat-label">Sublet</div>
                 </div>
-            </div>
-            ${suspenseUrgent > 0 ? `
-            <div style="display:flex; justify-content:center; margin-bottom:6px;">
-                <div class="stat-card claim-card ws-filter-btn ${workspaceCurrentFilter === 'suspense' ? 'active-filter' : ''}" id="ws-filter-suspense" onclick="toggleSuspenseNotif('ws')" style="border-top: 3px solid var(--danger); cursor: pointer; width:170px; text-align:center;">
+                ${suspenseUrgent > 0 ? `
+                <div class="stat-card claim-card ws-filter-btn ${workspaceCurrentFilter === 'suspense' ? 'active-filter' : ''}" id="ws-filter-suspense" onclick="toggleSuspenseNotif('ws')" style="border-top: 3px solid var(--danger); cursor: pointer; min-width: 0;">
                     <div class="stat-value" style="color:var(--danger);">${suspenseUrgent}</div>
                     <div class="stat-label">Suspense Urgent</div>
-                </div>
-            </div>` : ''}
+                </div>` : ''}
+            </div>
             
             <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;">
                 <div class="stat-card" style="border-top: 2px solid var(--accent); min-width: 0; cursor:pointer;" onclick="setWorkspaceFilter('all')" title="Show All Claims">
