@@ -9154,8 +9154,12 @@ Upload the correct file.`);
                 : (sessionData.raw_data && sessionData.raw_data.length > 0
                     ? applyAuditFilter(sessionData.raw_data, sessionData.col_map) : []);
 
-            if (sessionData.finalized && window.FreightClaimsModule && typeof window.FreightClaimsModule.syncFinalizedSession === 'function') {
-                window.FreightClaimsModule.syncFinalizedSession(sessionData, exportRows, sessionData.col_map);
+            if (window.FreightClaimsModule) {
+                if (typeof window.FreightClaimsModule.syncSession === 'function') {
+                    window.FreightClaimsModule.syncSession(sessionData, exportRows, sessionData.col_map);
+                } else if (sessionData.finalized && typeof window.FreightClaimsModule.syncFinalizedSession === 'function') {
+                    window.FreightClaimsModule.syncFinalizedSession(sessionData, exportRows, sessionData.col_map);
+                }
             }
 
             exportRows.forEach(row => {
@@ -11173,6 +11177,14 @@ Upload the correct file.`);
                 setTimeout(initGdriveUI, 80);
             }
             if (id === 'screen-workspace') {
+                if (currentSessionKey && Array.isArray(currentData) && currentData.length > 0 && window.FreightClaimsModule && typeof window.FreightClaimsModule.syncSession === 'function') {
+                    const activeSession = { finalized: false, col_map: colMap, audit_data: currentAuditData };
+                    if (window.FreightClaimsModule.syncSession(activeSession, currentData, colMap) > 0) {
+                        currentAuditData = activeSession.audit_data;
+                        if (typeof applyWorkspaceFilters === 'function') applyWorkspaceFilters(true);
+                        if (typeof updateStats === 'function') updateStats();
+                    }
+                }
                 if (window.RevisionAuditModule) {
                     setTimeout(() => window.RevisionAuditModule.initWorkspace(currentSessionKey), 50);
                 }
