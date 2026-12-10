@@ -1670,7 +1670,8 @@ ${bodyRowsHtml.join('')}
                 window.loadDashboardNotifications();
             }
             const dashEl = document.getElementById('screen-dashboard');
-            if (dashEl && dashEl.classList.contains('active') && typeof window.loadDashboardMonth === 'function') {
+            const dashTbody = document.getElementById('dash-tbody');
+            if (((dashEl && dashEl.classList.contains('active')) || (dashTbody && dashTbody.children.length > 0)) && typeof window.loadDashboardMonth === 'function') {
                 window.loadDashboardMonth(sessionStorage.getItem('dash_last_key') || '__all__', true);
             }
 
