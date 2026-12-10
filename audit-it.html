@@ -4285,6 +4285,44 @@
         </div>
     </div>
 
+    <!-- Close Audit / Auditor Selection Modal -->
+    <div id="close-audit-modal" class="modal-backdrop">
+        <div class="modal-dialog" style="max-width: 440px; border-radius: 22px;">
+            <div class="modal-body" style="padding: 26px 24px; text-align: left;">
+                <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:14px;">
+                    <h3 id="close-audit-title" style="margin:0; font-size:1.1rem; font-weight:800;">Close &amp; Finalize Audit</h3>
+                    <button type="button" onclick="closeCloseAuditModal()" style="background:none;border:none;font-size:1.25rem;cursor:pointer;color:var(--text-muted);padding:2px 6px;">&times;</button>
+                </div>
+                <div id="close-audit-summary" style="background:var(--bg-base); border:1px solid var(--border); border-radius:12px; padding:12px 14px; font-size:0.84rem; line-height:1.55; white-space:pre-line; margin-bottom:14px;"></div>
+
+                <!-- Case A: Auditor profiles exist -->
+                <div id="close-audit-with-auditor" style="display:none;">
+                    <label for="close-audit-auditor-select" style="display:block; font-size:0.78rem; font-weight:700; color:var(--text-muted); margin-bottom:6px; text-transform:uppercase; letter-spacing:0.4px;">Select Auditor Profile *</label>
+                    <select id="close-audit-auditor-select" class="input" style="margin:0 0 12px 0; width:100%; font-weight:600;"></select>
+                    <label for="close-audit-remark-input" style="display:block; font-size:0.78rem; font-weight:700; color:var(--text-muted); margin-bottom:6px; text-transform:uppercase; letter-spacing:0.4px;">Final Audit Remark (Optional)</label>
+                    <input type="text" id="close-audit-remark-input" class="input" style="margin:0 0 16px 0; width:100%;" placeholder="Add a final remark (optional)">
+                    <div style="display:flex; gap:10px; justify-content:flex-end;">
+                        <button type="button" class="btn" style="margin:0; width:auto;" onclick="closeCloseAuditModal()">Cancel</button>
+                        <button type="button" class="btn primary" id="close-audit-confirm-btn" style="margin:0; width:auto;" onclick="confirmCloseAuditWithAuditor()">Confirm &amp; Close Audit</button>
+                    </div>
+                </div>
+
+                <!-- Case B: No auditor profiles exist -->
+                <div id="close-audit-no-auditor" style="display:none;">
+                    <div style="background:rgba(245,158,11,0.1); border:1px solid rgba(245,158,11,0.35); border-radius:12px; padding:14px; margin-bottom:16px; font-size:0.84rem; line-height:1.5; color:var(--text-main);">
+                        <div style="font-weight:800; color:#d97706; margin-bottom:4px;">Auditor Profile Required</div>
+                        No Auditor Profile is registered for this account yet. Please create an Auditor Profile first to close this audit, or save the audit as a <b>Draft</b> so no data is lost.
+                    </div>
+                    <div style="display:flex; flex-direction:column; gap:8px;">
+                        <button type="button" class="btn primary" style="margin:0; width:100%;" onclick="saveDraftAndCreateAuditor()">Create Auditor Profile (Save Draft First)</button>
+                        <button type="button" class="btn" style="margin:0; width:100%;" onclick="saveDraftAndExitFromClose()">Save as Draft &amp; Exit to Menu</button>
+                        <button type="button" class="btn" style="margin:0; width:100%; border-color:transparent; color:var(--text-muted);" onclick="closeCloseAuditModal()">Back to Workspace</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div class="app-header">
         <h1 class="app-title">
             <div class="app-title-badge" onclick="goHomeSafe()" style="cursor:pointer;" title="Home">
@@ -4667,6 +4705,16 @@
                             <line x1="12" y1="17" x2="12.01" y2="17"></line>
                         </svg>
                         <span>FAQ's</span>
+                    </div>
+                    <div id="tile-auditors" data-tile-id="auditor_profiles" class="menu-card" tabindex="0" onclick="openAuditorProfiles()"
+                        onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openAuditorProfiles();}">
+                        <svg class="menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
+                            stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                            <circle cx="12" cy="7" r="4"></circle>
+                            <path d="M16 11l2 2 4-4"></path>
+                        </svg>
+                        <span>Auditor Profiles</span>
                     </div>
                     <div id="tile-user-management" data-tile-id="user_management" class="menu-card" tabindex="0" onclick="openUserManagement()"
                         onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openUserManagement();}"
@@ -5130,10 +5178,74 @@
             </div>
 
             <h3
+                style="margin-bottom: 12px; font-size: 1.1rem; padding-bottom: 8px; border-bottom: 1px solid var(--border); display:flex; align-items:center; justify-content:space-between;">
+                <span>Auditor Edit Approval Requests</span>
+                <button class="btn" style="width:auto; margin:0; padding:4px 10px; font-size:0.75rem;" onclick="loadAdminAuditorEditRequests()">Refresh</button>
+            </h3>
+            <div id="auditor-edit-requests-container" style="margin-bottom: 24px;">
+                <div style="text-align:center; padding: 14px; color: var(--text-muted); font-size:0.82rem;">Loading auditor edit requests...</div>
+            </div>
+
+            <h3
                 style="margin-bottom: 12px; font-size: 1.1rem; padding-bottom: 8px; border-bottom: 1px solid var(--border);">
                 Active Users & Devices</h3>
             <div id="users-list-container">
                 <div style="text-align:center; padding: 20px; color: var(--text-muted);">Loading users...</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════
+         HTML § 4B — SCREEN: AUDITOR PROFILES
+         ═══════════════════════════════════════════════════════ -->
+    <div id="screen-auditors" class="screen">
+        <div class="flex-between"
+            style="margin-bottom: 12px; max-width: 720px; margin-left: auto; margin-right: auto; width: 100%;">
+            <h3 style="margin:0;">Auditor Profiles</h3>
+            <div style="display:flex; gap:8px; align-items:center;">
+                <button id="auditors-resume-audit-btn" class="btn primary" style="width:auto; margin:0; padding: 8px 14px; display:none;"
+                    onclick="resumeDraftAuditAfterAuditorCreate()">Return &amp; Close Audit</button>
+                <button class="btn" style="width:auto; margin:0; padding: 8px 16px;"
+                    onclick="showScreen('screen-menu')"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6" /></svg> Back</button>
+            </div>
+        </div>
+
+        <div class="card" style="max-width: 720px; margin: 0 auto; width: 100%;">
+            <div style="background:rgba(59,130,246,0.08); border:1px solid rgba(59,130,246,0.28); border-radius:10px; padding:12px 14px; margin-bottom:18px; font-size:0.8rem; line-height:1.5; color:var(--text-main);">
+                <b>Tamper-Proof Registration:</b> Creating an Auditor Profile generates a unique <b>Auditor ID</b> on Firebase and <b>freezes</b> the profile immediately. Frozen profiles cannot be edited unless a <b>Master Admin approves</b> an edit request.
+            </div>
+
+            <div style="background:var(--bg-base); border:1px solid var(--border); border-radius:12px; padding:18px; margin-bottom:22px;">
+                <h4 style="margin-top:0; margin-bottom:12px;">Register New Auditor Profile</h4>
+                <div class="grid-2" style="gap:12px;">
+                    <div>
+                        <label style="font-size:0.75rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:4px;">Auditor Full Name *</label>
+                        <input type="text" id="auditor-create-name" class="input" maxlength="80" placeholder="e.g. Aashish Giri H" style="margin:0;">
+                    </div>
+                    <div>
+                        <label style="font-size:0.75rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:4px;">Employee / Staff Code</label>
+                        <input type="text" id="auditor-create-empcode" class="input" maxlength="40" placeholder="e.g. EMP-1042" style="margin:0;">
+                    </div>
+                    <div>
+                        <label style="font-size:0.75rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:4px;">Designation</label>
+                        <input type="text" id="auditor-create-designation" class="input" maxlength="60" placeholder="e.g. Warranty Auditor" style="margin:0;">
+                    </div>
+                    <div>
+                        <label style="font-size:0.75rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:4px;">Phone Number</label>
+                        <input type="text" id="auditor-create-phone" class="input" maxlength="20" placeholder="e.g. +91 98XXXXXXXX" style="margin:0;">
+                    </div>
+                </div>
+                <button class="btn primary" id="auditor-create-btn" style="margin-top:14px; width:100%;" onclick="createAuditorProfile()">
+                    Register &amp; Freeze Auditor Profile
+                </button>
+            </div>
+
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; padding-bottom:8px; border-bottom:1px solid var(--border);">
+                <h3 style="margin:0; font-size:1.05rem;">Registered Auditors</h3>
+                <button class="btn" style="width:auto; margin:0; padding:5px 12px; font-size:0.78rem;" onclick="loadAuditorProfiles(true)">Refresh</button>
+            </div>
+            <div id="auditors-list-container">
+                <div style="text-align:center; padding: 20px; color: var(--text-muted);">Loading auditor profiles...</div>
             </div>
         </div>
     </div>
@@ -6943,6 +7055,8 @@
                 finalized: sessionData.finalized || false,
                 last_saved: sessionData.last_saved,
                 audit_remark: sessionData.audit_remark || '',
+                auditor_id: sessionData.auditor_id || dbIndex[keyToUse]?.auditor_id || '',
+                auditor_name: sessionData.auditor_name || dbIndex[keyToUse]?.auditor_name || '',
                 audit_number: sessionData.audit_number || dbIndex[keyToUse]?.audit_number || undefined,
                 audit_cancel_count: sessionData.audit_cancel_count || dbIndex[keyToUse]?.audit_cancel_count || 0,
                 audit_cancel_history: sessionData.audit_cancel_history || dbIndex[keyToUse]?.audit_cancel_history || [],
@@ -8654,43 +8768,146 @@
                     summary += `  ${f}: ${c}\n`;
                 }
             }
-            summary += `\nClose this audit?`;
+            if (pending > 0) summary += `\n⚠ ${pending} claim(s) are still pending.`;
 
-            const processClose = async (auditRemark) => {
-                showLoader(true);
+            showLoader(true);
+            let profiles = [];
+            try {
+                profiles = await loadAuditorProfiles(false, true);
+            } catch (err) {
+                console.warn('Could not load auditor profiles:', err);
+            } finally {
+                showLoader(false);
+            }
+
+            const modal = document.getElementById('close-audit-modal');
+            const summaryEl = document.getElementById('close-audit-summary');
+            const withAudEl = document.getElementById('close-audit-with-auditor');
+            const noAudEl = document.getElementById('close-audit-no-auditor');
+            const selectEl = document.getElementById('close-audit-auditor-select');
+            const remarkEl = document.getElementById('close-audit-remark-input');
+
+            if (summaryEl) summaryEl.innerText = summary;
+            if (remarkEl) remarkEl.value = '';
+
+            window._cachedCloseAuditProfiles = profiles || [];
+            if (profiles && profiles.length > 0) {
+                if (selectEl) {
+                    selectEl.innerHTML = profiles.map(p => {
+                        const label = `${p.name} (${p.auditorId})${p.designation ? ' — ' + p.designation : ''}`;
+                        return `<option value="${escapeAttr(p.auditorId)}">${escapeHtml(label)}</option>`;
+                    }).join('');
+                    const sess = await localforage.getItem(currentSessionKey);
+                    if (sess && sess.auditor_id && profiles.some(p => p.auditorId === sess.auditor_id)) {
+                        selectEl.value = sess.auditor_id;
+                    }
+                }
+                if (withAudEl) withAudEl.style.display = 'block';
+                if (noAudEl) noAudEl.style.display = 'none';
+            } else {
+                if (withAudEl) withAudEl.style.display = 'none';
+                if (noAudEl) noAudEl.style.display = 'block';
+            }
+            if (modal) modal.classList.add('active');
+        }
+
+        function closeCloseAuditModal() {
+            const modal = document.getElementById('close-audit-modal');
+            if (modal) modal.classList.remove('active');
+        }
+
+        async function confirmCloseAuditWithAuditor() {
+            const selectEl = document.getElementById('close-audit-auditor-select');
+            const remarkEl = document.getElementById('close-audit-remark-input');
+            const selectedId = selectEl ? selectEl.value : '';
+            const profiles = window._cachedCloseAuditProfiles || [];
+            const chosen = profiles.find(p => p.auditorId === selectedId);
+            if (!chosen) {
+                return showAppAlert("Please select an Auditor Profile before closing the audit.");
+            }
+            const auditRemark = remarkEl ? remarkEl.value.trim() : '';
+            closeCloseAuditModal();
+            showLoader(true);
+            try {
                 const session = await localforage.getItem(currentSessionKey);
+                if (!session) throw new Error("Active audit session not found.");
                 session.finalized = true;
+                session.auditor_id = chosen.auditorId;
+                session.auditor_name = chosen.name;
+                session.auditor_emp_code = chosen.employeeCode || '';
+                session.last_saved = new Date().toISOString();
                 if (auditRemark) session.audit_remark = auditRemark;
                 await saveSessionToDB(session);
-                showLoader(false); showAppAlert("Audit closed and saved."); showScreen('screen-menu');
-            };
+                window._pendingDraftSessionKey = null;
+                showAppAlert(`Audit closed and saved.\nAuditor: ${chosen.name} (${chosen.auditorId})`);
+                showScreen('screen-menu');
+            } catch (e) {
+                showAppAlert("Failed to close audit: " + (e.message || e));
+            } finally {
+                showLoader(false);
+            }
+        }
 
-            // Show summary confirm first, then prompt for optional remark (allows empty)
-            showAppConfirm(summary, () => {
-                const msg = "Add a final remark for this audit?\n(Leave blank and press Confirm to skip)";
-                document.getElementById('dialog-msg').innerText = msg;
-                document.getElementById('dialog-input-wrapper').style.display = 'block';
-                const input = document.getElementById('dialog-input');
-                const kbBtn = document.getElementById('kb-toggle');
-                input.value = '';
-                input.type = 'search';
-                input.style.cssText = 'text-align:left; letter-spacing:normal; font-size:0.95rem; margin:0; padding:10px 14px; -webkit-text-security:none; text-security:none;';
-                input.setAttribute('inputmode', 'text');
-                input.placeholder = 'Optional remark for this audit...';
-                if (kbBtn) kbBtn.style.display = 'none';
-                document.getElementById('dialog-btn-no').style.display = 'block';
-                document.getElementById('dialog-btn-no').onclick = closeDialog;
-                document.getElementById('dialog-btn-yes').onclick = () => {
-                    const remark = input.value.trim();
-                    closeDialog();
-                    input.style.cssText = 'text-align:center; letter-spacing:4px; font-size:1.2rem; margin:0; padding-right:44px; -webkit-text-security:disc; text-security:disc;';
-                    input.placeholder = '••••••••';
-                    input.setAttribute('inputmode', 'numeric');
-                    processClose(remark);
-                };
-                document.getElementById('app-dialog').classList.add('active');
-                setTimeout(() => input.focus(), 100);
-            });
+        async function saveDraftAndCreateAuditor() {
+            closeCloseAuditModal();
+            showLoader(true);
+            try {
+                const session = await localforage.getItem(currentSessionKey);
+                if (session) {
+                    session.finalized = false;
+                    session.last_saved = new Date().toISOString();
+                    await saveSessionToDB(session);
+                    window._pendingDraftSessionKey = currentSessionKey;
+                }
+            } catch (e) {
+                console.warn('Draft save warning:', e);
+            } finally {
+                showLoader(false);
+            }
+            openAuditorProfiles();
+        }
+
+        async function saveDraftAndExitFromClose() {
+            closeCloseAuditModal();
+            showLoader(true);
+            try {
+                const session = await localforage.getItem(currentSessionKey);
+                if (session) {
+                    session.finalized = false;
+                    session.last_saved = new Date().toISOString();
+                    await saveSessionToDB(session);
+                }
+                showAppAlert("Audit saved as Draft. Your data is safe and can be resumed anytime.");
+                showScreen('screen-menu');
+            } catch (e) {
+                showAppAlert("Failed to save draft: " + (e.message || e));
+            } finally {
+                showLoader(false);
+            }
+        }
+
+        async function resumeDraftAuditAfterAuditorCreate() {
+            const draftKey = window._pendingDraftSessionKey || currentSessionKey;
+            if (!draftKey) return showScreen('screen-menu');
+            showLoader(true);
+            try {
+                const session = await localforage.getItem(draftKey);
+                if (!session) {
+                    showAppAlert("Draft session not found.");
+                    return showScreen('screen-menu');
+                }
+                currentSessionKey = draftKey;
+                currentData = session.filtered_data || [];
+                currentAuditData = session.audit_data || {};
+                colMap = session.col_map || colMap;
+                window._pendingDraftSessionKey = null;
+                showScreen('screen-workspace');
+                if (typeof applyWorkspaceFilters === 'function') applyWorkspaceFilters(true);
+                if (typeof updateStats === 'function') updateStats();
+                setTimeout(() => finalizeAuditFlow(), 150);
+            } finally {
+                showLoader(false);
+            }
         }
 
         // ◀◀ Refresh Table from Saved Excel Data ◀◀
@@ -9305,7 +9522,7 @@ Upload the correct file.`);
             "Audit Time", "Auditor"
         ];
 
-        function formatRowForExport(row, auditEntry, colMapping) {
+        function formatRowForExport(row, auditEntry, colMapping, auditorDisplayName) {
             // Use canonical fixed keys so every row object has identical key order.
             // Source data is pulled via colMapping; audit data uses fixed field names.
             const claimNo = row[colMapping.claim_no] || "";
@@ -9348,7 +9565,7 @@ Upload the correct file.`);
                 "Suspense POD": suspPodVal,
                 "Urgent Action Required": (auditEntry.suspense_pending && auditEntry.suspense_sent === 'no') ? "YES - SEND TO TECHNICAL CENTRE" : "",
                 "Audit Time": auditEntry.timestamp ? new Date(auditEntry.timestamp).toLocaleString() : "",
-                "Auditor": "Aashish Giri H"
+                "Auditor": auditorDisplayName || "Aashish Giri H"
             };
         }
 
@@ -9403,7 +9620,7 @@ Upload the correct file.`);
                     aPen += amt;
                 }
 
-                let fRow = formatRowForExport(row, entry, sessionData.col_map);
+                let fRow = formatRowForExport(row, entry, sessionData.col_map, sessionData.auditor_name);
                 if (isClear) clearRows.push(fRow);
                 else unclearRows.push(fRow);
             });
@@ -9491,10 +9708,12 @@ Upload the correct file.`);
 
                     const aoa = []; let r = 0;
 
+                    const scopeAuditorName = scope !== 'master' && dbIndex[scope] && dbIndex[scope].auditor_name ? dbIndex[scope].auditor_name : 'Aashish Giri H';
+                    const scopeAuditorId = scope !== 'master' && dbIndex[scope] && dbIndex[scope].auditor_id ? ` (${dbIndex[scope].auditor_id})` : '';
                     // Row 0: Title
                     aoa.push([`WARRANTY AUDIT REPORT — ${periodLabel}${scopeAuditNum ? '  |  Audit No: ' + scopeAuditNum : ''}`]);
                     // Row 1: Meta
-                    aoa.push([`Generated: ${new Date().toLocaleString()}   |   Auditor: Aashish Giri H   |   Filter: ${filter}`]);
+                    aoa.push([`Generated: ${new Date().toLocaleString()}   |   Auditor: ${scopeAuditorName}${scopeAuditorId}   |   Filter: ${filter}`]);
                     // Row 2: Remark (if any)
                     if (scopeRemark) aoa.push([`Auditor Remark: ${scopeRemark}`]); else aoa.push(['']);
                     // Row 3: blank
@@ -9664,8 +9883,9 @@ Upload the correct file.`);
                             doc.setFont(undefined, 'normal');
                             doc.setTextColor(255, 255, 255);
                         }
+                        const scopeAuditorName = scope !== 'master' && dbIndex[scope] && dbIndex[scope].auditor_name ? dbIndex[scope].auditor_name : 'Aashish Giri H';
                         doc.setFontSize(9.5);
-                        doc.text(`Auditor: Aashish Giri H`, pageW - 14, 18.5, { align: 'right' });
+                        doc.text(`Auditor: ${scopeAuditorName}`, pageW - 14, 18.5, { align: 'right' });
                         doc.text(`Filter: ${filter}  |  Total Claims: ${totalClaims}`, pageW - 14, 24, { align: 'right' });
 
                         // ◀◀ Modern 5-Card Amount Summary (TCA, ACA, UCA, PCA, SUBLET) ◀◀
@@ -9854,7 +10074,7 @@ Upload the correct file.`);
                         for (let i = 1; i <= pageCount; i++) {
                             doc.setPage(i);
                             doc.setFontSize(7); doc.setFont(undefined, 'normal'); doc.setTextColor(148, 163, 184);
-                            doc.text(`Audit-it  |  Aashish Giri H  |  Page ${i} of ${pageCount}`, pageW / 2, doc.internal.pageSize.getHeight() - 5, { align: 'center' });
+                            doc.text(`Audit-it  |  ${scopeAuditorName}  |  Page ${i} of ${pageCount}`, pageW / 2, doc.internal.pageSize.getHeight() - 5, { align: 'center' });
                         }
 
                         doc.save(fileName + ".pdf");
@@ -11416,14 +11636,16 @@ Upload the correct file.`);
 
             const tileSec = document.getElementById('tile-security');
             const tileUser = document.getElementById('tile-user-management');
+            const tileAud = document.getElementById('tile-auditors');
             if (tileSec) tileSec.style.display = perms.includes('screen-security') ? 'flex' : 'none';
             if (tileUser) tileUser.style.display = perms.includes('screen-users') ? 'flex' : 'none';
+            if (tileAud) tileAud.style.display = 'flex';
         }
 
         // ◀◀ Unified showScreen: RBAC + backup screen hooks + user mgmt cleanup ◀◀
         const _showScreenBase = showScreen;
         showScreen = function (id) {
-            if (id !== 'screen-menu') {
+            if (id !== 'screen-menu' && id !== 'screen-auditors') {
                 const isMaster = !!window._fbIsMaster;
                 if (!isMaster) {
                     const perms = window._fbUserPerms || [];
@@ -11438,6 +11660,11 @@ Upload the correct file.`);
                 _userMgmtUnsubscribe = null;
             }
             _showScreenBase(id);
+            if (id === 'screen-auditors') {
+                const resumeBtn = document.getElementById('auditors-resume-audit-btn');
+                if (resumeBtn) resumeBtn.style.display = window._pendingDraftSessionKey ? 'inline-flex' : 'none';
+                setTimeout(() => loadAuditorProfiles(false, false), 30);
+            }
             if (id === 'screen-backup') {
                 setTimeout(initGistUI, 50);
                 setTimeout(initGdriveUI, 80);
@@ -11466,6 +11693,321 @@ Upload the correct file.`);
         // ═══════════════════════════════════════════════════════ââ€¢
         // JS § 18 — USER MANAGEMENT
         // ═══════════════════════════════════════════════════════ââ€¢
+        // ═══════════════════════════════════════════════════════
+        // JS § 17B — TAMPER-PROOF AUDITOR PROFILES (FIREBASE)
+        // ═══════════════════════════════════════════════════════
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+        function escapeAttr(str) {
+            return escapeHtml(str);
+        }
+
+        function getCurrentDealerId() {
+            const email = window._fbUser && window._fbUser.email ? window._fbUser.email : '';
+            if (email && email.includes('@')) return email.split('@')[0].toUpperCase();
+            return '';
+        }
+
+        function openAuditorProfiles() {
+            showScreen('screen-auditors');
+        }
+
+        async function loadAuditorProfiles(forceRemote = false, silent = false) {
+            const dealerId = getCurrentDealerId();
+            const cacheKey = dealerId ? `auditor_profiles_${dealerId}` : 'auditor_profiles_local';
+            const container = document.getElementById('auditors-list-container');
+            if (!silent && container) {
+                container.innerHTML = '<div style="text-align:center; padding: 20px; color: var(--text-muted);">Loading auditor profiles...</div>';
+            }
+            let profiles = [];
+            if (dealerId && window._fbDb && window._fbCollection && window._fbGetDocs) {
+                try {
+                    const colRef = window._fbCollection(window._fbDb, 'users', dealerId, 'auditors');
+                    const snap = await window._fbGetDocs(colRef);
+                    snap.forEach(d => {
+                        const data = d.data();
+                        if (data && data.auditorId) profiles.push(data);
+                    });
+                    profiles.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+                    await localforage.setItem(cacheKey, profiles);
+                } catch (err) {
+                    console.warn('Firebase auditor load failed, using cache:', err);
+                    profiles = (await localforage.getItem(cacheKey)) || [];
+                }
+            } else {
+                profiles = (await localforage.getItem(cacheKey)) || [];
+            }
+            window._auditorProfilesCache = profiles;
+            if (!silent && container) renderAuditorProfilesList(profiles);
+            return profiles;
+        }
+
+        function renderAuditorProfilesList(profiles) {
+            const container = document.getElementById('auditors-list-container');
+            if (!container) return;
+            if (!profiles || profiles.length === 0) {
+                container.innerHTML = '<div style="text-align:center; padding: 24px; color: var(--text-muted); font-size:0.86rem;">No auditor profiles registered yet. Create one above to close audits.</div>';
+                return;
+            }
+            container.innerHTML = profiles.map(p => {
+                const isApproved = p.editApproved === true;
+                const isRequested = p.editRequested === true && !isApproved;
+                let badgeHtml = `<span style="background:rgba(100,116,139,0.14); color:var(--text-main); padding:3px 9px; border-radius:999px; font-size:0.72rem; font-weight:700;">Frozen</span>`;
+                if (isApproved) {
+                    badgeHtml = `<span style="background:rgba(16,185,129,0.15); color:var(--success); padding:3px 9px; border-radius:999px; font-size:0.72rem; font-weight:700;">Edit Approved (1 Edit)</span>`;
+                } else if (isRequested) {
+                    badgeHtml = `<span style="background:rgba(245,158,11,0.16); color:#d97706; padding:3px 9px; border-radius:999px; font-size:0.72rem; font-weight:700;">Edit Approval Pending</span>`;
+                }
+
+                const editFormHtml = isApproved ? `
+                    <div style="margin-top:12px; padding-top:12px; border-top:1px dashed var(--border);">
+                        <div style="font-size:0.78rem; font-weight:700; color:var(--success); margin-bottom:8px;">Admin approved 1 edit. Saving will automatically re-freeze this profile.</div>
+                        <div class="grid-2" style="gap:10px;">
+                            <input type="text" id="aud-edit-name-${escapeAttr(p.auditorId)}" class="input" maxlength="80" value="${escapeAttr(p.name || '')}" placeholder="Auditor Full Name *" style="margin:0;">
+                            <input type="text" id="aud-edit-emp-${escapeAttr(p.auditorId)}" class="input" maxlength="40" value="${escapeAttr(p.employeeCode || '')}" placeholder="Employee Code" style="margin:0;">
+                            <input type="text" id="aud-edit-desig-${escapeAttr(p.auditorId)}" class="input" maxlength="60" value="${escapeAttr(p.designation || '')}" placeholder="Designation" style="margin:0;">
+                            <input type="text" id="aud-edit-phone-${escapeAttr(p.auditorId)}" class="input" maxlength="20" value="${escapeAttr(p.phone || '')}" placeholder="Phone" style="margin:0;">
+                        </div>
+                        <button class="btn primary" style="margin-top:10px; width:100%;" onclick="saveApprovedAuditorEdit('${escapeAttr(p.auditorId)}')">Save Changes &amp; Re-Freeze Profile</button>
+                    </div>` : (isRequested ? `
+                    <div style="margin-top:10px; padding:9px 12px; background:rgba(245,158,11,0.08); border:1px solid rgba(245,158,11,0.28); border-radius:8px; font-size:0.78rem; color:var(--text-main);">
+                        <b>Pending Master Admin Approval</b>${p.editRequestReason ? ` — Reason: ${escapeHtml(p.editRequestReason)}` : ''}
+                    </div>` : `
+                    <div style="margin-top:10px;">
+                        <button class="btn" style="width:auto; margin:0; padding:6px 12px; font-size:0.78rem;" onclick="toggleAuditorEditRequestBox('${escapeAttr(p.auditorId)}')">Request Admin Edit Approval</button>
+                        <div id="aud-req-box-${escapeAttr(p.auditorId)}" style="display:none; margin-top:8px;">
+                            <input type="text" id="aud-req-reason-${escapeAttr(p.auditorId)}" class="input" maxlength="200" placeholder="Reason for edit request (optional)" style="margin:0 0 8px 0; font-size:0.82rem;">
+                            <button class="btn primary" style="width:auto; margin:0; padding:6px 14px; font-size:0.78rem;" onclick="submitAuditorEditRequest('${escapeAttr(p.auditorId)}')">Submit Edit Request</button>
+                        </div>
+                    </div>`);
+
+                return `
+                <div style="background:var(--bg-base); border:1px solid var(--border); border-radius:12px; padding:14px 16px; margin-bottom:12px;">
+                    <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap;">
+                        <div>
+                            <div style="font-weight:800; font-size:0.98rem;">${escapeHtml(p.name)}</div>
+                            <div style="font-size:0.76rem; color:var(--text-muted); margin-top:2px;">
+                                ID: <b style="color:var(--accent);">${escapeHtml(p.auditorId)}</b>
+                                ${p.employeeCode ? ` &nbsp;|&nbsp; Code: ${escapeHtml(p.employeeCode)}` : ''}
+                                ${p.designation ? ` &nbsp;|&nbsp; ${escapeHtml(p.designation)}` : ''}
+                                ${p.phone ? ` &nbsp;|&nbsp; ${escapeHtml(p.phone)}` : ''}
+                            </div>
+                        </div>
+                        ${badgeHtml}
+                    </div>
+                    ${editFormHtml}
+                </div>`;
+            }).join('');
+        }
+
+        async function createAuditorProfile() {
+            const nameEl = document.getElementById('auditor-create-name');
+            const empEl = document.getElementById('auditor-create-empcode');
+            const desigEl = document.getElementById('auditor-create-designation');
+            const phoneEl = document.getElementById('auditor-create-phone');
+            const name = nameEl ? nameEl.value.trim() : '';
+            if (!name) return showAppAlert("Auditor Full Name is required.");
+
+            const dealerId = getCurrentDealerId();
+            if (!dealerId || !window._fbUser || !window._fbDb || !window._fbSetDoc || !window._fbDoc) {
+                return showAppAlert("Firebase connection is required to register and freeze an Auditor ID.");
+            }
+
+            const now = new Date();
+            const ymd = now.toISOString().slice(0, 10).replace(/-/g, '');
+            const randHex = Math.floor(1000 + Math.random() * 9000).toString(16).toUpperCase();
+            const auditorId = `AUD-${dealerId}-${ymd}-${randHex}`;
+            const nowIso = now.toISOString();
+
+            const payload = {
+                auditorId,
+                name: name.slice(0, 80),
+                employeeCode: (empEl ? empEl.value.trim() : '').slice(0, 40),
+                designation: (desigEl ? desigEl.value.trim() : '').slice(0, 60),
+                phone: (phoneEl ? phoneEl.value.trim() : '').slice(0, 20),
+                dealerID: dealerId,
+                frozen: true,
+                editApproved: false,
+                editRequested: false,
+                editRequestReason: '',
+                editRequestedAt: '',
+                createdAt: nowIso,
+                createdByUid: window._fbUser.uid,
+                updatedAt: nowIso
+            };
+
+            showLoader(true);
+            try {
+                const docRef = window._fbDoc(window._fbDb, 'users', dealerId, 'auditors', auditorId);
+                await window._fbSetDoc(docRef, payload);
+                if (nameEl) nameEl.value = '';
+                if (empEl) empEl.value = '';
+                if (desigEl) desigEl.value = '';
+                if (phoneEl) phoneEl.value = '';
+                await loadAuditorProfiles(true, false);
+                showAppAlert(`Auditor Profile Created & Frozen!\n\nAuditor ID: ${auditorId}\nName: ${payload.name}`);
+            } catch (err) {
+                showAppAlert("Failed to create auditor profile on Firebase: " + (err.message || err));
+            } finally {
+                showLoader(false);
+            }
+        }
+
+        function toggleAuditorEditRequestBox(auditorId) {
+            const box = document.getElementById('aud-req-box-' + auditorId);
+            if (box) box.style.display = box.style.display === 'none' ? 'block' : 'none';
+        }
+
+        async function submitAuditorEditRequest(auditorId) {
+            const dealerId = getCurrentDealerId();
+            if (!dealerId || !window._fbDb || !window._fbUpdateDoc || !window._fbDoc) {
+                return showAppAlert("Firebase connection is required to request admin edit approval.");
+            }
+            const reasonEl = document.getElementById('aud-req-reason-' + auditorId);
+            const reason = (reasonEl ? reasonEl.value.trim() : '').slice(0, 200);
+            const nowIso = new Date().toISOString();
+            showLoader(true);
+            try {
+                const docRef = window._fbDoc(window._fbDb, 'users', dealerId, 'auditors', auditorId);
+                await window._fbUpdateDoc(docRef, {
+                    editRequested: true,
+                    editRequestReason: reason,
+                    editRequestedAt: nowIso,
+                    updatedAt: nowIso
+                });
+                await loadAuditorProfiles(true, false);
+                showAppAlert("Edit approval request sent to Master Admin.");
+            } catch (err) {
+                showAppAlert("Failed to submit edit request: " + (err.message || err));
+            } finally {
+                showLoader(false);
+            }
+        }
+
+        async function saveApprovedAuditorEdit(auditorId) {
+            const dealerId = getCurrentDealerId();
+            if (!dealerId || !window._fbDb || !window._fbUpdateDoc || !window._fbDoc) {
+                return showAppAlert("Firebase connection is required to save auditor edits.");
+            }
+            const name = (document.getElementById('aud-edit-name-' + auditorId)?.value || '').trim().slice(0, 80);
+            if (!name) return showAppAlert("Auditor Full Name cannot be empty.");
+            const employeeCode = (document.getElementById('aud-edit-emp-' + auditorId)?.value || '').trim().slice(0, 40);
+            const designation = (document.getElementById('aud-edit-desig-' + auditorId)?.value || '').trim().slice(0, 60);
+            const phone = (document.getElementById('aud-edit-phone-' + auditorId)?.value || '').trim().slice(0, 20);
+
+            showLoader(true);
+            try {
+                const docRef = window._fbDoc(window._fbDb, 'users', dealerId, 'auditors', auditorId);
+                await window._fbUpdateDoc(docRef, {
+                    name,
+                    employeeCode,
+                    designation,
+                    phone,
+                    frozen: true,
+                    editApproved: false,
+                    editRequested: false,
+                    editRequestReason: '',
+                    editRequestedAt: '',
+                    updatedAt: new Date().toISOString()
+                });
+                await loadAuditorProfiles(true, false);
+                showAppAlert("Auditor Profile updated and re-frozen.");
+            } catch (err) {
+                showAppAlert("Failed to save approved edit (Firebase rules check): " + (err.message || err));
+            } finally {
+                showLoader(false);
+            }
+        }
+
+        async function loadAdminAuditorEditRequests() {
+            const container = document.getElementById('auditor-edit-requests-container');
+            if (!container || !window._fbIsMaster || !window._fbDb) return;
+            container.innerHTML = '<div style="text-align:center; padding: 14px; color: var(--text-muted); font-size:0.82rem;">Checking pending auditor edit requests...</div>';
+            try {
+                const usersSnap = await window._fbGetDocs(window._fbCollection(window._fbDb, 'users'));
+                const pending = [];
+                for (const uDoc of usersSnap.docs) {
+                    const dealerId = uDoc.id;
+                    try {
+                        const audSnap = await window._fbGetDocs(window._fbCollection(window._fbDb, 'users', dealerId, 'auditors'));
+                        audSnap.forEach(aDoc => {
+                            const a = aDoc.data();
+                            if (a && a.editRequested === true) pending.push({ ...a, dealerID: a.dealerID || dealerId });
+                        });
+                    } catch (_) { /* ignore subcollection read errors */ }
+                }
+                if (pending.length === 0) {
+                    container.innerHTML = '<div style="text-align:center; padding: 14px; color: var(--text-muted); font-size:0.82rem; background:var(--bg-base); border:1px solid var(--border); border-radius:10px;">No pending auditor edit requests.</div>';
+                    return;
+                }
+                container.innerHTML = pending.map(req => `
+                    <div style="background:rgba(245,158,11,0.08); border:1px solid rgba(245,158,11,0.35); border-radius:12px; padding:12px 14px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+                        <div>
+                            <div style="font-weight:800; font-size:0.88rem;">${escapeHtml(req.name)} <span style="color:var(--accent); font-size:0.78rem;">(${escapeHtml(req.auditorId)})</span></div>
+                            <div style="font-size:0.76rem; color:var(--text-muted); margin-top:2px;">
+                                Dealer: <b>${escapeHtml(req.dealerID)}</b>
+                                ${req.editRequestReason ? ` &nbsp;|&nbsp; Reason: ${escapeHtml(req.editRequestReason)}` : ''}
+                            </div>
+                        </div>
+                        <div style="display:flex; gap:8px;">
+                            <button class="btn primary" style="width:auto; margin:0; padding:6px 12px; font-size:0.76rem;" onclick="approveAuditorEdit('${escapeAttr(req.dealerID)}', '${escapeAttr(req.auditorId)}')">Approve 1 Edit</button>
+                            <button class="btn danger" style="width:auto; margin:0; padding:6px 12px; font-size:0.76rem;" onclick="rejectAuditorEdit('${escapeAttr(req.dealerID)}', '${escapeAttr(req.auditorId)}')">Reject</button>
+                        </div>
+                    </div>
+                `).join('');
+            } catch (err) {
+                container.innerHTML = `<div style="color:var(--danger); font-size:0.8rem;">Failed to load requests: ${escapeHtml(err.message || err)}</div>`;
+            }
+        }
+
+        async function approveAuditorEdit(dealerId, auditorId) {
+            if (!window._fbIsMaster) return showAppAlert("Only Master Admin can approve auditor edits.");
+            showLoader(true);
+            try {
+                const docRef = window._fbDoc(window._fbDb, 'users', dealerId, 'auditors', auditorId);
+                await window._fbUpdateDoc(docRef, {
+                    editApproved: true,
+                    frozen: false,
+                    editRequested: false,
+                    updatedAt: new Date().toISOString()
+                });
+                await loadAdminAuditorEditRequests();
+                showAppAlert(`Approved 1 edit for ${auditorId} (${dealerId}).`);
+            } catch (err) {
+                showAppAlert("Approval failed: " + (err.message || err));
+            } finally {
+                showLoader(false);
+            }
+        }
+
+        async function rejectAuditorEdit(dealerId, auditorId) {
+            if (!window._fbIsMaster) return showAppAlert("Only Master Admin can reject auditor edits.");
+            showLoader(true);
+            try {
+                const docRef = window._fbDoc(window._fbDb, 'users', dealerId, 'auditors', auditorId);
+                await window._fbUpdateDoc(docRef, {
+                    editApproved: false,
+                    frozen: true,
+                    editRequested: false,
+                    editRequestReason: '',
+                    editRequestedAt: '',
+                    updatedAt: new Date().toISOString()
+                });
+                await loadAdminAuditorEditRequests();
+                showAppAlert(`Rejected edit request and kept ${auditorId} frozen.`);
+            } catch (err) {
+                showAppAlert("Reject failed: " + (err.message || err));
+            } finally {
+                showLoader(false);
+            }
+        }
+
         let _userMgmtUnsubscribe = null; // holds realtime listener cleanup
 
         async function openUserManagement() {
@@ -11474,6 +12016,7 @@ Upload the correct file.`);
 
             showLoader(true);
             showScreen('screen-users');
+            loadAdminAuditorEditRequests();
 
             // Update bypass status
             // updateLoginBypassStatus(); (Bypass feature removed)
