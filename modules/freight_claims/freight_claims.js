@@ -1578,8 +1578,15 @@ ${bodyRowsHtml.join('')}
                 throw new Error('Local storage (localforage) is not available.');
             }
 
-            const dbIndex = (await window.localforage.getItem('db_index')) || window.dbIndex || {};
-            const keys = Object.keys(dbIndex).sort((a, b) => {
+            const storedIndex = (await window.localforage.getItem('db_index')) || {};
+            const memIndex = window.dbIndex || {};
+            const dbIndex = { ...storedIndex, ...memIndex };
+            const allLfKeys = await window.localforage.keys();
+            const keySet = new Set(Object.keys(dbIndex));
+            allLfKeys.forEach(k => {
+                if (typeof k === 'string' && k.startsWith('audit_')) keySet.add(k);
+            });
+            const keys = Array.from(keySet).sort((a, b) => {
                 const ta = new Date((dbIndex[a] && (dbIndex[a].created_at || dbIndex[a].last_saved)) || 0).getTime() || 0;
                 const tb = new Date((dbIndex[b] && (dbIndex[b].created_at || dbIndex[b].last_saved)) || 0).getTime() || 0;
                 return ta - tb;
@@ -1613,11 +1620,11 @@ ${bodyRowsHtml.join('')}
                     } else {
                         await window.localforage.setItem(key, session);
                     }
-                    if (typeof window.syncActiveWorkspaceFromDB === 'function') {
-                        window.syncActiveWorkspaceFromDB(key, session);
-                    }
                     auditsUpdated++;
                     claimsUpdatedInAudits += updatedInSession;
+                }
+                if (typeof window.syncActiveWorkspaceFromDB === 'function') {
+                    window.syncActiveWorkspaceFromDB(key, session);
                 }
 
                 // 2. Collect latest claim status / metadata from this audit for the Freight Ledger
@@ -1862,6 +1869,9 @@ ${bodyRowsHtml.join('')}
         onAuditModalOpened: function (claimNo, existingEntry) {
             const shouldAutofill = !existingEntry || !existingEntry.audited;
             this.applyModalAutofill(claimNo, shouldAutofill);
+        },
+        syncSession: function (session, rows, colMapObj) {
+            return syncSessionEntries(this, session, rows, colMapObj);
         },
         syncFinalizedSession: function (session, rows, colMapObj) {
             if (!session || !session.finalized) return 0;
