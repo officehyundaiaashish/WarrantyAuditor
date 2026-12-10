@@ -7367,8 +7367,8 @@
                     const rows = s.filtered_data && s.filtered_data.length > 0
                         ? s.filtered_data
                         : (s.raw_data && s.raw_data.length > 0 ? applyAuditFilter(s.raw_data, s.col_map) : []);
-                    if (s.finalized && window.FreightClaimsModule && typeof window.FreightClaimsModule.syncFinalizedSession === 'function') {
-                        if (window.FreightClaimsModule.syncFinalizedSession(s, rows, s.col_map) > 0) {
+                    if (window.FreightClaimsModule && typeof window.FreightClaimsModule.syncSession === 'function') {
+                        if (window.FreightClaimsModule.syncSession(s, rows, s.col_map) > 0) {
                             s.last_saved = new Date().toLocaleString();
                             await saveSessionToDB(s, k);
                         }
@@ -7387,8 +7387,8 @@
                 const rows = session.filtered_data && session.filtered_data.length > 0
                     ? session.filtered_data
                     : (session.raw_data && session.raw_data.length > 0 ? applyAuditFilter(session.raw_data, session.col_map) : []);
-                if (session.finalized && window.FreightClaimsModule && typeof window.FreightClaimsModule.syncFinalizedSession === 'function') {
-                    if (window.FreightClaimsModule.syncFinalizedSession(session, rows, session.col_map) > 0) {
+                if (window.FreightClaimsModule && typeof window.FreightClaimsModule.syncSession === 'function') {
+                    if (window.FreightClaimsModule.syncSession(session, rows, session.col_map) > 0) {
                         session.last_saved = new Date().toLocaleString();
                         await saveSessionToDB(session, sessionKey);
                     }
@@ -7791,6 +7791,10 @@
                         finalized: false, col_map: colMap, audit_data: currentAuditData,
                         filtered_data: filteredData   // Only filtered rows saved — never raw
                     };
+                    if (window.FreightClaimsModule && typeof window.FreightClaimsModule.syncSession === 'function') {
+                        window.FreightClaimsModule.syncSession(sessionToSave, filteredData, colMap);
+                        currentAuditData = sessionToSave.audit_data;
+                    }
                     await saveSessionToDB(sessionToSave);
                     showToast(`${filteredData.length} claims loaded (filtered).`, 'success', 3000);
                     document.getElementById('workspace-title').innerText = periodString; showLoader(false); showScreen('screen-workspace'); updateStats(); renderTablePage();
@@ -8985,8 +8989,8 @@ Upload the correct file.`);
             }
             workspaceCurrentFilter = 'all'; currentFilteredData = [...currentData];
             currentAuditData = session.audit_data || {}; colMap = session.col_map || {}; currentPage = 1; _isNewSession = false;
-            if (session.finalized && window.FreightClaimsModule && typeof window.FreightClaimsModule.syncFinalizedSession === 'function') {
-                const fcSynced = window.FreightClaimsModule.syncFinalizedSession(session, currentData, colMap);
+            if (window.FreightClaimsModule && typeof window.FreightClaimsModule.syncSession === 'function') {
+                const fcSynced = window.FreightClaimsModule.syncSession(session, currentData, colMap);
                 if (fcSynced > 0) {
                     currentAuditData = session.audit_data;
                     session.last_saved = new Date().toLocaleString();
