@@ -200,6 +200,23 @@
         border-color: #dc2626;
         color: #ffffff;
     }
+    .fc-btn-sm.fc-btn-resync {
+        background: rgba(42, 181, 165, 0.1);
+        border-color: rgba(42, 181, 165, 0.4);
+        color: var(--primary, #2ab5a5);
+    }
+    .fc-btn-sm.fc-btn-resync:hover:not(:disabled) {
+        background: var(--primary, #2ab5a5);
+        border-color: var(--primary, #2ab5a5);
+        color: #ffffff;
+    }
+    .fc-btn-sm.fc-btn-resync.syncing svg {
+        animation: fcSpin 0.8s linear infinite;
+    }
+    @keyframes fcSpin {
+        from { transform: rotate(0deg); }
+        to { transform: rotate(360deg); }
+    }
     .fc-btn-sm:disabled {
         opacity: 0.45;
         cursor: not-allowed;
@@ -800,6 +817,14 @@
                         <span class="fc-count-badge" id="fc-total-badge">0 Claims</span>
                     </div>
                     <div class="fc-ledger-actions">
+                        <button class="fc-btn-sm fc-btn-resync" id="fc-resync-btn" title="Re-sync Freight Ledger with all current and newly added audits" disabled>
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="23 4 23 10 17 10"></polyline>
+                                <polyline points="1 20 1 14 7 14"></polyline>
+                                <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+                            </svg>
+                            Re-Sync
+                        </button>
                         <button class="fc-btn-sm" id="fc-cols-toggle-btn">All Columns</button>
                         <button class="fc-btn-sm" id="fc-export-btn" disabled>Export Excel</button>
                         <button class="fc-btn-sm fc-btn-danger-solid" id="fc-clear-btn" disabled>Clear Ledger</button>
@@ -854,6 +879,9 @@
         `;
 
         bindEvents();
+        if (typeof window.restoreSavedKeyboardModes === 'function') {
+            window.restoreSavedKeyboardModes(container);
+        }
     }
 
     function bindEvents() {
@@ -862,6 +890,7 @@
         const searchInput = document.getElementById('fc-search');
         const searchByWrap = document.getElementById('fc-search-by-wrap');
         const colsBtn = document.getElementById('fc-cols-toggle-btn');
+        const resyncBtn = document.getElementById('fc-resync-btn');
         const exportBtn = document.getElementById('fc-export-btn');
         const clearBtn = document.getElementById('fc-clear-btn');
         const prevBtn = document.getElementById('fc-prev-btn');
@@ -906,6 +935,7 @@
                 renderLedger();
             });
         }
+        if (resyncBtn) resyncBtn.addEventListener('click', resyncWithAudits);
         if (exportBtn) exportBtn.addEventListener('click', exportLedgerToExcel);
         if (clearBtn) clearBtn.addEventListener('click', confirmClearLedger);
         if (prevBtn) {
@@ -1114,6 +1144,7 @@
         const badgeEl = document.getElementById('fc-total-badge');
         const statsEl = document.getElementById('fc-stats-row');
         const tableWrap = document.getElementById('fc-table-wrap');
+        const resyncBtn = document.getElementById('fc-resync-btn');
         const exportBtn = document.getElementById('fc-export-btn');
         const clearBtn = document.getElementById('fc-clear-btn');
         const pagEl = document.getElementById('fc-pagination');
@@ -1132,6 +1163,7 @@
         const uniqueClaims = Object.keys(claimCounts).length;
 
         if (badgeEl) badgeEl.textContent = `${uniqueClaims} Claim${uniqueClaims === 1 ? '' : 's'} · ${total} Part${total === 1 ? '' : 's'}`;
+        if (resyncBtn) resyncBtn.disabled = total === 0;
         if (exportBtn) exportBtn.disabled = total === 0;
         if (clearBtn) clearBtn.disabled = total === 0;
 
@@ -1466,6 +1498,212 @@ ${bodyRowsHtml.join('')}
         setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 
+    function syncSessionEntries(api, session, rows, colMapObj) {
+        if (!session || !Array.isArray(rows) || !colMapObj || !colMapObj.claim_no) {
+            return 0;
+        }
+        if (!session.audit_data) session.audit_data = {};
+        let updatedCount = 0;
+
+        for (const row of rows) {
+            const claimNo = row[colMapObj.claim_no];
+            if (!claimNo) continue;
+            const summary = api.getClaimSummary(claimNo);
+            if (!summary) continue;
+
+            const stageNorm = (summary.stage || '').trim().toLowerCase();
+            const statusNorm = (summary.status || '').trim().toUpperCase();
+            const isSentOrPrepare = stageNorm === 'finished' || stageNorm === 'part prepare' || (statusNorm === 'A' && !stageNorm);
+            if (!isSentOrPrepare) continue;
+
+            const existing = session.audit_data[claimNo];
+            const isAlreadyCode1 = existing && existing.audited && (
+                existing.discrepancy_code === '1' ||
+                (existing.findings && existing.findings[0] && existing.findings[0].includes('Sent HMIL Suspense'))
+            );
+            const isSuspenseNotSent = existing && (existing.suspense_pending || existing.suspense_sent === 'no');
+            const needsPodFill = isAlreadyCode1 && summary.pod && (!existing.pod_number || !existing.suspense_pod);
+            const needsMarkSent = !existing || !existing.audited || isSuspenseNotSent || !isAlreadyCode1;
+
+            if (!needsMarkSent && !needsPodFill) continue;
+
+            const podVal = summary.pod || (existing && (existing.pod_number || existing.suspense_pod)) || '';
+            const findingStr = 'Part is clean (Sent HMIL Suspense)' + (podVal ? ` [POD: ${podVal}]` : '');
+            const autoRemarkParts = [];
+            if (summary.freightClaimNo) autoRemarkParts.push(`Freight: ${summary.freightClaimNo}`);
+            if (summary.consignmentDate) autoRemarkParts.push(`Sent: ${summary.consignmentDate}`);
+            else if (summary.freightDate) autoRemarkParts.push(`Dt: ${summary.freightDate}`);
+
+            const nextEntry = {
+                ...(existing || {}),
+                audited: true,
+                timestamp: new Date().toISOString(),
+                discrepancy_code: '1',
+                pod_number: podVal,
+                remarks: 'Sent to Hmil Suspense (P)',
+                courier_provider: (existing && existing.courier_provider) || 'Track-On Couriers',
+                findings: [findingStr],
+                suspense_sent: 'done',
+                suspense_pending: false
+            };
+            if (podVal) nextEntry.suspense_pod = podVal;
+            if (!nextEntry.optional_remark && autoRemarkParts.length) {
+                nextEntry.optional_remark = autoRemarkParts.join(' | ');
+            }
+
+            session.audit_data[claimNo] = nextEntry;
+            updatedCount++;
+        }
+
+        return updatedCount;
+    }
+
+    async function resyncWithAudits() {
+        if (ledgerState.claims.length === 0) {
+            if (typeof window.showToast === 'function') {
+                window.showToast('Freight Ledger is empty. Upload a file first.', 'warning', 3000);
+            }
+            return { sessionsScanned: 0, auditsUpdated: 0, claimsUpdatedInAudits: 0, ledgerUpdated: 0 };
+        }
+
+        const resyncBtn = document.getElementById('fc-resync-btn');
+        if (resyncBtn) {
+            resyncBtn.disabled = true;
+            resyncBtn.classList.add('syncing');
+        }
+        if (typeof window.showLoader === 'function') window.showLoader(true);
+
+        try {
+            if (typeof window.localforage === 'undefined') {
+                throw new Error('Local storage (localforage) is not available.');
+            }
+
+            const dbIndex = (await window.localforage.getItem('db_index')) || window.dbIndex || {};
+            const keys = Object.keys(dbIndex).sort((a, b) => {
+                const ta = new Date((dbIndex[a] && (dbIndex[a].created_at || dbIndex[a].last_saved)) || 0).getTime() || 0;
+                const tb = new Date((dbIndex[b] && (dbIndex[b].created_at || dbIndex[b].last_saved)) || 0).getTime() || 0;
+                return ta - tb;
+            });
+
+            const api = window.FreightClaimsModule;
+            const updatesByClaim = {};
+            let sessionsScanned = 0;
+            let auditsUpdated = 0;
+            let claimsUpdatedInAudits = 0;
+
+            for (const key of keys) {
+                const session = await window.localforage.getItem(key);
+                if (!session) continue;
+                const cm = session.col_map || {};
+                const rows = session.filtered_data && session.filtered_data.length > 0
+                    ? session.filtered_data
+                    : (session.raw_data && session.raw_data.length > 0 && typeof window.applyAuditFilter === 'function'
+                        ? window.applyAuditFilter(session.raw_data, cm)
+                        : []);
+                if (!rows.length || !cm.claim_no) continue;
+
+                sessionsScanned++;
+
+                // 1. Push Freight Ledger Sent/POD status into this audit (both current/draft and finalized)
+                const updatedInSession = syncSessionEntries(api, session, rows, cm);
+                if (updatedInSession > 0) {
+                    session.last_saved = new Date().toLocaleString();
+                    if (typeof window.saveSessionToDB === 'function') {
+                        await window.saveSessionToDB(session, key);
+                    } else {
+                        await window.localforage.setItem(key, session);
+                    }
+                    if (typeof window.syncActiveWorkspaceFromDB === 'function') {
+                        window.syncActiveWorkspaceFromDB(key, session);
+                    }
+                    auditsUpdated++;
+                    claimsUpdatedInAudits += updatedInSession;
+                }
+
+                // 2. Collect latest claim status / metadata from this audit for the Freight Ledger
+                for (const row of rows) {
+                    const normClaim = normalizeClaimKey(row[cm.claim_no]);
+                    if (!normClaim) continue;
+                    const statusVal = cm.status ? String(row[cm.status] || '').trim() : '';
+                    const partDescVal = cm.part_desc ? String(row[cm.part_desc] || '').trim() : '';
+                    const claimDateVal = cm.claim_date ? String(row[cm.claim_date] || '').trim() : '';
+                    if (!statusVal && !partDescVal && !claimDateVal) continue;
+                    if (!updatesByClaim[normClaim]) updatesByClaim[normClaim] = {};
+                    if (statusVal) updatesByClaim[normClaim].status = statusVal;
+                    if (partDescVal) updatesByClaim[normClaim].partDesc = partDescVal;
+                    if (claimDateVal) updatesByClaim[normClaim].claimDate = claimDateVal;
+                }
+            }
+
+            // Apply collected audit updates to Freight Ledger rows (only when values actually change)
+            let ledgerUpdated = 0;
+            const colSet = new Set(ledgerState.columns);
+            for (const entry of ledgerState.claims) {
+                const upd = updatesByClaim[entry._claimKey];
+                if (!upd) continue;
+                let rowChanged = false;
+                if (upd.status) {
+                    if (!colSet.has('NDMS Status')) colSet.add('NDMS Status');
+                    if (entry.data['NDMS Status'] !== upd.status) {
+                        entry.data['NDMS Status'] = upd.status;
+                        rowChanged = true;
+                    }
+                }
+                if (upd.partDesc && entry.data['Part Description'] !== undefined && entry.data['Part Description'] !== upd.partDesc) {
+                    entry.data['Part Description'] = upd.partDesc;
+                    rowChanged = true;
+                }
+                if (upd.claimDate && entry.data['Claim Date'] !== undefined && entry.data['Claim Date'] !== upd.claimDate) {
+                    entry.data['Claim Date'] = upd.claimDate;
+                    rowChanged = true;
+                }
+                if (rowChanged) ledgerUpdated++;
+            }
+
+            if (ledgerUpdated > 0) {
+                ledgerState.columns = Array.from(colSet);
+                await saveLedgerToStorage();
+                renderLedger();
+            }
+
+            if (typeof window.loadDashboardNotifications === 'function') {
+                window.loadDashboardNotifications();
+            }
+            const dashEl = document.getElementById('screen-dashboard');
+            if (dashEl && dashEl.classList.contains('active') && typeof window.loadDashboardMonth === 'function') {
+                window.loadDashboardMonth(sessionStorage.getItem('dash_last_key') || '__all__', true);
+            }
+
+            if (typeof window.showToast === 'function') {
+                if (sessionsScanned === 0) {
+                    window.showToast('No audits found to sync.', 'warning', 3000);
+                } else if (claimsUpdatedInAudits > 0 || ledgerUpdated > 0) {
+                    const parts = [];
+                    if (claimsUpdatedInAudits > 0) parts.push(`${claimsUpdatedInAudits} claim(s) updated in ${auditsUpdated} audit(s)`);
+                    if (ledgerUpdated > 0) parts.push(`${ledgerUpdated} ledger row(s) updated`);
+                    window.showToast(`Re-synced across ${sessionsScanned} audit(s): ${parts.join(', ')}.`, 'success', 4000);
+                } else {
+                    window.showToast(`Freight Ledger is already in sync with all ${sessionsScanned} audit(s).`, 'info', 3000);
+                }
+            }
+
+            return { sessionsScanned, auditsUpdated, claimsUpdatedInAudits, ledgerUpdated };
+        } catch (err) {
+            if (typeof window.showAppAlert === 'function') {
+                window.showAppAlert(err.message || 'Failed to re-sync with audits.');
+            } else {
+                alert(err.message || 'Failed to re-sync with audits.');
+            }
+            return { sessionsScanned: 0, auditsUpdated: 0, claimsUpdatedInAudits: 0, ledgerUpdated: 0 };
+        } finally {
+            if (typeof window.showLoader === 'function') window.showLoader(false);
+            if (resyncBtn) {
+                resyncBtn.classList.remove('syncing');
+                resyncBtn.disabled = ledgerState.claims.length === 0;
+            }
+        }
+    }
+
     // ── 7. PUBLIC LIFECYCLE & API ──
     async function init() {
         if (initialized) return;
@@ -1625,64 +1863,10 @@ ${bodyRowsHtml.join('')}
             this.applyModalAutofill(claimNo, shouldAutofill);
         },
         syncFinalizedSession: function (session, rows, colMapObj) {
-            if (!session || !session.finalized || !Array.isArray(rows) || !colMapObj || !colMapObj.claim_no) {
-                return 0;
-            }
-            if (!session.audit_data) session.audit_data = {};
-            let updatedCount = 0;
-
-            for (const row of rows) {
-                const claimNo = row[colMapObj.claim_no];
-                if (!claimNo) continue;
-                const summary = this.getClaimSummary(claimNo);
-                if (!summary) continue;
-
-                const stageNorm = (summary.stage || '').trim().toLowerCase();
-                const statusNorm = (summary.status || '').trim().toUpperCase();
-                const isSentOrPrepare = stageNorm === 'finished' || stageNorm === 'part prepare' || (statusNorm === 'A' && !stageNorm);
-                if (!isSentOrPrepare) continue;
-
-                const existing = session.audit_data[claimNo];
-                const isAlreadyCode1 = existing && existing.audited && (
-                    existing.discrepancy_code === '1' ||
-                    (existing.findings && existing.findings[0] && existing.findings[0].includes('Sent HMIL Suspense'))
-                );
-                const isSuspenseNotSent = existing && (existing.suspense_pending || existing.suspense_sent === 'no');
-                const needsPodFill = isAlreadyCode1 && summary.pod && (!existing.pod_number || !existing.suspense_pod);
-                const needsMarkSent = !existing || !existing.audited || isSuspenseNotSent || !isAlreadyCode1;
-
-                if (!needsMarkSent && !needsPodFill) continue;
-
-                const podVal = summary.pod || (existing && (existing.pod_number || existing.suspense_pod)) || '';
-                const findingStr = 'Part is clean (Sent HMIL Suspense)' + (podVal ? ` [POD: ${podVal}]` : '');
-                const autoRemarkParts = [];
-                if (summary.freightClaimNo) autoRemarkParts.push(`Freight: ${summary.freightClaimNo}`);
-                if (summary.consignmentDate) autoRemarkParts.push(`Sent: ${summary.consignmentDate}`);
-                else if (summary.freightDate) autoRemarkParts.push(`Dt: ${summary.freightDate}`);
-
-                const nextEntry = {
-                    ...(existing || {}),
-                    audited: true,
-                    timestamp: new Date().toISOString(),
-                    discrepancy_code: '1',
-                    pod_number: podVal,
-                    remarks: 'Sent to Hmil Suspense (P)',
-                    courier_provider: (existing && existing.courier_provider) || 'Track-On Couriers',
-                    findings: [findingStr],
-                    suspense_sent: 'done',
-                    suspense_pending: false
-                };
-                if (podVal) nextEntry.suspense_pod = podVal;
-                if (!nextEntry.optional_remark && autoRemarkParts.length) {
-                    nextEntry.optional_remark = autoRemarkParts.join(' | ');
-                }
-
-                session.audit_data[claimNo] = nextEntry;
-                updatedCount++;
-            }
-
-            return updatedCount;
+            if (!session || !session.finalized) return 0;
+            return syncSessionEntries(this, session, rows, colMapObj);
         },
+        resyncWithAudits: resyncWithAudits,
         syncFromNdmsUpdates: async function (updatesByClaim) {
             if (!updatesByClaim || typeof updatesByClaim !== 'object') return 0;
             let changed = 0;
