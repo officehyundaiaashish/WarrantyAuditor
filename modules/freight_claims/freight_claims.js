@@ -676,11 +676,15 @@
         if (!ledgerState.partCol && detectedPartCol) ledgerState.partCol = detectedPartCol;
 
         const partColToUse = detectedPartCol || ledgerState.partCol || '';
-        const existingKeys = new Set(
-            ledgerState.claims.map(c => c._entryKey || buildEntryKey(c._claimKey, c.data, partColToUse))
-        );
+        const existingByKey = new Map();
+        ledgerState.claims.forEach(c => {
+            const k = c._entryKey || buildEntryKey(c._claimKey, c.data, partColToUse);
+            if (!c._entryKey) c._entryKey = k;
+            existingByKey.set(k, c);
+        });
 
         let addedCount = 0;
+        let updatedCount = 0;
         let duplicateCount = 0;
         let skippedEmpty = 0;
         const nowStr = new Date().toLocaleString();
@@ -693,23 +697,44 @@
                 continue;
             }
             const entryKey = buildEntryKey(normClaim, row, partColToUse);
-            if (existingKeys.has(entryKey)) {
-                duplicateCount++;
+            const existingEntry = existingByKey.get(entryKey);
+            if (existingEntry) {
+                let changed = false;
+                if (!existingEntry.data) existingEntry.data = {};
+                for (const [col, val] of Object.entries(row)) {
+                    const nextStr = val !== undefined && val !== null ? String(val).trim() : '';
+                    const prevStr = existingEntry.data[col] !== undefined && existingEntry.data[col] !== null
+                        ? String(existingEntry.data[col]).trim()
+                        : '';
+                    if (nextStr && nextStr !== prevStr) {
+                        existingEntry.data[col] = val;
+                        changed = true;
+                    }
+                }
+                if (changed) {
+                    existingEntry._updatedAt = nowStr;
+                    existingEntry._sourceFile = sourceFileName || existingEntry._sourceFile || 'Upload';
+                    updatedCount++;
+                } else {
+                    duplicateCount++;
+                }
                 continue;
             }
-            existingKeys.add(entryKey);
-            ledgerState.claims.push({
+            const newEntry = {
                 _entryKey: entryKey,
                 _claimKey: normClaim,
                 _addedAt: nowStr,
                 _sourceFile: sourceFileName || 'Upload',
                 data: { ...row }
-            });
+            };
+            existingByKey.set(entryKey, newEntry);
+            ledgerState.claims.push(newEntry);
             addedCount++;
         }
 
         lastUploadSummary = {
             added: addedCount,
+            updated: updatedCount,
             duplicates: duplicateCount,
             skippedEmpty: skippedEmpty,
             fileName: sourceFileName || 'Upload'
@@ -1079,13 +1104,20 @@
                 currentPage = 1;
                 renderLedger();
 
+                if (summary.added > 0 || summary.updated > 0) {
+                    await resyncWithAudits({ silent: true });
+                }
+
                 if (typeof window.showLoader === 'function') window.showLoader(false);
 
-                const msg = summary.added > 0
-                    ? `Added ${summary.added} part row(s) to ledger.${summary.duplicates > 0 ? ` ${summary.duplicates} duplicate(s) skipped.` : ''}`
-                    : `No new entries added (${summary.duplicates} duplicate(s) already in ledger).`;
+                const parts = [];
+                if (summary.added > 0) parts.push(`Added ${summary.added} part row(s)`);
+                if (summary.updated > 0) parts.push(`Updated ${summary.updated} existing row(s)`);
+                const msg = parts.length > 0
+                    ? `${parts.join(', ')} in ledger.${summary.duplicates > 0 ? ` ${summary.duplicates} duplicate(s) skipped.` : ''}`
+                    : `No new or changed entries (${summary.duplicates} duplicate(s) already in ledger).`;
                 if (typeof window.showToast === 'function') {
-                    window.showToast(msg, summary.added > 0 ? 'success' : 'warning', 4000);
+                    window.showToast(msg, parts.length > 0 ? 'success' : 'warning', 4000);
                 }
             } catch (err) {
                 if (typeof window.showLoader === 'function') window.showLoader(false);
@@ -1175,7 +1207,8 @@
                 pills.push(`<div class="fc-stat-pill">Freight Batches: <b>${freightSet.size}</b></div>`);
             }
             if (lastUploadSummary) {
-                pills.push(`<div class="fc-stat-pill">Last Import: <b>+${lastUploadSummary.added}</b> (${lastUploadSummary.duplicates} dup skipped)</div>`);
+                const updText = lastUploadSummary.updated ? `, ~${lastUploadSummary.updated} upd` : '';
+                pills.push(`<div class="fc-stat-pill">Last Import: <b>+${lastUploadSummary.added}${updText}</b> (${lastUploadSummary.duplicates} dup skipped)</div>`);
             } else if (ledgerState.lastUpdated) {
                 pills.push(`<div class="fc-stat-pill">Last Updated: <b>${new Date(ledgerState.lastUpdated).toLocaleDateString()}</b></div>`);
             }
@@ -1499,24 +1532,40 @@ ${bodyRowsHtml.join('')}
     }
 
     function syncSessionEntries(api, session, rows, colMapObj) {
-        if (!session || !Array.isArray(rows) || !colMapObj || !colMapObj.claim_no) {
+        if (!session || !Array.isArray(rows) || rows.length === 0) {
             return 0;
         }
+        const claimCol = (colMapObj && colMapObj.claim_no) || detectClaimColumn(Object.keys(rows[0] || {}));
+        if (!claimCol) return 0;
         if (!session.audit_data) session.audit_data = {};
         let updatedCount = 0;
 
+        // Build normalized lookup so entries saved under slightly different whitespace/casing still match
+        const normAuditKeyMap = {};
+        for (const k of Object.keys(session.audit_data)) {
+            const nk = normalizeClaimKey(k);
+            if (nk && !normAuditKeyMap[nk]) normAuditKeyMap[nk] = k;
+        }
+
         for (const row of rows) {
-            const claimNo = row[colMapObj.claim_no];
+            const claimNo = row[claimCol];
             if (!claimNo) continue;
             const summary = api.getClaimSummary(claimNo);
             if (!summary) continue;
 
             const stageNorm = (summary.stage || '').trim().toLowerCase();
             const statusNorm = (summary.status || '').trim().toUpperCase();
-            const isSentOrPrepare = stageNorm === 'finished' || stageNorm === 'part prepare' || (statusNorm === 'A' && !stageNorm);
+            const isSentOrPrepare =
+                stageNorm === 'finished' ||
+                stageNorm === 'part prepare' ||
+                (stageNorm === 'claim opened' && !!summary.pod) ||
+                (statusNorm === 'A' && !stageNorm);
             if (!isSentOrPrepare) continue;
 
-            const existing = session.audit_data[claimNo];
+            const existingKey = session.audit_data[claimNo] !== undefined
+                ? claimNo
+                : (normAuditKeyMap[normalizeClaimKey(claimNo)] || claimNo);
+            const existing = session.audit_data[existingKey];
             const isAlreadyCode1 = existing && existing.audited && (
                 existing.discrepancy_code === '1' ||
                 (existing.findings && existing.findings[0] && existing.findings[0].includes('Sent HMIL Suspense'))
@@ -1552,15 +1601,22 @@ ${bodyRowsHtml.join('')}
             }
 
             session.audit_data[claimNo] = nextEntry;
+            if (existingKey !== claimNo) {
+                delete session.audit_data[existingKey];
+            }
             updatedCount++;
         }
 
         return updatedCount;
     }
 
-    async function resyncWithAudits() {
+    async function resyncWithAudits(opts) {
+        const silent = !!(opts && opts.silent);
         if (ledgerState.claims.length === 0) {
-            if (typeof window.showToast === 'function') {
+            await loadLedgerFromStorage();
+        }
+        if (ledgerState.claims.length === 0) {
+            if (!silent && typeof window.showToast === 'function') {
                 window.showToast('Freight Ledger is empty. Upload a file first.', 'warning', 3000);
             }
             return { sessionsScanned: 0, auditsUpdated: 0, claimsUpdatedInAudits: 0, ledgerUpdated: 0 };
@@ -1571,7 +1627,7 @@ ${bodyRowsHtml.join('')}
             resyncBtn.disabled = true;
             resyncBtn.classList.add('syncing');
         }
-        if (typeof window.showLoader === 'function') window.showLoader(true);
+        if (!silent && typeof window.showLoader === 'function') window.showLoader(true);
 
         try {
             if (typeof window.localforage === 'undefined') {
@@ -1584,7 +1640,7 @@ ${bodyRowsHtml.join('')}
             const allLfKeys = await window.localforage.keys();
             const keySet = new Set(Object.keys(dbIndex));
             allLfKeys.forEach(k => {
-                if (typeof k === 'string' && k.startsWith('audit_')) keySet.add(k);
+                if (typeof k === 'string' && k.startsWith('audit_') && k !== 'audit_index') keySet.add(k);
             });
             const keys = Array.from(keySet).sort((a, b) => {
                 const ta = new Date((dbIndex[a] && (dbIndex[a].created_at || dbIndex[a].last_saved)) || 0).getTime() || 0;
@@ -1600,14 +1656,18 @@ ${bodyRowsHtml.join('')}
 
             for (const key of keys) {
                 const session = await window.localforage.getItem(key);
-                if (!session) continue;
-                const cm = session.col_map || {};
+                if (!session || typeof session !== 'object') continue;
+                const cm = { ...(session.col_map || {}) };
                 const rows = session.filtered_data && session.filtered_data.length > 0
                     ? session.filtered_data
                     : (session.raw_data && session.raw_data.length > 0 && typeof window.applyAuditFilter === 'function'
                         ? window.applyAuditFilter(session.raw_data, cm)
                         : []);
-                if (!rows.length || !cm.claim_no) continue;
+                if (!rows.length) continue;
+                if (!cm.claim_no) {
+                    cm.claim_no = detectClaimColumn(Object.keys(rows[0] || {}));
+                }
+                if (!cm.claim_no) continue;
 
                 sessionsScanned++;
 
@@ -1678,11 +1738,16 @@ ${bodyRowsHtml.join('')}
             }
             const dashEl = document.getElementById('screen-dashboard');
             const dashTbody = document.getElementById('dash-tbody');
-            if (((dashEl && dashEl.classList.contains('active')) || (dashTbody && dashTbody.children.length > 0)) && typeof window.loadDashboardMonth === 'function') {
-                window.loadDashboardMonth(sessionStorage.getItem('dash_last_key') || '__all__', true);
+            const dashLastKey = sessionStorage.getItem('dash_last_key');
+            if (((dashEl && dashEl.classList.contains('active')) || (dashTbody && dashTbody.children.length > 0) || dashLastKey) && typeof window.loadDashboardMonth === 'function') {
+                window.loadDashboardMonth(dashLastKey || '__all__', true);
+            }
+            if (window.SubletClaimsModule && typeof window.SubletClaimsModule.refresh === 'function') {
+                const scScreen = document.getElementById('screen-sublet-claims');
+                if (scScreen && scScreen.classList.contains('active')) window.SubletClaimsModule.refresh();
             }
 
-            if (typeof window.showToast === 'function') {
+            if (!silent && typeof window.showToast === 'function') {
                 if (sessionsScanned === 0) {
                     window.showToast('No audits found to sync.', 'warning', 3000);
                 } else if (claimsUpdatedInAudits > 0 || ledgerUpdated > 0) {
@@ -1697,14 +1762,16 @@ ${bodyRowsHtml.join('')}
 
             return { sessionsScanned, auditsUpdated, claimsUpdatedInAudits, ledgerUpdated };
         } catch (err) {
-            if (typeof window.showAppAlert === 'function') {
-                window.showAppAlert(err.message || 'Failed to re-sync with audits.');
-            } else {
-                alert(err.message || 'Failed to re-sync with audits.');
+            if (!silent) {
+                if (typeof window.showAppAlert === 'function') {
+                    window.showAppAlert(err.message || 'Failed to re-sync with audits.');
+                } else {
+                    alert(err.message || 'Failed to re-sync with audits.');
+                }
             }
             return { sessionsScanned: 0, auditsUpdated: 0, claimsUpdatedInAudits: 0, ledgerUpdated: 0 };
         } finally {
-            if (typeof window.showLoader === 'function') window.showLoader(false);
+            if (!silent && typeof window.showLoader === 'function') window.showLoader(false);
             if (resyncBtn) {
                 resyncBtn.classList.remove('syncing');
                 resyncBtn.disabled = ledgerState.claims.length === 0;
@@ -1713,13 +1780,21 @@ ${bodyRowsHtml.join('')}
     }
 
     // ── 7. PUBLIC LIFECYCLE & API ──
-    async function init() {
-        if (initialized) return;
+    let initPromise = null;
+    function init() {
+        if (initPromise) return initPromise;
         initialized = true;
-        injectStyles();
-        await loadLedgerFromStorage();
-        renderScreenShell();
-        renderLedger();
+        initPromise = (async () => {
+            injectStyles();
+            await loadLedgerFromStorage();
+            renderScreenShell();
+            renderLedger();
+        })();
+        return initPromise;
+    }
+
+    function whenReady() {
+        return init();
     }
 
     if (document.readyState === 'loading') {
@@ -1732,6 +1807,7 @@ ${bodyRowsHtml.join('')}
         name: 'FreightClaimsModule',
         version: '1.1.0',
         init: init,
+        whenReady: whenReady,
         getLedger: function () {
             return {
                 claims: ledgerState.claims.slice(),
@@ -1760,14 +1836,34 @@ ${bodyRowsHtml.join('')}
             if (!key) return null;
             const rows = ledgerState.claims.filter(c => c._claimKey === key);
             if (!rows.length) return null;
-            const first = rows[0].data || {};
             const pick = (patterns) => {
-                for (const k of Object.keys(first)) {
-                    const nk = k.toLowerCase().replace(/[\s_.\-/]/g, '');
-                    if (patterns.some(p => nk.includes(p)) && first[k]) return String(first[k]).trim();
+                for (const row of rows) {
+                    const d = row.data || {};
+                    for (const k of Object.keys(d)) {
+                        const nk = k.toLowerCase().replace(/[\s_.\-/]/g, '');
+                        if (patterns.some(p => nk.includes(p)) && d[k]) return String(d[k]).trim();
+                    }
                 }
                 return '';
             };
+            const stageRank = (s) => {
+                const n = String(s || '').trim().toLowerCase();
+                if (n === 'finished') return 3;
+                if (n === 'part prepare') return 2;
+                if (n === 'claim opened') return 1;
+                return n ? 0 : -1;
+            };
+            let bestStage = '';
+            for (const row of rows) {
+                const d = row.data || {};
+                for (const k of Object.keys(d)) {
+                    const nk = k.toLowerCase().replace(/[\s_.\-/]/g, '');
+                    if (nk.includes('stage') && d[k]) {
+                        const val = String(d[k]).trim();
+                        if (stageRank(val) > stageRank(bestStage)) bestStage = val;
+                    }
+                }
+            }
             return {
                 found: true,
                 claimNo: key,
@@ -1777,7 +1873,7 @@ ${bodyRowsHtml.join('')}
                 freightDate: pick(['freightdate']),
                 consignmentDate: pick(['consignmentdate']),
                 transporterNo: pick(['transporterno']),
-                stage: pick(['stage']),
+                stage: bestStage,
                 status: pick(['freightclaimstatus']),
                 parts: rows.map(r => ({
                     partNo: (r.data && (r.data['Part No'] || r.data[ledgerState.partCol])) || '',
@@ -1788,7 +1884,8 @@ ${bodyRowsHtml.join('')}
         isSendToHmi: function (claimNo) {
             const summary = this.getClaimSummary(claimNo);
             if (!summary) return false;
-            return (summary.stage || '').trim().toLowerCase() === 'part prepare';
+            const st = (summary.stage || '').trim().toLowerCase();
+            return st === 'part prepare' || (st === 'claim opened' && !summary.pod);
         },
         renderBadgeHtml: function (claimNo, isAlreadyCode1) {
             if (isAlreadyCode1) return '';
@@ -1796,16 +1893,16 @@ ${bodyRowsHtml.join('')}
             if (!summary) return '';
             const stageNorm = (summary.stage || '').trim().toLowerCase();
             const statusNorm = (summary.status || '').trim().toUpperCase();
-            const isFinished = stageNorm === 'finished' || (statusNorm === 'A' && !stageNorm);
-            const isPartPrepare = stageNorm === 'part prepare';
+            const isFinished = stageNorm === 'finished' || (stageNorm === 'claim opened' && !!summary.pod) || (statusNorm === 'A' && !stageNorm);
+            const isPartPrepare = stageNorm === 'part prepare' || (stageNorm === 'claim opened' && !summary.pod);
 
             if (!isFinished && !isPartPrepare) return '';
 
             const label = isFinished ? 'Sent HMIL' : 'Send to HMI';
             const cls = isFinished ? 'fc-ws-badge' : 'fc-ws-badge fc-badge-send';
             const title = isFinished
-                ? 'Sent to HMIL (Finished) — Open row to auto-fill Clean (Sent HMIL Suspense)'
-                : 'Send to HMI (Part Prepare) — Open row to auto-fill Clean (Sent HMIL Suspense)';
+                ? `Sent to HMIL (${summary.stage || 'Finished'}) — Open row to auto-fill Clean (Sent HMIL Suspense)`
+                : `Send to HMI (${summary.stage || 'Part Prepare'}) — Open row to auto-fill Clean (Sent HMIL Suspense)`;
             return `<span class="${cls}" title="${escapeHtml(title)}">${label}</span>`;
         },
         applyModalAutofill: function (claimNo, forceOverride) {
