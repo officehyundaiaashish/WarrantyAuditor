@@ -4088,32 +4088,60 @@
             font-weight: 800;
             color: var(--text-main);
             display: flex;
-            gap: 4px;
+            gap: 6px;
             align-items: center;
         }
-        .wa-cal-title .custom-select-wrapper {
-            margin: 0;
-            width: auto;
-        }
-        .wa-cal-title .custom-select-trigger {
-            padding: 3px 8px;
-            font-size: 0.76rem;
-            font-weight: 700;
-            border-radius: 7px;
-            min-height: 26px;
-            gap: 4px;
+        .wa-cal-pill-btn {
             background: var(--bg-base);
+            color: var(--text-main);
             border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 4px 9px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            transition: border-color 0.15s, background 0.15s, color 0.15s;
         }
-        .wa-cal-title .custom-options {
-            min-width: 82px;
-            max-height: 190px;
+        .wa-cal-pill-btn:hover,
+        .wa-cal-pill-btn.active {
+            border-color: var(--accent);
+            color: var(--accent);
+            background: rgba(59, 130, 246, 0.08);
+        }
+        .wa-cal-grid-picker {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
+            max-height: 204px;
             overflow-y: auto;
-            z-index: 1000060;
+            padding: 4px 2px;
         }
-        .wa-cal-title .custom-option {
-            padding: 6px 10px;
+        .wa-cal-grid-picker.years {
+            grid-template-columns: repeat(4, 1fr);
+        }
+        .wa-cal-grid-item {
+            border: 1px solid var(--border);
+            background: var(--bg-base);
+            color: var(--text-main);
+            border-radius: 8px;
+            padding: 7px 4px;
             font-size: 0.76rem;
+            font-weight: 600;
+            cursor: pointer;
+            text-align: center;
+        }
+        .wa-cal-grid-item:hover {
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+        .wa-cal-grid-item.selected {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: #fff;
+            font-weight: 800;
         }
             font-weight: 700;
             cursor: pointer;
@@ -6635,7 +6663,6 @@
 
                 if (hiddenInput.id === 'modal-discrepancy') handleDiscrepancyChange(val);
                 if (hiddenInput.id === 'dash-scope') loadDashboardMonth(val);
-                if ((hiddenInput.id === 'wa-cal-month' || hiddenInput.id === 'wa-cal-year') && typeof window.waCalRender === 'function') window.waCalRender();
                 return;
             }
 
@@ -13296,21 +13323,16 @@ Upload the correct file.`);
         <div class="wa-cal-head">
             <button type="button" class="wa-cal-nav" onclick="waCalMoveMonth(-1)">‹</button>
             <div class="wa-cal-title">
-                <div class="custom-select-wrapper has-value" id="wrap-wa-cal-month">
-                    <input type="hidden" id="wa-cal-month" value="0">
-                    <div class="custom-select-trigger"><span class="trigger-text">Jan</span><svg style="width:12px;height:12px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="6 9 12 15 18 9"></polyline></svg></div>
-                    <div class="custom-options" id="wa-cal-month-options"></div>
-                </div>
-                <div class="custom-select-wrapper has-value" id="wrap-wa-cal-year">
-                    <input type="hidden" id="wa-cal-year" value="2000">
-                    <div class="custom-select-trigger"><span class="trigger-text">2000</span><svg style="width:12px;height:12px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="6 9 12 15 18 9"></polyline></svg></div>
-                    <div class="custom-options" id="wa-cal-year-options"></div>
-                </div>
+                <input type="hidden" id="wa-cal-month" value="0">
+                <input type="hidden" id="wa-cal-year" value="2000">
+                <button type="button" class="wa-cal-pill-btn" id="wa-cal-month-btn" onclick="waCalToggleView('months')">Jan ▾</button>
+                <button type="button" class="wa-cal-pill-btn" id="wa-cal-year-btn" onclick="waCalToggleView('years')">2000 ▾</button>
             </div>
             <button type="button" class="wa-cal-nav" onclick="waCalMoveMonth(1)">›</button>
         </div>
-        <div class="wa-cal-weekdays"><span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span></div>
+        <div class="wa-cal-weekdays" id="wa-cal-weekdays"><span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span></div>
         <div class="wa-cal-days" id="wa-cal-days"></div>
+        <div class="wa-cal-grid-picker" id="wa-cal-picker" style="display:none;"></div>
         <div class="wa-cal-foot">
             <button type="button" onclick="waCalClear()" style="color:var(--danger);">Clear</button>
             <button type="button" onclick="waCalToday()" style="color:var(--accent);">Today</button>
@@ -13320,31 +13342,85 @@ Upload the correct file.`);
         (function () {
             const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
             let _calInput = null;
+            let _calView = 'days';
             const pop = () => document.getElementById('wa-calendar-popover');
 
-            function ensureSelects() {
-                const mOpts = document.getElementById('wa-cal-month-options');
-                const yOpts = document.getElementById('wa-cal-year-options');
-                if (mOpts && !mOpts.children.length) {
-                    mOpts.innerHTML = MONTHS.map((m, i) => `<div class="custom-option" data-value="${i}">${m}</div>`).join('');
+            function syncCalHeader() {
+                const m = parseInt(document.getElementById('wa-cal-month')?.value || '0', 10);
+                const y = parseInt(document.getElementById('wa-cal-year')?.value || String(new Date().getFullYear()), 10);
+                const mBtn = document.getElementById('wa-cal-month-btn');
+                const yBtn = document.getElementById('wa-cal-year-btn');
+                if (mBtn) {
+                    mBtn.textContent = `${MONTHS[m] || 'Jan'} ▾`;
+                    mBtn.classList.toggle('active', _calView === 'months');
                 }
-                if (yOpts && !yOpts.children.length) {
-                    const curY = new Date().getFullYear();
-                    const ys = [];
-                    for (let y = 1950; y <= curY + 5; y++) {
-                        ys.push(`<div class="custom-option" data-value="${y}">${y}</div>`);
-                    }
-                    yOpts.innerHTML = ys.join('');
+                if (yBtn) {
+                    yBtn.textContent = `${y} ▾`;
+                    yBtn.classList.toggle('active', _calView === 'years');
                 }
             }
+
+            window.waCalToggleView = function (mode) {
+                _calView = (_calView === mode) ? 'days' : mode;
+                window.waCalRender();
+            };
 
             window.waCalRender = function () {
                 const mSel = document.getElementById('wa-cal-month');
                 const ySel = document.getElementById('wa-cal-year');
+                const wdEl = document.getElementById('wa-cal-weekdays');
                 const daysEl = document.getElementById('wa-cal-days');
-                if (!mSel || !ySel || !daysEl) return;
+                const pickEl = document.getElementById('wa-cal-picker');
+                if (!mSel || !ySel || !daysEl || !pickEl) return;
                 const y = parseInt(ySel.value, 10);
                 const m = parseInt(mSel.value, 10);
+                syncCalHeader();
+
+                if (_calView === 'months') {
+                    if (wdEl) wdEl.style.display = 'none';
+                    daysEl.style.display = 'none';
+                    pickEl.style.display = 'grid';
+                    pickEl.className = 'wa-cal-grid-picker';
+                    pickEl.innerHTML = MONTHS.map((name, idx) =>
+                        `<button type="button" class="wa-cal-grid-item${idx === m ? ' selected' : ''}" data-m="${idx}">${name}</button>`
+                    ).join('');
+                    pickEl.querySelectorAll('button').forEach(b => {
+                        b.onclick = () => {
+                            mSel.value = b.dataset.m;
+                            _calView = 'days';
+                            window.waCalRender();
+                        };
+                    });
+                    return;
+                }
+
+                if (_calView === 'years') {
+                    if (wdEl) wdEl.style.display = 'none';
+                    daysEl.style.display = 'none';
+                    pickEl.style.display = 'grid';
+                    pickEl.className = 'wa-cal-grid-picker years';
+                    const curY = new Date().getFullYear();
+                    const yrs = [];
+                    for (let yr = 1950; yr <= curY + 5; yr++) {
+                        yrs.push(`<button type="button" class="wa-cal-grid-item${yr === y ? ' selected' : ''}" data-y="${yr}">${yr}</button>`);
+                    }
+                    pickEl.innerHTML = yrs.join('');
+                    pickEl.querySelectorAll('button').forEach(b => {
+                        b.onclick = () => {
+                            ySel.value = b.dataset.y;
+                            _calView = 'days';
+                            window.waCalRender();
+                        };
+                    });
+                    const selBtn = pickEl.querySelector('.selected');
+                    if (selBtn) setTimeout(() => selBtn.scrollIntoView({ block: 'center' }), 10);
+                    return;
+                }
+
+                if (wdEl) wdEl.style.display = '';
+                daysEl.style.display = '';
+                pickEl.style.display = 'none';
+
                 const firstDay = new Date(y, m, 1).getDay();
                 const daysInMonth = new Date(y, m + 1, 0).getDate();
                 const todayIso = new Date().toISOString().split('T')[0];
@@ -13380,13 +13456,9 @@ Upload the correct file.`);
                 let y = parseInt(ySel.value, 10);
                 if (m < 0) { m = 11; y--; }
                 if (m > 11) { m = 0; y++; }
-                if (typeof setCustomSelectValue === 'function') {
-                    setCustomSelectValue('wrap-wa-cal-month', String(m));
-                    setCustomSelectValue('wrap-wa-cal-year', String(y));
-                } else {
-                    mSel.value = String(m);
-                    ySel.value = String(y);
-                }
+                mSel.value = String(m);
+                ySel.value = String(y);
+                _calView = 'days';
                 window.waCalRender();
             };
 
@@ -13410,19 +13482,14 @@ Upload the correct file.`);
             };
 
             function openCalFor(inp) {
-                ensureSelects();
                 _calInput = inp;
+                _calView = 'days';
                 const p = pop();
                 if (p.parentElement !== document.body) document.body.appendChild(p);
 
                 const dt = (inp.value && /^\d{4}-\d{2}-\d{2}$/.test(inp.value)) ? new Date(inp.value + 'T00:00:00') : new Date();
-                if (typeof setCustomSelectValue === 'function') {
-                    setCustomSelectValue('wrap-wa-cal-month', String(dt.getMonth()));
-                    setCustomSelectValue('wrap-wa-cal-year', String(dt.getFullYear()));
-                } else {
-                    document.getElementById('wa-cal-month').value = String(dt.getMonth());
-                    document.getElementById('wa-cal-year').value = String(dt.getFullYear());
-                }
+                document.getElementById('wa-cal-month').value = String(dt.getMonth());
+                document.getElementById('wa-cal-year').value = String(dt.getFullYear());
                 window.waCalRender();
 
                 p.style.display = 'block';
