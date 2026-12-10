@@ -5212,7 +5212,7 @@
 
         <div class="card" style="max-width: 720px; margin: 0 auto; width: 100%;">
             <div style="background:rgba(59,130,246,0.08); border:1px solid rgba(59,130,246,0.28); border-radius:10px; padding:12px 14px; margin-bottom:18px; font-size:0.8rem; line-height:1.5; color:var(--text-main);">
-                <b>Tamper-Proof Registration:</b> Creating an Auditor Profile generates a unique <b>Auditor ID</b> on Firebase and <b>freezes</b> the profile immediately. Frozen profiles cannot be edited unless a <b>Master Admin approves</b> an edit request.
+                <b>Profile Policy:</b> Once registered, an Auditor Profile is locked with a unique <b>Auditor ID</b>. To update details later, submit an edit request for Master Admin approval.
             </div>
 
             <div style="background:var(--bg-base); border:1px solid var(--border); border-radius:12px; padding:18px; margin-bottom:22px;">
@@ -5220,19 +5220,19 @@
                 <div class="grid-2" style="gap:12px;">
                     <div>
                         <label style="font-size:0.75rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:4px;">Auditor Full Name *</label>
-                        <input type="text" id="auditor-create-name" class="input" maxlength="80" placeholder="e.g. Aashish Giri H" style="margin:0;">
+                        <input type="text" id="auditor-create-name" class="input" maxlength="80" placeholder="Enter auditor full name" style="margin:0;">
                     </div>
                     <div>
-                        <label style="font-size:0.75rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:4px;">Employee / Staff Code</label>
-                        <input type="text" id="auditor-create-empcode" class="input" maxlength="40" placeholder="e.g. EMP-1042" style="margin:0;">
+                        <label style="font-size:0.75rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:4px;">Auditor / Employee ID (Auto-Generated)</label>
+                        <input type="text" id="auditor-create-empcode" class="input" maxlength="40" value="Auto-generated on registration" readonly disabled style="margin:0; opacity:0.75; cursor:not-allowed;">
                     </div>
                     <div>
-                        <label style="font-size:0.75rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:4px;">Designation</label>
-                        <input type="text" id="auditor-create-designation" class="input" maxlength="60" placeholder="e.g. Warranty Auditor" style="margin:0;">
+                        <label style="font-size:0.75rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:4px;">Designation *</label>
+                        <input type="text" id="auditor-create-designation" class="input" maxlength="60" placeholder="e.g. Warranty Auditor" required style="margin:0;">
                     </div>
                     <div>
-                        <label style="font-size:0.75rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:4px;">Phone Number</label>
-                        <input type="text" id="auditor-create-phone" class="input" maxlength="20" placeholder="e.g. +91 98XXXXXXXX" style="margin:0;">
+                        <label style="font-size:0.75rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:4px;">Phone Number *</label>
+                        <input type="text" id="auditor-create-phone" class="input" maxlength="20" placeholder="e.g. +91 98XXXXXXXX" required style="margin:0;">
                     </div>
                 </div>
                 <button class="btn primary" id="auditor-create-btn" style="margin-top:14px; width:100%;" onclick="createAuditorProfile()">
@@ -11769,10 +11769,10 @@ Upload the correct file.`);
                     <div style="margin-top:12px; padding-top:12px; border-top:1px dashed var(--border);">
                         <div style="font-size:0.78rem; font-weight:700; color:var(--success); margin-bottom:8px;">Admin approved 1 edit. Saving will automatically re-freeze this profile.</div>
                         <div class="grid-2" style="gap:10px;">
-                            <input type="text" id="aud-edit-name-${escapeAttr(p.auditorId)}" class="input" maxlength="80" value="${escapeAttr(p.name || '')}" placeholder="Auditor Full Name *" style="margin:0;">
-                            <input type="text" id="aud-edit-emp-${escapeAttr(p.auditorId)}" class="input" maxlength="40" value="${escapeAttr(p.employeeCode || '')}" placeholder="Employee Code" style="margin:0;">
-                            <input type="text" id="aud-edit-desig-${escapeAttr(p.auditorId)}" class="input" maxlength="60" value="${escapeAttr(p.designation || '')}" placeholder="Designation" style="margin:0;">
-                            <input type="text" id="aud-edit-phone-${escapeAttr(p.auditorId)}" class="input" maxlength="20" value="${escapeAttr(p.phone || '')}" placeholder="Phone" style="margin:0;">
+                            <input type="text" id="aud-edit-name-${escapeAttr(p.auditorId)}" class="input" maxlength="80" value="${escapeAttr(p.name || '')}" placeholder="Auditor Full Name *" required style="margin:0;">
+                            <input type="text" id="aud-edit-emp-${escapeAttr(p.auditorId)}" class="input" maxlength="40" value="${escapeAttr(p.employeeCode || p.auditorId || '')}" readonly disabled style="margin:0; opacity:0.75; cursor:not-allowed;">
+                            <input type="text" id="aud-edit-desig-${escapeAttr(p.auditorId)}" class="input" maxlength="60" value="${escapeAttr(p.designation || '')}" placeholder="Designation *" required style="margin:0;">
+                            <input type="text" id="aud-edit-phone-${escapeAttr(p.auditorId)}" class="input" maxlength="20" value="${escapeAttr(p.phone || '')}" placeholder="Phone Number *" required style="margin:0;">
                         </div>
                         <button class="btn primary" style="margin-top:10px; width:100%;" onclick="saveApprovedAuditorEdit('${escapeAttr(p.auditorId)}')">Save Changes &amp; Re-Freeze Profile</button>
                     </div>` : (isRequested ? `
@@ -11782,7 +11782,7 @@ Upload the correct file.`);
                     <div style="margin-top:10px;">
                         <button class="btn" style="width:auto; margin:0; padding:6px 12px; font-size:0.78rem;" onclick="toggleAuditorEditRequestBox('${escapeAttr(p.auditorId)}')">Request Admin Edit Approval</button>
                         <div id="aud-req-box-${escapeAttr(p.auditorId)}" style="display:none; margin-top:8px;">
-                            <input type="text" id="aud-req-reason-${escapeAttr(p.auditorId)}" class="input" maxlength="200" placeholder="Reason for edit request (optional)" style="margin:0 0 8px 0; font-size:0.82rem;">
+                            <input type="text" id="aud-req-reason-${escapeAttr(p.auditorId)}" class="input" maxlength="200" placeholder="Reason for edit request *" required style="margin:0 0 8px 0; font-size:0.82rem;">
                             <button class="btn primary" style="width:auto; margin:0; padding:6px 14px; font-size:0.78rem;" onclick="submitAuditorEditRequest('${escapeAttr(p.auditorId)}')">Submit Edit Request</button>
                         </div>
                     </div>`);
@@ -11808,11 +11808,14 @@ Upload the correct file.`);
 
         async function createAuditorProfile() {
             const nameEl = document.getElementById('auditor-create-name');
-            const empEl = document.getElementById('auditor-create-empcode');
             const desigEl = document.getElementById('auditor-create-designation');
             const phoneEl = document.getElementById('auditor-create-phone');
             const name = nameEl ? nameEl.value.trim() : '';
-            if (!name) return showAppAlert("Auditor Full Name is required.");
+            const designation = desigEl ? desigEl.value.trim() : '';
+            const phone = phoneEl ? phoneEl.value.trim() : '';
+            if (!name || !designation || !phone) {
+                return showAppAlert("All fields are mandatory (Full Name, Designation, and Phone Number).");
+            }
 
             const dealerId = getCurrentDealerId();
             if (!dealerId || !window._fbUser || !window._fbDb || !window._fbSetDoc || !window._fbDoc) {
@@ -11828,9 +11831,9 @@ Upload the correct file.`);
             const payload = {
                 auditorId,
                 name: name.slice(0, 80),
-                employeeCode: (empEl ? empEl.value.trim() : '').slice(0, 40),
-                designation: (desigEl ? desigEl.value.trim() : '').slice(0, 60),
-                phone: (phoneEl ? phoneEl.value.trim() : '').slice(0, 20),
+                employeeCode: auditorId.slice(0, 40),
+                designation: designation.slice(0, 60),
+                phone: phone.slice(0, 20),
                 dealerID: dealerId,
                 frozen: true,
                 editApproved: false,
@@ -11847,11 +11850,10 @@ Upload the correct file.`);
                 const docRef = window._fbDoc(window._fbDb, 'users', dealerId, 'auditors', auditorId);
                 await window._fbSetDoc(docRef, payload);
                 if (nameEl) nameEl.value = '';
-                if (empEl) empEl.value = '';
                 if (desigEl) desigEl.value = '';
                 if (phoneEl) phoneEl.value = '';
                 await loadAuditorProfiles(true, false);
-                showAppAlert(`Auditor Profile Created & Frozen!\n\nAuditor ID: ${auditorId}\nName: ${payload.name}`);
+                showAppAlert(`Auditor Profile Created & Frozen!\n\nEmployee / Auditor ID: ${auditorId}\nName: ${payload.name}`);
             } catch (err) {
                 showAppAlert("Failed to create auditor profile on Firebase: " + (err.message || err));
             } finally {
@@ -11871,6 +11873,7 @@ Upload the correct file.`);
             }
             const reasonEl = document.getElementById('aud-req-reason-' + auditorId);
             const reason = (reasonEl ? reasonEl.value.trim() : '').slice(0, 200);
+            if (!reason) return showAppAlert("Please enter a reason for the edit request.");
             const nowIso = new Date().toISOString();
             showLoader(true);
             try {
@@ -11896,10 +11899,12 @@ Upload the correct file.`);
                 return showAppAlert("Firebase connection is required to save auditor edits.");
             }
             const name = (document.getElementById('aud-edit-name-' + auditorId)?.value || '').trim().slice(0, 80);
-            if (!name) return showAppAlert("Auditor Full Name cannot be empty.");
-            const employeeCode = (document.getElementById('aud-edit-emp-' + auditorId)?.value || '').trim().slice(0, 40);
+            const employeeCode = (document.getElementById('aud-edit-emp-' + auditorId)?.value || auditorId).trim().slice(0, 40);
             const designation = (document.getElementById('aud-edit-desig-' + auditorId)?.value || '').trim().slice(0, 60);
             const phone = (document.getElementById('aud-edit-phone-' + auditorId)?.value || '').trim().slice(0, 20);
+            if (!name || !designation || !phone) {
+                return showAppAlert("All fields are mandatory (Full Name, Designation, and Phone Number).");
+            }
 
             showLoader(true);
             try {
