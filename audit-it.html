@@ -5837,8 +5837,11 @@
                 <div class="custom-options">
                     <div class="custom-option selected" data-value="ALL">All Claims</div>
                     <div class="custom-option" data-value="CLEAR">Clear Claims Only</div>
+                    <div class="custom-option" data-value="CLEAN_SENT_HMIL">Clean Sent to HMIL Only</div>
                     <div class="custom-option" data-value="UNCLEAR">Unclear Claims Only</div>
+                    <div class="custom-option" data-value="PENDING">Pending Claims Only</div>
                     <div class="custom-option" data-value="SUBLET">Sublet Claims Only</div>
+                    <div class="custom-option" data-value="TMA_LABOUR">TMA Labour Only Claims</div>
                     <div class="custom-option" data-value="SEND_TO_HMI">Send to HMI Claims Only</div>
                     <div class="custom-option" data-value="SENT_HMIL">Sent to HMIL Claims Only</div>
                 </div>
@@ -9384,8 +9387,11 @@ Upload the correct file.`);
 
                 let matchesFilter = true;
                 if (filter === 'CLEAR') matchesFilter = isClear;
+                else if (filter === 'CLEAN_SENT_HMIL') matchesFilter = isCode1Claim(entry);
                 else if (filter === 'UNCLEAR') matchesFilter = !isClear;
+                else if (filter === 'PENDING') matchesFilter = !entry.audited;
                 else if (filter === 'SUBLET') matchesFilter = subletAmt > 0;
+                else if (filter === 'TMA_LABOUR') matchesFilter = isTmaLabourOnlyRow(row, sessionData.col_map);
                 else if (filter === 'SEND_TO_HMI') matchesFilter = isSendToHmi;
                 else if (filter === 'SENT_HMIL') matchesFilter = isSentHmil;
                 if (!matchesFilter) return;
@@ -9633,165 +9639,169 @@ Upload the correct file.`);
                         const periodLabel = scope === 'master' ? 'All Periods (Master)' : formatSessionLabel(scope, { hideStatus: true });
                         const totalClaims = combinedClear.length + combinedUnclear.length;
                         const tTotal = tAud + tPen;
+                        const allExportRows = [...combinedUnclear, ...combinedClear];
+                        const subletRows = allExportRows.filter(r => r['Sublet'] === 'Yes');
+                        const subletCount = subletRows.length;
+                        const tSublet = subletRows.reduce((sum, r) => sum + (parseAmt(r['Sublet Amount']) || 0), 0);
 
-                        // ◀◀ Header Bar ◀◀
-                        // Extend header height if audit number is present
+                        // ◀◀ Modern Header Bar with Teal Accent Stripe ◀◀
                         const scopeAuditNum = scope !== 'master' && dbIndex[scope] && dbIndex[scope].audit_number ? dbIndex[scope].audit_number : null;
                         const headerH = scopeAuditNum ? 34 : 28;
-                        doc.setFillColor(30, 41, 59);
+                        doc.setFillColor(15, 23, 42);
                         doc.rect(0, 0, pageW, headerH, 'F');
+                        doc.setFillColor(42, 181, 165);
+                        doc.rect(0, headerH - 1.5, pageW, 1.5, 'F');
                         doc.setTextColor(255, 255, 255);
-                        doc.setFontSize(16); doc.setFont(undefined, 'bold');
-                        doc.text('WARRANTY AUDIT REPORT', 14, 11);
-                        doc.setFontSize(8); doc.setFont(undefined, 'normal');
-                        doc.text(`Period: ${periodLabel}`, 14, 18);
-                        doc.text(`Generated: ${now}`, 14, 23);
-                        // Show audit number — highlighted, bigger, fully inside header bar
+                        doc.setFontSize(18); doc.setFont(undefined, 'bold');
+                        doc.text('WARRANTY AUDIT REPORT', 14, 11.5);
+                        doc.setFontSize(9.5); doc.setFont(undefined, 'normal');
+                        doc.text(`Period: ${periodLabel}`, 14, 18.5);
+                        doc.text(`Generated: ${now}`, 14, 24);
                         if (scopeAuditNum) {
-                            doc.setFontSize(10); doc.setFont(undefined, 'bold');
-                            doc.setTextColor(250, 204, 21); // bright yellow highlight
-                            doc.text(`Audit No: ${scopeAuditNum}`, 14, 30);
+                            doc.setFontSize(10.5); doc.setFont(undefined, 'bold');
+                            doc.setTextColor(250, 204, 21);
+                            doc.text(`Audit No: ${scopeAuditNum}`, 14, 30.5);
                             doc.setFont(undefined, 'normal');
                             doc.setTextColor(255, 255, 255);
                         }
-                        doc.setFontSize(8);
-                        doc.text(`Auditor: Aashish Giri H`, pageW - 14, 18, { align: 'right' });
-                        doc.text(`Filter: ${filter}  |  Total Claims: ${totalClaims}`, pageW - 14, 23, { align: 'right' });
+                        doc.setFontSize(9.5);
+                        doc.text(`Auditor: Aashish Giri H`, pageW - 14, 18.5, { align: 'right' });
+                        doc.text(`Filter: ${filter}  |  Total Claims: ${totalClaims}`, pageW - 14, 24, { align: 'right' });
 
-                        // ◀◀ Amount Summary Cards ◀◀
+                        // ◀◀ Modern 5-Card Amount Summary (TCA, ACA, UCA, PCA, SUBLET) ◀◀
                         doc.setTextColor(30, 41, 59);
-                        const cardY = headerH + 6; const cardH = 26; const cardW = (pageW - 28 - 12) / 4; const cardX = [14, 14 + cardW + 4, 14 + (cardW + 4) * 2, 14 + (cardW + 4) * 3];
+                        const cardY = headerH + 5; const cardH = 28;
+                        const cardGap = 3.5;
+                        const cardW = (pageW - 28 - cardGap * 4) / 5;
+                        const cardX = [0, 1, 2, 3, 4].map(i => 14 + i * (cardW + cardGap));
                         const cards = [
                             { abbr: 'TCA', label: 'Total Claim Amount', value: pdfAmt(tTotal), color: [30, 41, 59], text: [255, 255, 255] },
                             { abbr: 'ACA', label: 'Audited Claim Amount', value: pdfAmt(tAud), color: [16, 185, 129], text: [255, 255, 255] },
                             { abbr: 'UCA', label: 'Unclear Claim Amount', value: pdfAmt(tUnc), color: [245, 158, 11], text: [255, 255, 255] },
                             { abbr: 'PCA', label: 'Pending Claim Amount', value: pdfAmt(tPen), color: [100, 116, 139], text: [255, 255, 255] },
+                            { abbr: `SUB (${subletCount})`, label: 'Sublet Claim Amount', value: pdfAmt(tSublet), color: [14, 116, 144], text: [255, 255, 255] },
                         ];
                         cards.forEach((c, i) => {
                             doc.setFillColor(...c.color);
-                            doc.roundedRect(cardX[i], cardY, cardW, cardH, 2, 2, 'F');
+                            doc.roundedRect(cardX[i], cardY, cardW, cardH, 2.5, 2.5, 'F');
                             doc.setTextColor(...c.text);
-                            // Abbreviation — top left small
-                            doc.setFontSize(6.5); doc.setFont(undefined, 'bold');
-                            doc.text(c.abbr, cardX[i] + 4, cardY + 6);
-                            // Full label — center
-                            doc.setFontSize(6); doc.setFont(undefined, 'normal');
-                            doc.text(c.label, cardX[i] + cardW / 2, cardY + 13, { align: 'center' });
-                            // Amount value — big bold center
-                            doc.setFontSize(11); doc.setFont(undefined, 'bold');
-                            doc.text(c.value, cardX[i] + cardW / 2, cardY + 21, { align: 'center' });
+                            doc.setFontSize(9); doc.setFont(undefined, 'bold');
+                            doc.text(c.abbr, cardX[i] + 3.5, cardY + 7);
+                            doc.setFontSize(8.5); doc.setFont(undefined, 'normal');
+                            doc.text(c.label, cardX[i] + cardW / 2, cardY + 14.5, { align: 'center' });
+                            doc.setFontSize(14); doc.setFont(undefined, 'bold');
+                            doc.text(c.value, cardX[i] + cardW / 2, cardY + 23.5, { align: 'center' });
                         });
 
-                        // ◀◀ Abbreviation + Status Legend ◀◀
+                        // ◀◀ Readable Abbreviation + Status Legend (9pt standard) ◀◀
                         const legendY = cardY + cardH + 5;
                         doc.setFillColor(241, 245, 249);
-                        doc.roundedRect(14, legendY - 3, pageW - 28, 16, 2, 2, 'F');
-                        doc.setFontSize(6.5); doc.setFont(undefined, 'bold'); doc.setTextColor(30, 41, 59);
-                        doc.text('Abbreviations:', 17, legendY + 2);
+                        doc.roundedRect(14, legendY - 3, pageW - 28, 20, 2, 2, 'F');
+                        doc.setFontSize(9); doc.setFont(undefined, 'bold'); doc.setTextColor(30, 41, 59);
+                        doc.text('Abbreviations:', 17, legendY + 3.5);
                         doc.setFont(undefined, 'normal'); doc.setTextColor(71, 85, 105);
-                        doc.text('TCA = Total Claim Amount  |  ACA = Audited Claim Amount  |  UCA = Unclear Claim Amount  |  PCA = Pending Claim Amount', 50, legendY + 2);
+                        doc.text('TCA = Total  |  ACA = Audited  |  UCA = Unclear  |  PCA = Pending  |  SUB = Sublet', 48, legendY + 3.5);
                         doc.setFont(undefined, 'bold'); doc.setTextColor(30, 41, 59);
-                        doc.text('Status Key:', 17, legendY + 9);
+                        doc.text('Status Key:', 17, legendY + 12);
                         doc.setFont(undefined, 'normal');
                         doc.setTextColor(16, 185, 129);
-                        doc.text('Clear = Claim fully audited, no issues', 47, legendY + 9);
-                        doc.setTextColor(245, 158, 11);
-                        doc.text('Unclear = Has discrepancies or remarks requiring review', 145, legendY + 9);
+                        doc.text('Clear = Audited', 48, legendY + 12);
+                        doc.setTextColor(217, 119, 6);
+                        doc.text('Unclear = Review required', 98, legendY + 12);
                         doc.setTextColor(100, 116, 139);
-                        doc.text('Pending = Not yet audited', 265, legendY + 9);
+                        doc.text('Pending = Not audited', 165, legendY + 12);
+                        doc.setTextColor(14, 116, 144);
+                        doc.text('Sublet = Sublet charges included', pageW - 18, legendY + 12, { align: 'right' });
 
-                        // ◀◀ Claim Count Row ◀◀
-                        doc.setTextColor(30, 41, 59); doc.setFont(undefined, 'normal'); doc.setFontSize(8);
+                        // ◀◀ Claim Count Summary Bar ◀◀
+                        doc.setTextColor(30, 41, 59); doc.setFont(undefined, 'bold'); doc.setFontSize(10);
                         const clrCount = combinedClear.length; const uncCount = combinedUnclear.length;
-                        doc.text(`Clear: ${clrCount}   Unclear/Pending: ${uncCount}   Total: ${totalClaims}`, 14, legendY + 20);
+                        doc.text(`Clear: ${clrCount}   |   Unclear/Pending: ${uncCount}   |   Sublet: ${subletCount}   |   Total: ${totalClaims}`, 14, legendY + 24);
 
                         // Audit finalization remark (if any)
-                        let startY = legendY + 27;
+                        let startY = legendY + 31.5;
                         const scopeRemark = scope !== 'master' && dbIndex[scope] && dbIndex[scope].audit_remark ? dbIndex[scope].audit_remark : null;
                         if (scopeRemark) {
-                            doc.setFontSize(8); doc.setFont(undefined, 'italic'); doc.setTextColor(99, 102, 241);
+                            doc.setFontSize(10); doc.setFont(undefined, 'italic'); doc.setTextColor(79, 70, 229);
                             doc.text(`Auditor Remark: "${scopeRemark}"`, 14, startY);
-                            startY += 7;
+                            startY += 8;
                             doc.setFont(undefined, 'normal');
                         }
-                        // Build clean, print-ready PDF columns that fit A4 Landscape (281mm printable width) without clipping
+                        // Standard, print-ready A4 Landscape table (281mm printable width, 9.5pt readable font)
                         const pdfMarginX = 8;
                         const pdfPrintableW = pageW - (pdfMarginX * 2); // 281mm on A4 landscape
                         const pdfColumns = [
-                            { key: 'Claim No', label: 'Claim No', width: 17, align: 'left' },
-                            { key: 'R/O No', label: 'R/O No', width: 16, align: 'left' },
-                            { key: 'Claim Type', label: 'Type', width: 14, align: 'center' },
-                            { key: 'Causal Part', label: 'Causal Part', width: 19, align: 'left' },
-                            { key: 'Part Description', label: 'Part Description', width: 38, align: 'left' },
-                            { key: 'Production Date', label: 'Prod. Date', width: 16, align: 'center' },
-                            { key: 'Amount', label: 'Amount', width: 15, align: 'right' },
-                            { key: 'Audit Status', label: 'Status', width: 14, align: 'center' },
-                            { key: '_hmil', label: 'HMIL / Freight', width: 20, align: 'center' },
-                            { key: '_details', label: 'Discrepancy / Findings', width: 44, align: 'left' },
-                            { key: 'Optional Remark', label: 'Remark', width: 22, align: 'left' },
-                            { key: '_pod', label: 'POD / Suspense', width: 22, align: 'left' },
-                            { key: 'Audit Time', label: 'Audit Time', width: 24, align: 'left' }
+                            { key: 'Claim No', label: 'Claim No', width: 25, align: 'left' },
+                            { key: 'R/O No', label: 'R/O No', width: 24, align: 'left' },
+                            { key: 'Claim Type', label: 'Type', width: 18, align: 'center' },
+                            { key: 'Causal Part', label: 'Causal Part', width: 28, align: 'left' },
+                            { key: 'Part Description', label: 'Part Description', width: 46, align: 'left' },
+                            { key: 'Production Date', label: 'Prod. Date', width: 23, align: 'center' },
+                            { key: 'Amount', label: 'Amount', width: 22, align: 'right' },
+                            { key: '_status', label: 'Status', width: 25, align: 'center' },
+                            { key: '_details', label: 'Findings & Remarks', width: 70, align: 'left' }
                         ];
                         // Total fixed widths = 281mm (exact fit for A4 landscape with 8mm margins)
                         const pdfHeaders = pdfColumns.map(c => c.label);
                         const tableStyles = {
-                            fontSize: 6.5,
-                            cellPadding: 1.4,
+                            fontSize: 9.5,
+                            cellPadding: 2.4,
                             overflow: 'linebreak',
                             lineColor: [203, 213, 225],
-                            lineWidth: 0.1,
+                            lineWidth: 0.15,
                             valign: 'middle'
                         };
                         const tableHeadStyles = {
-                            fontSize: 6.5,
+                            fontSize: 9.5,
                             fontStyle: 'bold',
                             halign: 'center',
                             valign: 'middle',
-                            cellPadding: 1.6
+                            cellPadding: 2.6
                         };
                         const colStyles = {};
                         pdfColumns.forEach((col, idx) => {
                             colStyles[idx] = { cellWidth: col.width, halign: col.align };
-                            if (col.key === 'Audit Status') colStyles[idx].fontStyle = 'bold';
+                            if (col.key === '_status') colStyles[idx].fontStyle = 'bold';
                         });
 
                         const mapPdfRow = (r) => pdfColumns.map(col => {
-                            if (col.key === '_hmil') {
-                                const parts = [];
+                            if (col.key === '_status') {
+                                const parts = [r['Audit Status'] || 'Pending'];
                                 if (r['HMIL / Freight Status']) parts.push(r['HMIL / Freight Status']);
-                                if (r['Freight Claim No']) parts.push(r['Freight Claim No']);
+                                if (r['Sublet'] === 'Yes') parts.push('Sublet');
                                 return parts.join('\n');
                             }
                             if (col.key === '_details') {
                                 const parts = [];
                                 if (r['Discrepancy Details']) parts.push(r['Discrepancy Details']);
-                                if (r['Sublet'] === 'Yes' && r['Sublet Amount']) parts.push(`Sublet: Rs.${r['Sublet Amount']}`);
+                                if (r['Optional Remark']) parts.push(`Remark: ${r['Optional Remark']}`);
+                                if (r['Sublet'] === 'Yes' && r['Sublet Amount']) parts.push(`Sublet: Rs. ${r['Sublet Amount']}`);
+                                if (r['Freight Claim No']) {
+                                    const pod = r['POD Number'] || r['Suspense POD'] || '';
+                                    const susp = r['Suspense Status'] ? ` (${r['Suspense Status']})` : '';
+                                    parts.push(`Freight: ${r['Freight Claim No']}${pod ? ` | POD: ${pod}` : ''}${susp}`);
+                                } else if (r['POD Number'] || r['Suspense POD']) {
+                                    const susp = r['Suspense Status'] ? ` (${r['Suspense Status']})` : '';
+                                    parts.push(`POD: ${r['POD Number'] || r['Suspense POD']}${susp}`);
+                                }
                                 if (r['Urgent Action Required']) parts.push(r['Urgent Action Required']);
+                                if (r['Audit Time']) parts.push(`Audited: ${r['Audit Time']}`);
                                 return parts.join('\n');
-                            }
-                            if (col.key === '_pod') {
-                                const pod = r['POD Number'] || r['Suspense POD'] || '';
-                                const st = r['Suspense Status'] || '';
-                                if (pod && st) return `${pod} (${st})`;
-                                return pod || st || '';
                             }
                             return r[col.key] ?? '';
                         });
 
-                        const auditStatusIdx = pdfColumns.findIndex(c => c.key === 'Audit Status');
-                        const hmilIdx = pdfColumns.findIndex(c => c.key === '_hmil');
+                        const auditStatusIdx = pdfColumns.findIndex(c => c.key === '_status');
 
-                        // Color "Audit Status" and "HMIL / Freight" cells by value
+                        // Color "Status" cells by value
                         const didParseCell = (data) => {
                             if (data.section !== 'body') return;
                             if (data.column.index === auditStatusIdx) {
                                 const val = String(data.cell.raw || '');
-                                if (val === 'Pending') { data.cell.styles.textColor = [100, 116, 139]; data.cell.styles.fontStyle = 'bold'; }
-                                else if (val === 'Audited') { data.cell.styles.textColor = [16, 185, 129]; data.cell.styles.fontStyle = 'bold'; }
-                            } else if (data.column.index === hmilIdx) {
-                                const val = String(data.cell.raw || '');
-                                if (val.includes('Sent HMIL')) { data.cell.styles.textColor = [79, 70, 229]; data.cell.styles.fontStyle = 'bold'; }
+                                if (val.includes('Pending')) { data.cell.styles.textColor = [100, 116, 139]; data.cell.styles.fontStyle = 'bold'; }
+                                else if (val.includes('Sent HMIL')) { data.cell.styles.textColor = [79, 70, 229]; data.cell.styles.fontStyle = 'bold'; }
                                 else if (val.includes('Send to HMI')) { data.cell.styles.textColor = [217, 119, 6]; data.cell.styles.fontStyle = 'bold'; }
+                                else if (val.includes('Audited')) { data.cell.styles.textColor = [16, 185, 129]; data.cell.styles.fontStyle = 'bold'; }
                             }
                         };
 
