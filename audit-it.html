@@ -9714,77 +9714,128 @@ Upload the correct file.`);
                             startY += 7;
                             doc.setFont(undefined, 'normal');
                         }
-                        // Always use the canonical fixed header list — same as Excel.
-                        // Previously derived from Object.keys(combinedUnclear[0]) which could have
-                        // a different insertion order than combinedClear[0] in master exports.
-                        const headers = EXPORT_HEADERS;
-                        const tableStyles = { fontSize: 5, cellPadding: 1.2, overflow: 'linebreak', lineColor: [203, 213, 225], lineWidth: 0.1, minCellWidth: 8 };
-                        const tableHeadStyles = { fontSize: 5.5, fontStyle: 'bold', halign: 'center', cellPadding: 1.5 };
-                        // Build column styles to prevent text overflow — fixed widths for key columns
+                        // Build clean, print-ready PDF columns that fit A4 Landscape (281mm printable width) without clipping
+                        const pdfMarginX = 8;
+                        const pdfPrintableW = pageW - (pdfMarginX * 2); // 281mm on A4 landscape
+                        const pdfColumns = [
+                            { key: 'Claim No', label: 'Claim No', width: 17, align: 'left' },
+                            { key: 'R/O No', label: 'R/O No', width: 16, align: 'left' },
+                            { key: 'Claim Type', label: 'Type', width: 14, align: 'center' },
+                            { key: 'Causal Part', label: 'Causal Part', width: 19, align: 'left' },
+                            { key: 'Part Description', label: 'Part Description', width: 38, align: 'left' },
+                            { key: 'Production Date', label: 'Prod. Date', width: 16, align: 'center' },
+                            { key: 'Amount', label: 'Amount', width: 15, align: 'right' },
+                            { key: 'Audit Status', label: 'Status', width: 14, align: 'center' },
+                            { key: '_hmil', label: 'HMIL / Freight', width: 20, align: 'center' },
+                            { key: '_details', label: 'Discrepancy / Findings', width: 44, align: 'left' },
+                            { key: 'Optional Remark', label: 'Remark', width: 22, align: 'left' },
+                            { key: '_pod', label: 'POD / Suspense', width: 22, align: 'left' },
+                            { key: 'Audit Time', label: 'Audit Time', width: 24, align: 'left' }
+                        ];
+                        // Total fixed widths = 281mm (exact fit for A4 landscape with 8mm margins)
+                        const pdfHeaders = pdfColumns.map(c => c.label);
+                        const tableStyles = {
+                            fontSize: 6.5,
+                            cellPadding: 1.4,
+                            overflow: 'linebreak',
+                            lineColor: [203, 213, 225],
+                            lineWidth: 0.1,
+                            valign: 'middle'
+                        };
+                        const tableHeadStyles = {
+                            fontSize: 6.5,
+                            fontStyle: 'bold',
+                            halign: 'center',
+                            valign: 'middle',
+                            cellPadding: 1.6
+                        };
                         const colStyles = {};
-                        const auditStatusIdx = headers.indexOf('Audit Status');
-                        const discFoundIdx = headers.indexOf('Discrepancy Found');
-                        const findingsIdx = headers.indexOf('Discrepancy Details');
-                        const remarkIdx = headers.indexOf('Optional Remark');
-                        const urgentIdx = headers.indexOf('Urgent Action Required');
-                        const auditorIdx = headers.indexOf('Auditor');
-                        const auditTimeIdx = headers.indexOf('Audit Time');
-                        const podIdx = headers.indexOf('POD Number');
-                        const suspStatusIdx = headers.indexOf('Suspense Status');
-                        const suspPodIdx = headers.indexOf('Suspense POD');
-                        const missingPartIdx = headers.indexOf('Missing Part Name');
-                        if (auditStatusIdx !== -1) colStyles[auditStatusIdx] = { cellWidth: 16, halign: 'center', fontStyle: 'bold' };
-                        if (discFoundIdx !== -1) colStyles[discFoundIdx] = { cellWidth: 12, halign: 'center' };
-                        if (findingsIdx !== -1) colStyles[findingsIdx] = { cellWidth: 36 };
-                        if (remarkIdx !== -1) colStyles[remarkIdx] = { cellWidth: 24 };
-                        if (urgentIdx !== -1) colStyles[urgentIdx] = { cellWidth: 28 };
-                        if (auditorIdx !== -1) colStyles[auditorIdx] = { cellWidth: 18 };
-                        if (auditTimeIdx !== -1) colStyles[auditTimeIdx] = { cellWidth: 22 };
-                        if (podIdx !== -1) colStyles[podIdx] = { cellWidth: 16 };
-                        if (suspStatusIdx !== -1) colStyles[suspStatusIdx] = { cellWidth: 14, halign: 'center' };
-                        if (suspPodIdx !== -1) colStyles[suspPodIdx] = { cellWidth: 14 };
-                        if (missingPartIdx !== -1) colStyles[missingPartIdx] = { cellWidth: 22 };
+                        pdfColumns.forEach((col, idx) => {
+                            colStyles[idx] = { cellWidth: col.width, halign: col.align };
+                            if (col.key === 'Audit Status') colStyles[idx].fontStyle = 'bold';
+                        });
 
-                        // Color "Audit Status" cells by value
+                        const mapPdfRow = (r) => pdfColumns.map(col => {
+                            if (col.key === '_hmil') {
+                                const parts = [];
+                                if (r['HMIL / Freight Status']) parts.push(r['HMIL / Freight Status']);
+                                if (r['Freight Claim No']) parts.push(r['Freight Claim No']);
+                                return parts.join('\n');
+                            }
+                            if (col.key === '_details') {
+                                const parts = [];
+                                if (r['Discrepancy Details']) parts.push(r['Discrepancy Details']);
+                                if (r['Sublet'] === 'Yes' && r['Sublet Amount']) parts.push(`Sublet: Rs.${r['Sublet Amount']}`);
+                                if (r['Urgent Action Required']) parts.push(r['Urgent Action Required']);
+                                return parts.join('\n');
+                            }
+                            if (col.key === '_pod') {
+                                const pod = r['POD Number'] || r['Suspense POD'] || '';
+                                const st = r['Suspense Status'] || '';
+                                if (pod && st) return `${pod} (${st})`;
+                                return pod || st || '';
+                            }
+                            return r[col.key] ?? '';
+                        });
+
+                        const auditStatusIdx = pdfColumns.findIndex(c => c.key === 'Audit Status');
+                        const hmilIdx = pdfColumns.findIndex(c => c.key === '_hmil');
+
+                        // Color "Audit Status" and "HMIL / Freight" cells by value
                         const didParseCell = (data) => {
-                            if (data.column.index === auditStatusIdx && data.section === 'body') {
+                            if (data.section !== 'body') return;
+                            if (data.column.index === auditStatusIdx) {
                                 const val = String(data.cell.raw || '');
                                 if (val === 'Pending') { data.cell.styles.textColor = [100, 116, 139]; data.cell.styles.fontStyle = 'bold'; }
                                 else if (val === 'Audited') { data.cell.styles.textColor = [16, 185, 129]; data.cell.styles.fontStyle = 'bold'; }
+                            } else if (data.column.index === hmilIdx) {
+                                const val = String(data.cell.raw || '');
+                                if (val.includes('Sent HMIL')) { data.cell.styles.textColor = [79, 70, 229]; data.cell.styles.fontStyle = 'bold'; }
+                                else if (val.includes('Send to HMI')) { data.cell.styles.textColor = [217, 119, 6]; data.cell.styles.fontStyle = 'bold'; }
                             }
                         };
 
                         // ◀◀ UNCLEAR / PENDING first (priority view) ◀◀
                         if (combinedUnclear.length > 0) {
                             doc.setFontSize(10); doc.setFont(undefined, 'bold'); doc.setTextColor(245, 158, 11);
-                            doc.text(`UNCLEAR / PENDING CLAIMS  (${combinedUnclear.length})`, 14, startY);
+                            doc.text(`UNCLEAR / PENDING CLAIMS  (${combinedUnclear.length})`, pdfMarginX, startY);
                             doc.autoTable({
                                 startY: startY + 4,
-                                head: [headers],
-                                body: combinedUnclear.map(r => headers.map(h => r[h] ?? "")),
+                                head: [pdfHeaders],
+                                body: combinedUnclear.map(mapPdfRow),
+                                tableWidth: pdfPrintableW,
+                                rowPageBreak: 'avoid',
+                                showHead: 'everyPage',
                                 styles: tableStyles,
                                 headStyles: { ...tableHeadStyles, fillColor: [220, 38, 38], textColor: 255 },
                                 alternateRowStyles: { fillColor: [255, 251, 235] },
                                 columnStyles: colStyles,
                                 didParseCell: didParseCell,
-                                margin: { left: 14, right: 14 }
+                                margin: { left: pdfMarginX, right: pdfMarginX, top: 10, bottom: 11 }
                             });
-                            startY = doc.lastAutoTable.finalY + 12;
+                            startY = doc.lastAutoTable.finalY + 10;
                         }
                         // ◀◀ CLEAR CLAIMS second ◀◀
                         if (combinedClear.length > 0) {
+                            if (startY > doc.internal.pageSize.getHeight() - 32) {
+                                doc.addPage();
+                                startY = 12;
+                            }
                             doc.setFontSize(10); doc.setFont(undefined, 'bold'); doc.setTextColor(16, 185, 129);
-                            doc.text(`CLEAR CLAIMS  (${combinedClear.length})`, 14, startY);
+                            doc.text(`CLEAR CLAIMS  (${combinedClear.length})`, pdfMarginX, startY);
                             doc.autoTable({
                                 startY: startY + 4,
-                                head: [headers],
-                                body: combinedClear.map(r => headers.map(h => r[h] ?? "")),
+                                head: [pdfHeaders],
+                                body: combinedClear.map(mapPdfRow),
+                                tableWidth: pdfPrintableW,
+                                rowPageBreak: 'avoid',
+                                showHead: 'everyPage',
                                 styles: tableStyles,
                                 headStyles: { ...tableHeadStyles, fillColor: [16, 185, 129], textColor: 255 },
                                 alternateRowStyles: { fillColor: [240, 253, 244] },
                                 columnStyles: colStyles,
                                 didParseCell: didParseCell,
-                                margin: { left: 14, right: 14 }
+                                margin: { left: pdfMarginX, right: pdfMarginX, top: 10, bottom: 11 }
                             });
                         }
 
