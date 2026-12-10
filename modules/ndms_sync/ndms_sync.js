@@ -850,8 +850,12 @@
                 }
 
                 session.last_saved = new Date().toLocaleString();
-                if (session.finalized && window.FreightClaimsModule && typeof window.FreightClaimsModule.syncFinalizedSession === 'function') {
-                    window.FreightClaimsModule.syncFinalizedSession(session, session.filtered_data, session.col_map);
+                if (window.FreightClaimsModule) {
+                    if (typeof window.FreightClaimsModule.syncSession === 'function') {
+                        window.FreightClaimsModule.syncSession(session, session.filtered_data, session.col_map);
+                    } else if (session.finalized && typeof window.FreightClaimsModule.syncFinalizedSession === 'function') {
+                        window.FreightClaimsModule.syncFinalizedSession(session, session.filtered_data, session.col_map);
+                    }
                 }
                 if (typeof window.saveSessionToDB === 'function') {
                     await window.saveSessionToDB(session, sessionKey);
