@@ -157,6 +157,35 @@ async function runTests() {
     const res2 = await fc.resyncWithAudits();
     assert.strictEqual(res2.claimsUpdatedInAudits, 0, 'Repeated resync should be idempotent');
 
+    // 3. TMA Labour Only Claim auto-marking tests (extracted from audit-it.html)
+    const tmaMatch = html.match(/function isTmaLabourOnlyRow[\s\S]*?window\.autoMarkTmaLabourClaims = autoMarkTmaLabourClaims;/);
+    assert.ok(tmaMatch, 'audit-it.html must define isTmaLabourOnlyRow and autoMarkTmaLabourClaims');
+    const parseAmt = (v) => parseFloat(String(v || '0').replace(/[^0-9.-]/g, '')) || 0;
+    const DISCREPANCY_TYPES = { '11': 'Labour Only Claim [CLN]' };
+    const tmaRunner = new Function('parseAmt', 'DISCREPANCY_TYPES', 'window', tmaMatch[0] + '\nreturn { isTmaLabourOnlyRow, autoMarkTmaLabourClaims };');
+    const { isTmaLabourOnlyRow, autoMarkTmaLabourClaims } = tmaRunner(parseAmt, DISCREPANCY_TYPES, global);
+
+    const tmaCm = { claim_no: 'Claim No', claim_type: 'Claim Type', causal_part: 'Causal Part', part_desc: 'Part Description', amount: 'Amount' };
+    const tmaRows = [
+        { 'Claim No': 'TMA1', 'Claim Type': 'TMA', 'Part Amt': '0', 'Labour Amt': '850', 'Causal Part': '', 'Part Description': '', Amount: '850' },
+        { 'Claim No': 'TMA2', 'Claim Type': 'TMA', 'Causal Part': '-', 'Part Description': 'LABOUR ONLY', Amount: '500' },
+        { 'Claim No': 'TMA_WITH_PART', 'Claim Type': 'TMA', 'Part Amt': '1200', 'Labour Amt': '400', 'Causal Part': '93581T7000', 'Part Description': 'SWITCH', Amount: '1600' },
+        { 'Claim No': 'WARRANTY_LABOUR', 'Claim Type': 'WARRANTY', 'Part Amt': '0', 'Labour Amt': '500', 'Causal Part': '', 'Part Description': '', Amount: '500' }
+    ];
+    assert.strictEqual(isTmaLabourOnlyRow(tmaRows[0], tmaCm), true, 'TMA with Part Amt 0 and Labour Amt > 0 should match');
+    assert.strictEqual(isTmaLabourOnlyRow(tmaRows[1], tmaCm), true, 'TMA with empty causal part and LABOUR ONLY desc should match');
+    assert.strictEqual(isTmaLabourOnlyRow(tmaRows[2], tmaCm), false, 'TMA with Part Amt > 0 must NOT match');
+    assert.strictEqual(isTmaLabourOnlyRow(tmaRows[3], tmaCm), false, 'Non-TMA claim must NOT match');
+
+    const tmaSession = { col_map: tmaCm, audit_data: {} };
+    const markedCount = autoMarkTmaLabourClaims(tmaSession, tmaRows, tmaCm);
+    assert.strictEqual(markedCount, 2, 'Should auto-mark only the 2 TMA Labour Only claims');
+    assert.strictEqual(tmaSession.audit_data['TMA1'].discrepancy_code, '11');
+    assert.strictEqual(tmaSession.audit_data['TMA1'].findings[0], 'Labour Only Claim [CLN]');
+    assert.strictEqual(tmaSession.audit_data['TMA2'].discrepancy_code, '11');
+    assert.strictEqual(tmaSession.audit_data['TMA_WITH_PART'], undefined);
+    assert.strictEqual(tmaSession.audit_data['WARRANTY_LABOUR'], undefined);
+
     console.log('ALL FREIGHT SYNC REGRESSION TESTS PASSED');
 }
 
