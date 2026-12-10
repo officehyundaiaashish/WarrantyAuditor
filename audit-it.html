@@ -4297,8 +4297,12 @@
 
                 <!-- Case A: Auditor profiles exist -->
                 <div id="close-audit-with-auditor" style="display:none;">
-                    <label for="close-audit-auditor-select" style="display:block; font-size:0.78rem; font-weight:700; color:var(--text-muted); margin-bottom:6px; text-transform:uppercase; letter-spacing:0.4px;">Select Auditor Profile *</label>
-                    <select id="close-audit-auditor-select" class="input" style="margin:0 0 12px 0; width:100%; font-weight:600;"></select>
+                    <label style="display:block; font-size:0.78rem; font-weight:700; color:var(--text-muted); margin-bottom:6px; text-transform:uppercase; letter-spacing:0.4px;">Select Auditor Profile *</label>
+                    <div class="custom-select-wrapper has-value" id="wrap-close-audit-auditor" style="margin:0 0 12px 0; width:100%;">
+                        <input type="hidden" id="close-audit-auditor-select" value="">
+                        <div class="custom-select-trigger"><span class="trigger-text">Select Auditor Profile</span><svg style="width:16px;height:16px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg></div>
+                        <div class="custom-options" id="close-audit-auditor-options"></div>
+                    </div>
                     <label for="close-audit-remark-input" style="display:block; font-size:0.78rem; font-weight:700; color:var(--text-muted); margin-bottom:6px; text-transform:uppercase; letter-spacing:0.4px;">Final Audit Remark (Optional)</label>
                     <input type="text" id="close-audit-remark-input" class="input" style="margin:0 0 16px 0; width:100%;" placeholder="Add a final remark (optional)">
                     <div style="display:flex; gap:10px; justify-content:flex-end;">
@@ -5248,12 +5252,16 @@
                     </div>
                     <div>
                         <label style="font-size:0.75rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:4px;">Marital Status (Optional)</label>
-                        <select id="auditor-create-marital" class="input" style="margin:0;">
-                            <option value="">-- Optional --</option>
-                            <option value="Single">Single</option>
-                            <option value="Married">Married</option>
-                            <option value="Other">Other</option>
-                        </select>
+                        <div class="custom-select-wrapper" id="wrap-auditor-create-marital" style="margin:0; width:100%;">
+                            <input type="hidden" id="auditor-create-marital" value="">
+                            <div class="custom-select-trigger"><span class="trigger-text">-- Optional --</span><svg style="width:16px;height:16px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg></div>
+                            <div class="custom-options">
+                                <div class="custom-option selected" data-value="">-- Optional --</div>
+                                <div class="custom-option" data-value="Single">Single</div>
+                                <div class="custom-option" data-value="Married">Married</div>
+                                <div class="custom-option" data-value="Other">Other</div>
+                            </div>
+                        </div>
                     </div>
                 </div>
                 <button class="btn primary" id="auditor-create-btn" style="margin-top:14px; width:100%;" onclick="createAuditorProfile()">
@@ -8813,15 +8821,24 @@
 
             window._cachedCloseAuditProfiles = profiles || [];
             if (profiles && profiles.length > 0) {
-                if (selectEl) {
-                    selectEl.innerHTML = profiles.map(p => {
+                const wrapEl = document.getElementById('wrap-close-audit-auditor');
+                const optsEl = document.getElementById('close-audit-auditor-options');
+                const sess = await localforage.getItem(currentSessionKey);
+                const defaultChoice = (sess && sess.auditor_id && profiles.find(p => p.auditorId === sess.auditor_id)) || profiles[0];
+                if (selectEl) selectEl.value = defaultChoice.auditorId;
+                if (optsEl) {
+                    optsEl.innerHTML = profiles.map(p => {
                         const label = `${p.name} (${p.auditorId})${p.designation ? ' — ' + p.designation : ''}`;
-                        return `<option value="${escapeAttr(p.auditorId)}">${escapeHtml(label)}</option>`;
+                        const selCls = p.auditorId === defaultChoice.auditorId ? ' selected' : '';
+                        return `<div class="custom-option${selCls}" data-value="${escapeAttr(p.auditorId)}">${escapeHtml(label)}</div>`;
                     }).join('');
-                    const sess = await localforage.getItem(currentSessionKey);
-                    if (sess && sess.auditor_id && profiles.some(p => p.auditorId === sess.auditor_id)) {
-                        selectEl.value = sess.auditor_id;
-                    }
+                }
+                if (wrapEl) {
+                    const trigText = wrapEl.querySelector('.trigger-text');
+                    const chosenLabel = `${defaultChoice.name} (${defaultChoice.auditorId})${defaultChoice.designation ? ' — ' + defaultChoice.designation : ''}`;
+                    if (trigText) trigText.textContent = chosenLabel;
+                    wrapEl.classList.add('has-value');
+                    wrapEl.classList.remove('open');
                 }
                 if (withAudEl) withAudEl.style.display = 'block';
                 if (noAudEl) noAudEl.style.display = 'none';
@@ -11801,12 +11818,16 @@ Upload the correct file.`);
                         <input type="text" id="aud-edit-desig-${escapeAttr(p.auditorId)}" class="input" maxlength="60" value="${escapeAttr(p.designation || '')}" placeholder="Designation *" required style="margin:0;">
                         <input type="text" id="aud-edit-phone-${escapeAttr(p.auditorId)}" class="input" maxlength="20" value="${escapeAttr(p.phone || '')}" placeholder="Phone Number *" required style="margin:0;">
                         <input type="email" id="aud-edit-email-${escapeAttr(p.auditorId)}" class="input" maxlength="128" value="${escapeAttr(p.email || '')}" placeholder="Email ID *" required style="margin:0;">
-                        <select id="aud-edit-marital-${escapeAttr(p.auditorId)}" class="input" style="margin:0;">
-                            <option value="" ${!p.maritalStatus ? 'selected' : ''}>Marital Status (Optional)</option>
-                            <option value="Single" ${p.maritalStatus === 'Single' ? 'selected' : ''}>Single</option>
-                            <option value="Married" ${p.maritalStatus === 'Married' ? 'selected' : ''}>Married</option>
-                            <option value="Other" ${p.maritalStatus === 'Other' ? 'selected' : ''}>Other</option>
-                        </select>
+                        <div class="custom-select-wrapper${p.maritalStatus ? ' has-value' : ''}" id="wrap-aud-edit-marital-${escapeAttr(p.auditorId)}" style="margin:0; width:100%;">
+                            <input type="hidden" id="aud-edit-marital-${escapeAttr(p.auditorId)}" value="${escapeAttr(p.maritalStatus || '')}">
+                            <div class="custom-select-trigger"><span class="trigger-text">${escapeHtml(p.maritalStatus || 'Marital Status (Optional)')}</span><svg style="width:16px;height:16px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg></div>
+                            <div class="custom-options">
+                                <div class="custom-option${!p.maritalStatus ? ' selected' : ''}" data-value="">Marital Status (Optional)</div>
+                                <div class="custom-option${p.maritalStatus === 'Single' ? ' selected' : ''}" data-value="Single">Single</div>
+                                <div class="custom-option${p.maritalStatus === 'Married' ? ' selected' : ''}" data-value="Married">Married</div>
+                                <div class="custom-option${p.maritalStatus === 'Other' ? ' selected' : ''}" data-value="Other">Other</div>
+                            </div>
+                        </div>
                     </div>
                     <button class="btn primary" style="margin-top:10px; width:100%;" onclick="saveAuditorProfileEdit('${escapeAttr(p.auditorId)}', ${approvedFlag ? 'true' : 'false'})">${btnLabel}</button>
                 `;
@@ -11923,6 +11944,13 @@ Upload the correct file.`);
                 if (phoneEl) phoneEl.value = '';
                 if (emailEl) emailEl.value = '';
                 if (marEl) marEl.value = '';
+                const marWrap = document.getElementById('wrap-auditor-create-marital');
+                if (marWrap) {
+                    const tt = marWrap.querySelector('.trigger-text');
+                    if (tt) tt.textContent = '-- Optional --';
+                    marWrap.classList.remove('has-value', 'open');
+                    marWrap.querySelectorAll('.custom-option').forEach((o, i) => o.classList.toggle('selected', i === 0));
+                }
                 await loadAuditorProfiles(true, false);
                 showAppAlert(`Auditor Profile Created!\n\nEmployee / Auditor ID: ${auditorId}\nName: ${payload.name}\n(3 free edits available)`);
             } catch (err) {
