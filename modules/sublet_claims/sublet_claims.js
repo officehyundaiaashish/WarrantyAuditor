@@ -359,6 +359,9 @@
         `;
 
         bindEvents();
+        if (typeof window.restoreSavedKeyboardModes === 'function') {
+            window.restoreSavedKeyboardModes(container);
+        }
     }
 
     function bindEvents() {
