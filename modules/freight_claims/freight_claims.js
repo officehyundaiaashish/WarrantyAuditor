@@ -1671,8 +1671,11 @@ ${bodyRowsHtml.join('')}
 
                 sessionsScanned++;
 
-                // 1. Push Freight Ledger Sent/POD status into this audit (both current/draft and finalized)
-                const updatedInSession = syncSessionEntries(api, session, rows, cm);
+                // 1. Push Freight Ledger Sent/POD status & auto-mark rules into this audit (both current/draft and finalized)
+                let updatedInSession = syncSessionEntries(api, session, rows, cm);
+                if (typeof window.autoMarkTmaLabourClaims === 'function') {
+                    updatedInSession += window.autoMarkTmaLabourClaims(session, rows, cm);
+                }
                 if (updatedInSession > 0) {
                     session.last_saved = new Date().toLocaleString();
                     if (typeof window.saveSessionToDB === 'function') {
