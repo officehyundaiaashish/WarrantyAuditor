@@ -5212,7 +5212,7 @@
 
         <div class="card" style="max-width: 720px; margin: 0 auto; width: 100%;">
             <div style="background:rgba(59,130,246,0.08); border:1px solid rgba(59,130,246,0.28); border-radius:10px; padding:12px 14px; margin-bottom:18px; font-size:0.8rem; line-height:1.5; color:var(--text-main);">
-                <b>Profile Policy:</b> Once registered, an Auditor Profile is locked with a unique <b>Auditor ID</b>. To update details later, submit an edit request for Master Admin approval.
+                <b>Profile Policy:</b> Creating an Auditor Profile generates a unique <b>Auditor ID</b>. You may edit your profile up to <b>3 times</b>; after 3 edits, the profile locks and further changes require <b>Master Admin approval</b>.
             </div>
 
             <div style="background:var(--bg-base); border:1px solid var(--border); border-radius:12px; padding:18px; margin-bottom:22px;">
@@ -5220,11 +5220,19 @@
                 <div class="grid-2" style="gap:12px;">
                     <div>
                         <label style="font-size:0.75rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:4px;">Auditor Full Name *</label>
-                        <input type="text" id="auditor-create-name" class="input" maxlength="80" placeholder="Enter auditor full name" style="margin:0;">
+                        <input type="text" id="auditor-create-name" class="input" maxlength="80" placeholder="Enter auditor full name" required style="margin:0;">
                     </div>
                     <div>
                         <label style="font-size:0.75rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:4px;">Auditor / Employee ID (Auto-Generated)</label>
                         <input type="text" id="auditor-create-empcode" class="input" maxlength="40" value="Auto-generated on registration" readonly disabled style="margin:0; opacity:0.75; cursor:not-allowed;">
+                    </div>
+                    <div>
+                        <label style="font-size:0.75rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:4px;">Date of Birth *</label>
+                        <input type="date" id="auditor-create-dob" class="input" placeholder="Select Date of Birth" required style="margin:0;">
+                    </div>
+                    <div>
+                        <label style="font-size:0.75rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:4px;">Dealer Code *</label>
+                        <input type="text" id="auditor-create-dealercode" class="input" maxlength="40" placeholder="e.g. DL-001" required style="margin:0;">
                     </div>
                     <div>
                         <label style="font-size:0.75rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:4px;">Designation *</label>
@@ -5234,9 +5242,22 @@
                         <label style="font-size:0.75rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:4px;">Phone Number *</label>
                         <input type="text" id="auditor-create-phone" class="input" maxlength="20" placeholder="e.g. +91 98XXXXXXXX" required style="margin:0;">
                     </div>
+                    <div>
+                        <label style="font-size:0.75rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:4px;">Email ID *</label>
+                        <input type="email" id="auditor-create-email" class="input" maxlength="128" placeholder="e.g. auditor@dealer.com" required style="margin:0;">
+                    </div>
+                    <div>
+                        <label style="font-size:0.75rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:4px;">Marital Status (Optional)</label>
+                        <select id="auditor-create-marital" class="input" style="margin:0;">
+                            <option value="">-- Optional --</option>
+                            <option value="Single">Single</option>
+                            <option value="Married">Married</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
                 </div>
                 <button class="btn primary" id="auditor-create-btn" style="margin-top:14px; width:100%;" onclick="createAuditorProfile()">
-                    Register &amp; Freeze Auditor Profile
+                    Register Auditor Profile
                 </button>
             </div>
 
@@ -11756,25 +11777,50 @@ Upload the correct file.`);
                 return;
             }
             container.innerHTML = profiles.map(p => {
+                const editCount = Number(p.editCount || 0);
+                const freeLeft = Math.max(0, 3 - editCount);
                 const isApproved = p.editApproved === true;
                 const isRequested = p.editRequested === true && !isApproved;
-                let badgeHtml = `<span style="background:rgba(100,116,139,0.14); color:var(--text-main); padding:3px 9px; border-radius:999px; font-size:0.72rem; font-weight:700;">Frozen</span>`;
+                const canFreeEdit = !isApproved && editCount < 3 && p.frozen !== true;
+
+                let badgeHtml = `<span style="background:rgba(100,116,139,0.14); color:var(--text-main); padding:3px 9px; border-radius:999px; font-size:0.72rem; font-weight:700;">Locked (${editCount}/3 edits used)</span>`;
                 if (isApproved) {
-                    badgeHtml = `<span style="background:rgba(16,185,129,0.15); color:var(--success); padding:3px 9px; border-radius:999px; font-size:0.72rem; font-weight:700;">Edit Approved (1 Edit)</span>`;
+                    badgeHtml = `<span style="background:rgba(16,185,129,0.15); color:var(--success); padding:3px 9px; border-radius:999px; font-size:0.72rem; font-weight:700;">Admin Approved (1 Edit)</span>`;
                 } else if (isRequested) {
                     badgeHtml = `<span style="background:rgba(245,158,11,0.16); color:#d97706; padding:3px 9px; border-radius:999px; font-size:0.72rem; font-weight:700;">Edit Approval Pending</span>`;
+                } else if (canFreeEdit) {
+                    badgeHtml = `<span style="background:rgba(59,130,246,0.14); color:var(--accent); padding:3px 9px; border-radius:999px; font-size:0.72rem; font-weight:700;">${freeLeft} Free ${freeLeft === 1 ? 'Edit' : 'Edits'} Left (${editCount}/3)</span>`;
                 }
+
+                const buildEditFieldsHtml = (btnLabel, approvedFlag) => `
+                    <div class="grid-2" style="gap:10px;">
+                        <input type="text" id="aud-edit-name-${escapeAttr(p.auditorId)}" class="input" maxlength="80" value="${escapeAttr(p.name || '')}" placeholder="Auditor Full Name *" required style="margin:0;">
+                        <input type="text" id="aud-edit-emp-${escapeAttr(p.auditorId)}" class="input" maxlength="40" value="${escapeAttr(p.employeeCode || p.auditorId || '')}" readonly disabled style="margin:0; opacity:0.75; cursor:not-allowed;">
+                        <input type="date" id="aud-edit-dob-${escapeAttr(p.auditorId)}" class="input" value="${escapeAttr(p.dob || '')}" placeholder="Date of Birth *" required style="margin:0;">
+                        <input type="text" id="aud-edit-dealercode-${escapeAttr(p.auditorId)}" class="input" maxlength="40" value="${escapeAttr(p.dealerCode || '')}" placeholder="Dealer Code *" required style="margin:0;">
+                        <input type="text" id="aud-edit-desig-${escapeAttr(p.auditorId)}" class="input" maxlength="60" value="${escapeAttr(p.designation || '')}" placeholder="Designation *" required style="margin:0;">
+                        <input type="text" id="aud-edit-phone-${escapeAttr(p.auditorId)}" class="input" maxlength="20" value="${escapeAttr(p.phone || '')}" placeholder="Phone Number *" required style="margin:0;">
+                        <input type="email" id="aud-edit-email-${escapeAttr(p.auditorId)}" class="input" maxlength="128" value="${escapeAttr(p.email || '')}" placeholder="Email ID *" required style="margin:0;">
+                        <select id="aud-edit-marital-${escapeAttr(p.auditorId)}" class="input" style="margin:0;">
+                            <option value="" ${!p.maritalStatus ? 'selected' : ''}>Marital Status (Optional)</option>
+                            <option value="Single" ${p.maritalStatus === 'Single' ? 'selected' : ''}>Single</option>
+                            <option value="Married" ${p.maritalStatus === 'Married' ? 'selected' : ''}>Married</option>
+                            <option value="Other" ${p.maritalStatus === 'Other' ? 'selected' : ''}>Other</option>
+                        </select>
+                    </div>
+                    <button class="btn primary" style="margin-top:10px; width:100%;" onclick="saveAuditorProfileEdit('${escapeAttr(p.auditorId)}', ${approvedFlag ? 'true' : 'false'})">${btnLabel}</button>
+                `;
 
                 const editFormHtml = isApproved ? `
                     <div style="margin-top:12px; padding-top:12px; border-top:1px dashed var(--border);">
-                        <div style="font-size:0.78rem; font-weight:700; color:var(--success); margin-bottom:8px;">Admin approved 1 edit. Saving will automatically re-freeze this profile.</div>
-                        <div class="grid-2" style="gap:10px;">
-                            <input type="text" id="aud-edit-name-${escapeAttr(p.auditorId)}" class="input" maxlength="80" value="${escapeAttr(p.name || '')}" placeholder="Auditor Full Name *" required style="margin:0;">
-                            <input type="text" id="aud-edit-emp-${escapeAttr(p.auditorId)}" class="input" maxlength="40" value="${escapeAttr(p.employeeCode || p.auditorId || '')}" readonly disabled style="margin:0; opacity:0.75; cursor:not-allowed;">
-                            <input type="text" id="aud-edit-desig-${escapeAttr(p.auditorId)}" class="input" maxlength="60" value="${escapeAttr(p.designation || '')}" placeholder="Designation *" required style="margin:0;">
-                            <input type="text" id="aud-edit-phone-${escapeAttr(p.auditorId)}" class="input" maxlength="20" value="${escapeAttr(p.phone || '')}" placeholder="Phone Number *" required style="margin:0;">
+                        <div style="font-size:0.78rem; font-weight:700; color:var(--success); margin-bottom:8px;">Admin approved 1 edit. Saving will re-lock this profile.</div>
+                        ${buildEditFieldsHtml('Save Approved Edit &amp; Lock Profile', true)}
+                    </div>` : (canFreeEdit ? `
+                    <div style="margin-top:10px;">
+                        <button class="btn" style="width:auto; margin:0; padding:6px 12px; font-size:0.78rem;" onclick="toggleFreeAuditorEditBox('${escapeAttr(p.auditorId)}')">Edit Profile (${freeLeft} left)</button>
+                        <div id="aud-free-edit-box-${escapeAttr(p.auditorId)}" style="display:none; margin-top:10px; padding-top:10px; border-top:1px dashed var(--border);">
+                            ${buildEditFieldsHtml('Save Profile Changes', false)}
                         </div>
-                        <button class="btn primary" style="margin-top:10px; width:100%;" onclick="saveApprovedAuditorEdit('${escapeAttr(p.auditorId)}')">Save Changes &amp; Re-Freeze Profile</button>
                     </div>` : (isRequested ? `
                     <div style="margin-top:10px; padding:9px 12px; background:rgba(245,158,11,0.08); border:1px solid rgba(245,158,11,0.28); border-radius:8px; font-size:0.78rem; color:var(--text-main);">
                         <b>Pending Master Admin Approval</b>${p.editRequestReason ? ` — Reason: ${escapeHtml(p.editRequestReason)}` : ''}
@@ -11785,18 +11831,21 @@ Upload the correct file.`);
                             <input type="text" id="aud-req-reason-${escapeAttr(p.auditorId)}" class="input" maxlength="200" placeholder="Reason for edit request *" required style="margin:0 0 8px 0; font-size:0.82rem;">
                             <button class="btn primary" style="width:auto; margin:0; padding:6px 14px; font-size:0.78rem;" onclick="submitAuditorEditRequest('${escapeAttr(p.auditorId)}')">Submit Edit Request</button>
                         </div>
-                    </div>`);
+                    </div>`));
 
                 return `
                 <div style="background:var(--bg-base); border:1px solid var(--border); border-radius:12px; padding:14px 16px; margin-bottom:12px;">
                     <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap;">
                         <div>
                             <div style="font-weight:800; font-size:0.98rem;">${escapeHtml(p.name)}</div>
-                            <div style="font-size:0.76rem; color:var(--text-muted); margin-top:2px;">
+                            <div style="font-size:0.76rem; color:var(--text-muted); margin-top:2px; line-height:1.5;">
                                 ID: <b style="color:var(--accent);">${escapeHtml(p.auditorId)}</b>
-                                ${p.employeeCode ? ` &nbsp;|&nbsp; Code: ${escapeHtml(p.employeeCode)}` : ''}
+                                ${p.dealerCode ? ` &nbsp;|&nbsp; Dealer: ${escapeHtml(p.dealerCode)}` : ''}
                                 ${p.designation ? ` &nbsp;|&nbsp; ${escapeHtml(p.designation)}` : ''}
                                 ${p.phone ? ` &nbsp;|&nbsp; ${escapeHtml(p.phone)}` : ''}
+                                ${p.email ? ` &nbsp;|&nbsp; ${escapeHtml(p.email)}` : ''}
+                                ${p.dob ? ` &nbsp;|&nbsp; DOB: ${escapeHtml(p.dob)}` : ''}
+                                ${p.maritalStatus ? ` &nbsp;|&nbsp; ${escapeHtml(p.maritalStatus)}` : ''}
                             </div>
                         </div>
                         ${badgeHtml}
@@ -11808,18 +11857,31 @@ Upload the correct file.`);
 
         async function createAuditorProfile() {
             const nameEl = document.getElementById('auditor-create-name');
+            const dobEl = document.getElementById('auditor-create-dob');
+            const dcEl = document.getElementById('auditor-create-dealercode');
             const desigEl = document.getElementById('auditor-create-designation');
             const phoneEl = document.getElementById('auditor-create-phone');
+            const emailEl = document.getElementById('auditor-create-email');
+            const marEl = document.getElementById('auditor-create-marital');
+
             const name = nameEl ? nameEl.value.trim() : '';
+            const dob = dobEl ? dobEl.value.trim() : '';
+            const dealerCode = dcEl ? dcEl.value.trim() : '';
             const designation = desigEl ? desigEl.value.trim() : '';
             const phone = phoneEl ? phoneEl.value.trim() : '';
-            if (!name || !designation || !phone) {
-                return showAppAlert("All fields are mandatory (Full Name, Designation, and Phone Number).");
+            const email = emailEl ? emailEl.value.trim() : '';
+            const maritalStatus = marEl ? marEl.value.trim() : '';
+
+            if (!name || !dob || !dealerCode || !designation || !phone || !email) {
+                return showAppAlert("All fields except Marital Status are mandatory (Full Name, Date of Birth, Dealer Code, Designation, Phone Number, and Email ID).");
+            }
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+                return showAppAlert("Please enter a valid Email ID.");
             }
 
             const dealerId = getCurrentDealerId();
             if (!dealerId || !window._fbUser || !window._fbDb || !window._fbSetDoc || !window._fbDoc) {
-                return showAppAlert("Firebase connection is required to register and freeze an Auditor ID.");
+                return showAppAlert("Firebase connection is required to register an Auditor ID.");
             }
 
             const now = new Date();
@@ -11832,10 +11894,15 @@ Upload the correct file.`);
                 auditorId,
                 name: name.slice(0, 80),
                 employeeCode: auditorId.slice(0, 40),
+                dob: dob.slice(0, 20),
+                dealerCode: dealerCode.slice(0, 40),
                 designation: designation.slice(0, 60),
                 phone: phone.slice(0, 20),
+                email: email.slice(0, 128),
+                maritalStatus: maritalStatus.slice(0, 30),
                 dealerID: dealerId,
-                frozen: true,
+                editCount: 0,
+                frozen: false,
                 editApproved: false,
                 editRequested: false,
                 editRequestReason: '',
@@ -11850,15 +11917,24 @@ Upload the correct file.`);
                 const docRef = window._fbDoc(window._fbDb, 'users', dealerId, 'auditors', auditorId);
                 await window._fbSetDoc(docRef, payload);
                 if (nameEl) nameEl.value = '';
+                if (dobEl) dobEl.value = '';
+                if (dcEl) dcEl.value = '';
                 if (desigEl) desigEl.value = '';
                 if (phoneEl) phoneEl.value = '';
+                if (emailEl) emailEl.value = '';
+                if (marEl) marEl.value = '';
                 await loadAuditorProfiles(true, false);
-                showAppAlert(`Auditor Profile Created & Frozen!\n\nEmployee / Auditor ID: ${auditorId}\nName: ${payload.name}`);
+                showAppAlert(`Auditor Profile Created!\n\nEmployee / Auditor ID: ${auditorId}\nName: ${payload.name}\n(3 free edits available)`);
             } catch (err) {
                 showAppAlert("Failed to create auditor profile on Firebase: " + (err.message || err));
             } finally {
                 showLoader(false);
             }
+        }
+
+        function toggleFreeAuditorEditBox(auditorId) {
+            const box = document.getElementById('aud-free-edit-box-' + auditorId);
+            if (box) box.style.display = box.style.display === 'none' ? 'block' : 'none';
         }
 
         function toggleAuditorEditRequestBox(auditorId) {
@@ -11893,38 +11969,66 @@ Upload the correct file.`);
             }
         }
 
-        async function saveApprovedAuditorEdit(auditorId) {
+        async function saveAuditorProfileEdit(auditorId, isApprovedEdit) {
             const dealerId = getCurrentDealerId();
             if (!dealerId || !window._fbDb || !window._fbUpdateDoc || !window._fbDoc) {
                 return showAppAlert("Firebase connection is required to save auditor edits.");
             }
             const name = (document.getElementById('aud-edit-name-' + auditorId)?.value || '').trim().slice(0, 80);
-            const employeeCode = (document.getElementById('aud-edit-emp-' + auditorId)?.value || auditorId).trim().slice(0, 40);
+            const dob = (document.getElementById('aud-edit-dob-' + auditorId)?.value || '').trim().slice(0, 20);
+            const dealerCode = (document.getElementById('aud-edit-dealercode-' + auditorId)?.value || '').trim().slice(0, 40);
             const designation = (document.getElementById('aud-edit-desig-' + auditorId)?.value || '').trim().slice(0, 60);
             const phone = (document.getElementById('aud-edit-phone-' + auditorId)?.value || '').trim().slice(0, 20);
-            if (!name || !designation || !phone) {
-                return showAppAlert("All fields are mandatory (Full Name, Designation, and Phone Number).");
+            const email = (document.getElementById('aud-edit-email-' + auditorId)?.value || '').trim().slice(0, 128);
+            const maritalStatus = (document.getElementById('aud-edit-marital-' + auditorId)?.value || '').trim().slice(0, 30);
+
+            if (!name || !dob || !dealerCode || !designation || !phone || !email) {
+                return showAppAlert("All fields except Marital Status are mandatory (Full Name, Date of Birth, Dealer Code, Designation, Phone Number, and Email ID).");
+            }
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+                return showAppAlert("Please enter a valid Email ID.");
+            }
+
+            const existing = (window._auditorProfilesCache || []).find(x => x.auditorId === auditorId);
+            const currentCount = Number(existing && existing.editCount != null ? existing.editCount : 0);
+            const nextCount = currentCount + 1;
+
+            const updatePayload = {
+                name,
+                dob,
+                dealerCode,
+                designation,
+                phone,
+                email,
+                maritalStatus,
+                editCount: nextCount,
+                updatedAt: new Date().toISOString()
+            };
+
+            if (isApprovedEdit) {
+                updatePayload.frozen = true;
+                updatePayload.editApproved = false;
+                updatePayload.editRequested = false;
+                updatePayload.editRequestReason = '';
+                updatePayload.editRequestedAt = '';
+            } else {
+                updatePayload.frozen = nextCount >= 3;
             }
 
             showLoader(true);
             try {
                 const docRef = window._fbDoc(window._fbDb, 'users', dealerId, 'auditors', auditorId);
-                await window._fbUpdateDoc(docRef, {
-                    name,
-                    employeeCode,
-                    designation,
-                    phone,
-                    frozen: true,
-                    editApproved: false,
-                    editRequested: false,
-                    editRequestReason: '',
-                    editRequestedAt: '',
-                    updatedAt: new Date().toISOString()
-                });
+                await window._fbUpdateDoc(docRef, updatePayload);
                 await loadAuditorProfiles(true, false);
-                showAppAlert("Auditor Profile updated and re-frozen.");
+                if (isApprovedEdit) {
+                    showAppAlert("Approved edit saved. Profile is now locked.");
+                } else if (nextCount >= 3) {
+                    showAppAlert("Profile updated (3/3 free edits used). Further edits will require Master Admin approval.");
+                } else {
+                    showAppAlert(`Profile updated. ${3 - nextCount} free edit(s) remaining.`);
+                }
             } catch (err) {
-                showAppAlert("Failed to save approved edit (Firebase rules check): " + (err.message || err));
+                showAppAlert("Failed to save edit (Firebase rules check): " + (err.message || err));
             } finally {
                 showLoader(false);
             }
@@ -13088,7 +13192,7 @@ Upload the correct file.`);
                 }
                 if (ySel && !ySel.options.length) {
                     const curY = new Date().getFullYear();
-                    for (let y = 1995; y <= curY + 5; y++) {
+                    for (let y = 1950; y <= curY + 5; y++) {
                         const o = document.createElement('option'); o.value = y; o.textContent = y; ySel.appendChild(o);
                     }
                 }
