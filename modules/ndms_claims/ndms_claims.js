@@ -1314,7 +1314,8 @@
         opacity: 1; visibility: visible; pointer-events: auto;
     }
     .nc-drawer {
-        width: 100%; max-width: 860px; height: 100%; background: var(--bg-base, #f4f7f6);
+        width: 100%; max-width: 860px; height: 100%; max-height: 100%; min-height: 0;
+        background: var(--bg-base, #f4f7f6);
         display: flex; flex-direction: column; box-shadow: -16px 0 42px rgba(0,0,0,.32); overflow: hidden;
         overscroll-behavior: contain; min-width: 0;
         transform: translateX(100%);
@@ -1340,15 +1341,16 @@
     .nc-mini-card.clickable:active { background: rgba(42,181,165,.12); }
     .nc-d-head {
         padding: 16px 20px; background: var(--surface, #fff); border-bottom: 1px solid var(--border, #e2e8f0);
-        display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-shrink: 0;
+        display: flex; justify-content: space-between; align-items: center; gap: 12px; flex: 0 0 auto;
     }
     .nc-d-head h4 { margin: 0; font-size: 1.08rem; font-weight: 800; color: var(--text-main, #0f172a); }
     .nc-d-tabs {
         display: flex; gap: 6px; padding: 10px 20px; background: var(--surface, #fff);
-        border-bottom: 1px solid var(--border, #e2e8f0); overflow-x: auto; flex-shrink: 0;
+        border-bottom: 1px solid var(--border, #e2e8f0); overflow-x: auto; flex: 0 0 auto;
     }
     .nc-d-body {
-        flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+        flex: 1 1 0%; min-height: 0; overflow-y: auto; overflow-x: hidden;
+        -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; touch-action: pan-y;
         padding: 18px 20px; display: flex; flex-direction: column; gap: 14px;
     }
     .nc-amt-strip {
@@ -1648,7 +1650,7 @@
             width: 100%;
             max-width: 100%;
             min-width: 0;
-            overflow: hidden;
+            flex: 0 0 auto;
         }
     }
     @media (max-width: 400px) {
@@ -1888,9 +1890,9 @@
         drawerBg.addEventListener('click', (e) => {
             if (e.target.id === 'ncDrawerBg') closeDrawer();
         });
-        // Prevent wheel/touch scrolling on the backdrop or drawer header from leaking to the screen behind
+        // Only block scroll events on the dimmed backdrop itself so drawer scrolling is 100% native & smooth
         const guardBgScroll = (e) => {
-            if (!e.target.closest('.nc-d-body')) e.preventDefault();
+            if (e.target === drawerBg) e.preventDefault();
         };
         drawerBg.addEventListener('wheel', guardBgScroll, { passive: false });
         drawerBg.addEventListener('touchmove', guardBgScroll, { passive: false });
@@ -2715,7 +2717,7 @@
 
     return {
         name: 'NdmsClaimsModule',
-        version: '6.12.9',
+        version: '6.13.0',
         init,
         open,
         pingBridge,
