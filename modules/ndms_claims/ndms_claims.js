@@ -61,8 +61,9 @@
         G: 'Goodwill', S: 'Spares', P: 'Paint', U: 'Used Car', R: 'Regular'
     };
     const CLM_STAT_MAP = {
-        S: 'Submit', A: 'Approved', R: 'Rejected', P: 'Paid',
-        C: 'Cancelled', D: 'Draft', H: 'Hold', I: 'Invoiced'
+        A: 'Accept', S: 'Submit', V: 'Pending', P: 'Suspense',
+        L: 'Suspense', D: 'Denied', O: 'Open', B: 'Reg. ACL',
+        C: 'Cancel', R: 'Rejected', H: 'Hold', I: 'Invoiced'
     };
 
     // State
@@ -142,9 +143,9 @@
 
     function statTone(code) {
         const u = String(statLabel(code)).toUpperCase();
-        if (u.includes('APPROV') || u.includes('PAID') || u.includes('INVOIC')) return 'ok';
-        if (u.includes('REJECT') || u.includes('CANCEL')) return 'err';
-        if (u.includes('SUBMIT') || u.includes('HOLD') || u.includes('DRAFT')) return 'warn';
+        if (u.includes('ACCEPT') || u.includes('INVOIC')) return 'ok';
+        if (u.includes('DENIED') || u.includes('REJECT') || u.includes('CANCEL')) return 'err';
+        if (u.includes('SUBMIT') || u.includes('PENDING') || u.includes('SUSPENSE') || u.includes('OPEN') || u.includes('HOLD') || u.includes('REG. ACL')) return 'warn';
         return 'info';
     }
 
@@ -475,21 +476,130 @@
         });
     }
 
+    // ─── SMART DIFF, DEDUP & MERGE HELPERS ────────────────────────────────
+    function normKey(v) {
+        return String(v === null || v === undefined ? '' : v).trim().toUpperCase();
+    }
+
+    function normNum(v) {
+        const n = Number(v);
+        return isFinite(n) ? Math.round(n * 100) / 100 : 0;
+    }
+
+    function normDateKey(v) {
+        if (!v) return '';
+        const d = parseDate(v);
+        return d ? fmtIsoDate(d) : String(v).trim().split(/[ T]/)[0];
+    }
+
+    function dedupeClaimRows(rows) {
+        const map = new Map();
+        for (const r of (Array.isArray(rows) ? rows : [])) {
+            if (!r || typeof r !== 'object') continue;
+            const key = normKey(r.clmNo);
+            if (!key) continue;
+            if (!map.has(key)) {
+                map.set(key, r);
+            } else {
+                // Keep the row with the higher version or fresher status/date
+                const prev = map.get(key);
+                const prevVer = Number(prev.clmVer || 0);
+                const curVer = Number(r.clmVer || 0);
+                if (curVer > prevVer) map.set(key, r);
+            }
+        }
+        return Array.from(map.values());
+    }
+
+    function getClaimFingerprint(obj) {
+        if (!obj || typeof obj !== 'object') return '';
+        const amt = normNum(obj.totalAmt || ((Number(obj.partAmt) || 0) + (Number(obj.labrAmt) || 0) + (Number(obj.subltAmt) || 0)));
+        return [
+            normKey(obj.clmStat),
+            normKey(obj.clmType),
+            String(obj.clmVer || '').trim(),
+            normKey(obj.roNo),
+            normKey(obj.vinNo),
+            normDateKey(obj.clmDate),
+            amt
+        ].join('|');
+    }
+
+    function needsCoreEnrich(ex) {
+        if (!ex) return true;
+        if (!ex.enriched) return true;
+        if (!ex.regNo && !ex.engNo) return true;
+        if (!ex.modelName) return true;
+        return false;
+    }
+
+    function inspectIncomingRow(row) {
+        const clmNo = normKey(row && row.clmNo);
+        if (!clmNo) return { skip: true, reason: 'invalid' };
+        const ex = store.claims[clmNo];
+        if (!ex) return { clmNo, isNew: true, changed: true, incomplete: true, needsEnrich: true, changes: ['new'] };
+
+        const prevSrc = ex.summary || ex.clmInfo || {};
+        const prevStat = normKey((ex.clmInfo && ex.clmInfo.clmStat) || prevSrc.clmStat);
+        const newStat = normKey(row.clmStat);
+        const changes = [];
+
+        if (newStat && newStat !== prevStat) changes.push(`status ${prevStat || '-'}→${newStat}`);
+        if (normKey(row.clmType) && normKey(row.clmType) !== normKey((ex.clmInfo && ex.clmInfo.clmType) || prevSrc.clmType)) changes.push('type');
+        if (String(row.clmVer || '').trim() && String(row.clmVer || '').trim() !== String((ex.clmInfo && ex.clmInfo.clmVer) || prevSrc.clmVer || '').trim()) changes.push('version');
+        if (normKey(row.roNo) && normKey(row.roNo) !== normKey(ex.roNo || prevSrc.roNo)) changes.push('roNo');
+        if (normKey(row.vinNo) && normKey(row.vinNo) !== normKey(ex.vinNo || prevSrc.vinNo)) changes.push('vinNo');
+
+        const prevAmt = normNum((ex.clmInfo && ex.clmInfo.totalAmt) || prevSrc.totalAmt);
+        const newAmt = normNum(row.totalAmt || ((Number(row.partAmt) || 0) + (Number(row.labrAmt) || 0) + (Number(row.subltAmt) || 0)));
+        if (newAmt > 0 && newAmt !== prevAmt) changes.push('amount');
+
+        const fpChanged = getClaimFingerprint(row) !== getClaimFingerprint(prevSrc);
+        const incomplete = needsCoreEnrich(ex);
+        return {
+            clmNo,
+            isNew: false,
+            changed: changes.length > 0 || (fpChanged && Boolean(newStat && prevStat !== newStat)),
+            incomplete,
+            needsEnrich: changes.length > 0 || incomplete,
+            changes
+        };
+    }
+
     function mergeBundleIntoStore(bundle) {
         if (!bundle) return;
         const now = new Date().toISOString();
-        const clmNo = String(bundle.clmNo || '').trim();
-        const vinNo = String(bundle.vinNo || '').trim().toUpperCase();
-        const roNo = String(bundle.roNo || '').trim();
+        const clmNo = normKey(bundle.clmNo);
+        const vinNo = normKey(bundle.vinNo);
+        const roNo = normKey(bundle.roNo);
 
         if (clmNo) {
-            store.claims[clmNo] = Object.assign({}, store.claims[clmNo] || {}, bundle, {
+            const ex = store.claims[clmNo] || {};
+            const mergedClmInfo = (bundle.clmInfo && Object.keys(bundle.clmInfo).length)
+                ? Object.assign({}, ex.clmInfo || {}, bundle.clmInfo)
+                : (ex.clmInfo || null);
+            const mergedSummary = bundle.summary || ex.summary || null;
+            // Ensure status from fresher summary is never overwritten with stale blank
+            if (mergedClmInfo && !mergedClmInfo.clmStat && mergedSummary && mergedSummary.clmStat) {
+                mergedClmInfo.clmStat = mergedSummary.clmStat;
+            }
+            store.claims[clmNo] = Object.assign({}, ex, bundle, {
                 clmNo,
-                vinNo,
-                roNo,
-                regNo: bundle.regNo || (store.claims[clmNo] && store.claims[clmNo].regNo) || '',
-                engNo: bundle.engNo || (store.claims[clmNo] && store.claims[clmNo].engNo) || '',
-                modelName: bundle.modelName || (bundle.vehicle && bundle.vehicle.vehicleInfo && bundle.vehicle.vehicleInfo.modelName) || (store.claims[clmNo] && store.claims[clmNo].modelName) || '',
+                vinNo: vinNo || ex.vinNo || '',
+                roNo: roNo || ex.roNo || '',
+                regNo: bundle.regNo || ex.regNo || '',
+                engNo: bundle.engNo || ex.engNo || '',
+                modelName: bundle.modelName || (bundle.vehicle && bundle.vehicle.vehicleInfo && bundle.vehicle.vehicleInfo.modelName) || ex.modelName || '',
+                custName: bundle.custName || ex.custName || '',
+                clmInfo: mergedClmInfo,
+                summary: mergedSummary,
+                claimParts: (Array.isArray(bundle.claimParts) && bundle.claimParts.length) ? bundle.claimParts : (ex.claimParts || []),
+                claimLabor: (Array.isArray(bundle.claimLabor) && bundle.claimLabor.length) ? bundle.claimLabor : (ex.claimLabor || []),
+                claimVersions: (Array.isArray(bundle.claimVersions) && bundle.claimVersions.length) ? bundle.claimVersions : (ex.claimVersions || []),
+                vehicle: bundle.vehicle || ex.vehicle || null,
+                roInfo: (bundle.roInfo && Object.keys(bundle.roInfo).length) ? bundle.roInfo : (ex.roInfo || {}),
+                roHistory: (Array.isArray(bundle.roHistory) && bundle.roHistory.length) ? bundle.roHistory : (ex.roHistory || []),
+                enriched: true,
                 syncedAt: bundle.syncedAt || now
             });
         }
@@ -499,7 +609,7 @@
                 vinNo,
                 regNo: bundle.regNo || existing.regNo || '',
                 engNo: bundle.engNo || existing.engNo || '',
-                modelName: (bundle.vehicle && bundle.vehicle.vehicleInfo && bundle.vehicle.vehicleInfo.modelName) || existing.modelName || '',
+                modelName: (bundle.vehicle && bundle.vehicle.vehicleInfo && bundle.vehicle.vehicleInfo.modelName) || bundle.modelName || existing.modelName || '',
                 vehicle: bundle.vehicle || existing.vehicle || null,
                 roHistory: (Array.isArray(bundle.roHistory) && bundle.roHistory.length) ? bundle.roHistory : (existing.roHistory || []),
                 updatedAt: now
@@ -515,6 +625,8 @@
                 roInfo: (bundle.roInfo && Object.keys(bundle.roInfo).length) ? bundle.roInfo : (existing.roInfo || {}),
                 roParts: (Array.isArray(bundle.roParts) && bundle.roParts.length) ? bundle.roParts : (existing.roParts || []),
                 roLabor: (Array.isArray(bundle.roLabor) && bundle.roLabor.length) ? bundle.roLabor : (existing.roLabor || []),
+                demands: (Array.isArray(bundle.demands) && bundle.demands.length) ? bundle.demands : (existing.demands || []),
+                histDetailLoaded: !!(bundle.histDetailLoaded || existing.histDetailLoaded),
                 updatedAt: now
             };
         }
@@ -523,18 +635,24 @@
     function mergeStoreObjects(remote) {
         if (!remote || typeof remote !== 'object') return;
         for (const [k, v] of Object.entries(remote.claims || {})) {
-            if (!store.claims[k] || (v.syncedAt || '') >= (store.claims[k].syncedAt || '')) {
-                store.claims[k] = v;
+            const nk = normKey(k);
+            if (!nk || !v) continue;
+            if (!store.claims[nk] || (v.syncedAt || '') >= (store.claims[nk].syncedAt || '')) {
+                store.claims[nk] = Object.assign({}, v, { clmNo: nk });
             }
         }
         for (const [k, v] of Object.entries(remote.vehicles || {})) {
-            if (!store.vehicles[k] || (v.updatedAt || '') >= (store.vehicles[k].updatedAt || '')) {
-                store.vehicles[k] = v;
+            const nk = normKey(k);
+            if (!nk || !v) continue;
+            if (!store.vehicles[nk] || (v.updatedAt || '') >= (store.vehicles[nk].updatedAt || '')) {
+                store.vehicles[nk] = Object.assign({}, v, { vinNo: nk });
             }
         }
         for (const [k, v] of Object.entries(remote.ros || {})) {
-            if (!store.ros[k] || (v.updatedAt || '') >= (store.ros[k].updatedAt || '')) {
-                store.ros[k] = v;
+            const nk = normKey(k);
+            if (!nk || !v) continue;
+            if (!store.ros[nk] || (v.updatedAt || '') >= (store.ros[nk].updatedAt || '')) {
+                store.ros[nk] = Object.assign({}, v, { roNo: nk });
             }
         }
         if (remote.meta && remote.meta.lastSyncAt && remote.meta.lastSyncAt > (store.meta.lastSyncAt || '')) {
@@ -543,48 +661,121 @@
     }
 
     function mergeSummaryRow(row) {
-        if (!row || !row.clmNo) return;
-        const clmNo = String(row.clmNo).trim();
-        const vinNo = String(row.vinNo || '').trim().toUpperCase();
-        const roNo = String(row.roNo || '').trim();
-        const existing = store.claims[clmNo] || {};
-        store.claims[clmNo] = Object.assign({}, existing, {
+        if (!row || !row.clmNo) return { updated: false, isNew: false };
+        const clmNo = normKey(row.clmNo);
+        if (!clmNo) return { updated: false, isNew: false };
+        const vinNo = normKey(row.vinNo);
+        const roNo = normKey(row.roNo);
+        const existing = store.claims[clmNo];
+        const isNew = !existing;
+        const ex = existing || {};
+
+        // Patch clmInfo immediately when status/type/version/amounts changed in NDMS summary
+        let updatedClmInfo = ex.clmInfo || null;
+        let statusOrFieldChanged = false;
+        if (updatedClmInfo) {
+            const nextStat = normKey(row.clmStat);
+            if (nextStat && nextStat !== normKey(updatedClmInfo.clmStat)) {
+                updatedClmInfo = Object.assign({}, updatedClmInfo, { clmStat: row.clmStat });
+                statusOrFieldChanged = true;
+            }
+            if (row.clmVer && String(row.clmVer) !== String(updatedClmInfo.clmVer || '')) {
+                updatedClmInfo = Object.assign({}, updatedClmInfo, { clmVer: row.clmVer });
+                statusOrFieldChanged = true;
+            }
+            if (row.clmType && normKey(row.clmType) !== normKey(updatedClmInfo.clmType)) {
+                updatedClmInfo = Object.assign({}, updatedClmInfo, { clmType: row.clmType });
+                statusOrFieldChanged = true;
+            }
+            const nextTot = normNum(row.totalAmt);
+            if (nextTot > 0 && nextTot !== normNum(updatedClmInfo.totalAmt)) {
+                updatedClmInfo = Object.assign({}, updatedClmInfo, { totalAmt: row.totalAmt });
+                statusOrFieldChanged = true;
+            }
+        }
+
+        const prevFp = getClaimFingerprint(ex.summary);
+        const nextFp = getClaimFingerprint(row);
+        const updated = isNew || statusOrFieldChanged || prevFp !== nextFp;
+
+        store.claims[clmNo] = Object.assign({}, ex, {
             clmNo,
-            dlrNo: String(row.clmDlrNo || existing.dlrNo || '').trim(),
-            roNo: roNo || existing.roNo || '',
-            vinNo: vinNo || existing.vinNo || '',
-            regNo: existing.regNo || '',
-            engNo: existing.engNo || '',
+            dlrNo: String(row.clmDlrNo || ex.dlrNo || '').trim(),
+            roNo: roNo || ex.roNo || '',
+            vinNo: vinNo || ex.vinNo || '',
+            regNo: ex.regNo || '',
+            engNo: ex.engNo || '',
+            modelName: ex.modelName || '',
+            custName: ex.custName || '',
             summary: row,
-            clmInfo: existing.clmInfo || null,
-            enriched: !!existing.enriched,
-            syncedAt: new Date().toISOString()
+            clmInfo: updatedClmInfo,
+            enriched: !!ex.enriched,
+            syncedAt: updated ? new Date().toISOString() : (ex.syncedAt || new Date().toISOString())
         });
+        return { updated, isNew };
     }
 
     // ─── IMPORT & RESYNC WORKFLOWS ────────────────────────────────────────
-    async function runBatchEnrich(items, label) {
-        if (!items.length) {
-            setStatusText(`No claims found for ${label}.`);
-            return;
+    async function runBatchEnrich(items, label, stats) {
+        const deduped = dedupeClaimRows(items);
+        if (!deduped.length) {
+            if (stats) {
+                setStatusText(`${label} complete in ${stats.secs}s — ${stats.checked} checked, ${stats.newCount} new, ${stats.changedCount} updated, ${stats.skippedCount} skipped (already up to date).`);
+            } else {
+                setStatusText(`${label}: everything is already up to date (0 changes).`);
+            }
+            return { enriched: 0, failed: 0 };
         }
-        const batchSize = 20;
+        const batchSize = 40;
         let done = 0;
-        updateProgress(0, items.length, `${label}: 0 / ${items.length}`);
+        let enrichedCount = 0;
+        let failedCount = 0;
+        updateProgress(0, deduped.length, `${label}: 0 / ${deduped.length}`);
 
-        for (let i = 0; i < items.length; i += batchSize) {
+        for (let i = 0; i < deduped.length; i += batchSize) {
             if (syncCancelled) break;
-            const slice = items.slice(i, i + batchSize);
-            const resp = await bridgeCall('NDMS_BATCH_ENRICH', 'NDMS_BATCH_ENRICH_DATA', { claims: slice }, 90000);
-            if (resp.error) throw new Error(resp.error);
+            const slice = deduped.slice(i, i + batchSize);
+            let resp = null;
+            let lastErr = null;
+            // Retry once on transient network/extension glitch
+            for (let attempt = 0; attempt < 2; attempt++) {
+                try {
+                    resp = await bridgeCall('NDMS_BATCH_ENRICH', 'NDMS_BATCH_ENRICH_DATA', { claims: slice, includeVersions: false }, 90000);
+                    if (resp && !resp.error) { lastErr = null; break; }
+                    lastErr = new Error((resp && resp.error) || 'Empty response');
+                    if (resp && resp.disconnected) break;
+                } catch (e) {
+                    lastErr = e;
+                }
+                if (attempt === 0 && !syncCancelled) await new Promise(r => setTimeout(r, 500));
+            }
+            if (lastErr) {
+                failedCount += slice.length;
+                done += slice.length;
+                updateProgress(done, deduped.length, `${label}: ${done} / ${deduped.length} (${failedCount} failed)`);
+                if (resp && resp.disconnected) throw lastErr;
+                continue;
+            }
             const bundles = Array.isArray(resp.bundles) ? resp.bundles : [];
+            const returnedSet = new Set();
             for (const b of bundles) {
+                if (!b || !b.clmNo) continue;
+                returnedSet.add(normKey(b.clmNo));
+                if (b._error) {
+                    failedCount++;
+                    continue;
+                }
                 b.enriched = true;
                 mergeBundleIntoStore(b);
+                enrichedCount++;
+            }
+            // Count any requested items missing from batch response
+            for (const reqItem of slice) {
+                if (!returnedSet.has(normKey(reqItem.clmNo))) failedCount++;
             }
             done += slice.length;
-            updateProgress(done, items.length, `${label}: ${done} / ${items.length}`);
-            if (done % 40 === 0 || done === items.length) {
+            updateProgress(done, deduped.length, `${label}: ${done} / ${deduped.length}${failedCount ? ` (${failedCount} failed)` : ''}`);
+            if (done % 40 === 0 || done === deduped.length) {
                 await saveStore();
                 renderHeaderStats();
             }
@@ -593,12 +784,45 @@
         await saveStore();
         hideProgress();
         renderAll();
-        if (window._fbUser) {
+        if (window._fbUser && enrichedCount > 0) {
             pushToCloud();
         }
-        setStatusText(syncCancelled
-            ? `Sync paused at ${done}/${items.length} claims (saved).`
-            : `${label} complete — ${done} claim(s) updated without duplicates.`);
+        if (syncCancelled) {
+            setStatusText(`Sync paused at ${done}/${deduped.length} claim(s) — saved safely (${enrichedCount} updated${failedCount ? `, ${failedCount} failed` : ''}).`);
+        } else if (stats) {
+            setStatusText(`${label} complete — ${stats.checked} checked, ${stats.newCount} new, ${stats.changedCount} updated, ${stats.skippedCount} skipped${failedCount ? `, ${failedCount} failed` : ''}.`, failedCount > 0);
+        } else {
+            setStatusText(`${label} complete — ${enrichedCount} claim(s) updated${failedCount ? `, ${failedCount} failed (try again)` : ' without duplicates'}.`, failedCount > 0);
+        }
+        return { enriched: enrichedCount, failed: failedCount };
+    }
+
+    function buildDateChunks(fromIso, toIso, maxDays) {
+        const chunks = [];
+        let cur = parseDate(fromIso);
+        const end = parseDate(toIso);
+        if (!cur || !end || cur > end) return [{ fromDate: fromIso, toDate: toIso }];
+        while (cur <= end) {
+            const cEnd = new Date(cur.getTime() + (maxDays - 1) * 86400000);
+            const actualEnd = cEnd > end ? end : cEnd;
+            chunks.push({ fromDate: fmtIsoDate(cur), toDate: fmtIsoDate(actualEnd) });
+            cur = new Date(actualEnd.getTime() + 86400000);
+        }
+        return chunks;
+    }
+
+    async function fetchDedupedClaimList(fromDate, toDate) {
+        const chunks = buildDateChunks(fromDate, toDate, 90);
+        let allRows = [];
+        for (const ch of chunks) {
+            if (syncCancelled) break;
+            const listRes = await bridgeCall('NDMS_FETCH_CLAIM_REQUEST_LIST', 'NDMS_CLAIM_REQUEST_LIST_DATA', ch, 60000);
+            if (!listRes || listRes.error) {
+                throw new Error((listRes && listRes.error) || `Failed to fetch list for ${ch.fromDate} → ${ch.toDate}`);
+            }
+            if (Array.isArray(listRes.rows)) allRows = allRows.concat(listRes.rows);
+        }
+        return dedupeClaimRows(allRows);
     }
 
     async function enrichSingleClaim(clmNo, silent) {
@@ -651,37 +875,54 @@
         isSyncing = true;
         syncCancelled = false;
         setSyncButtonsDisabled(true);
+        const label = mode === 'import' ? 'Import Range' : 'Resync Range';
         try {
             await ensureReadyToSync();
             const t0 = Date.now();
-            setStatusText(`Fetching NDMS claim list (${fromDate} → ${toDate})...`);
-            const listRes = await bridgeCall('NDMS_FETCH_CLAIM_REQUEST_LIST', 'NDMS_CLAIM_REQUEST_LIST_DATA', { fromDate, toDate }, 60000);
-            if (listRes.error) throw new Error(listRes.error);
-            const rows = Array.isArray(listRes.rows) ? listRes.rows : [];
+            setStatusText(`Checking NDMS claims (${fromDate} → ${toDate})...`);
+            const rows = await fetchDedupedClaimList(fromDate, toDate);
             store.meta.lastFromDate = fromDate;
             store.meta.lastToDate = toDate;
-            for (const row of rows) mergeSummaryRow(row);
-            store.meta.lastSyncAt = new Date().toISOString();
-            await saveStore();
-            renderAll();
-            const secs = ((Date.now() - t0) / 1000).toFixed(1);
-            if (mode === 'import') {
-                const needFill = rows.filter(r => {
-                    const ex = store.claims[String(r.clmNo || '').trim()];
-                    return !ex || !ex.regNo || !ex.engNo || !ex.modelName;
-                });
-                setStatusText(`Imported ${rows.length} claim(s) in ${secs}s. ${needFill.length ? 'Fetching Reg No, Engine No & Model details...' : ''}`);
-                if (needFill.length) {
-                    await runBatchEnrich(needFill, 'Enrich Details');
-                } else if (window._fbUser && rows.length) {
-                    pushToCloud();
+
+            const toEnrich = [];
+            let newCount = 0;
+            let changedCount = 0;
+            let skippedCount = 0;
+            let anySummaryUpdated = false;
+
+            for (const row of rows) {
+                const diff = inspectIncomingRow(row);
+                if (diff.skip) continue;
+                const mRes = mergeSummaryRow(row);
+                if (mRes.updated) anySummaryUpdated = true;
+                if (diff.needsEnrich) {
+                    toEnrich.push(row);
+                    if (diff.isNew) newCount++;
+                    else changedCount++;
+                } else {
+                    skippedCount++;
                 }
+            }
+
+            const secs = ((Date.now() - t0) / 1000).toFixed(1);
+            if (anySummaryUpdated || newCount > 0) {
+                store.meta.lastSyncAt = new Date().toISOString();
+                await saveStore();
+                renderAll();
+            }
+
+            const stats = { checked: rows.length, newCount, changedCount, skippedCount, secs };
+            if (!toEnrich.length) {
+                hideProgress();
+                setStatusText(`${label} complete in ${secs}s — ${rows.length} checked, 0 changes found (all already up to date).`);
+                if (anySummaryUpdated && window._fbUser) pushToCloud();
             } else {
-                await runBatchEnrich(rows, 'Resync Range');
+                setStatusText(`${label}: ${rows.length} checked in ${secs}s — fetching only ${toEnrich.length} new/changed claim(s) (${skippedCount} skipped)...`);
+                await runBatchEnrich(toEnrich, label, stats);
             }
         } catch (err) {
             hideProgress();
-            setStatusText(err.message || 'Import failed.', true);
+            setStatusText(err.message || `${label} failed.`, true);
         } finally {
             isSyncing = false;
             setSyncButtonsDisabled(false);
@@ -690,24 +931,95 @@
 
     async function resyncAllImported() {
         if (isSyncing) return;
-        const all = Object.values(store.claims).map(c => ({
-            clmNo: c.clmNo,
-            clmDlrNo: c.dlrNo || (c.summary && c.summary.clmDlrNo) || '',
-            roNo: c.roNo,
-            vinNo: c.vinNo,
-            usedFlag: (c.summary && c.summary.usedFlag) || ''
-        }));
-        if (!all.length) return setStatusText('No previously imported claims to resync.', true);
+        const storedList = Object.values(store.claims);
+        if (!storedList.length) return setStatusText('No previously imported claims to resync.', true);
 
         isSyncing = true;
         syncCancelled = false;
         setSyncButtonsDisabled(true);
         try {
             await ensureReadyToSync();
-            await runBatchEnrich(all, 'Resync All');
+            const t0 = Date.now();
+
+            // Determine date span of stored claims for a smart summary diff
+            let minDate = null;
+            let maxDate = null;
+            for (const c of storedList) {
+                const d = parseDate((c.clmInfo && c.clmInfo.clmDate) || (c.summary && c.summary.clmDate));
+                if (!d) continue;
+                if (!minDate || d < minDate) minDate = d;
+                if (!maxDate || d > maxDate) maxDate = d;
+            }
+            const today = new Date();
+            if (!minDate) minDate = new Date(today.getTime() - 90 * 86400000);
+            if (!maxDate || maxDate < today) maxDate = today;
+
+            const fromDate = fmtIsoDate(minDate);
+            const toDate = fmtIsoDate(maxDate);
+            setStatusText(`Smart Resync All: checking NDMS statuses (${fromDate} → ${toDate})...`);
+
+            const freshRows = await fetchDedupedClaimList(fromDate, toDate);
+            const freshMap = new Map();
+            for (const r of freshRows) {
+                const k = normKey(r.clmNo);
+                if (k) freshMap.set(k, r);
+            }
+
+            const toEnrich = [];
+            let newCount = 0;
+            let changedCount = 0;
+            let skippedCount = 0;
+            let anySummaryUpdated = false;
+
+            // Check every stored claim against fresh NDMS summary
+            for (const c of storedList) {
+                const k = normKey(c.clmNo);
+                if (!k) continue;
+                const fresh = freshMap.get(k);
+                if (fresh) {
+                    const diff = inspectIncomingRow(fresh);
+                    const mRes = mergeSummaryRow(fresh);
+                    if (mRes.updated) anySummaryUpdated = true;
+                    if (diff.needsEnrich) {
+                        toEnrich.push(fresh);
+                        changedCount++;
+                    } else {
+                        skippedCount++;
+                    }
+                    freshMap.delete(k);
+                } else if (needsCoreEnrich(c)) {
+                    toEnrich.push({
+                        clmNo: c.clmNo,
+                        clmDlrNo: c.dlrNo || (c.summary && c.summary.clmDlrNo) || '',
+                        roNo: c.roNo,
+                        vinNo: c.vinNo,
+                        usedFlag: (c.summary && c.summary.usedFlag) || ''
+                    });
+                    changedCount++;
+                } else {
+                    skippedCount++;
+                }
+            }
+
+            const secs = ((Date.now() - t0) / 1000).toFixed(1);
+            if (anySummaryUpdated) {
+                store.meta.lastSyncAt = new Date().toISOString();
+                await saveStore();
+                renderAll();
+            }
+
+            const stats = { checked: storedList.length, newCount, changedCount, skippedCount, secs };
+            if (!toEnrich.length) {
+                hideProgress();
+                setStatusText(`Resync All complete in ${secs}s — ${storedList.length} checked, 0 changes found (all already up to date).`);
+                if (anySummaryUpdated && window._fbUser) pushToCloud();
+            } else {
+                setStatusText(`Resync All: ${storedList.length} checked in ${secs}s — updating only ${toEnrich.length} changed/incomplete claim(s) (${skippedCount} skipped)...`);
+                await runBatchEnrich(toEnrich, 'Resync All', stats);
+            }
         } catch (err) {
             hideProgress();
-            setStatusText(err.message || 'Resync failed.', true);
+            setStatusText(err.message || 'Resync All failed.', true);
         } finally {
             isSyncing = false;
             setSyncButtonsDisabled(false);
@@ -755,6 +1067,18 @@
         color: #fff; border-color: transparent;
     }
     .nc-btn.primary:hover:not(:disabled) { filter: brightness(1.06); color: #fff; }
+    .nc-btn-back {
+        height: 34px; padding: 0 12px; border-radius: 10px;
+        border: 1px solid var(--border, #cbd5e1); background: var(--bg-base, #f8fafc);
+        color: var(--text-main, #0f172a); font-size: 0.78rem; font-weight: 700;
+        cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+        white-space: nowrap; flex-shrink: 0; transition: .15s; font-family: inherit;
+    }
+    .nc-btn-back:hover {
+        border-color: var(--primary, #2ab5a5); color: var(--primary, #2ab5a5);
+        background: var(--surface, #fff);
+    }
+    .nc-btn-back svg { width: 14px; height: 14px; flex-shrink: 0; }
     .nc-btn.sm { height: 28px; padding: 0 9px; font-size: 0.72rem; border-radius: 8px; }
     .nc-presets { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
     .nc-status-line { font-size: 0.76rem; color: var(--text-muted, #64748b); margin-top: 8px; min-height: 18px; }
@@ -909,8 +1233,8 @@
             <div class="nc-card">
                 <div class="nc-top-row">
                     <div class="nc-title">
-                        <button type="button" class="btn-main-menu" id="ncBtnBack">
-                            <svg viewBox="0 0 24 24"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+                        <button type="button" class="nc-btn-back" id="ncBtnBack">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
                             Main Menu
                         </button>
                         <h3>NDMS Claims &amp; Vehicles</h3>
@@ -1785,7 +2109,7 @@
 
     return {
         name: 'NdmsClaimsModule',
-        version: '6.11.6',
+        version: '6.11.8',
         init,
         open,
         pingBridge,
