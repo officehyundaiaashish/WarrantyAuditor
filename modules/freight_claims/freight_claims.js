@@ -1528,7 +1528,7 @@ ${bodyRowsHtml.join('')}
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        setTimeout(() => URL.revokeObjectURL(url), 15000);
     }
 
     function syncSessionEntries(api, session, rows, colMapObj) {
