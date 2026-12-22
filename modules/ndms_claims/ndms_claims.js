@@ -862,10 +862,11 @@
             }
             return { enriched: 0, failed: 0 };
         }
-        const batchSize = 40;
+        const batchSize = 60;
         let done = 0;
         let enrichedCount = 0;
         let failedCount = 0;
+        let lastSavedAt = Date.now();
         updateProgress(0, deduped.length, `${label}: 0 / ${deduped.length}`);
 
         for (let i = 0; i < deduped.length; i += batchSize) {
@@ -911,8 +912,10 @@
             }
             done += slice.length;
             updateProgress(done, deduped.length, `${label}: ${done} / ${deduped.length}${failedCount ? ` (${failedCount} failed)` : ''}`);
-            if (done % 40 === 0 || done === deduped.length) {
+            // Checkpoint IndexedDB only every 240 claims or 15s (avoids rewriting ~46 MB every batch!)
+            if (done === deduped.length || (done % 240 === 0) || (Date.now() - lastSavedAt > 15000)) {
                 await saveStore();
+                lastSavedAt = Date.now();
                 renderHeaderStats();
             }
         }
@@ -920,9 +923,6 @@
         await saveStore();
         hideProgress();
         renderAll();
-        if (window._fbUser && enrichedCount > 0) {
-            pushToCloud();
-        }
         if (syncCancelled) {
             setStatusText(`Sync paused at ${done}/${deduped.length} claim(s) — saved safely (${enrichedCount} updated${failedCount ? `, ${failedCount} failed` : ''}).`);
         } else if (stats) {
@@ -2721,7 +2721,7 @@
 
     return {
         name: 'NdmsClaimsModule',
-        version: '6.13.1',
+        version: '6.13.2',
         init,
         open,
         pingBridge,
