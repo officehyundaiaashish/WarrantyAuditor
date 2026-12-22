@@ -97,8 +97,9 @@
         ros: {},       // roNo -> { roNo, vinNo, regNo, engNo, roInfo, roParts, roLabor, updatedAt }
         meta: { lastSyncAt: '', lastFromDate: '', lastToDate: '', cloudUpdatedAt: '' }
     };
-    let activeTab = 'claims'; // 'claims' | 'vehicles' | 'ros' | 'history'
+    let activeTab = 'claims';
     let statusFilter = 'ALL';
+    let typeFilter = 'ALL';
     let searchQuery = '';
     let currentPage = 1;
     let bridgeState = { connected: false, bridgeEnabled: false, disconnected: false, siteOpen: false, loggedIn: false, user: '' };
@@ -543,6 +544,7 @@
             } catch (_) {}
             closeDrawer();
             statusFilter = 'ALL';
+            typeFilter = 'ALL';
             currentPage = 1;
             renderAll();
             setStatusText('All NDMS Claims, Vehicles, and RO records deleted.');
@@ -1454,14 +1456,11 @@
             </div>
 
             <div class="nc-card" style="display:flex;flex-direction:column;gap:10px;">
-                <div class="nc-tabs" id="ncTabs">
-                    <button type="button" class="nc-tab active" data-nc-tab="claims">Warranty Claims</button>
-                    <button type="button" class="nc-tab" data-nc-tab="vehicles">Vehicles</button>
-                    <button type="button" class="nc-tab" data-nc-tab="ros">Repair Orders</button>
-                    <button type="button" class="nc-tab" data-nc-tab="history">RO History</button>
-                </div>
                 <div class="nc-search-row">
                     <input type="text" id="ncSearch" class="nc-input" placeholder="Search Claim No, RO No, VIN, Reg No, Engine No, Model, Customer…">
+                </div>
+                <div style="display:flex;flex-direction:column;gap:6px;">
+                    <div class="nc-filter-chips" id="ncTypeChips"></div>
                     <div class="nc-filter-chips" id="ncStatusChips"></div>
                 </div>
                 <div id="ncListHost"></div>
@@ -1514,15 +1513,6 @@
                 document.getElementById('ncToDate').value = fmtIsoDate(now);
             };
         });
-
-        document.getElementById('ncTabs').onclick = (e) => {
-            const tab = e.target.closest('[data-nc-tab]');
-            if (!tab) return;
-            activeTab = tab.dataset.ncTab;
-            currentPage = 1;
-            document.querySelectorAll('#ncTabs .nc-tab').forEach(b => b.classList.toggle('active', b === tab));
-            renderList();
-        };
 
         document.getElementById('ncSearch').addEventListener('input', (e) => {
             searchQuery = e.target.value.trim().toLowerCase();
@@ -1649,38 +1639,71 @@
     }
 
     function renderStatusChips() {
+        const typeHost = document.getElementById('ncTypeChips');
         const host = document.getElementById('ncStatusChips');
-        if (!host) return;
-        const totalClaims = Object.keys(store.claims).length;
-        if (activeTab !== 'claims' || totalClaims === 0) {
-            host.innerHTML = '';
-            host.style.display = 'none';
+        const allClaims = Object.values(store.claims);
+        const totalClaims = allClaims.length;
+        if (totalClaims === 0) {
+            if (typeHost) { typeHost.innerHTML = ''; typeHost.style.display = 'none'; }
+            if (host) { host.innerHTML = ''; host.style.display = 'none'; }
             return;
         }
-        const counts = {};
-        Object.values(store.claims).forEach(c => {
-            const s = statLabel((c.clmInfo && c.clmInfo.clmStat) || (c.summary && c.summary.clmStat));
-            if (s && s !== '-') counts[s] = (counts[s] || 0) + 1;
-        });
-        const keys = Object.keys(counts).sort();
-        if (keys.length <= 1) {
-            host.innerHTML = '';
-            host.style.display = 'none';
-            return;
+
+        // Claim Type Filter Chips (Regular, Free Service, Campaign, TMA, Goodwill, Spares, Paint, Used Car)
+        if (typeHost) {
+            const tCounts = {};
+            allClaims.forEach(c => {
+                const t = typeLabel((c.clmInfo && c.clmInfo.clmType) || (c.summary && c.summary.clmType));
+                if (t && t !== '-') tCounts[t] = (tCounts[t] || 0) + 1;
+            });
+            const tKeys = Object.keys(tCounts).sort();
+            if (tKeys.length > 0) {
+                typeHost.style.display = 'flex';
+                const tLabel = `<span style="font-size:0.7rem;font-weight:700;color:var(--text-muted,#64748b);margin-right:2px;align-self:center;min-width:74px;">Claim Type:</span>`;
+                const tAll = `<button type="button" class="nc-chip ${typeFilter === 'ALL' ? 'active' : ''}" data-nc-type="ALL">All (${totalClaims})</button>`;
+                const tRest = tKeys.map(t => `<button type="button" class="nc-chip ${typeFilter === t ? 'active' : ''}" data-nc-type="${esc(t)}">${esc(t)} (${tCounts[t]})</button>`).join('');
+                typeHost.innerHTML = tLabel + tAll + tRest;
+                typeHost.querySelectorAll('[data-nc-type]').forEach(btn => {
+                    btn.onclick = () => {
+                        typeFilter = btn.dataset.ncType;
+                        currentPage = 1;
+                        renderStatusChips();
+                        renderList();
+                    };
+                });
+            } else {
+                typeHost.innerHTML = '';
+                typeHost.style.display = 'none';
+            }
         }
-        host.style.display = 'flex';
-        const labelHtml = `<span style="font-size:0.7rem;font-weight:700;color:var(--text-muted,#64748b);margin-right:2px;align-self:center;">Filter Status:</span>`;
-        const allChip = `<button type="button" class="nc-chip ${statusFilter === 'ALL' ? 'active' : ''}" data-nc-stat="ALL">All (${totalClaims})</button>`;
-        const rest = keys.map(s => `<button type="button" class="nc-chip ${statusFilter === s ? 'active' : ''}" data-nc-stat="${esc(s)}">${esc(s)} (${counts[s]})</button>`).join('');
-        host.innerHTML = labelHtml + allChip + rest;
-        host.querySelectorAll('[data-nc-stat]').forEach(btn => {
-            btn.onclick = () => {
-                statusFilter = btn.dataset.ncStat;
-                currentPage = 1;
-                renderStatusChips();
-                renderList();
-            };
-        });
+
+        // Claim Status Filter Chips
+        if (host) {
+            const counts = {};
+            allClaims.forEach(c => {
+                const s = statLabel((c.clmInfo && c.clmInfo.clmStat) || (c.summary && c.summary.clmStat));
+                if (s && s !== '-') counts[s] = (counts[s] || 0) + 1;
+            });
+            const keys = Object.keys(counts).sort();
+            if (keys.length > 0) {
+                host.style.display = 'flex';
+                const labelHtml = `<span style="font-size:0.7rem;font-weight:700;color:var(--text-muted,#64748b);margin-right:2px;align-self:center;min-width:74px;">Status:</span>`;
+                const allChip = `<button type="button" class="nc-chip ${statusFilter === 'ALL' ? 'active' : ''}" data-nc-stat="ALL">All (${totalClaims})</button>`;
+                const rest = keys.map(s => `<button type="button" class="nc-chip ${statusFilter === s ? 'active' : ''}" data-nc-stat="${esc(s)}">${esc(s)} (${counts[s]})</button>`).join('');
+                host.innerHTML = labelHtml + allChip + rest;
+                host.querySelectorAll('[data-nc-stat]').forEach(btn => {
+                    btn.onclick = () => {
+                        statusFilter = btn.dataset.ncStat;
+                        currentPage = 1;
+                        renderStatusChips();
+                        renderList();
+                    };
+                });
+            } else {
+                host.innerHTML = '';
+                host.style.display = 'none';
+            }
+        }
     }
 
     function getFilteredClaims() {
@@ -1688,6 +1711,8 @@
         return Object.values(store.claims)
             .filter(c => {
                 const st = statLabel((c.clmInfo && c.clmInfo.clmStat) || (c.summary && c.summary.clmStat));
+                const tp = typeLabel((c.clmInfo && c.clmInfo.clmType) || (c.summary && c.summary.clmType));
+                if (typeFilter !== 'ALL' && tp !== typeFilter) return false;
                 if (statusFilter !== 'ALL' && st !== statusFilter) return false;
                 if (!q) return true;
                 const hay = [
@@ -1696,7 +1721,7 @@
                     c.clmInfo && c.clmInfo.dtcCode1,
                     c.vehicle && c.vehicle.vehicleInfo && c.vehicle.vehicleInfo.modelName,
                     c.roInfo && (c.roInfo.carOwnerNm || c.roInfo.custNm),
-                    st, typeLabel((c.clmInfo && c.clmInfo.clmType) || (c.summary && c.summary.clmType))
+                    st, tp
                 ].join(' ').toLowerCase();
                 return hay.includes(q);
             })
@@ -2315,7 +2340,7 @@
 
     return {
         name: 'NdmsClaimsModule',
-        version: '6.12.3',
+        version: '6.12.4',
         init,
         open,
         pingBridge,
