@@ -7033,6 +7033,8 @@
                 backupObj['mrs_is_locked'] = await localforage.getItem('mrs_is_locked') || 'false';
                 const fcData = await localforage.getItem('freight_claims_ledger');
                 if (fcData) backupObj['freight_claims_ledger'] = fcData;
+                const ncData = await localforage.getItem('ndms_wc_store_v1');
+                if (ncData) backupObj['ndms_wc_store_v1'] = ncData;
 
                 // Core app settings
                 backupObj['_secConfig'] = localStorage.getItem('auditor_sec') || "{}";
@@ -7067,7 +7069,21 @@
                 showLoader(true); const reader = new FileReader();
                 reader.onload = async (e) => {
                     try {
-                        const data = JSON.parse(e.target.result); await localforage.clear();
+                        const data = JSON.parse(e.target.result);
+                        if (!data || typeof data !== 'object' || Array.isArray(data)) {
+                            showLoader(false);
+                            return showAppAlert("Restore aborted: invalid backup file format.\n\nLocal data is untouched.");
+                        }
+                        const hasValidContent = Object.keys(data).some(k => k.startsWith('audit_'))
+                            || (Array.isArray(data['mrs_ledger']) && data['mrs_ledger'].length > 0)
+                            || (data['freight_claims_ledger'] && Array.isArray(data['freight_claims_ledger'].claims) && data['freight_claims_ledger'].claims.length > 0)
+                            || (data['ndms_wc_store_v1'] && data['ndms_wc_store_v1'].claims && Object.keys(data['ndms_wc_store_v1'].claims).length > 0)
+                            || Boolean(data['_customCodes']) || Boolean(data['_secConfig']);
+                        if (!hasValidContent) {
+                            showLoader(false);
+                            return showAppAlert("Restore aborted: backup file appears empty.\n\nLocal data is untouched.");
+                        }
+                        await localforage.clear();
                         for (let key in data) {
                             if (key === '_secConfig') { localStorage.setItem('auditor_sec', data[key]); }
                             else if (key === '_autosync') { localStorage.setItem('gist_autosync', data[key]); }
@@ -10690,11 +10706,13 @@ Upload the correct file.`);
                 const ks = await localforage.keys();
                 for (let k of ks) bk[k] = await localforage.getItem(k);
 
-                // Ensure MRS & Freight Claims data are included
+                // Ensure MRS, Freight Claims & NDMS Claims data are included
                 bk['mrs_ledger'] = await localforage.getItem('mrs_ledger') || [];
                 bk['mrs_is_locked'] = await localforage.getItem('mrs_is_locked') || 'false';
                 const fcData = await localforage.getItem('freight_claims_ledger');
                 if (fcData) bk['freight_claims_ledger'] = fcData;
+                const ncData = await localforage.getItem('ndms_wc_store_v1');
+                if (ncData) bk['ndms_wc_store_v1'] = ncData;
 
                 bk['_secConfig'] = localStorage.getItem('auditor_sec') || '{}';
                 bk['_autosync'] = localStorage.getItem('gist_autosync') || 'false';
@@ -11441,11 +11459,13 @@ Upload the correct file.`);
                 for (let k of ks) {
                     bk[k] = await localforage.getItem(k);
                 }
-                // Explicitly bundle MRS & Freight Claims data for cloud sync
+                // Explicitly bundle MRS, Freight Claims & NDMS Claims data for cloud sync
                 bk['mrs_ledger'] = await localforage.getItem('mrs_ledger') || [];
                 bk['mrs_is_locked'] = await localforage.getItem('mrs_is_locked') || 'false';
                 const fcData = await localforage.getItem('freight_claims_ledger');
                 if (fcData) bk['freight_claims_ledger'] = fcData;
+                const ncData = await localforage.getItem('ndms_wc_store_v1');
+                if (ncData) bk['ndms_wc_store_v1'] = ncData;
 
                 bk['_secConfig'] = localStorage.getItem('auditor_sec') || '{}';
                 bk['_autosync'] = localStorage.getItem('gist_autosync') || 'false';
@@ -11547,6 +11567,7 @@ Upload the correct file.`);
                     _totalSize: fullJson.length,
                     _auditCount: localAuditCount,
                     _mrsCount: localMrsCount,
+                    _ndmsClaimsCount: (bk['ndms_wc_store_v1'] && bk['ndms_wc_store_v1'].claims) ? Object.keys(bk['ndms_wc_store_v1'].claims).length : 0,
                     _batchId: batchId,
                     _version: 2
                 });
@@ -11634,9 +11655,10 @@ Upload the correct file.`);
                     const sessionKeys = Object.keys(data).filter(k => k.startsWith('audit_'));
                     const hasMrsData = data['mrs_ledger'] && data['mrs_ledger'].length > 0;
                     const hasFreightData = data['freight_claims_ledger'] && Array.isArray(data['freight_claims_ledger'].claims) && data['freight_claims_ledger'].claims.length > 0;
-                    if (sessionKeys.length === 0 && !hasMrsData && !hasFreightData && !data['_customCodes'] && !data['_secConfig']) {
+                    const hasNdmsClaimsData = data['ndms_wc_store_v1'] && data['ndms_wc_store_v1'].claims && Object.keys(data['ndms_wc_store_v1'].claims).length > 0;
+                    if (sessionKeys.length === 0 && !hasMrsData && !hasFreightData && !hasNdmsClaimsData && !data['_customCodes'] && !data['_secConfig']) {
                         showLoader(false);
-                        return showAppAlert("Restore aborted: backup appears empty — no audit sessions, MRS data, or settings found.\n\nLocal data is untouched.");
+                        return showAppAlert("Restore aborted: backup appears empty — no audit sessions, MRS, Freight, NDMS Claims data, or settings found.\n\nLocal data is untouched.");
                     }
 
                     await localforage.clear();
@@ -11651,7 +11673,7 @@ Upload the correct file.`);
                             localStorage.setItem('auditor_custom_codes', typeof data[k] === 'string' ? data[k] : JSON.stringify(data[k]));
                         } else if (k === '_autosync') {
                             localStorage.setItem('gist_autosync', data[k]);
-                        } else if (k === '_savedAt' || k === '_totalChunks' || k === '_totalSize' || k === '_version' || k === '_batchId' || k === '_createdAtMs' || k === '_auditCount' || k === '_mrsCount') {
+                        } else if (k === '_savedAt' || k === '_totalChunks' || k === '_totalSize' || k === '_version' || k === '_batchId' || k === '_createdAtMs' || k === '_auditCount' || k === '_mrsCount' || k === '_ndmsClaimsCount') {
                             // skip — metadata only
                         } else {
                             await localforage.setItem(k, data[k]);
