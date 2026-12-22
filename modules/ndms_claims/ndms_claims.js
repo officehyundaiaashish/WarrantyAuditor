@@ -65,6 +65,30 @@
         L: 'Suspense', D: 'Denied', O: 'Open', B: 'Reg. ACL',
         C: 'Cancel', R: 'Rejected', H: 'Hold', I: 'Invoiced'
     };
+    const RO_STAT_MAP = {
+        O: 'Open', OP: 'Open', W: 'Under Repair', UR: 'Under Repair',
+        D: 'Delivered', DL: 'Delivered', C: 'Closed', CL: 'Closed',
+        X: 'Cancelled', CN: 'Cancelled', I: 'Invoiced', IN: 'Invoiced',
+        H: 'Hold', R: 'Ready', P: 'Pending', B: 'Billed', E: 'Estimate', S: 'Submitted'
+    };
+    const DMND_TYPE_MAP = {
+        CD: 'Customer Demand', PR: 'Pre Road Test', PO: 'Post Road Test',
+        FI: 'Final Inspection', DF: 'Deferred Jobs'
+    };
+    const WORK_TYPE_MAP = {
+        PM: 'Periodic Maintenance', GR: 'General Repair', AR: 'Accidental Repair',
+        BR: 'Body Repair', WR: 'Warranty Repair', FS: 'Free Service',
+        PS: 'Paid Service', RR: 'Running Repair', CP: 'Campaign',
+        RC: 'Recall', PD: 'PDI', AC: 'Accessories', CS: 'Checkup', EV: 'EV Service'
+    };
+    const INVC_STAT_MAP = {
+        I: 'Invoiced', IN: 'Invoiced', P: 'Paid', C: 'Cancelled',
+        O: 'Open', D: 'Draft', S: 'Submitted'
+    };
+    const FUEL_TYPE_MAP = {
+        P: 'Petrol', G: 'Petrol', D: 'Diesel', E: 'Electric',
+        C: 'CNG', H: 'Hybrid', L: 'LPG'
+    };
 
     // State
     let store = {
@@ -147,6 +171,46 @@
         if (u.includes('DENIED') || u.includes('REJECT') || u.includes('CANCEL')) return 'err';
         if (u.includes('SUBMIT') || u.includes('PENDING') || u.includes('SUSPENSE') || u.includes('OPEN') || u.includes('HOLD') || u.includes('REG. ACL')) return 'warn';
         return 'info';
+    }
+
+    function roStatLabel(code, fallbackName) {
+        if (fallbackName && String(fallbackName).trim().length > 2) return String(fallbackName).trim();
+        if (!code) return '-';
+        const u = String(code).trim().toUpperCase();
+        return RO_STAT_MAP[u] || String(code);
+    }
+
+    function dmndTypeLabel(code) {
+        if (!code) return '-';
+        const u = String(code).trim().toUpperCase();
+        return DMND_TYPE_MAP[u] || String(code);
+    }
+
+    function workTypeLabel(code) {
+        if (!code) return '-';
+        const raw = String(code).trim();
+        const u = raw.toUpperCase();
+        return WORK_TYPE_MAP[u] || raw;
+    }
+
+    function invcStatLabel(code) {
+        if (!code) return '';
+        const u = String(code).trim().toUpperCase();
+        return INVC_STAT_MAP[u] || String(code);
+    }
+
+    function fuelTypeLabel(code) {
+        if (!code) return '';
+        const u = String(code).trim().toUpperCase();
+        return FUEL_TYPE_MAP[u] || String(code);
+    }
+
+    function formatDealer(h) {
+        if (!h || typeof h !== 'object') return '-';
+        const code = pick(h, ['dlrCd', 'dlrNo', 'roDlrCd', 'roDlrNo', 'svcDlrCd', 'dealerCd', 'dealerCode'], '');
+        const name = pick(h, ['dlrName', 'dlrNm', 'roDlrName', 'svcDlrName', 'dealerName', 'dealerNm'], '');
+        if (code && name && name !== code) return `${code} - ${name}`;
+        return name || code || '-';
     }
 
     function extractKmFromScheme(desc) {
@@ -541,35 +605,56 @@
         return true;
     }
 
+    function normVer(v) {
+        const n = parseInt(String(v === null || v === undefined ? '' : v).trim(), 10);
+        return isFinite(n) && n > 0 ? n : 0;
+    }
+
     function inspectIncomingRow(row) {
         const clmNo = normKey(row && row.clmNo);
         if (!clmNo) return { skip: true, reason: 'invalid' };
         const ex = store.claims[clmNo];
-        if (!ex) return { clmNo, isNew: true, changed: true, incomplete: true, needsEnrich: true, changes: ['new'] };
+        if (!ex) return { clmNo, isNew: true, statusChanged: false, changed: true, needsEnrich: true, changes: ['new'] };
 
-        const prevSrc = ex.summary || ex.clmInfo || {};
-        const prevStat = normKey((ex.clmInfo && ex.clmInfo.clmStat) || prevSrc.clmStat);
+        // Compare like-for-like: summary vs previous summary whenever available (avoids schema mismatch false positives)
+        const prevSum = ex.summary || null;
+        const prevStat = normKey((prevSum && prevSum.clmStat) || (ex.clmInfo && ex.clmInfo.clmStat));
         const newStat = normKey(row.clmStat);
+        const statusChanged = Boolean(newStat && prevStat && newStat !== prevStat);
         const changes = [];
 
-        if (newStat && newStat !== prevStat) changes.push(`status ${prevStat || '-'}→${newStat}`);
-        if (normKey(row.clmType) && normKey(row.clmType) !== normKey((ex.clmInfo && ex.clmInfo.clmType) || prevSrc.clmType)) changes.push('type');
-        if (String(row.clmVer || '').trim() && String(row.clmVer || '').trim() !== String((ex.clmInfo && ex.clmInfo.clmVer) || prevSrc.clmVer || '').trim()) changes.push('version');
-        if (normKey(row.roNo) && normKey(row.roNo) !== normKey(ex.roNo || prevSrc.roNo)) changes.push('roNo');
-        if (normKey(row.vinNo) && normKey(row.vinNo) !== normKey(ex.vinNo || prevSrc.vinNo)) changes.push('vinNo');
+        if (statusChanged) changes.push(`status ${prevStat}→${newStat}`);
+        const prevType = normKey((prevSum && prevSum.clmType) || (ex.clmInfo && ex.clmInfo.clmType));
+        const newType = normKey(row.clmType);
+        if (newType && prevType && newType !== prevType) changes.push('type');
 
-        const prevAmt = normNum((ex.clmInfo && ex.clmInfo.totalAmt) || prevSrc.totalAmt);
-        const newAmt = normNum(row.totalAmt || ((Number(row.partAmt) || 0) + (Number(row.labrAmt) || 0) + (Number(row.subltAmt) || 0)));
-        if (newAmt > 0 && newAmt !== prevAmt) changes.push('amount');
+        const prevVer = normVer((prevSum && prevSum.clmVer) || (ex.clmInfo && ex.clmInfo.clmVer));
+        const newVer = normVer(row.clmVer);
+        if (newVer > 0 && prevVer > 0 && newVer !== prevVer) changes.push('version');
 
-        const fpChanged = getClaimFingerprint(row) !== getClaimFingerprint(prevSrc);
-        const incomplete = needsCoreEnrich(ex);
+        const prevRo = normKey(ex.roNo || (prevSum && prevSum.roNo));
+        const newRo = normKey(row.roNo);
+        if (newRo && prevRo && newRo !== prevRo) changes.push('roNo');
+
+        // Only check amount against previous SUMMARY (not clmInfo, which may differ on tax/rounding)
+        if (prevSum) {
+            const prevAmt = normNum(prevSum.totalAmt);
+            const newAmt = normNum(row.totalAmt);
+            if (prevAmt > 0 && newAmt > 0 && Math.abs(newAmt - prevAmt) > 1) changes.push('amount');
+        }
+
+        // Only hit full detail APIs if claim is brand new or never enriched yet,
+        // OR if structural claim data (type/version/roNo) actually changed.
+        // Status-only changes are patched immediately from the summary list (0 extra API calls)!
+        const structuralChange = changes.some(c => c === 'type' || c === 'version' || c === 'roNo');
+        const needsEnrich = !ex.enriched || structuralChange;
+
         return {
             clmNo,
             isNew: false,
-            changed: changes.length > 0 || (fpChanged && Boolean(newStat && prevStat !== newStat)),
-            incomplete,
-            needsEnrich: changes.length > 0 || incomplete,
+            statusChanged,
+            changed: changes.length > 0,
+            needsEnrich,
             changes
         };
     }
@@ -902,11 +987,14 @@
                 const diff = inspectIncomingRow(row);
                 if (diff.skip) continue;
                 const mRes = mergeSummaryRow(row);
-                if (mRes.updated) anySummaryUpdated = true;
+                if (mRes.updated || diff.changed) anySummaryUpdated = true;
                 if (diff.needsEnrich) {
                     toEnrich.push(row);
                     if (diff.isNew) newCount++;
                     else changedCount++;
+                } else if (diff.statusChanged) {
+                    // Status updated in-place from summary — 0 extra server calls!
+                    changedCount++;
                 } else {
                     skippedCount++;
                 }
@@ -987,9 +1075,11 @@
                 if (fresh) {
                     const diff = inspectIncomingRow(fresh);
                     const mRes = mergeSummaryRow(fresh);
-                    if (mRes.updated) anySummaryUpdated = true;
+                    if (mRes.updated || diff.changed) anySummaryUpdated = true;
                     if (diff.needsEnrich) {
                         toEnrich.push(fresh);
+                        changedCount++;
+                    } else if (diff.statusChanged) {
                         changedCount++;
                     } else {
                         skippedCount++;
@@ -1695,7 +1785,9 @@
                 el.onclick = () => openDetail('ro', el.dataset.openRo, 'ro');
             });
         } else if (activeTab === 'history') {
-            const rowsHtml = slice.map(x => `
+            host.innerHTML = `<div class="nc-table-wrap"><table class="nc-table"><thead><tr>
+                <th>RO No</th><th>Date</th><th>Reg No</th><th>VIN</th><th>Model</th><th>Mileage</th><th>Work Type</th><th>Dealer Code / Name</th>
+            </tr></thead><tbody>${slice.map(x => `
                 <tr data-open-veh="${esc(x.vinNo)}">
                     <td><span class="nc-link">${esc(x.h.roNo || '-')}</span></td>
                     <td>${fmtDate(x.h.roDate)}</td>
@@ -1703,10 +1795,9 @@
                     <td>${esc(x.vinNo || '-')}</td>
                     <td>${esc(x.modelName || '-')}</td>
                     <td>${fmtKm(x.h.milg || x.h.roMilg)}</td>
-                    <td>${esc(x.h.workType || x.h.roType || '-')}</td>
-                    <td>${esc(x.h.dlrName || x.h.dlrNo || '-')}</td>
-                </tr>`).join('');
-            const cardsHtml = slice.map(x => `
+                    <td>${esc(workTypeLabel(x.h.workType || x.h.roType))}</td>
+                    <td>${esc(formatDealer(x.h))}</td>
+                </tr>`).join('')}</tbody></table></div><div class="nc-mobile-cards">${slice.map(x => `
                 <div class="nc-mcard" data-open-veh="${esc(x.vinNo)}">
                     <div class="nc-mcard-top">
                         <span class="nc-link">${esc(x.h.roNo || '-')}</span>
@@ -1715,12 +1806,9 @@
                     <div class="nc-mcard-grid">
                         <div>Reg: <b>${esc(x.regNo || '-')}</b></div>
                         <div>KM: <b>${fmtKm(x.h.milg || x.h.roMilg)}</b></div>
-                        <div style="grid-column:span 2;">Dealer: <b>${esc(x.h.dlrName || x.h.dlrNo || '-')}</b></div>
+                        <div style="grid-column:span 2;">Dealer: <b>${esc(formatDealer(x.h))}</b></div>
                     </div>
-                </div>`).join('');
-            host.innerHTML = `<div class="nc-table-wrap"><table class="nc-table"><thead><tr>
-                <th>RO No</th><th>Date</th><th>Reg No</th><th>VIN</th><th>Model</th><th>Mileage</th><th>Work Type</th><th>Dealer</th>
-            </tr></thead><tbody>${rowsHtml}</tbody></table></div><div class="nc-mobile-cards">${cardsHtml}</div>`;
+                </div>`).join('')}</div>`;
             host.querySelectorAll('[data-open-veh]').forEach(el => {
                 el.onclick = () => openDetail('vehicle', el.dataset.openVeh, 'ro');
             });
@@ -1796,26 +1884,28 @@
         return `<div class="nc-table-wrap" style="display:block;"><table class="nc-table" style="min-width:520px;"><thead><tr>${th}</tr></thead><tbody>${tr}</tbody></table></div>`;
     }
 
-    async function fetchAndShowRoHistoryDetail(roNo, dlrNo) {
+    async function fetchAndShowRoHistoryDetail(roNo, dlrNo, vinNo) {
         if (!detailState) return;
         detailState.selectedHistRo = roNo;
         renderDetail();
         const cached = store.ros[roNo];
-        if (cached && cached.histDetailLoaded) return;
+        if (cached && cached.histDetailLoaded && cached.dmndWithVin) return;
         const st = await pingBridge();
         if (!st.connected || !st.siteOpen || !st.loggedIn) return;
         try {
-            const resp = await bridgeCall('NDMS_FETCH_RO_DETAIL', 'NDMS_RO_DETAIL_DATA', { roNo, dlrNo: dlrNo || '' }, 25000);
+            const resp = await bridgeCall('NDMS_FETCH_RO_DETAIL', 'NDMS_RO_DETAIL_DATA', { roNo, dlrNo: dlrNo || '', vinNo: vinNo || '' }, 25000);
             if (resp && resp.detail) {
                 const d = resp.detail;
                 store.ros[roNo] = Object.assign({}, store.ros[roNo] || {}, {
                     roNo,
                     dlrNo: d.dlrNo || dlrNo || '',
+                    vinNo: d.vinNo || vinNo || (store.ros[roNo] && store.ros[roNo].vinNo) || '',
                     roInfo: (d.roInfo && Object.keys(d.roInfo).length) ? d.roInfo : ((store.ros[roNo] && store.ros[roNo].roInfo) || {}),
                     roParts: Array.isArray(d.roParts) ? d.roParts : [],
                     roLabor: Array.isArray(d.roLabor) ? d.roLabor : [],
                     demands: Array.isArray(d.demands) ? d.demands : [],
                     histDetailLoaded: true,
+                    dmndWithVin: true,
                     updatedAt: new Date().toISOString()
                 });
                 await saveStore();
@@ -1928,7 +2018,7 @@
                         ${kv('Reg No', regNo)}
                         ${kv('VIN', claim.vinNo)}
                         ${kv('Engine No', engNo)}
-                        ${kv('Model / Variant / Fuel', [vi.modelName || ci.modelCode, ci.vrntCode, ci.fuelType].filter(Boolean).join(' / '))}
+                        ${kv('Model / Variant / Fuel', [vi.modelName || ci.modelCode, ci.vrntCode, fuelTypeLabel(ci.fuelType)].filter(Boolean).join(' / '))}
                         ${kv('Sale / Prod Date', `${fmtDate(ci.saleDate || vi.saleDate)} / ${fmtDate(ci.prodDate)}`)}
                         ${kv('Mileage', fmtKm(ci.milg))}
                         ${kv('RO No', claim.roNo)}
@@ -1940,11 +2030,11 @@
                         ${kv('Nature', [ci.ntrCode, ci.ntrCodeName].filter(Boolean).join(' - '))}
                         ${kv('Cause', [ci.causeCode, ci.causeCodeName].filter(Boolean).join(' - '))}
                         ${kv('DTC Codes', [ci.dtcCode1, ci.dtcCode2, ci.dtcCode3].filter(Boolean).join(', '))}
-                        ${kv('Invoice No / Date / Status', [ci.invcNo, ci.invcDate ? fmtDate(ci.invcDate) : '', ci.invcStatus].filter(Boolean).join(' / '))}
+                        ${kv('Invoice No / Date / Status', [ci.invcNo, ci.invcDate ? fmtDate(ci.invcDate) : '', invcStatLabel(ci.invcStatus)].filter(Boolean).join(' / '))}
                         ${kv('PWA / Batch', [ci.pwaAprvlNo, ci.batchNo].filter(Boolean).join(' / '))}
                         ${kv('IRN No', ci.irnNo)}
                         ${kv('Vendor / Sublet / DCRR', [ci.vndrNo, ci.subltCode, ci.dcrrNo].filter(Boolean).join(' / '))}
-                        ${kv('Used Car Flag', ci.usedFlag === 'Y' ? 'YES' : 'NO')}
+                        ${kv('Used Car', ci.usedFlag === 'Y' ? 'Yes' : 'No')}
                         ${ci.fileName ? kv('Attachment', ci.fileName) : ''}
                     </div>
                 </div>
@@ -2002,7 +2092,7 @@
                         ${kv('Sale / Delivery Date', `${fmtDate(vi.saleDate)} / ${fmtDate(vi.dlvryDate)}`)}
                         ${kv('Last Mileage', fmtKm(vi.lastMilg))}
                         ${kv('Std Warranty Till', ws.stdEnd ? `${fmtDate(ws.stdEnd)} (${ws.rule.years}Y)` : '-')}
-                        ${kv('Pre-Owned / Used Car', vi.usedCarYn === 'Y' ? 'YES' : 'NO')}
+                        ${kv('Pre-Owned / Used Car', vi.usedCarYn === 'Y' ? 'Yes' : 'No')}
                         ${kv('Extended Warranty', ext.extFnshDate ? `${fmtDate(ext.extStartDate)} → ${fmtDate(ext.extFnshDate)}` : 'None')}
                         ${kv('EW Scheme', ext.extSchmDesc)}
                         ${kv('TMA / SOT', tma.tmaToDate ? `${fmtDate(tma.tmaFromDate)} → ${fmtDate(tma.tmaToDate)}` : 'None')}
@@ -2013,7 +2103,7 @@
                         ${kv('RSA', rsa.rsaPolicyEndDate ? `${fmtDate(rsa.rsaPolicyStartDate)} → ${fmtDate(rsa.rsaPolicyEndDate)}` : 'None')}
                     </div>
                 </div>
-                ${ws.pkgs.length ? `<div class="nc-sec-card"><div class="nc-sec-h">Packages Status</div><div style="display:flex;flex-wrap:wrap;gap:6px;">${ws.pkgs.map(p => `<span class="nc-pill ${p.active ? 'ok' : 'err'}">${esc(p.label)}: ${p.active ? 'Till ' + p.toRaw : 'Exp ' + p.toRaw}</span>`).join('')}</div></div>` : ''}
+                ${ws.pkgs.length ? `<div class="nc-sec-card"><div class="nc-sec-h">Packages Status</div><div style="display:flex;flex-wrap:wrap;gap:6px;">${ws.pkgs.map(p => `<span class="nc-pill ${p.active ? 'ok' : 'err'}">${esc(p.label)}: ${p.active ? 'Valid Till ' + p.toRaw : 'Expired ' + p.toRaw}</span>`).join('')}</div></div>` : ''}
                 ${relatedClaims.length ? `<div class="nc-sec-card"><div class="nc-sec-h">Imported Claims for this VIN (${relatedClaims.length})</div><div style="display:flex;flex-wrap:wrap;gap:6px;">${relatedClaims.map(rc => `<button type="button" class="nc-btn sm" data-jump-claim="${esc(rc.clmNo)}">${esc(rc.clmNo)}</button>`).join('')}</div></div>` : ''}
             `;
             bodyEl.querySelectorAll('[data-jump-claim]').forEach(b => {
@@ -2027,17 +2117,17 @@
             const selInfo = (selRo && selRo.roInfo) || {};
 
             const histRows = hist.length
-                ? `<div class="nc-table-wrap" style="display:block;"><table class="nc-table" style="min-width:520px;"><thead><tr>
-                    <th>RO No</th><th>Date</th><th>KM</th><th>Work Type</th><th>Dealer</th><th>Advisor</th>
+                ? `<div class="nc-table-wrap" style="display:block;"><table class="nc-table" style="min-width:560px;"><thead><tr>
+                    <th>RO No</th><th>Date</th><th>KM</th><th>Work Type</th><th>Dealer Code / Name</th><th>Advisor</th>
                 </tr></thead><tbody>${hist.map(h => {
                     const hrNo = pick(h, ['roNo'], '');
-                    const hrDlr = pick(h, ['dlrNo', 'dlrCd'], '');
+                    const hrDlr = pick(h, ['dlrCd', 'dlrNo', 'roDlrCd', 'roDlrNo', 'svcDlrCd', 'dealerCd'], '');
                     return `<tr data-hist-ro="${esc(hrNo)}" data-hist-dlr="${esc(hrDlr)}" style="${selRoNo === hrNo ? 'background:rgba(42,181,165,.12);' : ''}">
                         <td><span class="nc-link">${esc(hrNo || '-')}</span></td>
                         <td>${esc(fmtDate(pick(h, ['roDate', 'procDate'], '')))}</td>
                         <td>${esc(fmtKm(pick(h, ['milg', 'roMilg', 'exitMilg'], '')))}</td>
-                        <td>${esc(pick(h, ['workType', 'roType', 'svcType'], '-'))}</td>
-                        <td>${esc(pick(h, ['dlrName', 'dlrNm', 'dlrNo'], '-'))}</td>
+                        <td>${esc(workTypeLabel(pick(h, ['workType', 'roType', 'svcType'], '')))}</td>
+                        <td>${esc(formatDealer(h))}</td>
                         <td>${esc(pick(h, ['saEmpName', 'saNm'], '-'))}</td>
                     </tr>`;
                 }).join('')}</tbody></table></div>`
@@ -2046,19 +2136,23 @@
             const selDetailHtml = selRoNo ? `
                 <div class="nc-sec-card" style="border-color:rgba(42,181,165,.45);">
                     <div class="nc-sec-h"><span>Selected History RO: ${esc(selRoNo)}</span><button type="button" class="nc-btn sm" id="ncCloseHistRo">Close</button></div>
-                    ${!selRo || !selRo.histDetailLoaded ? '<div style="font-size:0.76rem;color:var(--text-muted,#64748b);">Fetching RO details, customer demands, parts &amp; labor from NDMS…</div>' : `
+                    ${!selRo || !selRo.histDetailLoaded || !selRo.dmndWithVin ? '<div style="font-size:0.76rem;color:var(--text-muted,#64748b);">Fetching RO details, customer demands, parts &amp; labor from NDMS…</div>' : `
                         <div class="nc-kv-grid">
                             ${kv('RO No', selRoNo)}
                             ${kv('RO Date', fmtDate(selInfo.roDate || selInfo.procDate))}
                             ${kv('Customer', selInfo.carOwnerNm || selInfo.custNm || custNm)}
+                            ${kv('Dealer', selRo.dlrNo || selInfo.dlrCd || selInfo.dlrNo || '-')}
                             ${kv('Advisor', selInfo.saEmpName)}
                             ${kv('Mileage', fmtKm(selInfo.milg || selInfo.exitMilg))}
-                            ${kv('Status', selInfo.roStatNm || selInfo.roStat)}
+                            ${kv('RO Status', roStatLabel(selInfo.roStat, selInfo.roStatNm))}
                         </div>
                         <div class="nc-sec-h" style="margin-top:6px;">Customer Demands (${(selRo.demands || []).length})</div>
                         ${renderMiniTable(selRo.demands, [
-                            { label: 'Code', keys: ['dmndCd', 'custReqCd', 'reqCd'] },
-                            { label: 'Customer Demand', keys: ['dmndNm', 'custReqCont', 'reqCont', 'dmndCont', 'desc'] }
+                            { label: 'Category', keys: ['dmndGrpCode', 'grpCd'] },
+                            { label: 'Demand Code', keys: ['dmndCode', 'dmndCd', 'custReqCd', 'reqCd'] },
+                            { label: 'Description', keys: ['dmndName', 'dmndNm', 'custReqCont', 'reqCont', 'dmndCont', 'desc'] },
+                            { label: 'Remark', keys: ['remark', 'rmrks'] },
+                            { label: 'Type', keys: ['dmndType'], fmt: dmndTypeLabel }
                         ])}
                         <div class="nc-sec-h" style="margin-top:6px;">Parts Issued on RO (${(selRo.roParts || []).length})</div>
                         ${renderMiniTable(selRo.roParts, partCols)}
@@ -2078,7 +2172,7 @@
                         ${kv('Advisor', ri.saEmpName)}
                         ${kv('FI / Tech', [ri.fiName, ri.fnlInsName].filter(Boolean).join(' / '))}
                         ${kv('Mileage / Prev', `${fmtKm(ri.milg || ri.exitMilg)} / ${fmtKm(ri.prvsMilg)}`)}
-                        ${kv('RO Status', ri.roStatNm || ri.roStat)}
+                        ${kv('RO Status', roStatLabel(ri.roStat, ri.roStatNm))}
                     </div>
                 </div>
                 <div class="nc-sec-card">
@@ -2092,7 +2186,7 @@
                 tr.onclick = () => {
                     const hrNo = tr.dataset.histRo;
                     const hrDlr = tr.dataset.histDlr;
-                    if (hrNo) fetchAndShowRoHistoryDetail(hrNo, hrDlr);
+                    if (hrNo) fetchAndShowRoHistoryDetail(hrNo, hrDlr, vinNo);
                 };
             });
             const cls = document.getElementById('ncCloseHistRo');
@@ -2136,7 +2230,7 @@
 
     return {
         name: 'NdmsClaimsModule',
-        version: '6.11.9',
+        version: '6.12.1',
         init,
         open,
         pingBridge,
