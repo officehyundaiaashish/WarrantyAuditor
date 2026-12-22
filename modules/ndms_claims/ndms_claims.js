@@ -281,19 +281,36 @@
         });
     }
 
-    async function pingBridge() {
+    async function pingBridge(isRetry) {
         try {
-            const res = await bridgeCall('NDMS_BRIDGE_PING', 'NDMS_BRIDGE_PONG', {}, 2500);
+            const res = await bridgeCall('NDMS_BRIDGE_PING', 'NDMS_BRIDGE_PONG', {}, 4000);
+            if (res.error && !res.disconnected && !isRetry) {
+                await new Promise(r => setTimeout(r, 400));
+                return pingBridge(true);
+            }
             bridgeState = {
                 connected: res.connected !== false && !res.disconnected,
                 bridgeEnabled: res.bridgeEnabled !== false,
                 disconnected: !!res.disconnected,
                 siteOpen: !!res.siteOpen,
                 loggedIn: !!res.loggedIn,
-                user: res.user || ''
+                user: res.user || '',
+                error: res.error || ''
             };
-        } catch (_) {
-            bridgeState = { connected: false, bridgeEnabled: false, disconnected: false, siteOpen: false, loggedIn: false, user: '' };
+        } catch (err) {
+            if (!isRetry) {
+                await new Promise(r => setTimeout(r, 350));
+                return pingBridge(true);
+            }
+            bridgeState = {
+                connected: false,
+                bridgeEnabled: true,
+                disconnected: false,
+                siteOpen: false,
+                loggedIn: false,
+                user: '',
+                error: (err && err.message) || 'Extension bridge not responding'
+            };
         }
         updateBridgeBadge();
         return bridgeState;
@@ -840,18 +857,22 @@
     function updateBridgeBadge() {
         const el = document.getElementById('ncBridgeBadge');
         if (!el) return;
-        if (bridgeState.disconnected || bridgeState.bridgeEnabled === false) {
+        if (bridgeState.disconnected === true) {
             el.className = 'nc-pill err';
-            el.textContent = '● Extension Disconnected';
+            el.textContent = '● Bridge Off in Tools';
+            el.title = 'Turn ON "Warranty Auditor Bridge" in NDMS Desk Tools.';
         } else if (!bridgeState.connected) {
             el.className = 'nc-pill warn';
             el.textContent = '● Offline / Saved Mode';
+            el.title = bridgeState.error || 'Reload extension & refresh this tab on PC to connect.';
         } else if (!bridgeState.siteOpen || !bridgeState.loggedIn) {
             el.className = 'nc-pill warn';
             el.textContent = '● NDMS Logged Out';
+            el.title = 'Open ndms.hmil.net and sign in to import/resync.';
         } else {
             el.className = 'nc-pill ok';
             el.textContent = `● NDMS Live${bridgeState.user ? ' (' + bridgeState.user + ')' : ''}`;
+            el.title = 'Connected to NDMS via NDMS Desk extension.';
         }
     }
 
