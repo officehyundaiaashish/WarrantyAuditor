@@ -1226,8 +1226,11 @@
     }
     .nc-filter-divider { height: 1px; background: var(--border, #e2e8f0); opacity: .7; }
 
+    #screen-ndms-claims.screen.active {
+        padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px)) !important;
+    }
     #screen-ndms-claims .nc-wrap {
-        width: 100%; max-width: 1520px; margin: 0 auto; padding: 14px;
+        width: 100%; max-width: 1520px; margin: 0 auto; padding: 14px 14px calc(48px + env(safe-area-inset-bottom, 0px));
         display: flex; flex-direction: column; gap: 12px; box-sizing: border-box;
     }
     .nc-card {
@@ -1428,6 +1431,18 @@
         border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px;
     }
     .nc-sec-h { font-size: 0.8rem; font-weight: 800; color: var(--text-main, #0f172a); margin: 0; display: flex; justify-content: space-between; align-items: center; }
+    details.nc-sec-card { display: block; }
+    details.nc-sec-card > summary.nc-sec-h {
+        list-style: none; cursor: pointer; user-select: none;
+        display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    }
+    details.nc-sec-card > summary.nc-sec-h::-webkit-details-marker { display: none; }
+    details.nc-sec-card > summary.nc-sec-h::after {
+        content: '▾'; font-size: 0.85rem; color: var(--text-muted, #64748b);
+        transition: transform .18s ease; flex-shrink: 0; margin-left: auto;
+    }
+    details.nc-sec-card:not([open]) > summary.nc-sec-h::after { transform: rotate(-90deg); }
+    details.nc-sec-card[open] > .nc-sec-body { margin-top: 10px; display: flex; flex-direction: column; gap: 10px; }
     .nc-note-box {
         background: var(--bg-base, #f8fafc); border: 1px solid var(--border, #e2e8f0);
         border-radius: 10px; padding: 10px 12px; font-size: 0.8rem; color: var(--text-main, #0f172a);
@@ -1927,10 +1942,10 @@
             document.body.appendChild(drawerBg);
         }
 
-        // Restore collapsible Import & Sync state (remembered in localStorage)
+        // Import & Sync card is COLLAPSED by default (only expanded if user explicitly saved '0')
         try {
             const saved = localStorage.getItem('nc_import_collapsed');
-            if (saved === '1') {
+            if (saved !== '0') {
                 const body = document.getElementById('ncImportBody');
                 const tgl = document.getElementById('ncImportToggle');
                 if (body && tgl) {
@@ -1945,7 +1960,21 @@
     }
 
     function bindEvents() {
-        document.getElementById('ncBtnBack').onclick = () => { if (typeof showScreen === 'function') showScreen('screen-menu'); };
+        document.getElementById('ncBtnBack').onclick = () => {
+            if (detailState) { closeDrawer(); return; }
+            if (typeof showScreen === 'function') showScreen('screen-menu');
+        };
+        // Hardware / Browser Back button hierarchy (Drawer -> Claims List -> Main Menu)
+        window.addEventListener('popstate', () => {
+            if (detailState) {
+                closeDrawer(true);
+                return;
+            }
+            const host = document.getElementById('screen-ndms-claims');
+            if (host && host.classList.contains('active') && window.location.hash !== '#ndms-claims') {
+                if (typeof showScreen === 'function') showScreen('screen-menu');
+            }
+        });
         const impToggle = document.getElementById('ncImportToggle');
         if (impToggle) {
             impToggle.onclick = () => {
@@ -2415,8 +2444,13 @@
     }
 
     function openDetail(kind, id, initialTab) {
+        const hadDetail = !!detailState;
         detailState = { kind, id, tab: initialTab || 'overview', selectedHistRo: null };
         document.getElementById('ncDrawerBg').classList.add('active');
+        // Push history state so Back button closes drawer first instead of exiting screen
+        if (!hadDetail && window.history && typeof window.history.pushState === 'function') {
+            try { window.history.pushState({ ncDrawer: true, id }, '', '#nc-claim-' + encodeURIComponent(id)); } catch (_) {}
+        }
         // Lock background scroll on body, html, AND the actual .screen.active scroll container
         const host = document.getElementById('screen-ndms-claims');
         if (host) host.classList.add('nc-scroll-locked');
@@ -2434,13 +2468,17 @@
         }
     }
 
-    function closeDrawer() {
+    function closeDrawer(fromPopState) {
+        const wasOpen = !!detailState;
         document.getElementById('ncDrawerBg').classList.remove('active');
         const host = document.getElementById('screen-ndms-claims');
         if (host) host.classList.remove('nc-scroll-locked');
         document.body.classList.remove('nc-scroll-locked');
         document.documentElement.classList.remove('nc-scroll-locked');
         detailState = null;
+        if (wasOpen && !fromPopState && window.history && window.location.hash.startsWith('#nc-claim-')) {
+            try { window.history.back(); } catch (_) {}
+        }
     }
 
     function kv(k, v) {
@@ -2582,81 +2620,92 @@
                         <span class="nc-pill ${ws.tone}">${esc(ws.label)}</span>
                     </div>
                 </div>
-                <div class="nc-amt-strip">
-                    <div class="nc-amt-box"><div class="ak">Parts</div><div class="av">${fmtAmt(ci.partAmt)}</div></div>
-                    <div class="nc-amt-box"><div class="ak">Labor</div><div class="av">${fmtAmt(ci.labrAmt)}</div></div>
-                    <div class="nc-amt-box"><div class="ak">Sublet</div><div class="av">${fmtAmt(ci.subltAmt)}</div></div>
-                    <div class="nc-amt-box"><div class="ak">Total Tax</div><div class="av">${fmtAmt(ci.totalTax)}</div></div>
-                    <div class="nc-amt-box grand"><div class="ak">Grand Total</div><div class="av">${fmtAmt(totalAmt)}</div></div>
-                </div>
-                <div class="nc-sec-card">
-                    <div class="nc-sec-h">Warranty &amp; Coverage Summary</div>
-                    <div class="nc-kv-grid">
-                        ${kv('Standard Warranty', ws.stdEnd ? `${fmtDate(vi.saleDate || ci.saleDate)} → ${fmtDate(ws.stdEnd)} (${ws.rule.years}Y)` : '-')}
-                        ${kv('Extended Warranty (EW)', ext.extFnshDate ? `${fmtDate(ext.extStartDate)} → ${fmtDate(ext.extFnshDate)}${ext.extSchmDesc ? ' | ' + ext.extSchmDesc : ''}` : 'None')}
-                        ${kv('TMA / SOT / Super', tma.tmaToDate ? `${fmtDate(tma.tmaFromDate)} → ${fmtDate(tma.tmaToDate)}${tma.tmaSchmDsctn ? ' | ' + tma.tmaSchmDsctn : ''}` : 'None')}
-                        ${kv('SOT Body Care', sot.sotToDate ? `${fmtDate(sot.sotFromDate)} → ${fmtDate(sot.sotToDate)}${sot.sotSchmDsctn ? ' | ' + sot.sotSchmDsctn : ''}` : 'None')}
-                        ${has.hasPolicyEndDate ? kv('Hyundai Assurance', `${fmtDate(has.hasPolicyStartDate)} → ${fmtDate(has.hasPolicyEndDate)}`) : ''}
-                        ${amc.amcToDate ? kv('AMC', `${fmtDate(amc.amcFromDate)} → ${fmtDate(amc.amcToDate)}`) : ''}
-                        ${rsa.rsaPolicyEndDate ? kv('RSA', `${fmtDate(rsa.rsaPolicyStartDate)} → ${fmtDate(rsa.rsaPolicyEndDate)}`) : ''}
+                <details class="nc-sec-card" open>
+                    <summary class="nc-sec-h"><span>Claim &amp; Vehicle Form Details</span></summary>
+                    <div class="nc-sec-body">
+                        <div class="nc-kv-grid">
+                            ${kv('Claim No', claim.clmNo)}
+                            ${kv('Claim Date', fmtDate(ci.clmDate))}
+                            ${kv('Customer Name', custNm)}
+                            ${kv('Reg No', regNo)}
+                            ${kv('VIN', claim.vinNo)}
+                            ${kv('Engine No', engNo)}
+                            ${kv('Model / Variant / Fuel', [vi.modelName || ci.modelCode, ci.vrntCode, fuelTypeLabel(ci.fuelType)].filter(Boolean).join(' / '))}
+                            ${kv('Sale / Prod Date', `${fmtDate(ci.saleDate || vi.saleDate)} / ${fmtDate(ci.prodDate)}`)}
+                            ${kv('Mileage', fmtKm(ci.milg))}
+                            ${kv('RO No', claim.roNo)}
+                            ${kv('RO Open / Close', `${fmtDate(ci.roDate)} / ${fmtDate(ci.roClseDate)}`)}
+                            ${kv('Previous RO / Date / KM', ci.prvsRoNo ? `${ci.prvsRoNo} | ${fmtDate(ci.prvRoDt)} | ${fmtKm(ci.prvRoMilg)}` : '-')}
+                            ${kv('Sub Claim Type', ci.subClaimName)}
+                            ${kv('Causal Part', causalDisp)}
+                            ${kv('Main Labor Code', ci.mainLabrCode ? `${ci.mainLabrCode} (Qty: ${ci.mainLabrQty || 1})` : '-')}
+                            ${kv('Nature', [ci.ntrCode, ci.ntrCodeName].filter(Boolean).join(' - '))}
+                            ${kv('Cause', [ci.causeCode, ci.causeCodeName].filter(Boolean).join(' - '))}
+                            ${kv('DTC Codes', [ci.dtcCode1, ci.dtcCode2, ci.dtcCode3].filter(Boolean).join(', '))}
+                            ${kv('Invoice No / Date / Status', [ci.invcNo, ci.invcDate ? fmtDate(ci.invcDate) : '', invcStatLabel(ci.invcStatus)].filter(Boolean).join(' / '))}
+                            ${kv('PWA / Batch', [ci.pwaAprvlNo, ci.batchNo].filter(Boolean).join(' / '))}
+                            ${kv('IRN No', ci.irnNo)}
+                            ${kv('Vendor / Sublet / DCRR', [ci.vndrNo, ci.subltCode, ci.dcrrNo].filter(Boolean).join(' / '))}
+                            ${kv('Used Car', ci.usedFlag === 'Y' ? 'Yes' : 'No')}
+                            ${ci.fileName ? kv('Attachment', ci.fileName) : ''}
+                        </div>
                     </div>
-                </div>
-                <div class="nc-sec-card">
-                    <div class="nc-sec-h">Claim &amp; Vehicle Form Details</div>
-                    <div class="nc-kv-grid">
-                        ${kv('Claim No', claim.clmNo)}
-                        ${kv('Claim Date', fmtDate(ci.clmDate))}
-                        ${kv('Customer Name', custNm)}
-                        ${kv('Reg No', regNo)}
-                        ${kv('VIN', claim.vinNo)}
-                        ${kv('Engine No', engNo)}
-                        ${kv('Model / Variant / Fuel', [vi.modelName || ci.modelCode, ci.vrntCode, fuelTypeLabel(ci.fuelType)].filter(Boolean).join(' / '))}
-                        ${kv('Sale / Prod Date', `${fmtDate(ci.saleDate || vi.saleDate)} / ${fmtDate(ci.prodDate)}`)}
-                        ${kv('Mileage', fmtKm(ci.milg))}
-                        ${kv('RO No', claim.roNo)}
-                        ${kv('RO Open / Close', `${fmtDate(ci.roDate)} / ${fmtDate(ci.roClseDate)}`)}
-                        ${kv('Previous RO / Date / KM', ci.prvsRoNo ? `${ci.prvsRoNo} | ${fmtDate(ci.prvRoDt)} | ${fmtKm(ci.prvRoMilg)}` : '-')}
-                        ${kv('Sub Claim Type', ci.subClaimName)}
-                        ${kv('Causal Part', causalDisp)}
-                        ${kv('Main Labor Code', ci.mainLabrCode ? `${ci.mainLabrCode} (Qty: ${ci.mainLabrQty || 1})` : '-')}
-                        ${kv('Nature', [ci.ntrCode, ci.ntrCodeName].filter(Boolean).join(' - '))}
-                        ${kv('Cause', [ci.causeCode, ci.causeCodeName].filter(Boolean).join(' - '))}
-                        ${kv('DTC Codes', [ci.dtcCode1, ci.dtcCode2, ci.dtcCode3].filter(Boolean).join(', '))}
-                        ${kv('Invoice No / Date / Status', [ci.invcNo, ci.invcDate ? fmtDate(ci.invcDate) : '', invcStatLabel(ci.invcStatus)].filter(Boolean).join(' / '))}
-                        ${kv('PWA / Batch', [ci.pwaAprvlNo, ci.batchNo].filter(Boolean).join(' / '))}
-                        ${kv('IRN No', ci.irnNo)}
-                        ${kv('Vendor / Sublet / DCRR', [ci.vndrNo, ci.subltCode, ci.dcrrNo].filter(Boolean).join(' / '))}
-                        ${kv('Used Car', ci.usedFlag === 'Y' ? 'Yes' : 'No')}
-                        ${ci.fileName ? kv('Attachment', ci.fileName) : ''}
-                    </div>
-                </div>
+                </details>
                 ${(ci.prblmRmrks || ci.custComplaints || ci.techDiagnosis || ci.repairDescription || ci.rejectRemarks) ? `
-                <div class="nc-sec-card">
-                    <div class="nc-sec-h">Remarks &amp; Diagnosis</div>
-                    ${ci.prblmRmrks ? `<div style="font-size:0.7rem;font-weight:700;color:var(--text-muted,#64748b);">Problem Description</div><div class="nc-note-box">${esc(ci.prblmRmrks)}</div>` : ''}
-                    ${ci.custComplaints ? `<div style="font-size:0.7rem;font-weight:700;color:var(--text-muted,#64748b);">Customer Complaints</div><div class="nc-note-box">${esc(ci.custComplaints)}</div>` : ''}
-                    ${ci.techDiagnosis ? `<div style="font-size:0.7rem;font-weight:700;color:var(--text-muted,#64748b);">Technical Diagnosis</div><div class="nc-note-box">${esc(ci.techDiagnosis)}</div>` : ''}
-                    ${ci.repairDescription ? `<div style="font-size:0.7rem;font-weight:700;color:var(--text-muted,#64748b);">Repair Description</div><div class="nc-note-box">${esc(ci.repairDescription)}</div>` : ''}
-                    ${ci.rejectRemarks ? `<div style="font-size:0.7rem;font-weight:700;color:#b91c1c;">Rejection Remarks</div><div class="nc-note-box" style="border-color:rgba(239,68,68,.35);">${esc(ci.rejectRemarks)}</div>` : ''}
-                </div>` : ''}
-                <div class="nc-sec-card">
-                    <div class="nc-sec-h"><span>Claim Labor</span><span class="nc-pill info">${(claim.claimLabor || []).length}</span></div>
-                    ${renderMiniTable(claim.claimLabor, laborCols)}
-                </div>
-                <div class="nc-sec-card">
-                    <div class="nc-sec-h"><span>Claim Parts</span><span class="nc-pill info">${(claim.claimParts || []).length}</span></div>
-                    ${renderMiniTable(claim.claimParts, partCols)}
-                </div>
+                <details class="nc-sec-card" open>
+                    <summary class="nc-sec-h"><span>Remarks &amp; Diagnosis</span></summary>
+                    <div class="nc-sec-body">
+                        ${ci.prblmRmrks ? `<div style="font-size:0.7rem;font-weight:700;color:var(--text-muted,#64748b);">Problem Description</div><div class="nc-note-box">${esc(ci.prblmRmrks)}</div>` : ''}
+                        ${ci.custComplaints ? `<div style="font-size:0.7rem;font-weight:700;color:var(--text-muted,#64748b);">Customer Complaints</div><div class="nc-note-box">${esc(ci.custComplaints)}</div>` : ''}
+                        ${ci.techDiagnosis ? `<div style="font-size:0.7rem;font-weight:700;color:var(--text-muted,#64748b);">Technical Diagnosis</div><div class="nc-note-box">${esc(ci.techDiagnosis)}</div>` : ''}
+                        ${ci.repairDescription ? `<div style="font-size:0.7rem;font-weight:700;color:var(--text-muted,#64748b);">Repair Description</div><div class="nc-note-box">${esc(ci.repairDescription)}</div>` : ''}
+                        ${ci.rejectRemarks ? `<div style="font-size:0.7rem;font-weight:700;color:#b91c1c;">Rejection Remarks</div><div class="nc-note-box" style="border-color:rgba(239,68,68,.35);">${esc(ci.rejectRemarks)}</div>` : ''}
+                    </div>
+                </details>` : ''}
+                <details class="nc-sec-card" open>
+                    <summary class="nc-sec-h"><span>Amounts</span></summary>
+                    <div class="nc-sec-body">
+                        <div class="nc-amt-strip">
+                            <div class="nc-amt-box"><div class="ak">Parts</div><div class="av">${fmtAmt(ci.partAmt)}</div></div>
+                            <div class="nc-amt-box"><div class="ak">Labor</div><div class="av">${fmtAmt(ci.labrAmt)}</div></div>
+                            <div class="nc-amt-box"><div class="ak">Sublet</div><div class="av">${fmtAmt(ci.subltAmt)}</div></div>
+                            <div class="nc-amt-box"><div class="ak">Total Tax</div><div class="av">${fmtAmt(ci.totalTax)}</div></div>
+                            <div class="nc-amt-box grand"><div class="ak">Grand Total</div><div class="av">${fmtAmt(totalAmt)}</div></div>
+                        </div>
+                    </div>
+                </details>
+                <details class="nc-sec-card" open>
+                    <summary class="nc-sec-h"><span>Warranty &amp; Coverage Summary</span></summary>
+                    <div class="nc-sec-body">
+                        <div class="nc-kv-grid">
+                            ${kv('Standard Warranty', ws.stdEnd ? `${fmtDate(vi.saleDate || ci.saleDate)} → ${fmtDate(ws.stdEnd)} (${ws.rule.years}Y)` : '-')}
+                            ${kv('Extended Warranty (EW)', ext.extFnshDate ? `${fmtDate(ext.extStartDate)} → ${fmtDate(ext.extFnshDate)}${ext.extSchmDesc ? ' | ' + ext.extSchmDesc : ''}` : 'None')}
+                            ${kv('TMA / SOT / Super', tma.tmaToDate ? `${fmtDate(tma.tmaFromDate)} → ${fmtDate(tma.tmaToDate)}${tma.tmaSchmDsctn ? ' | ' + tma.tmaSchmDsctn : ''}` : 'None')}
+                            ${kv('SOT Body Care', sot.sotToDate ? `${fmtDate(sot.sotFromDate)} → ${fmtDate(sot.sotToDate)}${sot.sotSchmDsctn ? ' | ' + sot.sotSchmDsctn : ''}` : 'None')}
+                            ${has.hasPolicyEndDate ? kv('Hyundai Assurance', `${fmtDate(has.hasPolicyStartDate)} → ${fmtDate(has.hasPolicyEndDate)}`) : ''}
+                            ${amc.amcToDate ? kv('AMC', `${fmtDate(amc.amcFromDate)} → ${fmtDate(amc.amcToDate)}`) : ''}
+                            ${rsa.rsaPolicyEndDate ? kv('RSA', `${fmtDate(rsa.rsaPolicyStartDate)} → ${fmtDate(rsa.rsaPolicyEndDate)}`) : ''}
+                        </div>
+                    </div>
+                </details>
+                <details class="nc-sec-card" open>
+                    <summary class="nc-sec-h"><span>Claim Labor</span><span class="nc-pill info">${(claim.claimLabor || []).length}</span></summary>
+                    <div class="nc-sec-body">${renderMiniTable(claim.claimLabor, laborCols)}</div>
+                </details>
+                <details class="nc-sec-card" open>
+                    <summary class="nc-sec-h"><span>Claim Parts</span><span class="nc-pill info">${(claim.claimParts || []).length}</span></summary>
+                    <div class="nc-sec-body">${renderMiniTable(claim.claimParts, partCols)}</div>
+                </details>
                 ${(claim.claimVersions || []).length ? `
-                <div class="nc-sec-card">
-                    <div class="nc-sec-h">Claim Version History</div>
-                    ${renderMiniTable(claim.claimVersions, [
+                <details class="nc-sec-card" open>
+                    <summary class="nc-sec-h"><span>Claim Version History</span></summary>
+                    <div class="nc-sec-body">${renderMiniTable(claim.claimVersions, [
                         { label: 'Ver', keys: ['clmVer', 'ver'] },
                         { label: 'Status', keys: ['clmStat'], fmt: statLabel },
                         { label: 'Updated', keys: ['updatedDt', 'updtDtime'], fmt: fmtDate },
                         { label: 'By', keys: ['updatedBy', 'updtUsrId'] }
-                    ])}
-                </div>` : ''}
+                    ])}</div>
+                </details>` : ''}
             `;
         } else if (active === 'vehicle') {
             const vb = veh && veh.vehicle;
@@ -2812,6 +2861,9 @@
         init();
         if (typeof window.showScreen === 'function') window.showScreen('screen-ndms-claims');
         else if (typeof showScreen === 'function') showScreen('screen-ndms-claims');
+        if (window.history && typeof window.history.pushState === 'function' && window.location.hash !== '#ndms-claims') {
+            try { window.history.pushState({ ncScreen: true }, '', '#ndms-claims'); } catch (_) {}
+        }
         try {
             await loadStore();
         } catch (err) {
@@ -2833,7 +2885,7 @@
 
     return {
         name: 'NdmsClaimsModule',
-        version: '6.13.4',
+        version: '6.13.5',
         init,
         open,
         pingBridge,
