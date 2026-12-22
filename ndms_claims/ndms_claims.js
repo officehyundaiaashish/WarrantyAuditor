@@ -1,0 +1,1366 @@
+/**
+ * Warranty Auditor — NDMS Claims, Vehicles & Repair Orders Module
+ * (modules/ndms_claims/ndms_claims.js)
+ *
+ * Imports complete Warranty Claim, Vehicle Management, Repair Order,
+ * Parts/Labor, and RO History records via the NDMS Desk Chrome extension
+ * bridge, stores them persistently in IndexedDB (localforage) + optional
+ * Firebase Firestore cloud sync (for mobile access without NDMS login),
+ * and provides a clean, responsive Desktop + Mobile interface.
+ */
+
+(function (root, factory) {
+    if (typeof define === 'function' && define.amd) {
+        define([], factory);
+    } else if (typeof module === 'object' && module.exports) {
+        module.exports = factory();
+    } else {
+        root.NdmsClaimsModule = factory();
+    }
+}(typeof self !== 'undefined' ? self : this, function () {
+    'use strict';
+
+    const STORE_KEY = 'ndms_wc_store_v1';
+    const PAGE_SIZE = 40;
+    const CHUNK_CHAR_LIMIT = 280000;
+
+    // Complete Hyundai India (HMIL) Model-Wise Standard Warranty DB
+    const HYUNDAI_WARRANTY_TABLE = [
+        { match: ['CRETA ELECTRIC', 'CRETA EV'], label: 'Creta Electric', years: 3, km_limit: null, note: 'HV Battery: 8Y / 1,60,000 km' },
+        { match: ['IONIQ 5', 'IONIQ5', 'IONIQ'], label: 'Ioniq 5', years: 3, km_limit: null, note: 'HV Battery: 8Y / 1,60,000 km' },
+        { match: ['KONA ELECTRIC', 'KONA EV', 'KONA'], label: 'Kona Electric', years: 3, km_limit: null, note: 'HV Battery: 8Y / 1,60,000 km' },
+        { match: ['CRETA N LINE', 'CRETA N-LINE'], label: 'Creta N Line', years: 3, km_limit: null },
+        { match: ['NEW CRETA', 'CRETA'], label: 'Creta', years: 3, km_limit: null },
+        { match: ['VENUE N LINE', 'VENUE N-LINE'], label: 'Venue N Line', years: 3, km_limit: null },
+        { match: ['VENUE'], label: 'Venue', years: 3, km_limit: null },
+        { match: ['EXTER'], label: 'Exter', years: 3, km_limit: null },
+        { match: ['ALCAZAR'], label: 'Alcazar', years: 3, km_limit: null },
+        { match: ['NEW VERNA', 'FLUIDIC VERNA', 'VERNA TRANSFORM', 'VERNA'], label: 'Verna', years: 3, km_limit: null },
+        { match: ['TUCSON'], label: 'Tucson', years: 3, km_limit: null },
+        { match: ['GRAND I10 NIOS', 'I10 NIOS', 'NIOS'], label: 'Grand i10 Nios', years: 3, km_limit: 100000 },
+        { match: ['GRAND I10', 'GRANDI10'], label: 'Grand i10', years: 3, km_limit: 100000 },
+        { match: ['I20 N LINE', 'I20 N-LINE'], label: 'i20 N Line', years: 3, km_limit: 100000 },
+        { match: ['ELITE I20', 'I20 ACTIVE', 'ACTIVE I20', 'ALL NEW I20', 'I20'], label: 'i20', years: 3, km_limit: 100000 },
+        { match: ['AURA'], label: 'Aura', years: 3, km_limit: 100000 },
+        { match: ['ELANTRA', 'NEO FLUIDIC ELANTRA'], label: 'Elantra (Disc.)', years: 3, km_limit: null },
+        { match: ['SANTA FE', 'SANTAFE'], label: 'Santa Fe (Disc.)', years: 3, km_limit: null },
+        { match: ['SONATA EMBERA', 'SONATA TRANSFORM', 'SONATA GOLD', 'SONATA'], label: 'Sonata (Disc.)', years: 3, km_limit: 100000 },
+        { match: ['TERRACAN'], label: 'Terracan (Disc.)', years: 2, km_limit: 50000 },
+        { match: ['XCENT PRIME'], label: 'Xcent Prime (Disc.)', years: 3, km_limit: 100000 },
+        { match: ['XCENT'], label: 'Xcent (Disc.)', years: 3, km_limit: 100000 },
+        { match: ['SANTRO XING', 'NEW SANTRO', 'SANTRO'], label: 'Santro (Disc.)', years: 3, km_limit: 100000 },
+        { match: ['I10'], label: 'i10 (Disc.)', years: 2, km_limit: 100000 },
+        { match: ['EON'], label: 'Eon (Disc.)', years: 2, km_limit: 100000 },
+        { match: ['GETZ PRIME', 'GETZ'], label: 'Getz (Disc.)', years: 2, km_limit: 50000 },
+        { match: ['ACCENT VIVA', 'ACCENT'], label: 'Accent (Disc.)', years: 2, km_limit: 50000 }
+    ];
+    const DEFAULT_RULE = { label: 'Hyundai', years: 3, km_limit: 100000 };
+
+    const CLM_TYPE_MAP = {
+        W: 'Regular', D: 'Free Service', C: 'Campaign', M: 'TMA',
+        G: 'Goodwill', S: 'Spares', P: 'Paint', U: 'Used Car', R: 'Regular'
+    };
+    const CLM_STAT_MAP = {
+        S: 'Submit', A: 'Approved', R: 'Rejected', P: 'Paid',
+        C: 'Cancelled', D: 'Draft', H: 'Hold', I: 'Invoiced'
+    };
+
+    // State
+    let store = {
+        claims: {},    // clmNo -> full bundle
+        vehicles: {},  // vinNo -> { vinNo, regNo, engNo, modelName, vehicle, roHistory, updatedAt }
+        ros: {},       // roNo -> { roNo, vinNo, regNo, engNo, roInfo, roParts, roLabor, updatedAt }
+        meta: { lastSyncAt: '', lastFromDate: '', lastToDate: '', cloudUpdatedAt: '' }
+    };
+    let activeTab = 'claims'; // 'claims' | 'vehicles' | 'ros' | 'history'
+    let statusFilter = 'ALL';
+    let searchQuery = '';
+    let currentPage = 1;
+    let bridgeState = { connected: false, bridgeEnabled: false, disconnected: false, siteOpen: false, loggedIn: false, user: '' };
+    let isSyncing = false;
+    let syncCancelled = false;
+    let initialized = false;
+    let detailState = null; // { kind: 'claim'|'vehicle'|'ro', id, tab: 'overview' }
+    let reqCounter = 0;
+
+    // ─── HELPERS ──────────────────────────────────────────────────────────
+    function esc(v) {
+        return String(v === null || v === undefined ? '' : v)
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    function parseDate(raw) {
+        if (!raw) return null;
+        const s = String(raw).trim().split(/[ T]/)[0];
+        let m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})$/);
+        if (m) {
+            const d = new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]));
+            return isNaN(d) ? null : d;
+        }
+        m = s.match(/^(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})$/);
+        if (m) {
+            const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+            return isNaN(d) ? null : d;
+        }
+        const d = new Date(s);
+        return isNaN(d) ? null : d;
+    }
+
+    function fmtDate(raw) {
+        const d = raw instanceof Date ? raw : parseDate(raw);
+        if (!d) return raw ? String(raw).split(' ')[0] : '-';
+        return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+    }
+
+    function fmtIsoDate(d) {
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function fmtAmt(v) {
+        const n = Number(v);
+        if (!isFinite(n)) return '₹0';
+        return '₹' + n.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+    }
+
+    function fmtKm(v) {
+        const n = Number(String(v === null || v === undefined ? '' : v).replace(/[^0-9.]/g, ''));
+        if (!isFinite(n) || n <= 0) return '-';
+        return Math.round(n).toLocaleString('en-IN') + ' km';
+    }
+
+    function typeLabel(code) {
+        if (!code) return '-';
+        return CLM_TYPE_MAP[String(code).toUpperCase()] || String(code);
+    }
+
+    function statLabel(code) {
+        if (!code) return '-';
+        const u = String(code).trim().toUpperCase();
+        return CLM_STAT_MAP[u] || String(code);
+    }
+
+    function statTone(code) {
+        const u = String(statLabel(code)).toUpperCase();
+        if (u.includes('APPROV') || u.includes('PAID') || u.includes('INVOIC')) return 'ok';
+        if (u.includes('REJECT') || u.includes('CANCEL')) return 'err';
+        if (u.includes('SUBMIT') || u.includes('HOLD') || u.includes('DRAFT')) return 'warn';
+        return 'info';
+    }
+
+    function extractKmFromScheme(desc) {
+        if (!desc) return null;
+        const u = String(desc).toUpperCase();
+        if (u.includes('UNLIMITED')) return -1;
+        let m = u.match(/(\d[\d,]{4,7})\s*(?:KM|KMS)?/);
+        if (m) {
+            const n = Number(m[1].replace(/,/g, ''));
+            if (n >= 20000 && n <= 300000) return n;
+        }
+        m = u.match(/(\d{2,3})\s*K\b/);
+        if (m) return Number(m[1]) * 1000;
+        m = u.match(/(\d(?:\.\d+)?)\s*L(?:AKH|AC)?\b/);
+        if (m) return Math.round(Number(m[1]) * 100000);
+        return null;
+    }
+
+    function classifySot(desc, schmNo) {
+        const d = String(desc || '').toUpperCase();
+        const n = String(schmNo || '').toUpperCase();
+        if (d.includes('BODY CARE') || d.includes('BODYCARE') || d.includes('BODY-CARE')) return 'SOT Body Care';
+        if (d.includes('SUPER') || /\bSOS\b/.test(n)) return 'SOT Super';
+        return 'SOT';
+    }
+
+    function computeWarrantySummary(vehBundle, kmOverride) {
+        const vInfo = (vehBundle && vehBundle.vehicleInfo) || {};
+        const modelName = vInfo.modelName || vInfo.modelCode || '';
+        const saleDate = parseDate(vInfo.saleDate || vInfo.dlvryDate);
+        const km = kmOverride !== null && kmOverride !== undefined && kmOverride !== ''
+            ? Number(String(kmOverride).replace(/[^0-9]/g, ''))
+            : Number(String(vInfo.lastMilg || '').replace(/[^0-9]/g, '')) || null;
+
+        if (!saleDate) return { label: 'Sale Date Missing', tone: 'warn', stdEnd: null, pkgs: [], ewActive: false, rule: DEFAULT_RULE };
+
+        const upper = modelName.toUpperCase();
+        const rule = HYUNDAI_WARRANTY_TABLE.find(r => r.match.some(t => upper.includes(t))) || DEFAULT_RULE;
+        const stdEnd = new Date(saleDate.getFullYear() + rule.years, saleDate.getMonth(), saleDate.getDate() - 1);
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+
+        const stdOk = today <= stdEnd && (rule.km_limit === null || km === null || km <= rule.km_limit);
+        const ext = (vehBundle && vehBundle.extInfo) || {};
+        const ewEnd = parseDate(ext.extFnshDate);
+        const ewCapRaw = extractKmFromScheme(ext.extSchmDesc);
+        const ewCap = ewCapRaw === -1 ? null : ewCapRaw;
+        const ewActive = Boolean(ewEnd && today <= ewEnd && (ewCap === null || km === null || km <= ewCap));
+
+        const isUsed = String(vInfo.usedCarYn || '').toUpperCase() === 'Y' || Boolean(vehBundle && vehBundle.usedCarWty);
+        const ucRow = (vehBundle && vehBundle.usedCarWty) || {};
+        const ucDate = parseDate(vInfo.ucSaleDate || vInfo.ucDlvryDate || ucRow.ucSaleDate || ucRow.saleDate);
+        let usedActive = false;
+        let usedEnd = null;
+        if (isUsed && ucDate && ucDate > stdEnd) {
+            usedEnd = new Date(ucDate.getFullYear() + 1, ucDate.getMonth(), ucDate.getDate() - 1);
+            usedActive = today <= usedEnd;
+        }
+
+        const pkgs = [];
+        const addPkg = (label, noVal, fromRaw, toRaw, desc, cancelRaw, statusRaw) => {
+            if (!noVal && !fromRaw && !toRaw && !desc) return;
+            const tDt = parseDate(toRaw);
+            const cDt = parseDate(cancelRaw);
+            const kRaw = extractKmFromScheme(desc);
+            const kCap = kRaw === -1 ? null : kRaw;
+            const cancelled = Boolean(cDt) || String(statusRaw || '').toUpperCase().includes('CANCEL');
+            const active = !cancelled && Boolean(tDt && today <= tDt && (kCap === null || km === null || km <= kCap));
+            if (pkgs.some(p => p.label === label)) return;
+            pkgs.push({ label, active, toRaw: tDt ? fmtDate(tDt) : '-', desc: desc || '', cancelled });
+        };
+
+        const tma = (vehBundle && vehBundle.tmaInfo) || {};
+        const sot = (vehBundle && vehBundle.sotInfo) || {};
+        const bs = (vehBundle && vehBundle.bodyCare) || null;
+        const has = (vehBundle && vehBundle.hasInfo) || {};
+        addPkg(classifySot(tma.tmaSchmDsctn, tma.tmaSchmNo), tma.tmaWrntyNo, tma.tmaFromDate, tma.tmaToDate, tma.tmaSchmDsctn);
+        addPkg(classifySot(sot.sotSchmDsctn, sot.sotSchmNo), sot.sotWrntyNo, sot.sotFromDate, sot.sotToDate, sot.sotSchmDsctn);
+        if (bs) addPkg('SOT Body Care', bs.bsWrntyNo || bs.bsNo || 'BS', bs.bsFromDate, bs.bsToDate, bs.bsSchmDsctn || 'SOT Body Care');
+        addPkg('Hyundai Assurance', has.hasPolicyNo, has.hasPolicyStartDate, has.hasPolicyEndDate, has.hasAddOn, has.hasCancelDate, has.hasCurrStatus);
+
+        const activePkgNames = pkgs.filter(p => p.active).map(p => p.label);
+        let label = 'Out of Warranty';
+        let tone = 'err';
+        if (stdOk) {
+            const extras = [...(ewActive ? ['EW'] : []), ...activePkgNames];
+            label = extras.length ? `In Standard (+ ${extras.join(', ')})` : 'In Standard';
+            tone = 'ok';
+        } else if (ewActive) {
+            label = activePkgNames.length ? `In Extended (+ ${activePkgNames.join(', ')})` : 'In Extended';
+            tone = 'ok';
+        } else if (usedActive) {
+            label = activePkgNames.length ? `In Used Warranty (+ ${activePkgNames.join(', ')})` : 'In Used Warranty';
+            tone = 'info';
+        } else if (activePkgNames.length) {
+            label = `Out of Warranty (+ ${activePkgNames.join(', ')})`;
+        }
+
+        return { label, tone, stdEnd, ewEnd, ewActive, usedEnd, usedActive, isUsed, pkgs, rule, km };
+    }
+
+    function getDealerId() {
+        try {
+            if (window._fbUser && window._fbUser.email) {
+                return window._fbUser.email.split('@')[0].toUpperCase();
+            }
+        } catch (_) {}
+        return '';
+    }
+
+    // ─── EXTENSION BRIDGE RPC ─────────────────────────────────────────────
+    function bridgeCall(reqType, respType, payload, timeoutMs) {
+        return new Promise((resolve, reject) => {
+            const reqId = `wa_nc_${++reqCounter}_${Date.now()}`;
+            let settled = false;
+            const timer = setTimeout(() => {
+                if (settled) return;
+                settled = true;
+                window.removeEventListener('message', onMsg);
+                reject(new Error('Extension did not respond (is NDMS Desk installed & enabled?).'));
+            }, timeoutMs || 60000);
+
+            function onMsg(ev) {
+                if (ev.source !== window || !ev.data || ev.data.type !== respType || ev.data.requestId !== reqId) return;
+                if (settled) return;
+                settled = true;
+                clearTimeout(timer);
+                window.removeEventListener('message', onMsg);
+                resolve(ev.data);
+            }
+            window.addEventListener('message', onMsg);
+            window.postMessage(Object.assign({ type: reqType, requestId: reqId }, payload || {}), '*');
+        });
+    }
+
+    async function pingBridge() {
+        try {
+            const res = await bridgeCall('NDMS_BRIDGE_PING', 'NDMS_BRIDGE_PONG', {}, 2500);
+            bridgeState = {
+                connected: res.connected !== false && !res.disconnected,
+                bridgeEnabled: res.bridgeEnabled !== false,
+                disconnected: !!res.disconnected,
+                siteOpen: !!res.siteOpen,
+                loggedIn: !!res.loggedIn,
+                user: res.user || ''
+            };
+        } catch (_) {
+            bridgeState = { connected: false, bridgeEnabled: false, disconnected: false, siteOpen: false, loggedIn: false, user: '' };
+        }
+        updateBridgeBadge();
+        return bridgeState;
+    }
+
+    // ─── STORAGE (LOCALFORAGE + OPTIONAL FIRESTORE CLOUD SYNC) ────────────
+    async function loadStore() {
+        try {
+            if (window.localforage) {
+                const saved = await window.localforage.getItem(STORE_KEY);
+                if (saved && typeof saved === 'object') {
+                    store.claims = saved.claims || {};
+                    store.vehicles = saved.vehicles || {};
+                    store.ros = saved.ros || {};
+                    store.meta = Object.assign(store.meta, saved.meta || {});
+                }
+            } else {
+                const raw = localStorage.getItem(STORE_KEY);
+                if (raw) store = Object.assign(store, JSON.parse(raw));
+            }
+        } catch (_) {}
+    }
+
+    async function saveStore() {
+        try {
+            if (window.localforage) {
+                await window.localforage.setItem(STORE_KEY, store);
+            } else {
+                localStorage.setItem(STORE_KEY, JSON.stringify(store));
+            }
+        } catch (err) {
+            setStatusText('Local save warning: ' + (err.message || err), true);
+        }
+    }
+
+    async function pushToCloud() {
+        const dealerId = getDealerId();
+        if (!dealerId || !window._fbDb || !window._fbSetDoc || !window._fbDoc) {
+            setStatusText('Sign in to Warranty Auditor cloud to push data for mobile.', true);
+            return false;
+        }
+        try {
+            setStatusText('Syncing to cloud for mobile access...');
+            const jsonStr = JSON.stringify(store);
+            const chunks = [];
+            for (let i = 0; i < jsonStr.length; i += CHUNK_CHAR_LIMIT) {
+                chunks.push(jsonStr.slice(i, i + CHUNK_CHAR_LIMIT));
+            }
+            for (let i = 0; i < chunks.length; i++) {
+                const cRef = window._fbDoc(window._fbDb, 'users', dealerId, 'ndms_claims_chunks', `chunk_${i}`);
+                await window._fbSetDoc(cRef, { idx: i, data: chunks[i], updatedAt: new Date().toISOString() });
+            }
+            store.meta.cloudUpdatedAt = new Date().toISOString();
+            const mRef = window._fbDoc(window._fbDb, 'users', dealerId, 'ndms_claims_meta', 'state');
+            await window._fbSetDoc(mRef, {
+                chunkCount: chunks.length,
+                claimsCount: Object.keys(store.claims).length,
+                vehiclesCount: Object.keys(store.vehicles).length,
+                rosCount: Object.keys(store.ros).length,
+                updatedAt: store.meta.cloudUpdatedAt
+            });
+            await saveStore();
+            setStatusText(`Cloud synced (${Object.keys(store.claims).length} claims ready on mobile).`);
+            renderHeaderStats();
+            return true;
+        } catch (err) {
+            setStatusText('Cloud push failed: ' + (err.message || err), true);
+            return false;
+        }
+    }
+
+    async function pullFromCloud(silent) {
+        const dealerId = getDealerId();
+        if (!dealerId || !window._fbDb || !window._fbGetDoc || !window._fbDoc) {
+            if (!silent) setStatusText('Sign in to Warranty Auditor cloud to pull mobile data.', true);
+            return false;
+        }
+        try {
+            if (!silent) setStatusText('Checking cloud backup...');
+            const mRef = window._fbDoc(window._fbDb, 'users', dealerId, 'ndms_claims_meta', 'state');
+            const mSnap = await window._fbGetDoc(mRef);
+            if (!mSnap.exists()) {
+                if (!silent) setStatusText('No cloud data yet — import from NDMS on PC first.');
+                return false;
+            }
+            const meta = mSnap.data() || {};
+            const count = Number(meta.chunkCount || 0);
+            if (!count) return false;
+            let raw = '';
+            for (let i = 0; i < count; i++) {
+                const cRef = window._fbDoc(window._fbDb, 'users', dealerId, 'ndms_claims_chunks', `chunk_${i}`);
+                const cSnap = await window._fbGetDoc(cRef);
+                if (!cSnap.exists()) throw new Error(`Missing cloud chunk ${i}`);
+                raw += cSnap.data().data || '';
+            }
+            const remote = JSON.parse(raw);
+            mergeStoreObjects(remote);
+            await saveStore();
+            if (!silent) setStatusText(`Loaded ${Object.keys(store.claims).length} claims from cloud.`);
+            renderAll();
+            return true;
+        } catch (err) {
+            if (!silent) setStatusText('Cloud pull failed: ' + (err.message || err), true);
+            return false;
+        }
+    }
+
+    function mergeBundleIntoStore(bundle) {
+        if (!bundle) return;
+        const now = new Date().toISOString();
+        const clmNo = String(bundle.clmNo || '').trim();
+        const vinNo = String(bundle.vinNo || '').trim().toUpperCase();
+        const roNo = String(bundle.roNo || '').trim();
+
+        if (clmNo) {
+            store.claims[clmNo] = Object.assign({}, store.claims[clmNo] || {}, bundle, {
+                clmNo, vinNo, roNo, syncedAt: bundle.syncedAt || now
+            });
+        }
+        if (vinNo && vinNo.length >= 10) {
+            const existing = store.vehicles[vinNo] || {};
+            store.vehicles[vinNo] = {
+                vinNo,
+                regNo: bundle.regNo || existing.regNo || '',
+                engNo: bundle.engNo || existing.engNo || '',
+                modelName: (bundle.vehicle && bundle.vehicle.vehicleInfo && bundle.vehicle.vehicleInfo.modelName) || existing.modelName || '',
+                vehicle: bundle.vehicle || existing.vehicle || null,
+                roHistory: (Array.isArray(bundle.roHistory) && bundle.roHistory.length) ? bundle.roHistory : (existing.roHistory || []),
+                updatedAt: now
+            };
+        }
+        if (roNo) {
+            const existing = store.ros[roNo] || {};
+            store.ros[roNo] = {
+                roNo,
+                vinNo: vinNo || existing.vinNo || '',
+                regNo: bundle.regNo || existing.regNo || '',
+                engNo: bundle.engNo || existing.engNo || '',
+                roInfo: (bundle.roInfo && Object.keys(bundle.roInfo).length) ? bundle.roInfo : (existing.roInfo || {}),
+                roParts: (Array.isArray(bundle.roParts) && bundle.roParts.length) ? bundle.roParts : (existing.roParts || []),
+                roLabor: (Array.isArray(bundle.roLabor) && bundle.roLabor.length) ? bundle.roLabor : (existing.roLabor || []),
+                updatedAt: now
+            };
+        }
+    }
+
+    function mergeStoreObjects(remote) {
+        if (!remote || typeof remote !== 'object') return;
+        for (const [k, v] of Object.entries(remote.claims || {})) {
+            if (!store.claims[k] || (v.syncedAt || '') >= (store.claims[k].syncedAt || '')) {
+                store.claims[k] = v;
+            }
+        }
+        for (const [k, v] of Object.entries(remote.vehicles || {})) {
+            if (!store.vehicles[k] || (v.updatedAt || '') >= (store.vehicles[k].updatedAt || '')) {
+                store.vehicles[k] = v;
+            }
+        }
+        for (const [k, v] of Object.entries(remote.ros || {})) {
+            if (!store.ros[k] || (v.updatedAt || '') >= (store.ros[k].updatedAt || '')) {
+                store.ros[k] = v;
+            }
+        }
+        if (remote.meta && remote.meta.lastSyncAt && remote.meta.lastSyncAt > (store.meta.lastSyncAt || '')) {
+            store.meta = Object.assign(store.meta, remote.meta);
+        }
+    }
+
+    // ─── IMPORT & RESYNC WORKFLOWS ────────────────────────────────────────
+    async function runBatchEnrich(items, label) {
+        if (!items.length) {
+            setStatusText(`No claims found for ${label}.`);
+            return;
+        }
+        const batchSize = 8;
+        let done = 0;
+        updateProgress(0, items.length, `${label}: 0 / ${items.length}`);
+
+        for (let i = 0; i < items.length; i += batchSize) {
+            if (syncCancelled) break;
+            const slice = items.slice(i, i + batchSize);
+            const resp = await bridgeCall('NDMS_BATCH_ENRICH', 'NDMS_BATCH_ENRICH_DATA', { claims: slice }, 90000);
+            if (resp.error) throw new Error(resp.error);
+            const bundles = Array.isArray(resp.bundles) ? resp.bundles : [];
+            for (const b of bundles) mergeBundleIntoStore(b);
+            done += slice.length;
+            updateProgress(done, items.length, `${label}: ${done} / ${items.length}`);
+            if (done % 16 === 0 || done === items.length) {
+                await saveStore();
+                renderHeaderStats();
+            }
+        }
+        store.meta.lastSyncAt = new Date().toISOString();
+        await saveStore();
+        hideProgress();
+        renderAll();
+        if (window._fbUser) {
+            pushToCloud();
+        }
+        setStatusText(syncCancelled
+            ? `Sync paused at ${done}/${items.length} claims (saved).`
+            : `${label} complete — ${done} claim(s) updated without duplicates.`);
+    }
+
+    async function ensureReadyToSync() {
+        const st = await pingBridge();
+        if (!st.connected) {
+            if (st.disconnected || st.bridgeEnabled === false) {
+                throw new Error('NDMS Desk integration is switched OFF. Enable "Warranty Auditor Bridge" in NDMS Desk Tools.');
+            }
+            throw new Error('NDMS Desk extension not detected. Install/enable NDMS Desk on this PC browser to import.');
+        }
+        if (!st.siteOpen || !st.loggedIn) {
+            throw new Error('Active NDMS login session required. Open NDMS and log in first.');
+        }
+    }
+
+    async function importDateRange(mode) {
+        if (isSyncing) return;
+        const fromEl = document.getElementById('ncFromDate');
+        const toEl = document.getElementById('ncToDate');
+        const fromDate = fromEl ? fromEl.value : '';
+        const toDate = toEl ? toEl.value : '';
+        if (!fromDate || !toDate) return setStatusText('Please select both From Date and To Date.', true);
+        if (fromDate > toDate) return setStatusText('From Date cannot be after To Date.', true);
+
+        isSyncing = true;
+        syncCancelled = false;
+        setSyncButtonsDisabled(true);
+        try {
+            await ensureReadyToSync();
+            setStatusText(`Fetching NDMS claim list (${fromDate} → ${toDate})...`);
+            const listRes = await bridgeCall('NDMS_FETCH_CLAIM_REQUEST_LIST', 'NDMS_CLAIM_REQUEST_LIST_DATA', { fromDate, toDate }, 60000);
+            if (listRes.error) throw new Error(listRes.error);
+            const rows = Array.isArray(listRes.rows) ? listRes.rows : [];
+            store.meta.lastFromDate = fromDate;
+            store.meta.lastToDate = toDate;
+            await runBatchEnrich(rows, mode === 'resync' ? 'Resync Range' : 'Import');
+        } catch (err) {
+            hideProgress();
+            setStatusText(err.message || 'Import failed.', true);
+        } finally {
+            isSyncing = false;
+            setSyncButtonsDisabled(false);
+        }
+    }
+
+    async function resyncAllImported() {
+        if (isSyncing) return;
+        const all = Object.values(store.claims).map(c => ({
+            clmNo: c.clmNo,
+            clmDlrNo: c.dlrNo || (c.summary && c.summary.clmDlrNo) || '',
+            roNo: c.roNo,
+            vinNo: c.vinNo
+        }));
+        if (!all.length) return setStatusText('No previously imported claims to resync.', true);
+
+        isSyncing = true;
+        syncCancelled = false;
+        setSyncButtonsDisabled(true);
+        try {
+            await ensureReadyToSync();
+            await runBatchEnrich(all, 'Resync All');
+        } catch (err) {
+            hideProgress();
+            setStatusText(err.message || 'Resync failed.', true);
+        } finally {
+            isSyncing = false;
+            setSyncButtonsDisabled(false);
+        }
+    }
+
+    // ─── STYLES ───────────────────────────────────────────────────────────
+    const CSS = `
+    #screen-ndms-claims .nc-wrap {
+        width: 100%; max-width: 1520px; margin: 0 auto; padding: 14px;
+        display: flex; flex-direction: column; gap: 12px; box-sizing: border-box;
+    }
+    .nc-card {
+        background: var(--surface, #fff); border: 1px solid var(--border, #e2e8f0);
+        border-radius: 16px; padding: 14px 16px; box-shadow: var(--shadow, 0 4px 16px rgba(0,0,0,.04));
+    }
+    .nc-top-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    .nc-title { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .nc-title h3 { margin: 0; font-size: 1.05rem; font-weight: 800; color: var(--text-main, #0f172a); }
+    .nc-pill {
+        display: inline-flex; align-items: center; gap: 5px; font-size: 0.72rem; font-weight: 700;
+        padding: 3px 10px; border-radius: 999px; border: 1px solid var(--border, #cbd5e1); white-space: nowrap;
+    }
+    .nc-pill.ok { background: rgba(16,185,129,.12); color: #047857; border-color: rgba(16,185,129,.35); }
+    .nc-pill.err { background: rgba(239,68,68,.12); color: #b91c1c; border-color: rgba(239,68,68,.35); }
+    .nc-pill.warn { background: rgba(245,158,11,.14); color: #b45309; border-color: rgba(245,158,11,.4); }
+    .nc-pill.info { background: rgba(14,165,233,.12); color: #0369a1; border-color: rgba(14,165,233,.35); }
+    .nc-toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin-top: 10px; }
+    .nc-field { display: flex; flex-direction: column; gap: 3px; }
+    .nc-field label { font-size: 0.68rem; font-weight: 700; color: var(--text-muted, #64748b); text-transform: uppercase; letter-spacing: .3px; }
+    .nc-input {
+        height: 36px; padding: 0 10px; border-radius: 10px; border: 1.5px solid var(--border, #cbd5e1);
+        background: var(--bg-base, #f8fafc); color: var(--text-main, #0f172a); font-size: 0.8rem; font-family: inherit;
+    }
+    .nc-input:focus { outline: none; border-color: var(--primary, #2ab5a5); background: var(--surface, #fff); }
+    .nc-btn {
+        height: 36px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--border, #cbd5e1);
+        background: var(--surface, #fff); color: var(--text-main, #0f172a); font-size: 0.78rem; font-weight: 700;
+        cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; transition: .15s;
+    }
+    .nc-btn:hover:not(:disabled) { border-color: var(--primary, #2ab5a5); color: var(--primary, #2ab5a5); }
+    .nc-btn:disabled { opacity: .45; cursor: not-allowed; }
+    .nc-btn.primary {
+        background: linear-gradient(135deg, var(--primary, #2ab5a5), var(--accent, #0ea5e9));
+        color: #fff; border-color: transparent;
+    }
+    .nc-btn.primary:hover:not(:disabled) { filter: brightness(1.06); color: #fff; }
+    .nc-btn.sm { height: 28px; padding: 0 9px; font-size: 0.72rem; border-radius: 8px; }
+    .nc-presets { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+    .nc-status-line { font-size: 0.76rem; color: var(--text-muted, #64748b); margin-top: 8px; min-height: 18px; }
+    .nc-status-line.err { color: var(--danger, #ef4444); font-weight: 600; }
+    .nc-progress { margin-top: 8px; display: none; flex-direction: column; gap: 4px; }
+    .nc-progress-bar { height: 8px; background: var(--bg-base, #e2e8f0); border-radius: 99px; overflow: hidden; }
+    .nc-progress-fill { height: 100%; width: 0; background: linear-gradient(90deg, var(--primary, #2ab5a5), var(--accent, #0ea5e9)); transition: width .2s; }
+    .nc-tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+    .nc-tab {
+        padding: 8px 14px; border-radius: 10px; border: 1px solid var(--border, #e2e8f0);
+        background: var(--bg-base, #f8fafc); color: var(--text-muted, #64748b);
+        font-size: 0.78rem; font-weight: 700; cursor: pointer; white-space: nowrap;
+    }
+    .nc-tab.active { background: var(--primary, #2ab5a5); color: #fff; border-color: transparent; }
+    .nc-search-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+    .nc-search-row .nc-input { flex: 1; min-width: 220px; }
+    .nc-filter-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+    .nc-chip {
+        padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border, #cbd5e1);
+        background: var(--surface, #fff); color: var(--text-muted, #64748b);
+        font-size: 0.71rem; font-weight: 700; cursor: pointer;
+    }
+    .nc-chip.active { background: var(--text-main, #0f172a); color: #fff; border-color: transparent; }
+    .nc-table-wrap { overflow-x: auto; border: 1px solid var(--border, #e2e8f0); border-radius: 12px; }
+    .nc-table { width: 100%; border-collapse: collapse; font-size: 0.76rem; min-width: 820px; }
+    .nc-table th {
+        text-align: left; padding: 9px 10px; background: var(--bg-base, #f8fafc);
+        color: var(--text-muted, #64748b); font-size: 0.68rem; font-weight: 800;
+        text-transform: uppercase; border-bottom: 1.5px solid var(--border, #e2e8f0); white-space: nowrap;
+    }
+    .nc-table td { padding: 8px 10px; border-bottom: 1px solid var(--border, #e2e8f0); color: var(--text-main, #0f172a); vertical-align: middle; }
+    .nc-table tr:hover td { background: rgba(42,181,165,.05); cursor: pointer; }
+    .nc-link { color: var(--primary, #2ab5a5); font-weight: 700; cursor: pointer; text-decoration: none; }
+    .nc-link:hover { text-decoration: underline; }
+    .nc-mobile-cards { display: none; flex-direction: column; gap: 10px; }
+    .nc-mcard {
+        border: 1px solid var(--border, #e2e8f0); border-radius: 14px; padding: 12px;
+        background: var(--surface, #fff); display: flex; flex-direction: column; gap: 6px; cursor: pointer;
+    }
+    .nc-mcard-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .nc-mcard-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; font-size: 0.74rem; color: var(--text-muted, #64748b); }
+    .nc-mcard-grid b { color: var(--text-main, #0f172a); font-weight: 600; }
+    .nc-pager { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 0.78rem; color: var(--text-muted, #64748b); }
+    .nc-empty { text-align: center; padding: 36px 16px; color: var(--text-muted, #64748b); font-size: 0.85rem; }
+
+    /* Detail Drawer */
+    .nc-drawer-bg {
+        position: fixed; inset: 0; background: rgba(11,17,32,.55); z-index: 9960;
+        display: none; justify-content: flex-end;
+    }
+    .nc-drawer-bg.active { display: flex; }
+    .nc-drawer {
+        width: 100%; max-width: 780px; height: 100%; background: var(--surface, #fff);
+        display: flex; flex-direction: column; box-shadow: -12px 0 36px rgba(0,0,0,.25); overflow: hidden;
+    }
+    .nc-d-head {
+        padding: 14px 18px; border-bottom: 1px solid var(--border, #e2e8f0);
+        display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    }
+    .nc-d-head h4 { margin: 0; font-size: 1rem; font-weight: 800; color: var(--text-main, #0f172a); }
+    .nc-d-tabs { display: flex; gap: 6px; padding: 10px 18px; border-bottom: 1px solid var(--border, #e2e8f0); overflow-x: auto; flex-shrink: 0; }
+    .nc-d-body { flex: 1; overflow-y: auto; padding: 16px 18px; display: flex; flex-direction: column; gap: 14px; }
+    .nc-kv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+    .nc-kv { background: var(--bg-base, #f8fafc); border: 1px solid var(--border, #e2e8f0); border-radius: 10px; padding: 8px 10px; }
+    .nc-kv .k { font-size: 0.66rem; font-weight: 700; color: var(--text-muted, #64748b); text-transform: uppercase; }
+    .nc-kv .v { font-size: 0.8rem; font-weight: 600; color: var(--text-main, #0f172a); margin-top: 2px; word-break: break-word; }
+    .nc-sec-h { font-size: 0.78rem; font-weight: 800; color: var(--text-main, #0f172a); margin: 4px 0 0; }
+    .nc-note-box { background: var(--bg-base, #f8fafc); border: 1px solid var(--border, #e2e8f0); border-radius: 10px; padding: 10px; font-size: 0.78rem; color: var(--text-main, #0f172a); white-space: pre-wrap; }
+
+    @media (max-width: 760px) {
+        #screen-ndms-claims .nc-wrap { padding: 10px; }
+        .nc-table-wrap { display: none; }
+        .nc-mobile-cards { display: flex; }
+        .nc-drawer { max-width: 100%; }
+        .nc-kv-grid { grid-template-columns: 1fr 1fr; }
+    }
+    `;
+
+    // ─── RENDERING ────────────────────────────────────────────────────────
+    function injectStyles() {
+        if (document.getElementById('nc-module-style')) return;
+        const st = document.createElement('style');
+        st.id = 'nc-module-style';
+        st.textContent = CSS;
+        document.head.appendChild(st);
+    }
+
+    function buildShell() {
+        const host = document.getElementById('screen-ndms-claims');
+        if (!host) return;
+        const today = new Date();
+        const thirtyAgo = new Date(today.getTime() - 30 * 86400000);
+        const defFrom = store.meta.lastFromDate || fmtIsoDate(thirtyAgo);
+        const defTo = store.meta.lastToDate || fmtIsoDate(today);
+
+        host.innerHTML = `
+        <div class="nc-wrap">
+            <div class="nc-card">
+                <div class="nc-top-row">
+                    <div class="nc-title">
+                        <button type="button" class="nc-btn sm" id="ncBtnBack">← Menu</button>
+                        <h3>NDMS Claims &amp; Vehicles</h3>
+                        <span class="nc-pill info" id="ncBridgeBadge">Checking bridge…</span>
+                        <span class="nc-pill ok" id="ncStatsBadge">0 Claims</span>
+                    </div>
+                    <div class="nc-presets">
+                        <button type="button" class="nc-btn sm" id="ncBtnPullCloud">☁ Pull</button>
+                        <button type="button" class="nc-btn sm" id="ncBtnPushCloud">↑ Push</button>
+                        <button type="button" class="nc-btn sm" id="ncBtnPing">↻ Check</button>
+                    </div>
+                </div>
+                <div class="nc-toolbar">
+                    <div class="nc-field">
+                        <label for="ncFromDate">From Date</label>
+                        <input type="date" id="ncFromDate" class="nc-input" value="${esc(defFrom)}">
+                    </div>
+                    <div class="nc-field">
+                        <label for="ncToDate">To Date</label>
+                        <input type="date" id="ncToDate" class="nc-input" value="${esc(defTo)}">
+                    </div>
+                    <div class="nc-presets">
+                        <button type="button" class="nc-btn sm" data-nc-preset="today">Today</button>
+                        <button type="button" class="nc-btn sm" data-nc-preset="7d">7D</button>
+                        <button type="button" class="nc-btn sm" data-nc-preset="30d">30D</button>
+                        <button type="button" class="nc-btn sm" data-nc-preset="month">Month</button>
+                        <button type="button" class="nc-btn sm" data-nc-preset="year">Year</button>
+                    </div>
+                    <button type="button" class="nc-btn primary" id="ncBtnImport">Import Range</button>
+                    <button type="button" class="nc-btn" id="ncBtnResyncRange">Resync Range</button>
+                    <button type="button" class="nc-btn" id="ncBtnResyncAll">Resync All</button>
+                </div>
+                <div class="nc-progress" id="ncProgress">
+                    <div class="nc-progress-bar"><div class="nc-progress-fill" id="ncProgressFill"></div></div>
+                    <div style="display:flex;justify-content:space-between;font-size:0.72rem;color:var(--text-muted,#64748b);">
+                        <span id="ncProgressText"></span>
+                        <a class="nc-link" id="ncBtnCancelSync">Stop</a>
+                    </div>
+                </div>
+                <div class="nc-status-line" id="ncStatusLine">Saved data stays available even when NDMS is logged out or offline.</div>
+            </div>
+
+            <div class="nc-card" style="display:flex;flex-direction:column;gap:10px;">
+                <div class="nc-tabs" id="ncTabs">
+                    <button type="button" class="nc-tab active" data-nc-tab="claims">Warranty Claims</button>
+                    <button type="button" class="nc-tab" data-nc-tab="vehicles">Vehicles</button>
+                    <button type="button" class="nc-tab" data-nc-tab="ros">Repair Orders</button>
+                    <button type="button" class="nc-tab" data-nc-tab="history">RO History</button>
+                </div>
+                <div class="nc-search-row">
+                    <input type="text" id="ncSearch" class="nc-input" placeholder="Search Claim No, RO No, VIN, Reg No, Engine No, Model, Customer…">
+                    <div class="nc-filter-chips" id="ncStatusChips"></div>
+                </div>
+                <div id="ncListHost"></div>
+                <div class="nc-pager" id="ncPager"></div>
+            </div>
+        </div>
+
+        <div class="nc-drawer-bg" id="ncDrawerBg">
+            <div class="nc-drawer">
+                <div class="nc-d-head">
+                    <div>
+                        <h4 id="ncDrawerTitle">Details</h4>
+                        <div style="font-size:0.72rem;color:var(--text-muted,#64748b);" id="ncDrawerSub"></div>
+                    </div>
+                    <button type="button" class="nc-btn sm" id="ncDrawerClose">✕</button>
+                </div>
+                <div class="nc-d-tabs" id="ncDrawerTabs"></div>
+                <div class="nc-d-body" id="ncDrawerBody"></div>
+            </div>
+        </div>
+        `;
+
+        bindEvents();
+    }
+
+    function bindEvents() {
+        document.getElementById('ncBtnBack').onclick = () => { if (typeof showScreen === 'function') showScreen('screen-menu'); };
+        document.getElementById('ncBtnPing').onclick = () => pingBridge();
+        document.getElementById('ncBtnImport').onclick = () => importDateRange('import');
+        document.getElementById('ncBtnResyncRange').onclick = () => importDateRange('resync');
+        document.getElementById('ncBtnResyncAll').onclick = () => resyncAllImported();
+        document.getElementById('ncBtnPullCloud').onclick = () => pullFromCloud(false);
+        document.getElementById('ncBtnPushCloud').onclick = () => pushToCloud();
+        document.getElementById('ncBtnCancelSync').onclick = () => { syncCancelled = true; };
+
+        document.querySelectorAll('[data-nc-preset]').forEach(btn => {
+            btn.onclick = () => {
+                const now = new Date();
+                let f = new Date(now);
+                const k = btn.dataset.ncPreset;
+                if (k === '7d') f = new Date(now.getTime() - 6 * 86400000);
+                else if (k === '30d') f = new Date(now.getTime() - 29 * 86400000);
+                else if (k === 'month') f = new Date(now.getFullYear(), now.getMonth(), 1);
+                else if (k === 'year') f = new Date(now.getFullYear(), 0, 1);
+                document.getElementById('ncFromDate').value = fmtIsoDate(f);
+                document.getElementById('ncToDate').value = fmtIsoDate(now);
+            };
+        });
+
+        document.getElementById('ncTabs').onclick = (e) => {
+            const tab = e.target.closest('[data-nc-tab]');
+            if (!tab) return;
+            activeTab = tab.dataset.ncTab;
+            currentPage = 1;
+            document.querySelectorAll('#ncTabs .nc-tab').forEach(b => b.classList.toggle('active', b === tab));
+            renderList();
+        };
+
+        document.getElementById('ncSearch').addEventListener('input', (e) => {
+            searchQuery = e.target.value.trim().toLowerCase();
+            currentPage = 1;
+            renderList();
+        });
+
+        document.getElementById('ncDrawerClose').onclick = closeDrawer;
+        document.getElementById('ncDrawerBg').addEventListener('click', (e) => {
+            if (e.target.id === 'ncDrawerBg') closeDrawer();
+        });
+
+        window.addEventListener('message', (ev) => {
+            if (ev.source === window && ev.data && ev.data.type === 'NDMS_BRIDGE_STATUS_CHANGED') {
+                bridgeState.bridgeEnabled = !!ev.data.bridgeEnabled;
+                bridgeState.disconnected = !!ev.data.disconnected;
+                if (bridgeState.disconnected) bridgeState.connected = false;
+                updateBridgeBadge();
+                if (ev.data.bridgeEnabled) pingBridge();
+            }
+        });
+    }
+
+    function updateBridgeBadge() {
+        const el = document.getElementById('ncBridgeBadge');
+        if (!el) return;
+        if (bridgeState.disconnected || bridgeState.bridgeEnabled === false) {
+            el.className = 'nc-pill err';
+            el.textContent = '● Extension Disconnected';
+        } else if (!bridgeState.connected) {
+            el.className = 'nc-pill warn';
+            el.textContent = '● Offline / Saved Mode';
+        } else if (!bridgeState.siteOpen || !bridgeState.loggedIn) {
+            el.className = 'nc-pill warn';
+            el.textContent = '● NDMS Logged Out';
+        } else {
+            el.className = 'nc-pill ok';
+            el.textContent = `● NDMS Live${bridgeState.user ? ' (' + bridgeState.user + ')' : ''}`;
+        }
+    }
+
+    function setStatusText(msg, isErr) {
+        const el = document.getElementById('ncStatusLine');
+        if (!el) return;
+        el.textContent = msg;
+        el.classList.toggle('err', !!isErr);
+    }
+
+    function setSyncButtonsDisabled(disabled) {
+        ['ncBtnImport', 'ncBtnResyncRange', 'ncBtnResyncAll'].forEach(id => {
+            const b = document.getElementById(id);
+            if (b) b.disabled = disabled;
+        });
+    }
+
+    function updateProgress(done, total, text) {
+        const wrap = document.getElementById('ncProgress');
+        const fill = document.getElementById('ncProgressFill');
+        const lbl = document.getElementById('ncProgressText');
+        if (!wrap) return;
+        wrap.style.display = 'flex';
+        fill.style.width = total > 0 ? Math.min(100, Math.round((done / total) * 100)) + '%' : '0%';
+        lbl.textContent = text || '';
+    }
+
+    function hideProgress() {
+        const wrap = document.getElementById('ncProgress');
+        if (wrap) wrap.style.display = 'none';
+    }
+
+    function renderHeaderStats() {
+        const el = document.getElementById('ncStatsBadge');
+        if (!el) return;
+        const c = Object.keys(store.claims).length;
+        const v = Object.keys(store.vehicles).length;
+        const r = Object.keys(store.ros).length;
+        el.textContent = `${c} Claims • ${v} Vehicles • ${r} ROs`;
+    }
+
+    function renderAll() {
+        renderHeaderStats();
+        renderStatusChips();
+        renderList();
+    }
+
+    function renderStatusChips() {
+        const host = document.getElementById('ncStatusChips');
+        if (!host) return;
+        if (activeTab !== 'claims') {
+            host.innerHTML = '';
+            return;
+        }
+        const statuses = new Set();
+        Object.values(store.claims).forEach(c => {
+            const s = statLabel((c.clmInfo && c.clmInfo.clmStat) || (c.summary && c.summary.clmStat));
+            if (s && s !== '-') statuses.add(s);
+        });
+        const list = ['ALL', ...Array.from(statuses).sort()];
+        host.innerHTML = list.map(s => `<button type="button" class="nc-chip ${statusFilter === s ? 'active' : ''}" data-nc-stat="${esc(s)}">${esc(s)}</button>`).join('');
+        host.querySelectorAll('[data-nc-stat]').forEach(btn => {
+            btn.onclick = () => {
+                statusFilter = btn.dataset.ncStat;
+                currentPage = 1;
+                renderStatusChips();
+                renderList();
+            };
+        });
+    }
+
+    function getFilteredClaims() {
+        const q = searchQuery;
+        return Object.values(store.claims)
+            .filter(c => {
+                const st = statLabel((c.clmInfo && c.clmInfo.clmStat) || (c.summary && c.summary.clmStat));
+                if (statusFilter !== 'ALL' && st !== statusFilter) return false;
+                if (!q) return true;
+                const hay = [
+                    c.clmNo, c.roNo, c.vinNo, c.regNo, c.engNo,
+                    c.clmInfo && c.clmInfo.causePartNo,
+                    c.clmInfo && c.clmInfo.dtcCode1,
+                    c.vehicle && c.vehicle.vehicleInfo && c.vehicle.vehicleInfo.modelName,
+                    c.roInfo && (c.roInfo.carOwnerNm || c.roInfo.custNm),
+                    st, typeLabel((c.clmInfo && c.clmInfo.clmType) || (c.summary && c.summary.clmType))
+                ].join(' ').toLowerCase();
+                return hay.includes(q);
+            })
+            .sort((a, b) => {
+                const da = String((a.clmInfo && a.clmInfo.clmDate) || (a.summary && a.summary.clmDate) || '');
+                const db = String((b.clmInfo && b.clmInfo.clmDate) || (b.summary && b.summary.clmDate) || '');
+                return db.localeCompare(da);
+            });
+    }
+
+    function renderList() {
+        const host = document.getElementById('ncListHost');
+        const pager = document.getElementById('ncPager');
+        if (!host) return;
+        renderStatusChips();
+
+        let items = [];
+        if (activeTab === 'claims') items = getFilteredClaims();
+        else if (activeTab === 'vehicles') {
+            items = Object.values(store.vehicles).filter(v => {
+                if (!searchQuery) return true;
+                return [v.vinNo, v.regNo, v.engNo, v.modelName].join(' ').toLowerCase().includes(searchQuery);
+            }).sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+        } else if (activeTab === 'ros') {
+            items = Object.values(store.ros).filter(r => {
+                if (!searchQuery) return true;
+                return [r.roNo, r.vinNo, r.regNo, r.engNo, r.roInfo && (r.roInfo.carOwnerNm || r.roInfo.custNm || r.roInfo.saEmpName)].join(' ').toLowerCase().includes(searchQuery);
+            }).sort((a, b) => String((b.roInfo && b.roInfo.roDate) || b.updatedAt || '').localeCompare(String((a.roInfo && a.roInfo.roDate) || a.updatedAt || '')));
+        } else if (activeTab === 'history') {
+            Object.values(store.vehicles).forEach(v => {
+                (v.roHistory || []).forEach(h => {
+                    const hay = [v.vinNo, v.regNo, h.roNo, h.dlrName, h.workType, h.saEmpName].join(' ').toLowerCase();
+                    if (!searchQuery || hay.includes(searchQuery)) {
+                        items.push({ vinNo: v.vinNo, regNo: v.regNo, modelName: v.modelName, h });
+                    }
+                });
+            });
+            items.sort((a, b) => String(b.h.roDate || '').localeCompare(String(a.h.roDate || '')));
+        }
+
+        const total = items.length;
+        const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+        if (currentPage > totalPages) currentPage = totalPages;
+        const slice = items.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+
+        if (!slice.length) {
+            host.innerHTML = `<div class="nc-empty">No ${esc(activeTab)} found. ${Object.keys(store.claims).length ? 'Try another search or filter.' : 'Select a date range above and click <b>Import Range</b> (PC with NDMS Desk) or <b>Pull</b> from cloud.'}</div>`;
+            pager.innerHTML = '';
+            return;
+        }
+
+        if (activeTab === 'claims') {
+            const rowsHtml = slice.map(c => {
+                const ci = c.clmInfo || c.summary || {};
+                const st = statLabel(ci.clmStat);
+                const tn = statTone(ci.clmStat);
+                const totalAmt = ci.totalAmt || ((Number(ci.partAmt) || 0) + (Number(ci.labrAmt) || 0) + (Number(ci.subltAmt) || 0));
+                const model = (c.vehicle && c.vehicle.vehicleInfo && c.vehicle.vehicleInfo.modelName) || ci.modelCode || '-';
+                return `<tr data-open-claim="${esc(c.clmNo)}">
+                    <td><span class="nc-link">${esc(c.clmNo)}</span></td>
+                    <td>${fmtDate(ci.clmDate)}</td>
+                    <td><span class="nc-pill ${tn}">${esc(st)}</span></td>
+                    <td>${esc(typeLabel(ci.clmType))}</td>
+                    <td>${esc(c.regNo || '-')}</td>
+                    <td>${esc(c.vinNo || '-')}</td>
+                    <td>${esc(c.engNo || '-')}</td>
+                    <td>${esc(model)}</td>
+                    <td>${esc(c.roNo || '-')}</td>
+                    <td style="text-align:right;font-weight:700;">${fmtAmt(totalAmt)}</td>
+                </tr>`;
+            }).join('');
+            const cardsHtml = slice.map(c => {
+                const ci = c.clmInfo || c.summary || {};
+                const st = statLabel(ci.clmStat);
+                const tn = statTone(ci.clmStat);
+                const totalAmt = ci.totalAmt || ((Number(ci.partAmt) || 0) + (Number(ci.labrAmt) || 0) + (Number(ci.subltAmt) || 0));
+                return `<div class="nc-mcard" data-open-claim="${esc(c.clmNo)}">
+                    <div class="nc-mcard-top">
+                        <span class="nc-link">${esc(c.clmNo)}</span>
+                        <span class="nc-pill ${tn}">${esc(st)}</span>
+                    </div>
+                    <div class="nc-mcard-grid">
+                        <div>Date: <b>${fmtDate(ci.clmDate)}</b></div>
+                        <div>Type: <b>${esc(typeLabel(ci.clmType))}</b></div>
+                        <div>Reg: <b>${esc(c.regNo || '-')}</b></div>
+                        <div>RO: <b>${esc(c.roNo || '-')}</b></div>
+                        <div style="grid-column:span 2;">VIN: <b>${esc(c.vinNo || '-')}</b></div>
+                        <div>Engine: <b>${esc(c.engNo || '-')}</b></div>
+                        <div>Total: <b>${fmtAmt(totalAmt)}</b></div>
+                    </div>
+                </div>`;
+            }).join('');
+            host.innerHTML = `<div class="nc-table-wrap"><table class="nc-table"><thead><tr>
+                <th>Claim No</th><th>Date</th><th>Status</th><th>Type</th><th>Reg No</th><th>VIN</th><th>Engine No</th><th>Model</th><th>RO No</th><th style="text-align:right;">Total</th>
+            </tr></thead><tbody>${rowsHtml}</tbody></table></div><div class="nc-mobile-cards">${cardsHtml}</div>`;
+            host.querySelectorAll('[data-open-claim]').forEach(el => {
+                el.onclick = () => openDetail('claim', el.dataset.openClaim, 'overview');
+            });
+        } else if (activeTab === 'vehicles') {
+            const rowsHtml = slice.map(v => {
+                const ws = computeWarrantySummary(v.vehicle);
+                const vi = (v.vehicle && v.vehicle.vehicleInfo) || {};
+                return `<tr data-open-veh="${esc(v.vinNo)}">
+                    <td><span class="nc-link">${esc(v.vinNo)}</span></td>
+                    <td>${esc(v.regNo || '-')}</td>
+                    <td>${esc(v.engNo || '-')}</td>
+                    <td>${esc(v.modelName || vi.modelCode || '-')}</td>
+                    <td>${fmtDate(vi.saleDate)}</td>
+                    <td>${fmtKm(vi.lastMilg)}</td>
+                    <td><span class="nc-pill ${ws.tone}">${esc(ws.label)}</span></td>
+                    <td>${(v.roHistory || []).length}</td>
+                </tr>`;
+            }).join('');
+            const cardsHtml = slice.map(v => {
+                const ws = computeWarrantySummary(v.vehicle);
+                const vi = (v.vehicle && v.vehicle.vehicleInfo) || {};
+                return `<div class="nc-mcard" data-open-veh="${esc(v.vinNo)}">
+                    <div class="nc-mcard-top">
+                        <span class="nc-link">${esc(v.regNo || v.vinNo)}</span>
+                        <span class="nc-pill ${ws.tone}">${esc(ws.label)}</span>
+                    </div>
+                    <div class="nc-mcard-grid">
+                        <div style="grid-column:span 2;">VIN: <b>${esc(v.vinNo)}</b></div>
+                        <div>Model: <b>${esc(v.modelName || '-')}</b></div>
+                        <div>Engine: <b>${esc(v.engNo || '-')}</b></div>
+                        <div>Sale: <b>${fmtDate(vi.saleDate)}</b></div>
+                        <div>KM: <b>${fmtKm(vi.lastMilg)}</b></div>
+                    </div>
+                </div>`;
+            }).join('');
+            host.innerHTML = `<div class="nc-table-wrap"><table class="nc-table"><thead><tr>
+                <th>VIN</th><th>Reg No</th><th>Engine No</th><th>Model</th><th>Sale Date</th><th>Last KM</th><th>Warranty Status</th><th>History</th>
+            </tr></thead><tbody>${rowsHtml}</tbody></table></div><div class="nc-mobile-cards">${cardsHtml}</div>`;
+            host.querySelectorAll('[data-open-veh]').forEach(el => {
+                el.onclick = () => openDetail('vehicle', el.dataset.openVeh, 'vehicle');
+            });
+        } else if (activeTab === 'ros') {
+            const rowsHtml = slice.map(r => {
+                const ri = r.roInfo || {};
+                return `<tr data-open-ro="${esc(r.roNo)}">
+                    <td><span class="nc-link">${esc(r.roNo)}</span></td>
+                    <td>${fmtDate(ri.roDate || ri.procDate)}</td>
+                    <td>${esc(r.regNo || '-')}</td>
+                    <td>${esc(r.vinNo || '-')}</td>
+                    <td>${esc(ri.carOwnerNm || ri.custNm || '-')}</td>
+                    <td>${esc(ri.saEmpName || '-')}</td>
+                    <td>${fmtKm(ri.milg || ri.exitMilg)}</td>
+                    <td>${(r.roParts || []).length} / ${(r.roLabor || []).length}</td>
+                </tr>`;
+            }).join('');
+            const cardsHtml = slice.map(r => {
+                const ri = r.roInfo || {};
+                return `<div class="nc-mcard" data-open-ro="${esc(r.roNo)}">
+                    <div class="nc-mcard-top">
+                        <span class="nc-link">${esc(r.roNo)}</span>
+                        <span>${fmtDate(ri.roDate || ri.procDate)}</span>
+                    </div>
+                    <div class="nc-mcard-grid">
+                        <div>Reg: <b>${esc(r.regNo || '-')}</b></div>
+                        <div>KM: <b>${fmtKm(ri.milg || ri.exitMilg)}</b></div>
+                        <div>Advisor: <b>${esc(ri.saEmpName || '-')}</b></div>
+                        <div>P / L: <b>${(r.roParts || []).length} / ${(r.roLabor || []).length}</b></div>
+                    </div>
+                </div>`;
+            }).join('');
+            host.innerHTML = `<div class="nc-table-wrap"><table class="nc-table"><thead><tr>
+                <th>RO No</th><th>RO Date</th><th>Reg No</th><th>VIN</th><th>Customer</th><th>Advisor</th><th>Mileage</th><th>Parts / Labor</th>
+            </tr></thead><tbody>${rowsHtml}</tbody></table></div><div class="nc-mobile-cards">${cardsHtml}</div>`;
+            host.querySelectorAll('[data-open-ro]').forEach(el => {
+                el.onclick = () => openDetail('ro', el.dataset.openRo, 'ro');
+            });
+        } else if (activeTab === 'history') {
+            const rowsHtml = slice.map(x => `
+                <tr data-open-veh="${esc(x.vinNo)}">
+                    <td><span class="nc-link">${esc(x.h.roNo || '-')}</span></td>
+                    <td>${fmtDate(x.h.roDate)}</td>
+                    <td>${esc(x.regNo || '-')}</td>
+                    <td>${esc(x.vinNo || '-')}</td>
+                    <td>${esc(x.modelName || '-')}</td>
+                    <td>${fmtKm(x.h.milg || x.h.roMilg)}</td>
+                    <td>${esc(x.h.workType || x.h.roType || '-')}</td>
+                    <td>${esc(x.h.dlrName || x.h.dlrNo || '-')}</td>
+                </tr>`).join('');
+            const cardsHtml = slice.map(x => `
+                <div class="nc-mcard" data-open-veh="${esc(x.vinNo)}">
+                    <div class="nc-mcard-top">
+                        <span class="nc-link">${esc(x.h.roNo || '-')}</span>
+                        <span>${fmtDate(x.h.roDate)}</span>
+                    </div>
+                    <div class="nc-mcard-grid">
+                        <div>Reg: <b>${esc(x.regNo || '-')}</b></div>
+                        <div>KM: <b>${fmtKm(x.h.milg || x.h.roMilg)}</b></div>
+                        <div style="grid-column:span 2;">Dealer: <b>${esc(x.h.dlrName || x.h.dlrNo || '-')}</b></div>
+                    </div>
+                </div>`).join('');
+            host.innerHTML = `<div class="nc-table-wrap"><table class="nc-table"><thead><tr>
+                <th>RO No</th><th>Date</th><th>Reg No</th><th>VIN</th><th>Model</th><th>Mileage</th><th>Work Type</th><th>Dealer</th>
+            </tr></thead><tbody>${rowsHtml}</tbody></table></div><div class="nc-mobile-cards">${cardsHtml}</div>`;
+            host.querySelectorAll('[data-open-veh]').forEach(el => {
+                el.onclick = () => openDetail('vehicle', el.dataset.openVeh, 'ro');
+            });
+        }
+
+        pager.innerHTML = `
+            <button type="button" class="nc-btn sm" id="ncPrev" ${currentPage <= 1 ? 'disabled' : ''}>← Prev</button>
+            <span>Page <b>${currentPage}</b> of <b>${totalPages}</b> (${total} records)</span>
+            <button type="button" class="nc-btn sm" id="ncNext" ${currentPage >= totalPages ? 'disabled' : ''}>Next →</button>
+        `;
+        const prev = document.getElementById('ncPrev');
+        const next = document.getElementById('ncNext');
+        if (prev) prev.onclick = () => { if (currentPage > 1) { currentPage--; renderList(); } };
+        if (next) next.onclick = () => { if (currentPage < totalPages) { currentPage++; renderList(); } };
+    }
+
+    // ─── DETAIL DRAWER ────────────────────────────────────────────────────
+    function openDetail(kind, id, initialTab) {
+        detailState = { kind, id, tab: initialTab || 'overview' };
+        document.getElementById('ncDrawerBg').classList.add('active');
+        renderDetail();
+    }
+
+    function closeDrawer() {
+        document.getElementById('ncDrawerBg').classList.remove('active');
+        detailState = null;
+    }
+
+    function kv(k, v) {
+        return `<div class="nc-kv"><div class="k">${esc(k)}</div><div class="v">${esc(v || '-')}</div></div>`;
+    }
+
+    function renderMiniTable(rows, cols) {
+        if (!Array.isArray(rows) || !rows.length) return '<div style="font-size:0.76rem;color:var(--text-muted,#64748b);">No records.</div>';
+        const th = cols.map(c => `<th>${esc(c.label)}</th>`).join('');
+        const tr = rows.map(r => `<tr>${cols.map(c => `<td>${esc(c.fmt ? c.fmt(r[c.key], r) : (r[c.key] ?? '-'))}</td>`).join('')}</tr>`).join('');
+        return `<div class="nc-table-wrap"><table class="nc-table" style="min-width:520px;"><thead><tr>${th}</tr></thead><tbody>${tr}</tbody></table></div>`;
+    }
+
+    function renderDetail() {
+        if (!detailState) return;
+        const { kind, id, tab } = detailState;
+        const claim = kind === 'claim' ? store.claims[id] : null;
+        const veh = kind === 'vehicle' ? store.vehicles[id] : (claim && claim.vinNo ? store.vehicles[claim.vinNo] : null);
+        const ro = kind === 'ro' ? store.ros[id] : (claim && claim.roNo ? store.ros[claim.roNo] : null);
+
+        const titleEl = document.getElementById('ncDrawerTitle');
+        const subEl = document.getElementById('ncDrawerSub');
+        const tabsEl = document.getElementById('ncDrawerTabs');
+        const bodyEl = document.getElementById('ncDrawerBody');
+
+        const regNo = (claim && claim.regNo) || (veh && veh.regNo) || (ro && ro.regNo) || '';
+        const engNo = (claim && claim.engNo) || (veh && veh.engNo) || (ro && ro.engNo) || '';
+        const vinNo = (claim && claim.vinNo) || (veh && veh.vinNo) || (ro && ro.vinNo) || '';
+
+        titleEl.textContent = kind === 'claim' ? `Claim ${id}` : (kind === 'vehicle' ? `Vehicle ${regNo || id}` : `Repair Order ${id}`);
+        subEl.textContent = [regNo && `Reg: ${regNo}`, vinNo && `VIN: ${vinNo}`, engNo && `Eng: ${engNo}`].filter(Boolean).join('  •  ');
+
+        const tabs = [
+            claim && { id: 'overview', label: 'Claim Overview' },
+            { id: 'vehicle', label: 'Vehicle & Warranty' },
+            { id: 'parts', label: 'Parts & Labor' },
+            { id: 'ro', label: 'RO & History' }
+        ].filter(Boolean);
+
+        if (!tabs.some(t => t.id === tab)) detailState.tab = tabs[0].id;
+        tabsEl.innerHTML = tabs.map(t => `<button type="button" class="nc-tab ${detailState.tab === t.id ? 'active' : ''}" data-dtab="${t.id}">${esc(t.label)}</button>`).join('');
+        tabsEl.querySelectorAll('[data-dtab]').forEach(b => {
+            b.onclick = () => { detailState.tab = b.dataset.dtab; renderDetail(); };
+        });
+
+        const active = detailState.tab;
+        if (active === 'overview' && claim) {
+            const ci = claim.clmInfo || claim.summary || {};
+            const ws = computeWarrantySummary(veh && veh.vehicle, ci.milg);
+            bodyEl.innerHTML = `
+                <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+                    <span class="nc-pill ${statTone(ci.clmStat)}">${esc(statLabel(ci.clmStat))}</span>
+                    <span class="nc-pill info">${esc(typeLabel(ci.clmType))}</span>
+                    <span class="nc-pill ${ws.tone}">${esc(ws.label)}</span>
+                </div>
+                <div class="nc-kv-grid">
+                    ${kv('Claim No', claim.clmNo)}
+                    ${kv('Claim Date', fmtDate(ci.clmDate))}
+                    ${kv('RO No', claim.roNo)}
+                    ${kv('RO Date / Close', `${fmtDate(ci.roDate)} / ${fmtDate(ci.roClseDate)}`)}
+                    ${kv('VIN', claim.vinNo)}
+                    ${kv('Engine No', claim.engNo)}
+                    ${kv('Reg No', claim.regNo)}
+                    ${kv('Mileage', fmtKm(ci.milg))}
+                    ${kv('Sale Date', fmtDate(ci.saleDate))}
+                    ${kv('Model / Variant', [ci.modelCode, ci.vrntCode, ci.fuelType].filter(Boolean).join(' / '))}
+                    ${kv('Sub Claim Type', ci.subClaimName)}
+                    ${kv('Causal Part', ci.causePartNo ? `${ci.causePartNo} (x${ci.causePartQty || 1})` : '-')}
+                    ${kv('Main Labor', ci.mainLabrCode ? `${ci.mainLabrCode} (x${ci.mainLabrQty || 1})` : '-')}
+                    ${kv('Nature / Cause', [ci.ntrCode, ci.ntrCodeName, ci.causeCode, ci.causeCodeName].filter(Boolean).join(' - '))}
+                    ${kv('DTC Codes', [ci.dtcCode1, ci.dtcCode2, ci.dtcCode3].filter(Boolean).join(', '))}
+                    ${kv('Invoice / Status', [ci.invcNo, ci.invcStatus].filter(Boolean).join(' / '))}
+                    ${kv('PWA / Batch', [ci.pwaAprvlNo, ci.batchNo].filter(Boolean).join(' / '))}
+                    ${kv('IRN No', ci.irnNo)}
+                    ${kv('Part Amt / Tax', `${fmtAmt(ci.partAmt)} / ${fmtAmt(ci.partTax)}`)}
+                    ${kv('Labor Amt / Tax', `${fmtAmt(ci.labrAmt)} / ${fmtAmt(ci.labrTax)}`)}
+                    ${kv('Sublet Amt / Tax', `${fmtAmt(ci.subltAmt)} / ${fmtAmt(ci.subltTax)}`)}
+                    ${kv('Total Tax / Grand', `${fmtAmt(ci.totalTax)} / ${fmtAmt(ci.totalAmt)}`)}
+                </div>
+                ${ci.prblmRmrks ? `<div class="nc-sec-h">Problem Description</div><div class="nc-note-box">${esc(ci.prblmRmrks)}</div>` : ''}
+                ${ci.custComplaints ? `<div class="nc-sec-h">Customer Complaints</div><div class="nc-note-box">${esc(ci.custComplaints)}</div>` : ''}
+                ${ci.techDiagnosis ? `<div class="nc-sec-h">Technical Diagnosis</div><div class="nc-note-box">${esc(ci.techDiagnosis)}</div>` : ''}
+                ${ci.repairDescription ? `<div class="nc-sec-h">Repair Description</div><div class="nc-note-box">${esc(ci.repairDescription)}</div>` : ''}
+                ${ci.rejectRemarks ? `<div class="nc-sec-h" style="color:#b91c1c;">Rejection Remarks</div><div class="nc-note-box">${esc(ci.rejectRemarks)}</div>` : ''}
+            `;
+        } else if (active === 'vehicle') {
+            const vb = veh && veh.vehicle;
+            const vi = (vb && vb.vehicleInfo) || {};
+            const ext = (vb && vb.extInfo) || {};
+            const tma = (vb && vb.tmaInfo) || {};
+            const sot = (vb && vb.sotInfo) || {};
+            const has = (vb && vb.hasInfo) || {};
+            const amc = (vb && vb.amcInfo) || {};
+            const rsa = (vb && vb.rsaInfo) || {};
+            const ws = computeWarrantySummary(vb, claim && claim.clmInfo ? claim.clmInfo.milg : undefined);
+            const relatedClaims = vinNo ? Object.values(store.claims).filter(c => c.vinNo === vinNo) : [];
+
+            bodyEl.innerHTML = `
+                <div class="nc-pill ${ws.tone}" style="align-self:flex-start;">${esc(ws.label)}</div>
+                <div class="nc-kv-grid">
+                    ${kv('VIN', vinNo)}
+                    ${kv('Registration No', regNo)}
+                    ${kv('Engine No', engNo)}
+                    ${kv('Model', vi.modelName || vi.modelCode)}
+                    ${kv('Model Year', vi.modelYear)}
+                    ${kv('Sale / Delivery Date', `${fmtDate(vi.saleDate)} / ${fmtDate(vi.dlvryDate)}`)}
+                    ${kv('Last Mileage', fmtKm(vi.lastMilg))}
+                    ${kv('Std Warranty Till', ws.stdEnd ? `${fmtDate(ws.stdEnd)} (${ws.rule.years}Y)` : '-')}
+                    ${kv('Pre-Owned / Used Car', vi.usedCarYn === 'Y' ? 'YES' : 'NO')}
+                    ${kv('Extended Warranty', ext.extFnshDate ? `${fmtDate(ext.extStartDate)} → ${fmtDate(ext.extFnshDate)}` : 'None')}
+                    ${kv('EW Scheme', ext.extSchmDesc)}
+                    ${kv('TMA / SOT', tma.tmaToDate ? `${fmtDate(tma.tmaFromDate)} → ${fmtDate(tma.tmaToDate)}` : 'None')}
+                    ${kv('SOT Scheme', tma.tmaSchmDsctn)}
+                    ${kv('SOT (Extra)', sot.sotToDate ? `${fmtDate(sot.sotFromDate)} → ${fmtDate(sot.sotToDate)} ${sot.sotSchmDsctn || ''}` : 'None')}
+                    ${kv('Hyundai Assurance', has.hasPolicyEndDate ? `${fmtDate(has.hasPolicyStartDate)} → ${fmtDate(has.hasPolicyEndDate)}` : 'None')}
+                    ${kv('AMC', amc.amcToDate ? `${fmtDate(amc.amcFromDate)} → ${fmtDate(amc.amcToDate)}` : 'None')}
+                    ${kv('RSA', rsa.rsaPolicyEndDate ? `${fmtDate(rsa.rsaPolicyStartDate)} → ${fmtDate(rsa.rsaPolicyEndDate)}` : 'None')}
+                </div>
+                ${ws.pkgs.length ? `<div class="nc-sec-h">Packages Status</div><div style="display:flex;flex-wrap:wrap;gap:6px;">${ws.pkgs.map(p => `<span class="nc-pill ${p.active ? 'ok' : 'err'}">${esc(p.label)}: ${p.active ? 'Till ' + p.toRaw : 'Exp ' + p.toRaw}</span>`).join('')}</div>` : ''}
+                ${relatedClaims.length ? `<div class="nc-sec-h">Imported Claims for this VIN (${relatedClaims.length})</div><div style="display:flex;flex-wrap:wrap;gap:6px;">${relatedClaims.map(rc => `<button type="button" class="nc-btn sm" data-jump-claim="${esc(rc.clmNo)}">${esc(rc.clmNo)}</button>`).join('')}</div>` : ''}
+            `;
+            bodyEl.querySelectorAll('[data-jump-claim]').forEach(b => {
+                b.onclick = () => openDetail('claim', b.dataset.jumpClaim, 'overview');
+            });
+        } else if (active === 'parts') {
+            bodyEl.innerHTML = `
+                ${claim ? `<div class="nc-sec-h">Claim Parts (${(claim.claimParts || []).length})</div>
+                ${renderMiniTable(claim.claimParts, [
+                    { key: 'partNo', label: 'Part No' }, { key: 'partNm', label: 'Description' },
+                    { key: 'partQty', label: 'Qty' }, { key: 'partAmt', label: 'Amount', fmt: fmtAmt }
+                ])}
+                <div class="nc-sec-h">Claim Labor (${(claim.claimLabor || []).length})</div>
+                ${renderMiniTable(claim.claimLabor, [
+                    { key: 'labrCd', label: 'Labor Code' }, { key: 'labrNm', label: 'Description' },
+                    { key: 'labrQty', label: 'Qty' }, { key: 'labrAmt', label: 'Amount', fmt: fmtAmt }
+                ])}` : ''}
+                <div class="nc-sec-h">RO Parts (${ro ? (ro.roParts || []).length : 0})</div>
+                ${renderMiniTable(ro ? ro.roParts : [], [
+                    { key: 'partNo', label: 'Part No' }, { key: 'partNm', label: 'Description' },
+                    { key: 'partQty', label: 'Qty' }, { key: 'partAmt', label: 'Amount', fmt: fmtAmt }
+                ])}
+                <div class="nc-sec-h">RO Labor (${ro ? (ro.roLabor || []).length : 0})</div>
+                ${renderMiniTable(ro ? ro.roLabor : [], [
+                    { key: 'labrCd', label: 'Labor Code' }, { key: 'labrNm', label: 'Description' },
+                    { key: 'labrQty', label: 'Qty' }, { key: 'labrAmt', label: 'Amount', fmt: fmtAmt }
+                ])}
+                ${claim && (claim.claimVersions || []).length ? `<div class="nc-sec-h">Claim Version History</div>
+                ${renderMiniTable(claim.claimVersions, [
+                    { key: 'clmVer', label: 'Ver' }, { key: 'clmStat', label: 'Status', fmt: statLabel },
+                    { key: 'updatedDt', label: 'Updated', fmt: fmtDate }, { key: 'updatedBy', label: 'By' }
+                ])}` : ''}
+            `;
+        } else if (active === 'ro') {
+            const ri = (ro && ro.roInfo) || {};
+            const hist = (veh && veh.roHistory) || [];
+            bodyEl.innerHTML = `
+                <div class="nc-sec-h">Repair Order Info</div>
+                <div class="nc-kv-grid">
+                    ${kv('RO No', (ro && ro.roNo) || ri.roNo)}
+                    ${kv('RO Date', fmtDate(ri.roDate || ri.procDate))}
+                    ${kv('Customer', ri.carOwnerNm || ri.custNm)}
+                    ${kv('Reg No', regNo)}
+                    ${kv('Advisor', ri.saEmpName)}
+                    ${kv('FI / Tech', [ri.fiName, ri.fnlInsName].filter(Boolean).join(' / '))}
+                    ${kv('Mileage / Prev', `${fmtKm(ri.milg || ri.exitMilg)} / ${fmtKm(ri.prvsMilg)}`)}
+                    ${kv('RO Status', ri.roStatNm || ri.roStat)}
+                </div>
+                <div class="nc-sec-h">Vehicle Service / RO History (${hist.length})</div>
+                ${renderMiniTable(hist, [
+                    { key: 'roNo', label: 'RO No' }, { key: 'roDate', label: 'Date', fmt: fmtDate },
+                    { key: 'milg', label: 'KM', fmt: fmtKm }, { key: 'workType', label: 'Work Type' },
+                    { key: 'dlrName', label: 'Dealer' }, { key: 'saEmpName', label: 'Advisor' }
+                ])}
+            `;
+        }
+    }
+
+    // ─── PUBLIC LIFECYCLE ─────────────────────────────────────────────────
+    async function open() {
+        if (typeof showScreen === 'function') showScreen('screen-ndms-claims');
+        injectStyles();
+        await loadStore();
+        if (!initialized) {
+            buildShell();
+            initialized = true;
+        }
+        renderAll();
+        pingBridge();
+        // Auto-check cloud on mobile/fresh browser when local cache is empty
+        if (!Object.keys(store.claims).length && window._fbUser) {
+            pullFromCloud(true);
+        }
+    }
+
+    return {
+        name: 'NdmsClaimsModule',
+        version: '6.10.7',
+        open,
+        pingBridge,
+        pullFromCloud,
+        pushToCloud
+    };
+}));
