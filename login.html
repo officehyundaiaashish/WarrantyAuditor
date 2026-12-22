@@ -996,7 +996,7 @@
                             window._fbDoc(window._fbDb, 'users', _uid, 'sessions', sessionTokenHash),
                             { tokenHash: sessionTokenHash, expiresAt: sessionExpiresAt, active: true, ip: _clientIp, createdAt: _now }
                         );
-                        window.location.href = "audit-it.html#st=" + encodeURIComponent(sessionToken);
+                        window.location.replace("audit-it.html#st=" + encodeURIComponent(sessionToken));
                         return;
                     }
 
@@ -1194,7 +1194,7 @@
                         { tokenHash: sessionTokenHash, expiresAt: sessionExpiresAt, active: true, ip: _clientIp, createdAt: _now }
                     );
 
-                    window.location.href = "audit-it.html#st=" + encodeURIComponent(sessionToken);
+                    window.location.replace("audit-it.html#st=" + encodeURIComponent(sessionToken));
                 } else {
                     // Wrong OTP
                     otpAttempts++;

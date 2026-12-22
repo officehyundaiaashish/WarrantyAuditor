@@ -13263,7 +13263,7 @@ Upload the correct file.`);
     <script src="modules/menu_reorder/menu_reorder.js"></script>
     <!-- NDMS Live Sync & Diff Merge Module -->
     <script src="modules/ndms_sync/ndms_sync.js"></script>
-    <script src="modules/ndms_claims/ndms_claims.js?v=6.13.11"></script>
+    <script src="modules/ndms_claims/ndms_claims.js?v=6.13.12"></script>
     <script>
         window.addEventListener('message', function (e) {
             if (e && e.data && e.data.type === 'audit_it_show_menu' && typeof showScreen === 'function') {
@@ -13300,8 +13300,12 @@ Upload the correct file.`);
                     const currentId = current ? current.id : 'screen-menu';
                     if (!handlingPop && id === 'screen-menu' && window.NdmsClaimsModule) {
                         if (typeof window.NdmsClaimsModule.handleBack === 'function' && window.NdmsClaimsModule.handleBack()) return;
-                        if (currentId === 'screen-ndms-claims' && history.state && history.state.screen === currentId) {
-                            history.back();
+                        if (currentId === 'screen-ndms-claims') {
+                            // Explicit app Back never leaves this document or revisits the login page.
+                            _prevShowScreen('screen-menu');
+                            screenStack.length = 1;
+                            screenStack[0] = 'screen-menu';
+                            try { history.replaceState({ screen: 'screen-menu', guard: true }, '', window.location.href); } catch (e) {}
                             return;
                         }
                     }
@@ -13346,7 +13350,16 @@ Upload the correct file.`);
                 // Navigate back through screen hierarchy
                 handlingPop = true;
                 try {
-                    if (activeId === 'screen-workspace' && typeof exitWorkspace === 'function') {
+                    if (activeId === 'screen-ndms-claims') {
+                        // Hardware Back from the list always returns to the app dashboard.
+                        screenStack.length = 1;
+                        screenStack[0] = 'screen-menu';
+                        if (typeof showScreen === 'function') showScreen('screen-menu');
+                        try {
+                            if (history.state && history.state.root) history.pushState({ screen: 'screen-menu', guard: true }, '', window.location.href);
+                            else history.replaceState({ screen: 'screen-menu', guard: true }, '', window.location.href);
+                        } catch (e) {}
+                    } else if (activeId === 'screen-workspace' && typeof exitWorkspace === 'function') {
                         exitWorkspace();
                     } else {
                         if (screenStack.length > 1) screenStack.pop();

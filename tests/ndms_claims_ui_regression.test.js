@@ -150,6 +150,16 @@ function harness(savedMode) {
     assert.equal(history.length, 3, 'One list history entry (in addition to home root and guard)');
     assert.ok(host.classList.contains('active'));
     const firstList = element('ncListHost').innerHTML;
+    assert.match(firstList, /<th>Claim Type<\/th><th>Customer Name<\/th>/);
+    assert.match(firstList, /<th style="text-align:right;">Total Claim Amount<\/th>/);
+    assert.match(firstList, /class="nc-claim-type">Regular<\/span>/);
+    assert.match(firstList, /class="nc-claim-customer">Alternate Customer<\/td>/);
+    assert.match(firstList, /Customer: <b>Alternate Customer<\/b>/);
+    assert.match(firstList, /class="nc-claim-total"><span>Total Claim Amount<\/span>/);
+    assert.match(firstList, /class="nc-table-wrap"><div class="nc-table-scroll"/);
+    assert.match(element('ncTypeChips').innerHTML, /aria-pressed="true"><span>All<\/span><span class="nc-chip-count">6<\/span>/);
+    assert.match(element('ncStatusChips').innerHTML, /class="nc-filter-group-label">Claim Status/);
+    assert.match(host.innerHTML, /class="nc-import-symbol"[^>]*><svg[^>]*>.*M21 3v5h-5M3 21v-5h5/);
     assert.match(firstList, /<th>Causal Part \/ Labor<\/th>/);
     assert.match(firstList, /Causal Part: <\/span><b>P123<\/b><span class="nc-list-cause-desc">Filter &amp; seal<\/span>/);
     assert.match(firstList, /Labor: <\/span><b>L222<\/b><span class="nc-list-cause-desc">Inspect engine<\/span>/);
@@ -178,6 +188,8 @@ function harness(savedMode) {
     assert.ok(element('ncDrawerBg').classList.contains('active'));
     const overview = element('ncDrawerBody').innerHTML;
     assert.match(overview, /Claim &amp; Vehicle Form Details/);
+    assert.match(overview, /class="nc-overview-summary"/);
+    assert.equal((overview.match(/class="nc-claim-items-wrap"><div class="nc-table-scroll"/g) || []).length, 2);
     assert.match(overview, /<details class="nc-sec-card" data-nc-section="remarks">/);
     assert.match(overview, /<details class="nc-sec-card" data-nc-section="coverage">/);
     assert.equal((overview.match(/class="nc-kv-grid nc-claim-kv-grid"/g) || []).length, 2);
@@ -211,8 +223,13 @@ function harness(savedMode) {
     assert.ok(host.classList.contains('active'));
     openClaim('TEST-002');
     history.back(); flush();
-    element('ncBtnBack').onclick(); flush();
-    assert.ok(menu.classList.contains('active'), 'Second back returns to dashboard');
+    const beforeListBack = history.backCalls;
+    element('ncBtnBack').onclick();
+    assert.ok(menu.classList.contains('active'), 'Second back returns to dashboard immediately');
+    assert.equal(history.backCalls, beforeListBack, 'In-app list Back must not traverse browser history');
+    assert.equal(history.pendingEvents, 0);
+    assert.equal(history.state.screen, 'screen-menu');
+    flush();
     await context.NdmsClaimsModule.open();
     openClaim('TEST-002');
     element('ncDrawerClose').onclick({type:'click'});
@@ -243,6 +260,24 @@ function harness(savedMode) {
     history.back(); flush();
     assert.ok(host.classList.contains('active'), 'Orphan drawer back must restore the claims list');
     assert.ok(!element('ncDrawerBg').classList.contains('active'));
+    // Even a stale/missing history state must not send in-app Back to login.
+    history.replaceState(null);
+    const staleBackCalls = history.backCalls;
+    element('ncBtnBack').onclick();
+    assert.ok(menu.classList.contains('active'));
+    assert.equal(history.backCalls, staleBackCalls);
+    assert.equal(history.state.screen, 'screen-menu');
+    await context.NdmsClaimsModule.open();
+    // Hardware Back with an open search dropdown dismisses it before the list.
+    element('ncSearchTypeTrigger').trigger('click');
+    history.back(); flush();
+    assert.ok(host.classList.contains('active'));
+    assert.ok(!element('ncSearchTypeWrap').classList.contains('open'));
+    history.back(); flush();
+    assert.ok(menu.classList.contains('active'));
+    history.back(); flush();
+    assert.ok(menu.classList.contains('active'), 'Dashboard guard prevents internal Back from leaving home');
+    await context.NdmsClaimsModule.open();
     // Actual search input event filters the cards; Clear restores the full list.
     const search = element('ncSearch'), clear = element('ncSearchClear'), keypad = element('ncSearchKeypad');
     const selector = element('ncSearchType');
@@ -372,7 +407,8 @@ function harness(savedMode) {
     assert.match(css, /prefers-reduced-motion: reduce/);
     assert.match(css, /#ncDrawerBg \.nc-claim-kv-grid \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
     assert.match(css, /#ncDrawerClose\.nc-close-btn \{\s*background: var\(--danger/);
-    assert.match(css, /\.nc-claim-items-wrap \{\s*max-width: 100%; min-width: 0; overflow-x: auto/);
+    assert.match(css, /\.nc-claim-items-wrap \{\s*max-width: 100%; min-width: 0; overflow: hidden/);
+    assert.match(css, /\.nc-table-scroll \{\s*max-width: 100%; min-width: 0; overflow-x: auto/);
     assert.match(css, /aria-expanded="false"\] \.nc-import-chevron/);
     assert.match(css, /#ncSearchClear\[hidden\] \{ display: none !important; \}/);
     assert.match(css, /#ncDrawerBg \.nc-d-head \{\s*display: grid/);

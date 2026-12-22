@@ -1351,9 +1351,8 @@
 
     /* True tabular claim line items on every screen; only this wrapper may scroll horizontally. */
     .nc-claim-items-wrap {
-        max-width: 100%; min-width: 0; overflow-x: auto; border: 1px solid var(--border, #e2e8f0);
-        border-radius: 12px; background: var(--surface, #fff); -webkit-overflow-scrolling: touch;
-        touch-action: pan-x pan-y; overscroll-behavior-x: contain;
+        max-width: 100%; min-width: 0; overflow: hidden; border: 1px solid var(--border, #e2e8f0);
+        border-radius: 12px; background: var(--surface, #fff);
     }
     .nc-claim-items-table {
         width: 100%; min-width: 460px; border-collapse: separate; border-spacing: 0;
@@ -1379,7 +1378,16 @@
         .nc-claim-items-table th, .nc-claim-items-table td { padding: 7px 6px; }
         .nc-claim-items-table .nc-item-desc { min-width: 95px; }
     }
-    .nc-table-wrap { overflow-x: auto; border: 1px solid var(--border, #e2e8f0); border-radius: 12px; }
+    .nc-table-wrap { max-width: 100%; min-width: 0; overflow: hidden; border: 1px solid var(--border, #e2e8f0); border-radius: 12px; }
+    .nc-table-scroll {
+        max-width: 100%; min-width: 0; overflow-x: auto; overflow-y: hidden;
+        border-radius: inherit; -webkit-overflow-scrolling: touch;
+        touch-action: pan-x pan-y; overscroll-behavior-x: contain;
+        scrollbar-width: thin; scrollbar-color: var(--text-muted, #64748b) transparent;
+    }
+    .nc-table-scroll::-webkit-scrollbar { height: 7px; }
+    .nc-table-scroll::-webkit-scrollbar-track { background: transparent; margin-inline: 8px; }
+    .nc-table-scroll::-webkit-scrollbar-thumb { border: 2px solid var(--surface, #fff); border-radius: 999px; background: var(--text-muted, #64748b); }
     .nc-table { width: 100%; border-collapse: collapse; font-size: 0.76rem; min-width: 820px; }
     .nc-table th {
         text-align: left; padding: 9px 10px; background: var(--bg-base, #f8fafc);
@@ -2022,6 +2030,68 @@
         #ncDrawerBg .nc-d-tabs { display: none; }
     }
 
+    /* Compact filters and claim identity. */
+    #screen-ndms-claims .nc-filter-box { padding: 8px 10px; background: var(--surface, #fff); border-radius: 12px; }
+    #screen-ndms-claims .nc-filter-body { gap: 9px; }
+    #screen-ndms-claims .nc-filter-chips { gap: 5px; align-items: center; min-width: 0; }
+    #screen-ndms-claims .nc-filter-chips > .nc-filter-group-label {
+        flex: 0 0 100%; font-size: .68rem !important; font-weight: 750; color: var(--text-muted, #64748b); margin: 0;
+    }
+    #screen-ndms-claims .nc-chip {
+        display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; min-width: 0;
+        border: 1px solid var(--border, #e2e8f0); border-radius: 9px; font-size: .71rem;
+        background: var(--bg-base, #f8fafc); color: var(--text-main, #0f172a);
+        transition: background .18s ease, border-color .18s ease, transform .18s ease;
+    }
+    #screen-ndms-claims .nc-chip-count {
+        font-size: .65rem; font-weight: 800; padding: 2px 5px; border-radius: 6px;
+        background: var(--surface, #fff); color: var(--text-muted, #64748b); font-variant-numeric: tabular-nums;
+    }
+    #screen-ndms-claims .nc-chip.active {
+        background: rgba(42,181,165,.13); color: var(--text-main, #0f172a); border-color: var(--primary, #2ab5a5);
+        box-shadow: inset 0 0 0 1px var(--primary, #2ab5a5);
+    }
+    #screen-ndms-claims .nc-chip.active .nc-chip-count { color: var(--primary, #2ab5a5); }
+    #screen-ndms-claims .nc-chip:hover { border-color: var(--primary, #2ab5a5); }
+    #screen-ndms-claims .nc-chip:active { transform: scale(.97); }
+    .nc-claim-type {
+        display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 7px;
+        color: var(--text-main, #0f172a); background: rgba(42,181,165,.14);
+        border: 1px solid rgba(42,181,165,.38); font-weight: 850; font-size: .74rem; white-space: nowrap;
+    }
+    .nc-claim-type::before { content: ''; width: 6px; height: 6px; flex: 0 0 6px; border-radius: 50%; background: var(--primary, #2ab5a5); }
+    .nc-claim-badges { display: flex; align-items: center; justify-content: flex-end; gap: 4px; flex-wrap: wrap; }
+    .nc-claim-customer { font-weight: 650; overflow-wrap: anywhere; }
+    .nc-mcard-grid > .nc-claim-customer { grid-column: 1 / -1; white-space: normal; overflow: visible; }
+    .nc-mcard-grid > .nc-claim-total {
+        grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; gap: 7px;
+        background: var(--bg-base, #f8fafc); padding: 5px 8px; border-radius: 7px;
+        white-space: normal; overflow: visible;
+    }
+    .nc-claim-total b, .nc-table .nc-claim-total { font-size: .84rem; font-weight: 850; color: var(--text-main, #0f172a); white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .nc-table .nc-claim-customer { min-width: 120px; max-width: 200px; }
+    .nc-import-symbol svg { display: block; width: 19px; height: 19px; flex: 0 0 19px; overflow: visible; }
+    #screen-ndms-claims .nc-search-type-wrap .custom-options { clip-path: inset(0 round 14px); }
+    #ncDrawerBg .nc-overview-summary {
+        display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;
+        background: var(--surface, #fff); border: 1px solid var(--border, #e2e8f0);
+        border-radius: 12px; padding: 7px; flex: 0 0 auto;
+    }
+    #ncDrawerBg .nc-overview-summary-item {
+        min-width: 0; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 5px;
+        padding: 7px 8px; border-radius: 8px; background: var(--bg-base, #f8fafc);
+    }
+    #ncDrawerBg .nc-overview-summary-label { font-size: .66rem; font-weight: 700; color: var(--text-muted, #64748b); }
+    #ncDrawerBg .nc-overview-summary-item .nc-pill, #ncDrawerBg .nc-overview-summary-item .nc-claim-type { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+    @media (max-width: 760px) {
+        #screen-ndms-claims .nc-chip { font-size: .68rem; padding: 3px 7px; }
+        .nc-claim-type { font-size: .69rem; padding: 3px 6px; }
+        #ncDrawerBg .nc-overview-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 5px; }
+        #ncDrawerBg .nc-overview-summary-item { padding: 6px 7px; }
+        #ncDrawerBg .nc-overview-summary-item:last-child { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: space-between; }
+    }
+    @media (prefers-reduced-motion: reduce) { #screen-ndms-claims .nc-chip { transition: none; } }
+
     /* NDMS has no fixed footer. Keep its mobile list in one scroll container. */
     @media (max-width: 760px) {
         #screen-ndms-claims.screen.active {
@@ -2073,7 +2143,7 @@
             </div>
             <div class="nc-card nc-import-card">
                 <button type="button" class="nc-import-toggle" id="ncImportToggle" aria-expanded="true" aria-controls="ncImportBody">
-                    <span class="nc-import-symbol" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5 8a8 8 0 0 1 13-3l2 3M4 16l2 3a8 8 0 0 0 13-3"/></svg></span>
+                    <span class="nc-import-symbol" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 3v5h-5M3 21v-5h5"/><path d="M3.7 10a8.5 8.5 0 0 1 14.1-5.8L21 8M20.3 14a8.5 8.5 0 0 1-14.1 5.8L3 16"/></svg></span>
                     <span>Import &amp; Sync</span><span class="nc-import-chevron" aria-hidden="true"></span>
                 </button>
                 <div class="nc-import-body" id="ncImportBody">
@@ -2245,9 +2315,8 @@
     function bindEvents() {
         document.getElementById('ncBtnBack').onclick = () => {
             if (handleBack()) return;
-            if (window.history.state && window.history.state.screen === 'screen-ndms-claims') {
-                window.history.back();
-            } else if (typeof showScreen === 'function') showScreen('screen-menu');
+            // In-app navigation must not traverse browser history (which may include login.html).
+            if (typeof showScreen === 'function') showScreen('screen-menu');
         };
         // Compatibility for a cached app shell that has not yet loaded the shared handler.
         window.addEventListener('popstate', (event) => {
@@ -2458,6 +2527,10 @@
         renderList();
     }
 
+    function filterChip(attribute, value, label, count, selected) {
+        return `<button type="button" class="nc-chip${selected ? ' active' : ''}" ${attribute}="${esc(value)}" aria-pressed="${selected}"><span>${esc(label)}</span><span class="nc-chip-count">${count}</span></button>`;
+    }
+
     function renderStatusChips() {
         const filterLabel = document.getElementById('ncFilterLabel');
         const activeFilters = Number(typeFilter !== 'ALL') + Number(statusFilter !== 'ALL');
@@ -2482,9 +2555,9 @@
             const tKeys = Object.keys(tCounts).sort();
             if (tKeys.length > 0) {
                 typeHost.style.display = 'flex';
-                const tLabel = `<span style="font-size:0.7rem;font-weight:700;color:var(--text-muted,#64748b);margin-right:2px;align-self:center;min-width:74px;">Claim Type:</span>`;
-                const tAll = `<button type="button" class="nc-chip ${typeFilter === 'ALL' ? 'active' : ''}" data-nc-type="ALL">All (${totalClaims})</button>`;
-                const tRest = tKeys.map(t => `<button type="button" class="nc-chip ${typeFilter === t ? 'active' : ''}" data-nc-type="${esc(t)}">${esc(t)} (${tCounts[t]})</button>`).join('');
+                const tLabel = '<span class="nc-filter-group-label">Claim Type</span>';
+                const tAll = filterChip('data-nc-type', 'ALL', 'All', totalClaims, typeFilter === 'ALL');
+                const tRest = tKeys.map(t => filterChip('data-nc-type', t, t, tCounts[t], typeFilter === t)).join('');
                 typeHost.innerHTML = tLabel + tAll + tRest;
                 typeHost.querySelectorAll('[data-nc-type]').forEach(btn => {
                     btn.onclick = () => {
@@ -2510,9 +2583,9 @@
             const keys = Object.keys(counts).sort();
             if (keys.length > 0) {
                 host.style.display = 'flex';
-                const labelHtml = `<span style="font-size:0.7rem;font-weight:700;color:var(--text-muted,#64748b);margin-right:2px;align-self:center;min-width:74px;">Status:</span>`;
-                const allChip = `<button type="button" class="nc-chip ${statusFilter === 'ALL' ? 'active' : ''}" data-nc-stat="ALL">All (${totalClaims})</button>`;
-                const rest = keys.map(s => `<button type="button" class="nc-chip ${statusFilter === s ? 'active' : ''}" data-nc-stat="${esc(s)}">${esc(s)} (${counts[s]})</button>`).join('');
+                const labelHtml = '<span class="nc-filter-group-label">Claim Status</span>';
+                const allChip = filterChip('data-nc-stat', 'ALL', 'All', totalClaims, statusFilter === 'ALL');
+                const rest = keys.map(s => filterChip('data-nc-stat', s, s, counts[s], statusFilter === s)).join('');
                 host.innerHTML = labelHtml + allChip + rest;
                 host.querySelectorAll('[data-nc-stat]').forEach(btn => {
                     btn.onclick = () => {
@@ -2675,7 +2748,8 @@
                     <td><span class="nc-link">${esc(c.clmNo)}</span></td>
                     <td>${fmtDate(ci.clmDate)}</td>
                     <td><span class="nc-pill ${tn}">${esc(st)}</span></td>
-                    <td>${esc(typeLabel(ci.clmType))}</td>
+                    <td><span class="nc-claim-type">${esc(typeLabel(ci.clmType))}</span></td>
+                    <td class="nc-claim-customer">${esc(dm.custName)}</td>
                     <td>${esc(dm.regNo)}</td>
                     <td>${esc(c.vinNo || '-')}</td>
                     <td>${esc(fmtDate(dm.saleDate))}</td>
@@ -2683,7 +2757,7 @@
                     <td>${esc(dm.model)}</td>
                     <td>${esc(c.roNo || '-')}</td>
                     <td class="nc-list-cause">${renderListCause(c)}</td>
-                    <td style="text-align:right;font-weight:700;">${fmtAmt(totalAmt)}</td>
+                    <td class="nc-claim-total" style="text-align:right;">${fmtAmt(totalAmt)}</td>
                 </tr>`;
             }).join('');
             const cardsHtml = slice.map(c => {
@@ -2695,24 +2769,24 @@
                 return `<div class="nc-mcard" data-open-claim="${esc(c.clmNo)}">
                     <div class="nc-mcard-top">
                         <span class="nc-link">${esc(c.clmNo)}</span>
-                        <span class="nc-pill ${tn}">${esc(st)}</span>
+                        <div class="nc-claim-badges"><span class="nc-claim-type">${esc(typeLabel(ci.clmType))}</span><span class="nc-pill ${tn}">${esc(st)}</span></div>
                     </div>
                     <div class="nc-mcard-grid">
+                        <div class="nc-claim-customer">Customer: <b>${esc(dm.custName)}</b></div>
                         <div>Date: <b>${fmtDate(ci.clmDate)}</b></div>
-                        <div>Type: <b>${esc(typeLabel(ci.clmType))}</b></div>
                         <div>Reg: <b>${esc(dm.regNo)}</b></div>
-                        <div>Model: <b>${esc(dm.model)}</b></div>
+                        <div style="grid-column:span 2;">Model: <b>${esc(dm.model)}</b></div>
                         <div style="grid-column:span 2;">VIN: <b>${esc(c.vinNo || '-')}</b></div>
                         <div>Sale Date: <b>${esc(fmtDate(dm.saleDate))}</b></div>
                         <div>Prod. Date: <b>${esc(fmtDate(dm.prodDate))}</b></div>
-                        <div style="grid-column:span 2;">Total: <b>${fmtAmt(totalAmt)}</b></div>
+                        <div class="nc-claim-total"><span>Total Claim Amount</span><b>${fmtAmt(totalAmt)}</b></div>
                         <div class="nc-list-cause">${renderListCause(c)}</div>
                     </div>
                 </div>`;
             }).join('');
-            host.innerHTML = `<div class="nc-table-wrap"><table class="nc-table"><thead><tr>
-                <th>Claim No</th><th>Date</th><th>Status</th><th>Type</th><th>Reg No</th><th>VIN</th><th>Sale Date</th><th>Production Date</th><th>Model</th><th>RO No</th><th>Causal Part / Labor</th><th style="text-align:right;">Total</th>
-            </tr></thead><tbody>${rowsHtml}</tbody></table></div><div class="nc-mobile-cards">${cardsHtml}</div>`;
+            host.innerHTML = `<div class="nc-table-wrap"><div class="nc-table-scroll" tabindex="0"><table class="nc-table"><thead><tr>
+                <th>Claim No</th><th>Date</th><th>Status</th><th>Claim Type</th><th>Customer Name</th><th>Reg No</th><th>VIN</th><th>Sale Date</th><th>Production Date</th><th>Model</th><th>RO No</th><th>Causal Part / Labor</th><th style="text-align:right;">Total Claim Amount</th>
+            </tr></thead><tbody>${rowsHtml}</tbody></table></div></div><div class="nc-mobile-cards">${cardsHtml}</div>`;
             host.querySelectorAll('[data-open-claim]').forEach(el => {
                 el.onclick = () => openDetail('claim', el.dataset.openClaim, 'overview');
             });
@@ -2748,9 +2822,9 @@
                     </div>
                 </div>`;
             }).join('');
-            host.innerHTML = `<div class="nc-table-wrap"><table class="nc-table"><thead><tr>
+            host.innerHTML = `<div class="nc-table-wrap"><div class="nc-table-scroll" tabindex="0"><table class="nc-table"><thead><tr>
                 <th>VIN</th><th>Reg No</th><th>Engine No</th><th>Model</th><th>Sale Date</th><th>Last KM</th><th>Warranty Status</th><th>History</th>
-            </tr></thead><tbody>${rowsHtml}</tbody></table></div><div class="nc-mobile-cards">${cardsHtml}</div>`;
+            </tr></thead><tbody>${rowsHtml}</tbody></table></div></div><div class="nc-mobile-cards">${cardsHtml}</div>`;
             host.querySelectorAll('[data-open-veh]').forEach(el => {
                 el.onclick = () => openDetail('vehicle', el.dataset.openVeh, 'vehicle');
             });
@@ -2783,14 +2857,14 @@
                     </div>
                 </div>`;
             }).join('');
-            host.innerHTML = `<div class="nc-table-wrap"><table class="nc-table"><thead><tr>
+            host.innerHTML = `<div class="nc-table-wrap"><div class="nc-table-scroll" tabindex="0"><table class="nc-table"><thead><tr>
                 <th>RO No</th><th>RO Date</th><th>Reg No</th><th>VIN</th><th>Customer</th><th>Advisor</th><th>Mileage</th><th>Parts / Labor</th>
-            </tr></thead><tbody>${rowsHtml}</tbody></table></div><div class="nc-mobile-cards">${cardsHtml}</div>`;
+            </tr></thead><tbody>${rowsHtml}</tbody></table></div></div><div class="nc-mobile-cards">${cardsHtml}</div>`;
             host.querySelectorAll('[data-open-ro]').forEach(el => {
                 el.onclick = () => openDetail('ro', el.dataset.openRo, 'ro');
             });
         } else if (activeTab === 'history') {
-            host.innerHTML = `<div class="nc-table-wrap"><table class="nc-table"><thead><tr>
+            host.innerHTML = `<div class="nc-table-wrap"><div class="nc-table-scroll" tabindex="0"><table class="nc-table"><thead><tr>
                 <th>RO No</th><th>Date</th><th>Reg No</th><th>VIN</th><th>Model</th><th>Mileage</th><th>Work Type</th><th>Dealer Code / Name</th>
             </tr></thead><tbody>${slice.map(x => `
                 <tr data-open-veh="${esc(x.vinNo)}">
@@ -2802,7 +2876,7 @@
                     <td>${fmtKm(x.h.milg || x.h.roMilg)}</td>
                     <td>${esc(workTypeLabel(x.h.workType || x.h.roType))}</td>
                     <td>${esc(formatDealer(x.h))}</td>
-                </tr>`).join('')}</tbody></table></div><div class="nc-mobile-cards">${slice.map(x => `
+                </tr>`).join('')}</tbody></table></div></div><div class="nc-mobile-cards">${slice.map(x => `
                 <div class="nc-mcard" data-open-veh="${esc(x.vinNo)}">
                     <div class="nc-mcard-top">
                         <span class="nc-link">${esc(x.h.roNo || '-')}</span>
@@ -2837,7 +2911,10 @@
         const ci = (c && c.clmInfo) || {};
         const summary = (c && c.summary) || {};
         const vi = (veh && veh.vehicle && veh.vehicle.vehicleInfo) || {};
+        const customer = (veh && veh.vehicle && veh.vehicle.custInfo) || {};
+        const ri = (ro && ro.roInfo) || {};
         return {
+            custName: (c && c.custName) || ri.carOwnerNm || ri.custNm || ri.custName || ci.custName || ci.custNm || summary.custName || summary.custNm || customer.custNm || '-',
             regNo: (c && c.regNo) || (veh && veh.regNo) || (ro && ro.regNo) || '-',
             saleDate: ci.saleDate || summary.saleDate || (c && c.saleDate) || vi.saleDate || (veh && veh.saleDate),
             prodDate: ci.prodDate || summary.prodDate || (c && c.prodDate) || vi.prodDate || vi.productionDate || (veh && veh.prodDate),
@@ -2875,7 +2952,20 @@
 
     // Called by the app's Home/Escape/back entry points before any screen transition.
     function handleBack() {
-        if (!isDrawerOpen()) return false;
+        if (!isDrawerOpen()) {
+            const host = document.getElementById('screen-ndms-claims');
+            if (!host || !host.classList.contains('active')) return false;
+            if (typeof _npTargetId !== 'undefined' && _npTargetId === 'ncSearch' && typeof closeFloatingNumpad === 'function') {
+                closeFloatingNumpad(true);
+                return true;
+            }
+            const dropdown = document.getElementById('ncSearchTypeWrap');
+            if (dropdown && dropdown.classList.contains('open')) {
+                dropdown.classList.remove('open');
+                return true;
+            }
+            return false;
+        }
         closeDrawer();
         const host = document.getElementById('screen-ndms-claims');
         if (host && !host.classList.contains('active') && typeof window.showScreen === 'function') {
@@ -2886,10 +2976,8 @@
 
     // Called by the app's single popstate handler, before its screen history changes.
     function handleHistoryPop() {
-        if (!isDrawerOpen()) return false;
-        // Hardware/browser Back may already have traversed the list's history entry.
-        // Dismiss the local overlay first and restore that entry, keeping the list active.
-        handleBack();
+        // Dismiss the local overlay first and restore the list's history entry.
+        if (!handleBack()) return false;
         if (!window.history.state || window.history.state.screen !== 'screen-ndms-claims') {
             try { window.history.pushState({ screen: 'screen-ndms-claims' }, '', window.location.href); } catch (_) {}
         }
@@ -2938,7 +3026,7 @@
             const val = c.fmt ? c.fmt(raw, r) : (raw !== '' && raw !== null && raw !== undefined ? raw : '-');
             return `<div class="nc-mini-row"><span class="nc-mini-k">${esc(c.label)}</span><span class="nc-mini-v">${esc(val)}</span></div>`;
         }).join('')}</div>`).join('');
-        return `<div class="nc-table-wrap"><table class="nc-table" style="min-width:520px;"><thead><tr>${th}</tr></thead><tbody>${tr}</tbody></table></div><div class="nc-mini-cards">${cards}</div>`;
+        return `<div class="nc-table-wrap"><div class="nc-table-scroll" tabindex="0"><table class="nc-table" style="min-width:520px;"><thead><tr>${th}</tr></thead><tbody>${tr}</tbody></table></div></div><div class="nc-mini-cards">${cards}</div>`;
     }
 
     function renderClaimItemsTable(rows, cols, label) {
@@ -2950,7 +3038,7 @@
             const val = raw === '' || raw === null || raw === undefined ? '-' : (c.fmt ? c.fmt(raw, row) : raw);
             return `<td class="${classes[i]}">${esc(val)}</td>`;
         }).join('')}</tr>`).join('');
-        return `<div class="nc-claim-items-wrap" tabindex="0" role="region" aria-label="${esc(label)} table; scroll horizontally if needed"><table class="nc-claim-items-table" aria-label="${esc(label)}"><thead><tr><th scope="col" class="nc-item-no">Sr.</th>${headers}</tr></thead><tbody>${body}</tbody></table></div>`;
+        return `<div class="nc-claim-items-wrap"><div class="nc-table-scroll" tabindex="0" role="region" aria-label="${esc(label)} table; scroll horizontally if needed"><table class="nc-claim-items-table" aria-label="${esc(label)}"><thead><tr><th scope="col" class="nc-item-no">Sr.</th>${headers}</tr></thead><tbody>${body}</tbody></table></div></div>`;
     }
 
     async function fetchAndShowRoHistoryDetail(roNo, dlrNo, vinNo) {
@@ -3049,17 +3137,17 @@
                 : '-';
 
             bodyEl.innerHTML = `
-                <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-                    <div style="display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap;">
-                        <span style="font-size:0.68rem;font-weight:700;color:var(--text-muted,#64748b);text-transform:uppercase;letter-spacing:.3px;">Claim Status:</span>
+                <div class="nc-overview-summary">
+                    <div class="nc-overview-summary-item">
+                        <span class="nc-overview-summary-label">Claim Status</span>
                         <span class="nc-pill ${statTone(ci.clmStat)}">${esc(statLabel(ci.clmStat))}</span>
                     </div>
-                    <div style="display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap;">
-                        <span style="font-size:0.68rem;font-weight:700;color:var(--text-muted,#64748b);text-transform:uppercase;letter-spacing:.3px;">Claim Type:</span>
-                        <span class="nc-pill info">${esc(typeLabel(ci.clmType))}</span>
+                    <div class="nc-overview-summary-item">
+                        <span class="nc-overview-summary-label">Claim Type</span>
+                        <span class="nc-claim-type">${esc(typeLabel(ci.clmType))}</span>
                     </div>
-                    <div style="display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap;">
-                        <span style="font-size:0.68rem;font-weight:700;color:var(--text-muted,#64748b);text-transform:uppercase;letter-spacing:.3px;">Warranty Status:</span>
+                    <div class="nc-overview-summary-item">
+                        <span class="nc-overview-summary-label">Warranty Status</span>
                         <span class="nc-pill ${ws.tone}">${esc(ws.label)}</span>
                     </div>
                 </div>
@@ -3217,7 +3305,7 @@
             const selInfo = (selRo && selRo.roInfo) || {};
 
             const histRows = hist.length
-                ? `<div class="nc-table-wrap"><table class="nc-table" style="min-width:560px;"><thead><tr>
+                ? `<div class="nc-table-wrap"><div class="nc-table-scroll" tabindex="0"><table class="nc-table" style="min-width:560px;"><thead><tr>
                     <th>RO No</th><th>Date</th><th>KM</th><th>Work Type</th><th>Dealer Code / Name</th><th>Advisor</th>
                 </tr></thead><tbody>${hist.map(h => {
                     const hrNo = pick(h, ['roNo'], '');
@@ -3230,7 +3318,7 @@
                         <td>${esc(formatDealer(h))}</td>
                         <td>${esc(pick(h, ['saEmpName', 'saNm'], '-'))}</td>
                     </tr>`;
-                }).join('')}</tbody></table></div>
+                }).join('')}</tbody></table></div></div>
                 <div class="nc-mini-cards">${hist.map(h => {
                     const hrNo = pick(h, ['roNo'], '');
                     const hrDlr = pick(h, ['dlrCd', 'dlrNo', 'roDlrCd', 'roDlrNo', 'svcDlrCd', 'dealerCd'], '');
@@ -3341,7 +3429,7 @@
 
     return {
         name: 'NdmsClaimsModule',
-        version: '6.13.11',
+        version: '6.13.12',
         handleBack,
         handleHistoryPop,
         init,
