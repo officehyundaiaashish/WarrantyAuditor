@@ -1168,6 +1168,14 @@
 
     // ─── STYLES ───────────────────────────────────────────────────────────
     const CSS = `
+    /* Global box-sizing safeguard so nothing ever clips/overflows on any viewport */
+    #screen-ndms-claims,
+    #screen-ndms-claims *,
+    #screen-ndms-claims *::before,
+    #screen-ndms-claims *::after {
+        box-sizing: border-box;
+    }
+
     #screen-ndms-claims .nc-wrap {
         width: 100%; max-width: 1520px; margin: 0 auto; padding: 14px;
         display: flex; flex-direction: column; gap: 12px; box-sizing: border-box;
@@ -1351,12 +1359,363 @@
     }
 
     @media (max-width: 760px) {
-        #screen-ndms-claims .nc-wrap { padding: 10px; }
-        .nc-table-wrap { display: none; }
-        .nc-mobile-cards { display: flex; }
-        .nc-drawer { max-width: 100%; }
-        .nc-kv-grid { grid-template-columns: 1fr 1fr; }
+        /* Global box-sizing safeguard so nothing ever clips/overflows on any viewport */
+    #screen-ndms-claims,
+    #screen-ndms-claims *,
+    #screen-ndms-claims *::before,
+    #screen-ndms-claims *::after {
+        box-sizing: border-box;
     }
+
+    #screen-ndms-claims .nc-wrap {
+            padding: 8px;
+            gap: 8px;
+            max-width: 100%;
+            overflow-x: hidden;
+        }
+        .nc-card {
+            padding: 10px 11px;
+            border-radius: 12px;
+        }
+        /* Compact Top Header */
+        .nc-top-row {
+            flex-direction: column;
+            align-items: stretch;
+            gap: 6px;
+        }
+        .nc-title {
+            gap: 6px;
+            align-items: center;
+        }
+        .nc-title h3 {
+            font-size: 0.94rem;
+            line-height: 1.2;
+            flex: 1;
+            min-width: 0;
+        }
+        .nc-btn-back {
+            height: 30px;
+            padding: 0 9px;
+            font-size: 0.72rem;
+            border-radius: 8px;
+        }
+        .nc-pill {
+            font-size: 0.65rem;
+            padding: 2px 7px;
+            max-width: 100%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .nc-top-row > .nc-presets {
+            justify-content: flex-end;
+        }
+
+        /* Compact Date Range & Actions Grid */
+        .nc-toolbar {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+            margin-top: 8px;
+            align-items: end;
+        }
+        .nc-field {
+            min-width: 0;
+        }
+        .nc-field label {
+            font-size: 0.62rem;
+        }
+        .nc-input {
+            height: 34px;
+            font-size: 0.75rem;
+            padding: 0 8px;
+            width: 100%;
+            box-sizing: border-box;
+            min-width: 0;
+        }
+        .nc-toolbar .nc-presets {
+            grid-column: 1 / -1;
+            display: flex;
+            flex-wrap: nowrap;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            gap: 4px;
+            padding-bottom: 2px;
+            scrollbar-width: none;
+        }
+        .nc-toolbar .nc-presets::-webkit-scrollbar { display: none; }
+        .nc-toolbar .nc-btn {
+            height: 32px;
+            padding: 0 8px;
+            font-size: 0.71rem;
+            border-radius: 8px;
+            justify-content: center;
+            min-width: 0;
+        }
+        #ncBtnImport { grid-column: 1 / -1; }
+        .nc-status-line {
+            font-size: 0.7rem;
+            line-height: 1.35;
+            margin-top: 6px;
+        }
+        .nc-progress {
+            padding: 8px 10px;
+            gap: 10px;
+        }
+        .nc-ring-wrap, .nc-ring-wrap svg {
+            width: 40px;
+            height: 40px;
+        }
+        .nc-ring-pct {
+            font-size: 0.64rem;
+        }
+
+        /* Compact Search & Single-Line Scrollable Filter Chips */
+        .nc-search-row {
+            gap: 6px;
+        }
+        .nc-search-row .nc-input {
+            min-width: 0;
+            width: 100%;
+            font-size: 0.76rem;
+        }
+        .nc-filter-chips {
+            flex-wrap: nowrap;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            gap: 4px;
+            padding-bottom: 2px;
+            scrollbar-width: none;
+            align-items: center;
+        }
+        .nc-filter-chips::-webkit-scrollbar { display: none; }
+        .nc-filter-chips > span {
+            white-space: nowrap;
+            flex-shrink: 0;
+            min-width: auto !important;
+            font-size: 0.64rem !important;
+        }
+        .nc-chip {
+            flex-shrink: 0;
+            white-space: nowrap;
+            padding: 3px 9px;
+            font-size: 0.68rem;
+        }
+
+        /* Compact Mobile Claim Cards */
+        .nc-table-wrap { display: none; }
+        .nc-mobile-cards {
+            display: flex;
+            gap: 7px;
+        }
+        .nc-mcard {
+            padding: 9px 10px;
+            border-radius: 10px;
+            gap: 5px;
+        }
+        .nc-mcard-top {
+            gap: 6px;
+        }
+        .nc-mcard-top .nc-link {
+            font-size: 0.82rem;
+            word-break: break-all;
+        }
+        .nc-mcard-grid {
+            grid-template-columns: 1fr 1fr;
+            gap: 3px 8px;
+            font-size: 0.69rem;
+            line-height: 1.3;
+        }
+        .nc-mcard-grid > div {
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .nc-pager {
+            font-size: 0.72rem;
+            gap: 6px;
+        }
+        .nc-pager .nc-btn.sm {
+            height: 28px;
+            padding: 0 10px;
+            font-size: 0.7rem;
+        }
+
+        /* Compact Full-Screen Mobile Detail Drawer */
+        .nc-drawer {
+            max-width: 100%;
+            width: 100%;
+            height: 100dvh;
+        }
+        .nc-d-head {
+            padding: 10px 12px;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        .nc-d-head h4 {
+            font-size: 0.94rem;
+        }
+        .nc-d-head > div:first-child {
+            flex: 1 1 100%;
+        }
+        .nc-d-head > div:last-child {
+            width: 100%;
+            justify-content: flex-end;
+        }
+        .nc-d-tabs {
+            padding: 7px 10px;
+            gap: 5px;
+        }
+        .nc-tab {
+            padding: 6px 11px;
+            font-size: 0.72rem;
+            border-radius: 8px;
+        }
+        .nc-d-body {
+            padding: 10px 11px 22px;
+            gap: 9px;
+        }
+        .nc-amt-strip {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 6px;
+        }
+        .nc-amt-box {
+            padding: 7px 9px;
+            border-radius: 9px;
+        }
+        .nc-amt-box.grand {
+            grid-column: 1 / -1;
+        }
+        .nc-amt-box .ak { font-size: 0.6rem; }
+        .nc-amt-box .av { font-size: 0.88rem; }
+        .nc-kv-grid {
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+        }
+        .nc-kv {
+            padding: 7px 9px;
+            border-radius: 9px;
+            min-width: 0;
+        }
+        .nc-kv .k { font-size: 0.6rem; }
+        .nc-kv .v { font-size: 0.74rem; line-height: 1.3; }
+        .nc-sec-card {
+            padding: 9px 10px;
+            border-radius: 10px;
+            gap: 7px;
+        }
+        .nc-sec-h {
+            font-size: 0.74rem;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+        .nc-note-box {
+            padding: 8px 9px;
+            font-size: 0.74rem;
+        }
+        /* Keep tables inside drawer cleanly scrollable on mobile */
+        .nc-drawer .nc-table-wrap {
+            display: block !important;
+            max-width: 100%;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            border-radius: 8px;
+        }
+        .nc-drawer .nc-table {
+            font-size: 0.68rem;
+            min-width: 460px;
+        }
+        .nc-drawer .nc-table th,
+        .nc-drawer .nc-table td {
+            padding: 5px 7px;
+        }
+    }
+    @media (max-width: 400px) {
+        .nc-kv-grid { grid-template-columns: 1fr; }
+        .nc-mcard-grid { font-size: 0.66rem; }
+    }
+
+    /* ─── Global Website Compactness Sync (PC & Mobile) ────────────────── */
+    /* Matches audit-it.html html[data-compact="1..4"] scale */
+    #screen-ndms-claims .nc-pill {
+        white-space: normal;
+        line-height: 1.25;
+        text-align: left;
+    }
+    @media (max-width: 760px) {
+        #screen-ndms-claims .nc-sec-card,
+        #screen-ndms-claims .nc-d-body > *,
+        #screen-ndms-claims .nc-kv-grid,
+        #screen-ndms-claims .nc-amt-strip {
+            max-width: 100%;
+            min-width: 0;
+        }
+        #screen-ndms-claims .nc-note-box {
+            overflow-wrap: anywhere;
+            word-break: break-word;
+        }
+        #screen-ndms-claims .nc-d-head h4,
+        #screen-ndms-claims #ncDrawerSub {
+            overflow-wrap: anywhere;
+        }
+        #screen-ndms-claims .nc-d-body .nc-pill {
+            font-size: 0.68rem;
+            padding: 3px 8px;
+        }
+        #screen-ndms-claims .nc-drawer .nc-sec-card .nc-btn.sm {
+            height: 26px;
+            padding: 0 8px;
+            font-size: 0.68rem;
+        }
+    }
+
+    html[data-compact="2"] #screen-ndms-claims .nc-wrap { padding: 10px; gap: 9px; }
+    html[data-compact="2"] #screen-ndms-claims .nc-card { padding: 11px 12px; border-radius: 13px; }
+    html[data-compact="2"] #screen-ndms-claims .nc-input { height: 33px; }
+    html[data-compact="2"] #screen-ndms-claims .nc-btn { height: 33px; padding: 0 11px; }
+    html[data-compact="2"] #screen-ndms-claims .nc-btn-back { height: 31px; padding: 0 10px; }
+    html[data-compact="2"] #screen-ndms-claims .nc-table th,
+    html[data-compact="2"] #screen-ndms-claims .nc-table td { padding: 6px 8px; }
+    html[data-compact="2"] #screen-ndms-claims .nc-d-head { padding: 12px 14px; }
+    html[data-compact="2"] #screen-ndms-claims .nc-d-tabs { padding: 8px 14px; }
+    html[data-compact="2"] #screen-ndms-claims .nc-d-body { padding: 12px 14px; gap: 10px; }
+    html[data-compact="2"] #screen-ndms-claims .nc-kv,
+    html[data-compact="2"] #screen-ndms-claims .nc-amt-box { padding: 8px 10px; }
+    html[data-compact="2"] #screen-ndms-claims .nc-sec-card { padding: 10px 11px; gap: 8px; }
+
+    html[data-compact="3"] #screen-ndms-claims .nc-wrap { padding: 8px; gap: 7px; }
+    html[data-compact="3"] #screen-ndms-claims .nc-card { padding: 9px 10px; border-radius: 11px; }
+    html[data-compact="3"] #screen-ndms-claims .nc-input { height: 30px; padding: 0 8px; }
+    html[data-compact="3"] #screen-ndms-claims .nc-btn { height: 30px; padding: 0 9px; border-radius: 8px; }
+    html[data-compact="3"] #screen-ndms-claims .nc-btn.sm { height: 25px; padding: 0 7px; }
+    html[data-compact="3"] #screen-ndms-claims .nc-btn-back { height: 28px; padding: 0 8px; }
+    html[data-compact="3"] #screen-ndms-claims .nc-table th,
+    html[data-compact="3"] #screen-ndms-claims .nc-table td { padding: 4px 6px; }
+    html[data-compact="3"] #screen-ndms-claims .nc-mcard { padding: 8px 9px; gap: 4px; }
+    html[data-compact="3"] #screen-ndms-claims .nc-d-head { padding: 9px 11px; }
+    html[data-compact="3"] #screen-ndms-claims .nc-d-tabs { padding: 6px 11px; }
+    html[data-compact="3"] #screen-ndms-claims .nc-d-body { padding: 9px 11px; gap: 8px; }
+    html[data-compact="3"] #screen-ndms-claims .nc-kv,
+    html[data-compact="3"] #screen-ndms-claims .nc-amt-box { padding: 6px 8px; border-radius: 8px; }
+    html[data-compact="3"] #screen-ndms-claims .nc-sec-card { padding: 8px 9px; gap: 6px; border-radius: 9px; }
+    html[data-compact="3"] #screen-ndms-claims .nc-note-box { padding: 6px 8px; }
+
+    html[data-compact="4"] #screen-ndms-claims .nc-wrap { padding: 6px; gap: 5px; }
+    html[data-compact="4"] #screen-ndms-claims .nc-card { padding: 7px 8px; border-radius: 9px; }
+    html[data-compact="4"] #screen-ndms-claims .nc-input { height: 27px; padding: 0 7px; }
+    html[data-compact="4"] #screen-ndms-claims .nc-btn { height: 27px; padding: 0 7px; border-radius: 7px; }
+    html[data-compact="4"] #screen-ndms-claims .nc-btn.sm { height: 22px; padding: 0 6px; }
+    html[data-compact="4"] #screen-ndms-claims .nc-btn-back { height: 25px; padding: 0 7px; }
+    html[data-compact="4"] #screen-ndms-claims .nc-table th,
+    html[data-compact="4"] #screen-ndms-claims .nc-table td { padding: 3px 5px; }
+    html[data-compact="4"] #screen-ndms-claims .nc-mcard { padding: 6px 7px; gap: 3px; border-radius: 8px; }
+    html[data-compact="4"] #screen-ndms-claims .nc-d-head { padding: 7px 9px; }
+    html[data-compact="4"] #screen-ndms-claims .nc-d-tabs { padding: 5px 9px; }
+    html[data-compact="4"] #screen-ndms-claims .nc-d-body { padding: 7px 9px; gap: 6px; }
+    html[data-compact="4"] #screen-ndms-claims .nc-kv,
+    html[data-compact="4"] #screen-ndms-claims .nc-amt-box { padding: 5px 7px; border-radius: 7px; }
+    html[data-compact="4"] #screen-ndms-claims .nc-sec-card { padding: 6px 7px; gap: 5px; border-radius: 8px; }
+    html[data-compact="4"] #screen-ndms-claims .nc-note-box { padding: 5px 7px; }
     `;
 
     // ─── RENDERING ────────────────────────────────────────────────────────
@@ -2318,7 +2677,7 @@
 
     return {
         name: 'NdmsClaimsModule',
-        version: '6.12.6',
+        version: '6.12.8',
         init,
         open,
         pingBridge,
