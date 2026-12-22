@@ -1879,6 +1879,75 @@
     html[data-compact="4"] #screen-ndms-claims .nc-sec-card { padding: 6px 7px; gap: 5px; border-radius: 8px; }
     html[data-compact="4"] #screen-ndms-claims .nc-note-box { padding: 5px 7px; }
 
+    /* Compact import/sync accordion, shared across mobile and desktop. */
+    #screen-ndms-claims .nc-import-card { padding: 0 !important; overflow: hidden; }
+    #screen-ndms-claims .nc-import-toggle {
+        width: 100%; min-height: 48px; padding: 10px 14px; gap: 10px;
+        border: 0; border-radius: 0; background: var(--surface, #fff);
+        color: var(--text-main, #0f172a); font-size: .92rem; font-weight: 800;
+        text-align: left; white-space: normal;
+    }
+    #screen-ndms-claims .nc-import-toggle:hover { background: var(--bg-base, #f8fafc); }
+    .nc-import-symbol {
+        display: inline-flex; align-items: center; justify-content: center;
+        width: 32px; height: 32px; flex: 0 0 32px; border-radius: 10px;
+        color: var(--primary, #2ab5a5); background: rgba(42,181,165,.12);
+    }
+    .nc-import-toggle .nc-import-chevron { margin-left: auto; }
+    #screen-ndms-claims .nc-import-body:not(.collapsed) {
+        border-top: 1px solid var(--border, #e2e8f0); padding: 12px 14px;
+    }
+    .nc-import-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+    .nc-import-footer {
+        display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+        border-top: 1px solid var(--border, #e2e8f0); margin-top: 10px; padding-top: 8px;
+    }
+    .nc-import-footer .nc-status-line { flex: 1 1 180px; margin: 0; min-width: 0; }
+    .nc-import-footer #ncBtnDeleteAll { margin-left: auto; }
+
+    /* Existing website keypad control and conditional clear button fit inside the search field. */
+    #screen-ndms-claims .nc-search-field { position: relative; width: 100%; min-width: 0; }
+    #screen-ndms-claims #ncSearch {
+        width: 100%; min-width: 0; margin: 0; padding-left: 34px !important; padding-right: 42px !important;
+    }
+    #screen-ndms-claims .nc-search-field.has-text #ncSearch { padding-right: 74px !important; }
+    .nc-search-icon { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--text-muted, #64748b); pointer-events: none; }
+    #ncSearchKeypad, #ncSearchClear {
+        position: absolute; top: 50%; transform: translateY(-50%);
+        width: 28px; height: 26px; max-height: calc(100% - 4px);
+        border-radius: 7px; cursor: pointer; display: flex; align-items: center; justify-content: center;
+        background: var(--surface, #fff); border: 1px solid var(--border, #e2e8f0);
+        color: var(--text-muted, #64748b); padding: 0; transition: color .15s, background .15s;
+    }
+    #ncSearchKeypad { right: 6px; }
+    #ncSearchClear { right: 39px; border: 0; background: transparent; }
+    #ncSearchClear[hidden] { display: none !important; }
+    #ncSearchClear:hover { color: var(--danger, #ef4444); }
+
+    .nc-d-head .nc-d-actions { display: flex; gap: 6px; flex-shrink: 0; align-items: center; }
+    .nc-d-head .nc-d-actions .nc-btn { justify-content: center; }
+    .nc-d-head .nc-d-actions svg { flex: 0 0 auto; }
+    #ncDrawerSub { font-size: .74rem; color: var(--text-muted, #64748b); margin-top: 3px; overflow-wrap: anywhere; line-height: 1.35; }
+    @media (max-width: 760px) {
+        #screen-ndms-claims .nc-import-toggle { min-height: 42px; padding: 7px 10px; }
+        #screen-ndms-claims .nc-import-body:not(.collapsed) { padding: 9px 10px; }
+        .nc-import-symbol { width: 28px; height: 28px; flex-basis: 28px; border-radius: 8px; }
+        #ncDrawerBg .nc-d-head {
+            display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 8px;
+            align-items: center; padding: 8px 10px 9px;
+            background: var(--surface, #fff); box-shadow: 0 3px 10px rgba(0,0,0,.06);
+            border-bottom: 1px solid var(--border, #e2e8f0); z-index: 1;
+        }
+        #ncDrawerBg .nc-d-head .nc-d-identity { display: contents; }
+        #ncDrawerTitle { grid-column: 1; grid-row: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.2; }
+        #ncDrawerSub { grid-column: 1 / -1; grid-row: 2; margin: 0; font-size: .7rem; }
+        #ncDrawerSub:empty { display: none; }
+        #ncDrawerBg .nc-d-head .nc-d-actions { grid-column: 2; grid-row: 1; width: auto; gap: 4px; justify-content: flex-end; }
+        #ncDrawerBg .nc-d-actions .nc-btn { min-width: 29px; height: 30px; padding: 0 6px; border-radius: 8px; }
+        #ncDrawerBg .nc-d-actions .nc-action-label { display: none; }
+        #ncDrawerBg .nc-d-tabs { display: none; }
+    }
+
     /* NDMS has no fixed footer. Keep its mobile list in one scroll container. */
     @media (max-width: 760px) {
         #screen-ndms-claims.screen.active {
@@ -1928,18 +1997,16 @@
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6" /></svg> Back
                 </button>
             </div>
-            <div class="nc-card">
-                <div class="nc-top-row">
-                    <div class="nc-title">
-                        <button type="button" class="nc-import-toggle" id="ncImportToggle" aria-expanded="true" aria-controls="ncImportBody"><span class="nc-import-chevron" aria-hidden="true"></span>Import &amp; Sync</button>
-                        <span class="nc-pill info" id="ncBridgeBadge">Checking…</span>
-                        <span class="nc-pill ok" id="ncStatsBadge">0 Claims</span>
-                    </div>
-                    <div class="nc-presets">
-                        <button type="button" class="nc-btn sm danger" id="ncBtnDeleteAll" title="Requires Master PIN" disabled>Delete All</button>
-                    </div>
-                </div>
+            <div class="nc-card nc-import-card">
+                <button type="button" class="nc-import-toggle" id="ncImportToggle" aria-expanded="true" aria-controls="ncImportBody">
+                    <span class="nc-import-symbol" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5 8a8 8 0 0 1 13-3l2 3M4 16l2 3a8 8 0 0 0 13-3"/></svg></span>
+                    <span>Import &amp; Sync</span><span class="nc-import-chevron" aria-hidden="true"></span>
+                </button>
                 <div class="nc-import-body" id="ncImportBody">
+                <div class="nc-import-meta">
+                    <span class="nc-pill info" id="ncBridgeBadge">Checking…</span>
+                    <span class="nc-pill ok" id="ncStatsBadge">0 Claims</span>
+                </div>
                 <div class="nc-toolbar">
                     <div class="nc-field">
                         <label for="ncFromDate">From Date</label>
@@ -1975,13 +2042,21 @@
                         <a class="nc-link" id="ncBtnCancelSync">Stop</a>
                     </div>
                 </div>
-                <div class="nc-status-line" id="ncStatusLine">Saved data stays available even when NDMS is logged out or offline.</div>
+                <div class="nc-import-footer">
+                    <div class="nc-status-line" id="ncStatusLine">Saved data stays available even when NDMS is logged out or offline.</div>
+                    <button type="button" class="nc-btn sm danger" id="ncBtnDeleteAll" title="Requires Master PIN" disabled>Delete All</button>
+                </div>
                 </div>
             </div>
 
             <div class="nc-card" style="display:flex;flex-direction:column;gap:10px;">
                 <div class="nc-search-row">
-                    <input type="text" id="ncSearch" class="nc-input" placeholder="Search Claim No, RO No, VIN, Reg No, Engine No, Model, Customer…">
+                    <div class="nc-search-field" id="ncSearchField">
+                        <svg class="nc-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 4 4"/></svg>
+                        <input type="text" id="ncSearch" class="nc-input" inputmode="text" autocomplete="off" placeholder="Search Claim No, RO No, VIN, Reg No, Engine No, Model, Customer…" aria-label="Search NDMS Claims">
+                        <button type="button" id="ncSearchClear" aria-label="Clear search" title="Clear search" hidden><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+                        <button type="button" id="ncSearchKeypad" onclick="toggleKeyboardMode('ncSearch', this)" aria-label="Toggle keyboard mode" title="Textpad (tap for Floating Numpad)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg></button>
+                    </div>
                 </div>
                 <div class="nc-filter-box" id="ncFilterBox">
                     <div class="nc-filter-chips" id="ncTypeChips"></div>
@@ -2004,13 +2079,13 @@
             drawerBg.innerHTML = `
             <div class="nc-drawer">
                 <div class="nc-d-head">
-                    <div style="min-width:0;">
+                    <div class="nc-d-identity" style="min-width:0;">
                         <h4 id="ncDrawerTitle">Details</h4>
-                        <div style="font-size:0.74rem;color:var(--text-muted,#64748b);margin-top:2px;word-break:break-word;" id="ncDrawerSub"></div>
+                        <div id="ncDrawerSub"></div>
                     </div>
-                    <div style="display:flex;gap:6px;flex-shrink:0;">
-                        <button type="button" class="nc-btn sm" id="ncDrawerRefresh">↻ Refresh</button>
-                        <button type="button" class="nc-btn sm danger" id="ncDrawerDelete">Delete</button>
+                    <div class="nc-d-actions">
+                        <button type="button" class="nc-btn sm" id="ncDrawerRefresh" aria-label="Refresh claim" title="Refresh claim"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5 8a8 8 0 0 1 13-3l2 3M4 16l2 3a8 8 0 0 0 13-3"/></svg><span class="nc-action-label">Refresh</span></button>
+                        <button type="button" class="nc-btn sm danger" id="ncDrawerDelete" aria-label="Delete record" title="Delete record"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg><span class="nc-action-label">Delete</span></button>
                         <button type="button" class="nc-btn sm danger nc-close-btn" id="ncDrawerClose" aria-label="Close claim overview" title="Close claim overview"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg> Close</button>
                     </div>
                 </div>
@@ -2081,11 +2156,26 @@
             };
         });
 
-        document.getElementById('ncSearch').addEventListener('input', (e) => {
-            searchQuery = e.target.value.trim().toLowerCase();
+        const searchInput = document.getElementById('ncSearch');
+        const searchField = document.getElementById('ncSearchField');
+        const searchClear = document.getElementById('ncSearchClear');
+        const searchKeypad = document.getElementById('ncSearchKeypad');
+        const updateSearch = () => {
+            const value = searchInput.value || '';
+            searchQuery = value.trim().toLowerCase();
             currentPage = 1;
+            searchClear.hidden = value.length === 0;
+            searchField.classList.toggle('has-text', value.length > 0);
             renderList();
-        });
+        };
+        searchClear.hidden = !searchInput.value;
+        searchInput.addEventListener('input', updateSearch);
+        searchClear.onclick = () => { searchInput.value = ''; updateSearch(); };
+        // Reuse the app's native numeric/text/floating keypad cycle and saved per-field mode.
+        if (typeof applyKeyboardMode === 'function') {
+            const savedMode = typeof getSavedKeyboardMode === 'function' ? getSavedKeyboardMode('ncSearch') : null;
+            applyKeyboardMode('ncSearch', searchKeypad, savedMode || 'text', false);
+        }
 
         document.getElementById('ncDrawerClose').onclick = () => closeDrawer();
         document.getElementById('ncDrawerRefresh').onclick = () => {
@@ -2517,9 +2607,10 @@
     }
 
     function openDetail(kind, id, initialTab) {
+        if (typeof _npTargetId !== 'undefined' && _npTargetId === 'ncSearch' && typeof closeFloatingNumpad === 'function') closeFloatingNumpad(true);
         // The drawer is local UI, not a separate browser-history page.
         // Opening another claim is always allowed, even immediately after Close.
-        detailState = { kind, id, tab: initialTab || 'overview', selectedHistRo: null };
+        detailState = { kind, id, tab: initialTab || 'overview', selectedHistRo: null, expandedSections: {} };
         document.getElementById('ncDrawerBg').classList.add('active');
         // Lock background scroll on body, html, AND the actual .screen.active scroll container
         const host = document.getElementById('screen-ndms-claims');
@@ -2765,7 +2856,7 @@
                     </div>
                 </details>
                 ${(ci.prblmRmrks || ci.custComplaints || ci.techDiagnosis || ci.repairDescription || ci.rejectRemarks) ? `
-                <details class="nc-sec-card" open>
+                <details class="nc-sec-card" data-nc-section="remarks"${detailState.expandedSections.remarks ? ' open' : ''}>
                     <summary class="nc-sec-h"><span>Remarks &amp; Diagnosis</span></summary>
                     <div class="nc-sec-body">
                         ${ci.prblmRmrks ? `<div style="font-size:0.7rem;font-weight:700;color:var(--text-muted,#64748b);">Problem Description</div><div class="nc-note-box">${esc(ci.prblmRmrks)}</div>` : ''}
@@ -2787,7 +2878,7 @@
                         </div>
                     </div>
                 </details>
-                <details class="nc-sec-card" open>
+                <details class="nc-sec-card" data-nc-section="coverage"${detailState.expandedSections.coverage ? ' open' : ''}>
                     <summary class="nc-sec-h"><span>Warranty &amp; Coverage Summary</span></summary>
                     <div class="nc-sec-body">
                         <div class="nc-kv-grid nc-claim-kv-grid">
@@ -2820,6 +2911,12 @@
                     ])}</div>
                 </details>` : ''}
             `;
+            const renderedDetail = detailState;
+            bodyEl.querySelectorAll('details[data-nc-section]').forEach(section => {
+                section.addEventListener('toggle', () => {
+                    if (detailState === renderedDetail) renderedDetail.expandedSections[section.dataset.ncSection] = section.open;
+                });
+            });
         } else if (active === 'vehicle') {
             const vb = veh && veh.vehicle;
             const vi = (vb && vb.vehicleInfo) || {};
@@ -2995,7 +3092,7 @@
 
     return {
         name: 'NdmsClaimsModule',
-        version: '6.13.7',
+        version: '6.13.8',
         handleBack,
         handleHistoryPop,
         init,

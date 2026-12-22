@@ -8,11 +8,14 @@ const moduleCode = fs.readFileSync(path.join(root, 'modules/ndms_claims/ndms_cla
 const app = fs.readFileSync(path.join(root, 'audit-it.html'), 'utf8');
 const mainNav = [...app.matchAll(/<script>([\s\S]*?)<\/script>/g)].find(m => m[1].includes("const screenStack = ['screen-menu']"))[1];
 
-function harness() {
+const keypadFunctions = app.slice(app.indexOf('        function getSavedKeyboardMode('), app.indexOf('        function restoreSavedKeyboardModes(')) +
+    app.slice(app.indexOf('        function toggleKeyboardMode('), app.indexOf('        // --- CUSTOM DROPDOWN ENGINE ---'));
+
+function harness(savedMode) {
     const els = new Map(), listeners = [], saved = new Map([
         ['ndms_wc_store_v1', JSON.stringify({
             claims: { 'TEST-001': {
-                clmNo: 'TEST-001', enriched: true, clmInfo: { clmType: 'W', clmStat: 'A' },
+                clmNo: 'TEST-001', enriched: true, clmInfo: { clmType: 'W', clmStat: 'A', prblmRmrks: 'Test diagnosis' },
                 claimParts: [
                     { partNo: 'P123', partDesc: 'Filter & seal', partQty: 2, partAmt: 1234.50 },
                     { partNo: 'P456', partDesc: 'Bolt', partQty: 0, partAmt: 0 }
@@ -22,18 +25,25 @@ function harness() {
             vehicles: {}, ros: {}, meta: {}
         })]
     ]);
+    if (savedMode) saved.set('auditor_kb_mode_ncSearch', savedMode);
     function element(id) {
         if (els.has(id)) return els.get(id);
-        const classes = new Set(), attrs = new Map();
+        const classes = new Set(), attrs = new Map(), events = new Map();
         const el = {
-            id, style: {}, scrollTop: 0,
+            id, style: {}, scrollTop: 0, dataset: {}, value: '', inputMode: 'text',
+            focus() {},
+            trigger(type) { for (const fn of events.get(type) || []) fn({target: this}); },
             classList: {
                 add: c => classes.add(c), remove: c => classes.delete(c),
                 contains: c => classes.has(c),
-                toggle(c) { if (classes.has(c)) { classes.delete(c); return false; } classes.add(c); return true; }
+                toggle(c, force) {
+                    if (force === false || (force === undefined && classes.has(c))) { classes.delete(c); return false; }
+                    classes.add(c); return true;
+                }
             },
             setAttribute: (k,v) => attrs.set(k,v), getAttribute: k => attrs.get(k),
-            addEventListener() {}, appendChild(child) { els.set(child.id, child); },
+            addEventListener(type, fn) { events.set(type, [...(events.get(type) || []), fn]); },
+            appendChild(child) { els.set(child.id, child); },
             querySelectorAll(selector) {
                 return selector === '[data-open-claim]' ? (this._claimRows || []) : [];
             },
@@ -84,10 +94,13 @@ function harness() {
         requestAnimationFrame: fn => fn(), setTimeout: () => 1, clearTimeout() {},
         addEventListener(type, fn, capture) { if (type === 'popstate') listeners.push({fn,capture}); },
         removeEventListener() {}, postMessage() {},
+        openFloatingNumpad(id) { context._npTargetId = id; },
+        closeFloatingNumpad() { context._npTargetId = null; },
         showScreen(id) { for (const e of [menu,host]) e.classList.remove('active'); element(id).classList.add('active'); }
     });
     context.window = context; context.self = context;
     // Load the unmodified production module and exercise the rendered mobile claim cards.
+    vm.runInContext(keypadFunctions, context);
     vm.runInContext(moduleCode, context);
     vm.runInContext(mainNav, context);
     return { context, host, menu, history, flush, element, saved };
@@ -112,6 +125,8 @@ function harness() {
     assert.ok(element('ncDrawerBg').classList.contains('active'));
     const overview = element('ncDrawerBody').innerHTML;
     assert.match(overview, /Claim &amp; Vehicle Form Details/);
+    assert.match(overview, /<details class="nc-sec-card" data-nc-section="remarks">/);
+    assert.match(overview, /<details class="nc-sec-card" data-nc-section="coverage">/);
     assert.equal((overview.match(/class="nc-kv-grid nc-claim-kv-grid"/g) || []).length, 2);
     assert.equal((overview.match(/class="nc-claim-items-table"/g) || []).length, 2);
     assert.match(overview, /aria-label="Claim Parts"/);
@@ -175,8 +190,47 @@ function harness() {
     history.back(); flush();
     assert.ok(host.classList.contains('active'), 'Orphan drawer back must restore the claims list');
     assert.ok(!element('ncDrawerBg').classList.contains('active'));
+    // Actual search input event filters the cards; Clear restores the full list.
+    const search = element('ncSearch'), clear = element('ncSearchClear'), keypad = element('ncSearchKeypad');
+    assert.equal(clear.hidden, true);
+    assert.equal(search.dataset.kbMode, 'text');
+    assert.match(host.innerHTML, /onclick="toggleKeyboardMode\('ncSearch', this\)"/);
+    search.value = 'TEST-002'; search.trigger('input');
+    assert.equal(clear.hidden, false);
+    assert.ok(element('ncSearchField').classList.contains('has-text'));
+    assert.ok(element('ncListHost').innerHTML.includes('TEST-002'));
+    assert.ok(!element('ncListHost').innerHTML.includes('TEST-001'));
+    clear.onclick();
+    assert.equal(search.value, '');
+    assert.equal(clear.hidden, true);
+    assert.ok(!element('ncSearchField').classList.contains('has-text'));
+    assert.ok(element('ncListHost').innerHTML.includes('TEST-001'));
+    assert.ok(element('ncListHost').innerHTML.includes('TEST-002'));
+    context.toggleKeyboardMode('ncSearch', keypad);
+    assert.equal(search.dataset.kbMode, 'floating');
+    assert.equal(saved.get('auditor_kb_mode_ncSearch'), 'floating');
+    assert.equal(context._npTargetId, 'ncSearch');
+    openClaim(); assert.equal(context._npTargetId, null, 'Search keypad closes before drawer opens');
+    element('ncDrawerClose').onclick();
+    context.toggleKeyboardMode('ncSearch', keypad);
+    assert.equal(search.inputMode, 'numeric');
+    context.toggleKeyboardMode('ncSearch', keypad);
+    assert.equal(search.inputMode, 'text');
+    assert.equal(saved.get('auditor_kb_mode_ncSearch'), 'text');
+    const restored = harness('floating');
+    assert.equal(restored.element('ncSearch').dataset.kbMode, 'floating');
+    assert.equal(restored.element('ncSearch').inputMode, 'none');
+
+    // The Delete All command and all other sync controls are inside the collapsible body.
+    const shell = host.innerHTML;
+    const bodyStart = shell.indexOf('id="ncImportBody"');
+    const bodyEnd = shell.indexOf('class="nc-search-row"', bodyStart);
+    for (const id of ['ncBridgeBadge', 'ncStatsBadge', 'ncBtnImport', 'ncBtnDeleteAll', 'ncProgress']) {
+        assert.ok(shell.indexOf('id="' + id + '"') > bodyStart && shell.indexOf('id="' + id + '"') < bodyEnd);
+    }
     const toggle = element('ncImportToggle');
     assert.equal(toggle.getAttribute('aria-expanded'), 'false');
+    assert.ok(element('ncImportBody').classList.contains('collapsed'));
     toggle.onclick();
     assert.equal(toggle.getAttribute('aria-expanded'), 'true');
     assert.equal(saved.get('nc_import_collapsed'), '0');
@@ -191,5 +245,7 @@ function harness() {
     assert.match(css, /#ncDrawerClose\.nc-close-btn \{\s*background: var\(--danger/);
     assert.match(css, /\.nc-claim-items-wrap \{\s*max-width: 100%; min-width: 0; overflow-x: auto/);
     assert.match(css, /aria-expanded="false"\] \.nc-import-chevron/);
-    console.log('NDMS UI regression checks passed: browser/app navigation, immediate repeated mobile-card reopen, zero Close history traversal, skipped history, orphan drawer, scroll, collapse, item tables and two-column layouts.');
+    assert.match(css, /#ncSearchClear\[hidden\] \{ display: none !important; \}/);
+    assert.match(css, /#ncDrawerBg \.nc-d-head \{\s*display: grid/);
+    console.log('NDMS UI regression checks passed: browser/app navigation, immediate repeated mobile-card reopen, zero Close history traversal, skipped history, orphan drawer, scroll, collapsed sections, sync controls, search/clear, shared keypad modes, mobile header, item tables and two-column layouts.');
 })().catch(err => { console.error(err); process.exitCode = 1; });
