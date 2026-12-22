@@ -383,6 +383,47 @@
     }
 
     // ─── STORAGE (LOCALFORAGE + OPTIONAL FIRESTORE CLOUD SYNC) ────────────
+    function compactStore() {
+        let changed = false;
+        for (const [k, c] of Object.entries(store.claims || {})) {
+            if (!c || typeof c !== 'object') continue;
+            const vinNo = normKey(c.vinNo);
+            const roNo = normKey(c.roNo);
+            // Migrate any legacy embedded vehicle / roHistory / roInfo into normalized tables before removing duplicates
+            if (c.vehicle) {
+                if (vinNo && vinNo.length >= 10) {
+                    const exV = store.vehicles[vinNo] || { vinNo };
+                    if (!exV.vehicle) exV.vehicle = c.vehicle;
+                    if (!exV.regNo && c.regNo) exV.regNo = c.regNo;
+                    if (!exV.engNo && c.engNo) exV.engNo = c.engNo;
+                    if (!exV.modelName) exV.modelName = (c.vehicle.vehicleInfo && c.vehicle.vehicleInfo.modelName) || c.modelName || '';
+                    store.vehicles[vinNo] = exV;
+                }
+                delete c.vehicle;
+                changed = true;
+            }
+            if (Array.isArray(c.roHistory)) {
+                if (vinNo && vinNo.length >= 10 && c.roHistory.length) {
+                    const exV = store.vehicles[vinNo] || { vinNo };
+                    if (!Array.isArray(exV.roHistory) || !exV.roHistory.length) exV.roHistory = c.roHistory;
+                    store.vehicles[vinNo] = exV;
+                }
+                delete c.roHistory;
+                changed = true;
+            }
+            if (c.roInfo && typeof c.roInfo === 'object') {
+                if (roNo && Object.keys(c.roInfo).length) {
+                    const exR = store.ros[roNo] || { roNo, vinNo };
+                    if (!exR.roInfo || !Object.keys(exR.roInfo).length) exR.roInfo = c.roInfo;
+                    store.ros[roNo] = exR;
+                }
+                delete c.roInfo;
+                changed = true;
+            }
+        }
+        return changed;
+    }
+
     async function loadStore() {
         try {
             if (window.localforage) {
@@ -396,6 +437,9 @@
             } else {
                 const raw = localStorage.getItem(STORE_KEY);
                 if (raw) store = Object.assign(store, JSON.parse(raw));
+            }
+            if (compactStore()) {
+                await saveStore();
             }
         } catch (_) {}
     }
@@ -673,8 +717,9 @@
             if (mergedClmInfo && !mergedClmInfo.clmStat && mergedSummary && mergedSummary.clmStat) {
                 mergedClmInfo.clmStat = mergedSummary.clmStat;
             }
-            store.claims[clmNo] = Object.assign({}, ex, bundle, {
+            store.claims[clmNo] = Object.assign({}, ex, {
                 clmNo,
+                dlrNo: bundle.dlrNo || ex.dlrNo || '',
                 vinNo: vinNo || ex.vinNo || '',
                 roNo: roNo || ex.roNo || '',
                 regNo: bundle.regNo || ex.regNo || '',
@@ -686,12 +731,13 @@
                 claimParts: (Array.isArray(bundle.claimParts) && bundle.claimParts.length) ? bundle.claimParts : (ex.claimParts || []),
                 claimLabor: (Array.isArray(bundle.claimLabor) && bundle.claimLabor.length) ? bundle.claimLabor : (ex.claimLabor || []),
                 claimVersions: (Array.isArray(bundle.claimVersions) && bundle.claimVersions.length) ? bundle.claimVersions : (ex.claimVersions || []),
-                vehicle: bundle.vehicle || ex.vehicle || null,
-                roInfo: (bundle.roInfo && Object.keys(bundle.roInfo).length) ? bundle.roInfo : (ex.roInfo || {}),
-                roHistory: (Array.isArray(bundle.roHistory) && bundle.roHistory.length) ? bundle.roHistory : (ex.roHistory || []),
                 enriched: true,
                 syncedAt: bundle.syncedAt || now
             });
+            // Strip any legacy duplicated heavy objects if present
+            delete store.claims[clmNo].vehicle;
+            delete store.claims[clmNo].roHistory;
+            delete store.claims[clmNo].roInfo;
         }
         if (vinNo && vinNo.length >= 10) {
             const existing = store.vehicles[vinNo] || {};
@@ -1645,12 +1691,14 @@
                 if (typeFilter !== 'ALL' && tp !== typeFilter) return false;
                 if (statusFilter !== 'ALL' && st !== statusFilter) return false;
                 if (!q) return true;
+                const veh = c.vinNo ? store.vehicles[c.vinNo] : null;
+                const ro = c.roNo ? store.ros[c.roNo] : null;
                 const hay = [
-                    c.clmNo, c.roNo, c.vinNo, c.regNo, c.engNo,
+                    c.clmNo, c.roNo, c.vinNo, c.regNo, c.engNo, c.modelName, c.custName,
                     c.clmInfo && c.clmInfo.causePartNo,
                     c.clmInfo && c.clmInfo.dtcCode1,
-                    c.vehicle && c.vehicle.vehicleInfo && c.vehicle.vehicleInfo.modelName,
-                    c.roInfo && (c.roInfo.carOwnerNm || c.roInfo.custNm),
+                    veh && veh.vehicle && veh.vehicle.vehicleInfo && veh.vehicle.vehicleInfo.modelName,
+                    ro && ro.roInfo && (ro.roInfo.carOwnerNm || ro.roInfo.custNm),
                     st, tp
                 ].join(' ').toLowerCase();
                 return hay.includes(q);
@@ -1873,7 +1921,7 @@
         return {
             regNo: (c && c.regNo) || (veh && veh.regNo) || (ro && ro.regNo) || '-',
             engNo: (c && c.engNo) || (veh && veh.engNo) || (ro && ro.engNo) || ci.engneNo || '-',
-            model: (c && c.modelName) || (c && c.vehicle && c.vehicle.vehicleInfo && c.vehicle.vehicleInfo.modelName) || (veh && veh.modelName) || ci.modelCode || '-'
+            model: (c && c.modelName) || (veh && veh.modelName) || (veh && veh.vehicle && veh.vehicle.vehicleInfo && veh.vehicle.vehicleInfo.modelName) || ci.modelCode || '-'
         };
     }
 
@@ -2270,7 +2318,7 @@
 
     return {
         name: 'NdmsClaimsModule',
-        version: '6.12.5',
+        version: '6.12.6',
         init,
         open,
         pingBridge,
