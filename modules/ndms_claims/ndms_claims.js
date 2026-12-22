@@ -107,6 +107,7 @@
     let syncCancelled = false;
     let initialized = false;
     let detailState = null; // { kind: 'claim'|'vehicle'|'ro', id, tab: 'overview' }
+    let drawerBackPending = false;
     let reqCounter = 0;
 
     // ─── HELPERS ──────────────────────────────────────────────────────────
@@ -1437,11 +1438,22 @@
         display: flex; justify-content: space-between; align-items: center; gap: 8px;
     }
     details.nc-sec-card > summary.nc-sec-h::-webkit-details-marker { display: none; }
+    .nc-import-chevron,
     details.nc-sec-card > summary.nc-sec-h::after {
-        content: '▾'; font-size: 0.85rem; color: var(--text-muted, #64748b);
-        transition: transform .18s ease; flex-shrink: 0; margin-left: auto;
+        content: ''; display: inline-block; width: 18px; height: 18px; flex: 0 0 18px;
+        background: currentColor; color: var(--text-muted, #64748b);
+        -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+        mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+        transition: transform .24s cubic-bezier(.22, 1, .36, 1), color .2s ease;
     }
+    details.nc-sec-card > summary.nc-sec-h::after { margin-left: auto; }
+    .nc-import-toggle[aria-expanded="false"] .nc-import-chevron,
     details.nc-sec-card:not([open]) > summary.nc-sec-h::after { transform: rotate(-90deg); }
+    .nc-import-toggle:hover .nc-import-chevron,
+    details.nc-sec-card > summary.nc-sec-h:hover::after { color: var(--primary, #2ab5a5); }
+    @media (prefers-reduced-motion: reduce) {
+        .nc-import-chevron, details.nc-sec-card > summary.nc-sec-h::after { transition: none; }
+    }
     details.nc-sec-card[open] > .nc-sec-body { margin-top: 10px; display: flex; flex-direction: column; gap: 10px; }
     .nc-note-box {
         background: var(--bg-base, #f8fafc); border: 1px solid var(--border, #e2e8f0);
@@ -1823,6 +1835,29 @@
     html[data-compact="4"] #screen-ndms-claims .nc-amt-box { padding: 5px 7px; border-radius: 7px; }
     html[data-compact="4"] #screen-ndms-claims .nc-sec-card { padding: 6px 7px; gap: 5px; border-radius: 8px; }
     html[data-compact="4"] #screen-ndms-claims .nc-note-box { padding: 5px 7px; }
+
+    /* NDMS has no fixed footer. Keep its mobile list in one scroll container. */
+    @media (max-width: 760px) {
+        #screen-ndms-claims.screen.active {
+            min-height: 0; min-width: 0;
+            padding: 0 !important;
+            overflow-x: hidden;
+            animation-name: ncScreenFadeIn;
+        }
+        #screen-ndms-claims .nc-wrap {
+            flex: 0 0 auto;
+            overflow-x: clip;
+            padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+        }
+        html[data-compact="2"] #screen-ndms-claims .nc-wrap { padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
+        html[data-compact="3"] #screen-ndms-claims .nc-wrap { padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
+        html[data-compact="4"] #screen-ndms-claims .nc-wrap { padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px)); }
+        .nc-d-body { padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+        @keyframes ncScreenFadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+    }
     `;
 
     // ─── RENDERING ────────────────────────────────────────────────────────
@@ -1853,7 +1888,7 @@
             <div class="nc-card">
                 <div class="nc-top-row">
                     <div class="nc-title">
-                        <button type="button" class="nc-import-toggle" id="ncImportToggle" aria-expanded="true">▾ Import &amp; Sync</button>
+                        <button type="button" class="nc-import-toggle" id="ncImportToggle" aria-expanded="true" aria-controls="ncImportBody"><span class="nc-import-chevron" aria-hidden="true"></span>Import &amp; Sync</button>
                         <span class="nc-pill info" id="ncBridgeBadge">Checking…</span>
                         <span class="nc-pill ok" id="ncStatsBadge">0 Claims</span>
                     </div>
@@ -1950,7 +1985,6 @@
                 const tgl = document.getElementById('ncImportToggle');
                 if (body && tgl) {
                     body.classList.add('collapsed');
-                    tgl.textContent = '▸ Import & Sync';
                     tgl.setAttribute('aria-expanded', 'false');
                 }
             }
@@ -1962,26 +1996,30 @@
     function bindEvents() {
         document.getElementById('ncBtnBack').onclick = () => {
             if (detailState) { closeDrawer(); return; }
-            if (typeof showScreen === 'function') showScreen('screen-menu');
+            if (drawerBackPending) return;
+            if (window.history.state && window.history.state.screen === 'screen-ndms-claims') {
+                window.history.back();
+            } else if (typeof showScreen === 'function') showScreen('screen-menu');
         };
-        // Hardware / Browser Back button hierarchy (Drawer -> Claims List -> Main Menu)
-        window.addEventListener('popstate', () => {
-            if (detailState) {
-                closeDrawer(true);
-                return;
-            }
+        // Consume only drawer-level history before the application's screen-level handler.
+        window.addEventListener('popstate', (event) => {
             const host = document.getElementById('screen-ndms-claims');
-            if (host && host.classList.contains('active') && window.location.hash !== '#ndms-claims') {
-                if (typeof showScreen === 'function') showScreen('screen-menu');
+            if (!host || !host.classList.contains('active')) return;
+            if (detailState || drawerBackPending) {
+                event.stopImmediatePropagation();
+                drawerBackPending = false;
+                closeDrawer(true);
+            } else if (event.state && event.state.ncDrawer) {
+                event.stopImmediatePropagation();
+                openDetail(event.state.kind, event.state.id, 'overview', true);
             }
-        });
+        }, true);
         const impToggle = document.getElementById('ncImportToggle');
         if (impToggle) {
             impToggle.onclick = () => {
                 const body = document.getElementById('ncImportBody');
                 if (!body) return;
                 const isCollapsed = body.classList.toggle('collapsed');
-                impToggle.textContent = isCollapsed ? '▸ Import & Sync' : '▾ Import & Sync';
                 impToggle.setAttribute('aria-expanded', String(!isCollapsed));
                 try { localStorage.setItem('nc_import_collapsed', isCollapsed ? '1' : '0'); } catch (_) {}
             };
@@ -2014,7 +2052,7 @@
             renderList();
         });
 
-        document.getElementById('ncDrawerClose').onclick = closeDrawer;
+        document.getElementById('ncDrawerClose').onclick = () => closeDrawer();
         document.getElementById('ncDrawerRefresh').onclick = () => {
             if (detailState && detailState.kind === 'claim') enrichSingleClaim(detailState.id, false);
         };
@@ -2443,13 +2481,18 @@
         };
     }
 
-    function openDetail(kind, id, initialTab) {
+    function openDetail(kind, id, initialTab, fromHistory = false) {
+        if (drawerBackPending) return;
         const hadDetail = !!detailState;
         detailState = { kind, id, tab: initialTab || 'overview', selectedHistRo: null };
         document.getElementById('ncDrawerBg').classList.add('active');
         // Push history state so Back button closes drawer first instead of exiting screen
-        if (!hadDetail && window.history && typeof window.history.pushState === 'function') {
-            try { window.history.pushState({ ncDrawer: true, id }, '', '#nc-claim-' + encodeURIComponent(id)); } catch (_) {}
+        if (!fromHistory && window.history && typeof window.history.pushState === 'function') {
+            const state = { ...window.history.state, screen: 'screen-ndms-claims', ncDrawer: true, kind, id };
+            try {
+                if (!hadDetail) window.history.pushState(state, '', window.location.href);
+                else if (window.history.state && window.history.state.ncDrawer) window.history.replaceState(state, '', window.location.href);
+            } catch (_) {}
         }
         // Lock background scroll on body, html, AND the actual .screen.active scroll container
         const host = document.getElementById('screen-ndms-claims');
@@ -2476,8 +2519,9 @@
         document.body.classList.remove('nc-scroll-locked');
         document.documentElement.classList.remove('nc-scroll-locked');
         detailState = null;
-        if (wasOpen && !fromPopState && window.history && window.location.hash.startsWith('#nc-claim-')) {
-            try { window.history.back(); } catch (_) {}
+        if (wasOpen && !fromPopState && window.history.state && window.history.state.ncDrawer) {
+            drawerBackPending = true;
+            try { window.history.back(); } catch (_) { drawerBackPending = false; }
         }
     }
 
@@ -2861,9 +2905,6 @@
         init();
         if (typeof window.showScreen === 'function') window.showScreen('screen-ndms-claims');
         else if (typeof showScreen === 'function') showScreen('screen-ndms-claims');
-        if (window.history && typeof window.history.pushState === 'function' && window.location.hash !== '#ndms-claims') {
-            try { window.history.pushState({ ncScreen: true }, '', '#ndms-claims'); } catch (_) {}
-        }
         try {
             await loadStore();
         } catch (err) {
