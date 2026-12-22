@@ -1297,7 +1297,7 @@
     .nc-pager { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 0.78rem; color: var(--text-muted, #64748b); }
     .nc-empty { text-align: center; padding: 36px 16px; color: var(--text-muted, #64748b); font-size: 0.85rem; }
 
-    /* Detail Drawer — Modern Spacious Layout */
+    /* Detail Drawer — Smooth Slide-In/Out Animation (PC & Mobile) */
     #screen-ndms-claims.nc-scroll-locked,
     html.nc-scroll-locked,
     body.nc-scroll-locked {
@@ -1306,14 +1306,38 @@
     }
     .nc-drawer-bg {
         position: fixed; inset: 0; background: rgba(11,17,32,.62); backdrop-filter: blur(2px);
-        z-index: 9960; display: none; justify-content: flex-end; overscroll-behavior: none;
+        z-index: 9960; display: flex; justify-content: flex-end; overscroll-behavior: none;
+        opacity: 0; visibility: hidden; pointer-events: none;
+        transition: opacity .26s ease, visibility .26s ease;
     }
-    .nc-drawer-bg.active { display: flex; }
+    .nc-drawer-bg.active {
+        opacity: 1; visibility: visible; pointer-events: auto;
+    }
     .nc-drawer {
         width: 100%; max-width: 860px; height: 100%; background: var(--bg-base, #f4f7f6);
         display: flex; flex-direction: column; box-shadow: -16px 0 42px rgba(0,0,0,.32); overflow: hidden;
-        overscroll-behavior: contain;
+        overscroll-behavior: contain; min-width: 0;
+        transform: translateX(100%);
+        transition: transform .32s cubic-bezier(0.22, 1, 0.36, 1);
+        will-change: transform;
     }
+    .nc-drawer-bg.active .nc-drawer {
+        transform: translateX(0);
+    }
+    .nc-mini-cards { display: none; flex-direction: column; gap: 6px; width: 100%; min-width: 0; }
+    .nc-mini-card {
+        background: var(--bg-base, #f8fafc); border: 1px solid var(--border, #e2e8f0);
+        border-radius: 9px; padding: 7px 9px; display: flex; flex-direction: column; gap: 3px;
+        min-width: 0; overflow-wrap: anywhere; word-break: break-word;
+    }
+    .nc-mini-row {
+        display: flex; justify-content: space-between; align-items: baseline; gap: 8px;
+        font-size: 0.72rem; line-height: 1.3; min-width: 0;
+    }
+    .nc-mini-k { color: var(--text-muted, #64748b); font-size: 0.63rem; font-weight: 700; text-transform: uppercase; flex-shrink: 0; }
+    .nc-mini-v { color: var(--text-main, #0f172a); font-weight: 600; text-align: right; min-width: 0; overflow-wrap: anywhere; }
+    .nc-mini-card.clickable { cursor: pointer; }
+    .nc-mini-card.clickable:active { background: rgba(42,181,165,.12); }
     .nc-d-head {
         padding: 16px 20px; background: var(--surface, #fff); border-bottom: 1px solid var(--border, #e2e8f0);
         display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-shrink: 0;
@@ -1358,8 +1382,7 @@
         white-space: pre-wrap; line-height: 1.5;
     }
 
-    @media (max-width: 760px) {
-        /* Global box-sizing safeguard so nothing ever clips/overflows on any viewport */
+    /* Global box-sizing safeguard so nothing ever clips/overflows on any viewport */
     #screen-ndms-claims,
     #screen-ndms-claims *,
     #screen-ndms-claims *::before,
@@ -1367,6 +1390,7 @@
         box-sizing: border-box;
     }
 
+    @media (max-width: 760px) {
     #screen-ndms-claims .nc-wrap {
             padding: 8px;
             gap: 8px;
@@ -1479,26 +1503,26 @@
             font-size: 0.76rem;
         }
         .nc-filter-chips {
-            flex-wrap: nowrap;
-            overflow-x: auto;
-            -webkit-overflow-scrolling: touch;
+            flex-wrap: wrap;
+            overflow-x: visible;
             gap: 4px;
-            padding-bottom: 2px;
-            scrollbar-width: none;
+            padding-bottom: 0;
             align-items: center;
         }
-        .nc-filter-chips::-webkit-scrollbar { display: none; }
         .nc-filter-chips > span {
             white-space: nowrap;
             flex-shrink: 0;
             min-width: auto !important;
-            font-size: 0.64rem !important;
+            font-size: 0.62rem !important;
+            width: 100%;
+            margin-top: 2px;
         }
         .nc-chip {
             flex-shrink: 0;
             white-space: nowrap;
-            padding: 3px 9px;
-            font-size: 0.68rem;
+            padding: 2px 7px;
+            font-size: 0.64rem;
+            border-width: 1px;
         }
 
         /* Compact Mobile Claim Cards */
@@ -1613,21 +1637,18 @@
             padding: 8px 9px;
             font-size: 0.74rem;
         }
-        /* Keep tables inside drawer cleanly scrollable on mobile */
+        /* Inside drawer: hide wide tables and show crisp zero-clipping mobile cards */
         .nc-drawer .nc-table-wrap {
-            display: block !important;
+            display: none !important;
+        }
+        .nc-drawer .nc-mini-cards {
+            display: flex !important;
+        }
+        .nc-sec-card {
+            width: 100%;
             max-width: 100%;
-            overflow-x: auto;
-            -webkit-overflow-scrolling: touch;
-            border-radius: 8px;
-        }
-        .nc-drawer .nc-table {
-            font-size: 0.68rem;
-            min-width: 460px;
-        }
-        .nc-drawer .nc-table th,
-        .nc-drawer .nc-table td {
-            padding: 5px 7px;
+            min-width: 0;
+            overflow: hidden;
         }
     }
     @media (max-width: 400px) {
@@ -1737,14 +1758,15 @@
 
         host.innerHTML = `
         <div class="nc-wrap">
+            <div class="flex-between" style="margin-bottom: 2px; flex-wrap: wrap; gap: 8px;">
+                <h3 style="margin:0;">NDMS Claims</h3>
+                <button type="button" class="btn" id="ncBtnBack" style="width:auto; margin:0; padding: 8px 16px;">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6" /></svg> Back
+                </button>
+            </div>
             <div class="nc-card">
                 <div class="nc-top-row">
                     <div class="nc-title">
-                        <button type="button" class="nc-btn-back" id="ncBtnBack">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
-                            Main Menu
-                        </button>
-                        <h3>NDMS Claims &amp; Vehicles</h3>
                         <span class="nc-pill info" id="ncBridgeBadge">Checking…</span>
                         <span class="nc-pill ok" id="ncStatsBadge">0 Claims</span>
                     </div>
@@ -2328,7 +2350,12 @@
             const val = c.fmt ? c.fmt(raw, r) : (raw !== '' && raw !== null && raw !== undefined ? raw : '-');
             return `<td>${esc(val)}</td>`;
         }).join('')}</tr>`).join('');
-        return `<div class="nc-table-wrap" style="display:block;"><table class="nc-table" style="min-width:520px;"><thead><tr>${th}</tr></thead><tbody>${tr}</tbody></table></div>`;
+        const cards = rows.map(r => `<div class="nc-mini-card">${cols.map(c => {
+            const raw = c.keys ? pick(r, c.keys, '') : r[c.key];
+            const val = c.fmt ? c.fmt(raw, r) : (raw !== '' && raw !== null && raw !== undefined ? raw : '-');
+            return `<div class="nc-mini-row"><span class="nc-mini-k">${esc(c.label)}</span><span class="nc-mini-v">${esc(val)}</span></div>`;
+        }).join('')}</div>`).join('');
+        return `<div class="nc-table-wrap"><table class="nc-table" style="min-width:520px;"><thead><tr>${th}</tr></thead><tbody>${tr}</tbody></table></div><div class="nc-mini-cards">${cards}</div>`;
     }
 
     async function fetchAndShowRoHistoryDetail(roNo, dlrNo, vinNo) {
@@ -2564,7 +2591,7 @@
             const selInfo = (selRo && selRo.roInfo) || {};
 
             const histRows = hist.length
-                ? `<div class="nc-table-wrap" style="display:block;"><table class="nc-table" style="min-width:560px;"><thead><tr>
+                ? `<div class="nc-table-wrap"><table class="nc-table" style="min-width:560px;"><thead><tr>
                     <th>RO No</th><th>Date</th><th>KM</th><th>Work Type</th><th>Dealer Code / Name</th><th>Advisor</th>
                 </tr></thead><tbody>${hist.map(h => {
                     const hrNo = pick(h, ['roNo'], '');
@@ -2577,7 +2604,18 @@
                         <td>${esc(formatDealer(h))}</td>
                         <td>${esc(pick(h, ['saEmpName', 'saNm'], '-'))}</td>
                     </tr>`;
-                }).join('')}</tbody></table></div>`
+                }).join('')}</tbody></table></div>
+                <div class="nc-mini-cards">${hist.map(h => {
+                    const hrNo = pick(h, ['roNo'], '');
+                    const hrDlr = pick(h, ['dlrCd', 'dlrNo', 'roDlrCd', 'roDlrNo', 'svcDlrCd', 'dealerCd'], '');
+                    return `<div class="nc-mini-card clickable" data-hist-ro="${esc(hrNo)}" data-hist-dlr="${esc(hrDlr)}" style="${selRoNo === hrNo ? 'border-color:var(--primary,#2ab5a5);background:rgba(42,181,165,.08);' : ''}">
+                        <div class="nc-mini-row"><span class="nc-link">${esc(hrNo || '-')}</span><span class="nc-mini-v">${esc(fmtDate(pick(h, ['roDate', 'procDate'], '')))}</span></div>
+                        <div class="nc-mini-row"><span class="nc-mini-k">KM</span><span class="nc-mini-v">${esc(fmtKm(pick(h, ['milg', 'roMilg', 'exitMilg'], '')))}</span></div>
+                        <div class="nc-mini-row"><span class="nc-mini-k">Work Type</span><span class="nc-mini-v">${esc(workTypeLabel(pick(h, ['workType', 'roType', 'svcType'], '')))}</span></div>
+                        <div class="nc-mini-row"><span class="nc-mini-k">Dealer</span><span class="nc-mini-v">${esc(formatDealer(h))}</span></div>
+                        <div class="nc-mini-row"><span class="nc-mini-k">Advisor</span><span class="nc-mini-v">${esc(pick(h, ['saEmpName', 'saNm'], '-'))}</span></div>
+                    </div>`;
+                }).join('')}</div>`
                 : '<div style="font-size:0.76rem;color:var(--text-muted,#64748b);">No RO history found.</div>';
 
             const selDetailHtml = selRoNo ? `
@@ -2677,7 +2715,7 @@
 
     return {
         name: 'NdmsClaimsModule',
-        version: '6.12.8',
+        version: '6.12.9',
         init,
         open,
         pingBridge,
