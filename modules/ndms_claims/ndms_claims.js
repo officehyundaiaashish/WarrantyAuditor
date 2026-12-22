@@ -651,11 +651,22 @@
         return isFinite(n) && n > 0 ? n : 0;
     }
 
+    function isAcceptedClaim(c) {
+        if (!c || typeof c !== 'object') return false;
+        const raw = (c.clmInfo && c.clmInfo.clmStat) || (c.summary && c.summary.clmStat) || c.clmStat || '';
+        return normKey(raw) === 'A';
+    }
+
     function inspectIncomingRow(row) {
         const clmNo = normKey(row && row.clmNo);
         if (!clmNo) return { skip: true, reason: 'invalid' };
         const ex = store.claims[clmNo];
         if (!ex) return { clmNo, isNew: true, statusChanged: false, changed: true, needsEnrich: true, changes: ['new'] };
+
+        // Business rule: Accepted ('A') claims are permanently frozen on NDMS (never change, never cancel)
+        if (isAcceptedClaim(ex) && ex.enriched) {
+            return { clmNo, isNew: false, frozenAccepted: true, statusChanged: false, changed: false, needsEnrich: false, changes: [] };
+        }
 
         // Compare like-for-like: summary vs previous summary whenever available (avoids schema mismatch false positives)
         const prevSum = ex.summary || null;
@@ -1035,6 +1046,10 @@
                 const diff = inspectIncomingRow(row);
                 if (diff.skip) continue;
                 const ex = store.claims[diff.clmNo];
+                if (diff.frozenAccepted) {
+                    skippedCount++;
+                    continue;
+                }
                 const mRes = mergeSummaryRow(row);
                 if (mRes.updated || diff.changed) anySummaryUpdated = true;
                 if (diff.isNew) {
@@ -1078,21 +1093,37 @@
 
     async function resyncAllImported() {
         if (isSyncing) return;
-        const all = Object.values(store.claims).map(c => ({
-            clmNo: c.clmNo,
-            clmDlrNo: c.dlrNo || (c.summary && c.summary.clmDlrNo) || '',
-            roNo: c.roNo,
-            vinNo: c.vinNo,
-            usedFlag: (c.summary && c.summary.usedFlag) || ''
-        }));
-        if (!all.length) return setStatusText('No previously imported claims to resync.', true);
+        const storedList = Object.values(store.claims);
+        if (!storedList.length) return setStatusText('No previously imported claims to resync.', true);
+
+        // Skip permanently frozen Accepted ('A') claims that already have full details cached.
+        // Open, Submit, Pending, Suspense, Hold, Denied, Rejected, etc. are still checked & updated!
+        let skippedAccepted = 0;
+        const toSync = [];
+        for (const c of storedList) {
+            if (isAcceptedClaim(c) && c.enriched) {
+                skippedAccepted++;
+                continue;
+            }
+            toSync.push({
+                clmNo: c.clmNo,
+                clmDlrNo: c.dlrNo || (c.summary && c.summary.clmDlrNo) || '',
+                roNo: c.roNo,
+                vinNo: c.vinNo,
+                usedFlag: (c.summary && c.summary.usedFlag) || ''
+            });
+        }
+        if (!toSync.length) {
+            return setStatusText(`All ${skippedAccepted} Accepted claim(s) are frozen & already synced — 0 server calls needed.`);
+        }
 
         isSyncing = true;
         syncCancelled = false;
         setSyncButtonsDisabled(true);
         try {
             await ensureReadyToSync();
-            await runBatchEnrich(all, 'Resync All');
+            setStatusText(`Resync All: checking ${toSync.length} non-accepted claim(s) (${skippedAccepted} frozen Accepted skipped)...`);
+            await runBatchEnrich(toSync, 'Resync All');
         } catch (err) {
             hideProgress();
             setStatusText(err.message || 'Resync All failed.', true);
@@ -2721,7 +2752,7 @@
 
     return {
         name: 'NdmsClaimsModule',
-        version: '6.13.2',
+        version: '6.13.3',
         init,
         open,
         pingBridge,
