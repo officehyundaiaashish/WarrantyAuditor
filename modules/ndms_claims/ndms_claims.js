@@ -360,15 +360,19 @@
             for (let i = 0; i < jsonStr.length; i += CHUNK_CHAR_LIMIT) {
                 chunks.push(jsonStr.slice(i, i + CHUNK_CHAR_LIMIT));
             }
+            const batchId = Date.now();
             const verId = 'ndms_claims_latest';
             for (let i = 0; i < chunks.length; i++) {
                 const cRef = window._fbDoc(window._fbDb, 'users', dealerId, 'backups', verId, 'chunks', `chunk_${i}`);
-                await window._fbSetDoc(cRef, { idx: i, data: chunks[i], updatedAt: new Date().toISOString() });
+                await window._fbSetDoc(cRef, { idx: i, data: chunks[i], batch: batchId });
             }
             store.meta.cloudUpdatedAt = new Date().toISOString();
             const mRef = window._fbDoc(window._fbDb, 'users', dealerId, 'backups', verId);
             await window._fbSetDoc(mRef, {
                 isNdmsClaimsSync: true,
+                _createdAtMs: batchId,
+                _batchId: batchId,
+                _totalChunks: chunks.length,
                 chunkCount: chunks.length,
                 claimsCount: Object.keys(store.claims).length,
                 vehiclesCount: Object.keys(store.vehicles).length,
@@ -380,7 +384,12 @@
             renderHeaderStats();
             return true;
         } catch (err) {
-            setStatusText('Cloud push failed: ' + (err.message || err), true);
+            const msg = String((err && err.message) || err || '');
+            if (/permission/i.test(msg) || (err && err.code === 'permission-denied')) {
+                setStatusText('Saved locally — cloud sync blocked by Firestore rules (users/{dealerID}/backups permission denied).', true);
+            } else {
+                setStatusText('Cloud push failed: ' + msg, true);
+            }
             return false;
         }
     }
@@ -526,11 +535,10 @@
     }
 
     function needsCoreEnrich(ex) {
+        // Only enrich once unless summary fields actually change (prevents re-fetch loop when NDMS has blank regNo/model)
         if (!ex) return true;
-        if (!ex.enriched) return true;
-        if (!ex.regNo && !ex.engNo) return true;
-        if (!ex.modelName) return true;
-        return false;
+        if (ex.enriched) return false;
+        return true;
     }
 
     function inspectIncomingRow(row) {
@@ -1150,14 +1158,21 @@
     .nc-empty { text-align: center; padding: 36px 16px; color: var(--text-muted, #64748b); font-size: 0.85rem; }
 
     /* Detail Drawer — Modern Spacious Layout */
+    #screen-ndms-claims.nc-scroll-locked,
+    html.nc-scroll-locked,
+    body.nc-scroll-locked {
+        overflow: hidden !important;
+        overscroll-behavior: none !important;
+    }
     .nc-drawer-bg {
         position: fixed; inset: 0; background: rgba(11,17,32,.62); backdrop-filter: blur(2px);
-        z-index: 9960; display: none; justify-content: flex-end;
+        z-index: 9960; display: none; justify-content: flex-end; overscroll-behavior: none;
     }
     .nc-drawer-bg.active { display: flex; }
     .nc-drawer {
         width: 100%; max-width: 860px; height: 100%; background: var(--bg-base, #f4f7f6);
         display: flex; flex-direction: column; box-shadow: -16px 0 42px rgba(0,0,0,.32); overflow: hidden;
+        overscroll-behavior: contain;
     }
     .nc-d-head {
         padding: 16px 20px; background: var(--surface, #fff); border-bottom: 1px solid var(--border, #e2e8f0);
@@ -1169,7 +1184,8 @@
         border-bottom: 1px solid var(--border, #e2e8f0); overflow-x: auto; flex-shrink: 0;
     }
     .nc-d-body {
-        flex: 1; overflow-y: auto; padding: 18px 20px; display: flex; flex-direction: column; gap: 14px;
+        flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+        padding: 18px 20px; display: flex; flex-direction: column; gap: 14px;
     }
     .nc-amt-strip {
         display: grid; grid-template-columns: repeat(auto-fit, minmax(115px, 1fr)); gap: 10px;
@@ -1363,9 +1379,16 @@
         document.getElementById('ncDrawerDelete').onclick = () => {
             if (detailState) deleteSingleRecord(detailState.kind, detailState.id);
         };
-        document.getElementById('ncDrawerBg').addEventListener('click', (e) => {
+        const drawerBg = document.getElementById('ncDrawerBg');
+        drawerBg.addEventListener('click', (e) => {
             if (e.target.id === 'ncDrawerBg') closeDrawer();
         });
+        // Prevent wheel/touch scrolling on the backdrop or drawer header from leaking to the screen behind
+        const guardBgScroll = (e) => {
+            if (!e.target.closest('.nc-d-body')) e.preventDefault();
+        };
+        drawerBg.addEventListener('wheel', guardBgScroll, { passive: false });
+        drawerBg.addEventListener('touchmove', guardBgScroll, { passive: false });
 
         window.addEventListener('message', (ev) => {
             if (ev.source === window && ev.data && ev.data.type === 'NDMS_BRIDGE_STATUS_CHANGED') {
@@ -1729,9 +1752,11 @@
     function openDetail(kind, id, initialTab) {
         detailState = { kind, id, tab: initialTab || 'overview', selectedHistRo: null };
         document.getElementById('ncDrawerBg').classList.add('active');
-        // Lock background page scroll while side panel is open
-        document.body.style.overflow = 'hidden';
-        document.documentElement.style.overflow = 'hidden';
+        // Lock background scroll on body, html, AND the actual .screen.active scroll container
+        const host = document.getElementById('screen-ndms-claims');
+        if (host) host.classList.add('nc-scroll-locked');
+        document.body.classList.add('nc-scroll-locked');
+        document.documentElement.classList.add('nc-scroll-locked');
         renderDetail();
         if (kind === 'claim' && store.claims[id] && !store.claims[id].enriched) {
             enrichSingleClaim(id, false);
@@ -1740,8 +1765,10 @@
 
     function closeDrawer() {
         document.getElementById('ncDrawerBg').classList.remove('active');
-        document.body.style.overflow = '';
-        document.documentElement.style.overflow = '';
+        const host = document.getElementById('screen-ndms-claims');
+        if (host) host.classList.remove('nc-scroll-locked');
+        document.body.classList.remove('nc-scroll-locked');
+        document.documentElement.classList.remove('nc-scroll-locked');
         detailState = null;
     }
 
@@ -2109,7 +2136,7 @@
 
     return {
         name: 'NdmsClaimsModule',
-        version: '6.11.8',
+        version: '6.11.9',
         init,
         open,
         pingBridge,
