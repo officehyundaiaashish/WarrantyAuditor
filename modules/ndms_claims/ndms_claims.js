@@ -977,6 +977,11 @@
             store.meta.lastFromDate = fromDate;
             store.meta.lastToDate = toDate;
 
+            // Determine whether to run full detail enrichment:
+            // - For Import Range & Resync Range: summary-only! All ~3,600 claims load in ~2-4s (only ~8 requests).
+            //   Full claim/vehicle/RO/parts/labor details are fetched on-demand when opening a claim,
+            //   or via "Enrich Page" for the current 40 rows.
+            // - Structural changes (type/version/roNo) on ALREADY-enriched claims are re-enriched in background.
             const toEnrich = [];
             let newCount = 0;
             let changedCount = 0;
@@ -986,14 +991,16 @@
             for (const row of rows) {
                 const diff = inspectIncomingRow(row);
                 if (diff.skip) continue;
+                const ex = store.claims[diff.clmNo];
                 const mRes = mergeSummaryRow(row);
                 if (mRes.updated || diff.changed) anySummaryUpdated = true;
-                if (diff.needsEnrich) {
+                if (diff.isNew) {
+                    newCount++;
+                } else if (ex && ex.enriched && diff.needsEnrich) {
                     toEnrich.push(row);
-                    if (diff.isNew) newCount++;
-                    else changedCount++;
-                } else if (diff.statusChanged) {
-                    // Status updated in-place from summary — 0 extra server calls!
+                    changedCount++;
+                } else if (diff.statusChanged || diff.changed) {
+                    // Status/amount patched directly from summary — 0 extra server calls!
                     changedCount++;
                 } else {
                     skippedCount++;
@@ -1010,10 +1017,11 @@
             const stats = { checked: rows.length, newCount, changedCount, skippedCount, secs };
             if (!toEnrich.length) {
                 hideProgress();
-                setStatusText(`${label} complete in ${secs}s — ${rows.length} checked, 0 changes found (all already up to date).`);
+                const hint = newCount > 0 ? ' Click any claim for full details, or use Enrich Page for the current 40.' : '';
+                setStatusText(`${label} complete in ${secs}s — ${rows.length} checked, ${newCount} new, ${changedCount} updated, ${skippedCount} unchanged.${hint}`);
                 if (anySummaryUpdated && window._fbUser) pushToCloud();
             } else {
-                setStatusText(`${label}: ${rows.length} checked in ${secs}s — fetching only ${toEnrich.length} new/changed claim(s) (${skippedCount} skipped)...`);
+                setStatusText(`${label}: ${rows.length} checked in ${secs}s — refreshing ${toEnrich.length} structurally changed claim(s) (${skippedCount} skipped)...`);
                 await runBatchEnrich(toEnrich, label, stats);
             }
         } catch (err) {
@@ -1067,7 +1075,7 @@
             let skippedCount = 0;
             let anySummaryUpdated = false;
 
-            // Check every stored claim against fresh NDMS summary
+            // Check every stored claim against fresh NDMS summary (ultra-fast: ~8 requests for 3,600 claims)
             for (const c of storedList) {
                 const k = normKey(c.clmNo);
                 if (!k) continue;
@@ -1076,24 +1084,16 @@
                     const diff = inspectIncomingRow(fresh);
                     const mRes = mergeSummaryRow(fresh);
                     if (mRes.updated || diff.changed) anySummaryUpdated = true;
-                    if (diff.needsEnrich) {
+                    if (c.enriched && diff.needsEnrich) {
                         toEnrich.push(fresh);
                         changedCount++;
-                    } else if (diff.statusChanged) {
+                    } else if (diff.statusChanged || diff.changed) {
+                        // Status/amount updated in-place from summary — 0 extra API calls!
                         changedCount++;
                     } else {
                         skippedCount++;
                     }
                     freshMap.delete(k);
-                } else if (needsCoreEnrich(c)) {
-                    toEnrich.push({
-                        clmNo: c.clmNo,
-                        clmDlrNo: c.dlrNo || (c.summary && c.summary.clmDlrNo) || '',
-                        roNo: c.roNo,
-                        vinNo: c.vinNo,
-                        usedFlag: (c.summary && c.summary.usedFlag) || ''
-                    });
-                    changedCount++;
                 } else {
                     skippedCount++;
                 }
@@ -1121,6 +1121,70 @@
         } finally {
             isSyncing = false;
             setSyncButtonsDisabled(false);
+        }
+    }
+
+    async function enrichCurrentPage() {
+        if (isSyncing) return;
+        const pageClaims = getFilteredClaims().slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+        const pending = pageClaims.filter(c => !c.enriched).map(c => ({
+            clmNo: c.clmNo,
+            clmDlrNo: c.dlrNo || (c.summary && c.summary.clmDlrNo) || '',
+            roNo: c.roNo,
+            vinNo: c.vinNo,
+            usedFlag: (c.summary && c.summary.usedFlag) || ''
+        }));
+        if (!pending.length) {
+            return setStatusText('All claims on this page already have full details.');
+        }
+        isSyncing = true;
+        syncCancelled = false;
+        setSyncButtonsDisabled(true);
+        try {
+            await ensureReadyToSync();
+            await runBatchEnrich(pending, 'Enrich Page');
+        } catch (err) {
+            hideProgress();
+            setStatusText(err.message || 'Enrich Page failed.', true);
+        } finally {
+            isSyncing = false;
+            setSyncButtonsDisabled(false);
+        }
+    }
+
+    async function enrichMissingForMobile() {
+        if (isSyncing) return;
+        const missing = Object.values(store.claims)
+            .filter(c => c && !c.enriched)
+            .sort((a, b) => {
+                const da = String((a.clmInfo && a.clmInfo.clmDate) || (a.summary && a.summary.clmDate) || '');
+                const db = String((b.clmInfo && b.clmInfo.clmDate) || (b.summary && b.summary.clmDate) || '');
+                return db.localeCompare(da); // Newest claims first for mobile priority
+            })
+            .map(c => ({
+                clmNo: c.clmNo,
+                clmDlrNo: c.dlrNo || (c.summary && c.summary.clmDlrNo) || '',
+                roNo: c.roNo,
+                vinNo: c.vinNo,
+                usedFlag: (c.summary && c.summary.usedFlag) || ''
+            }));
+        if (!missing.length) {
+            return setStatusText('All claims are already cached and ready for mobile.');
+        }
+        isSyncing = true;
+        syncCancelled = false;
+        setSyncButtonsDisabled(true);
+        try {
+            await ensureReadyToSync();
+            setStatusText(`Caching ${missing.length} uncached claim(s) newest-first for mobile (safe to Stop & resume anytime)...`);
+            await runBatchEnrich(missing, 'Prepare Mobile');
+        } catch (err) {
+            hideProgress();
+            setStatusText(err.message || 'Prepare Mobile failed.', true);
+        } finally {
+            isSyncing = false;
+            setSyncButtonsDisabled(false);
+            renderHeaderStats();
         }
     }
 
@@ -1370,6 +1434,8 @@
                     <button type="button" class="nc-btn primary" id="ncBtnImport">Import Range</button>
                     <button type="button" class="nc-btn" id="ncBtnResyncRange">Resync Range</button>
                     <button type="button" class="nc-btn" id="ncBtnResyncAll">Resync All</button>
+                    <button type="button" class="nc-btn" id="ncBtnEnrichPage" title="Fetch full details for the current page only (max 40)">Enrich Page</button>
+                    <button type="button" class="nc-btn" id="ncBtnPrepareMobile" title="Cache ONLY uncached claims (newest-first, resumable, zero duplicates) so they work offline on mobile">Prepare Mobile</button>
                 </div>
                 <div class="nc-progress" id="ncProgress">
                     <div class="nc-ring-wrap">
@@ -1430,6 +1496,8 @@
         document.getElementById('ncBtnImport').onclick = () => importDateRange('import');
         document.getElementById('ncBtnResyncRange').onclick = () => importDateRange('resync');
         document.getElementById('ncBtnResyncAll').onclick = () => resyncAllImported();
+        document.getElementById('ncBtnEnrichPage').onclick = () => enrichCurrentPage();
+        document.getElementById('ncBtnPrepareMobile').onclick = () => enrichMissingForMobile();
         document.getElementById('ncBtnDeleteAll').onclick = () => deleteAllRecordsFlow();
         document.getElementById('ncBtnCancelSync').onclick = () => { syncCancelled = true; };
 
@@ -1521,7 +1589,7 @@
     }
 
     function setSyncButtonsDisabled(disabled) {
-        ['ncBtnImport', 'ncBtnResyncRange', 'ncBtnResyncAll'].forEach(id => {
+        ['ncBtnImport', 'ncBtnResyncRange', 'ncBtnResyncAll', 'ncBtnEnrichPage', 'ncBtnPrepareMobile'].forEach(id => {
             const b = document.getElementById(id);
             if (b) b.disabled = disabled;
         });
@@ -1548,13 +1616,30 @@
 
     function renderHeaderStats() {
         const el = document.getElementById('ncStatsBadge');
-        const c = Object.keys(store.claims).length;
+        const allClaims = Object.values(store.claims);
+        const c = allClaims.length;
+        const enrichedCount = allClaims.filter(x => x && x.enriched).length;
+        const missingCount = c - enrichedCount;
         const v = Object.keys(store.vehicles).length;
         const r = Object.keys(store.ros).length;
-        if (el) el.textContent = `${c} Claims • ${v} Vehicles • ${r} ROs`;
+        if (el) el.textContent = `${c} Claims (${enrichedCount} Mobile Ready) • ${v} Vehicles • ${r} ROs`;
         // Freeze Delete All button whenever there are no stored records
         const delBtn = document.getElementById('ncBtnDeleteAll');
         if (delBtn) delBtn.disabled = (c + v + r) === 0;
+        // Update Prepare Mobile button with exact uncached count
+        const mobBtn = document.getElementById('ncBtnPrepareMobile');
+        if (mobBtn && !isSyncing) {
+            if (c === 0) {
+                mobBtn.textContent = 'Prepare Mobile';
+                mobBtn.disabled = true;
+            } else if (missingCount === 0) {
+                mobBtn.textContent = 'Mobile Ready ✓';
+                mobBtn.disabled = true;
+            } else {
+                mobBtn.textContent = `Prepare Mobile (${missingCount})`;
+                mobBtn.disabled = false;
+            }
+        }
     }
 
     function renderAll() {
@@ -2230,7 +2315,7 @@
 
     return {
         name: 'NdmsClaimsModule',
-        version: '6.12.1',
+        version: '6.12.3',
         init,
         open,
         pingBridge,
