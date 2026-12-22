@@ -271,6 +271,11 @@
         min-width: 280px;
         max-width: 540px;
     }
+    .fc-search-input-wrap {
+        position: relative;
+        flex: 1;
+        min-width: 170px;
+    }
     .fc-search-dropdown {
         width: 175px !important;
         margin-bottom: 0 !important;
@@ -286,6 +291,57 @@
     .fc-search-dropdown .custom-options {
         min-width: 190px;
         z-index: 60;
+    }
+    /* Keep the field selector and input inside the ledger on narrow phones.
+       Reset both the flex item's and input's desktop minimum widths. */
+    @media (max-width: 760px) {
+        #screen-freight-claims .fc-ledger-card,
+        #screen-freight-claims .fc-toolbar-row,
+        #screen-freight-claims .fc-table-wrap {
+            min-width: 0;
+            max-width: 100%;
+            box-sizing: border-box;
+        }
+        #screen-freight-claims .fc-search-group {
+            display: grid;
+            grid-template-columns: minmax(0, min(42%, 155px)) minmax(0, 1fr);
+            align-items: center;
+            gap: 6px;
+            flex: 1 1 100%;
+            width: 100%;
+            max-width: 100%;
+            min-width: 0;
+        }
+        #screen-freight-claims .fc-search-dropdown {
+            width: 100% !important;
+            min-width: 0;
+            max-width: 100%;
+        }
+        #screen-freight-claims .fc-search-dropdown .custom-select-trigger {
+            min-width: 0;
+            gap: 5px;
+            padding-inline: 8px;
+        }
+        #screen-freight-claims .fc-search-dropdown .trigger-text {
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        #screen-freight-claims .fc-search-dropdown .arrow {
+            flex-shrink: 0;
+        }
+        #screen-freight-claims .fc-search-input-wrap {
+            width: 100%;
+            min-width: 0;
+            max-width: 100%;
+        }
+        #screen-freight-claims #fc-search {
+            width: 100%;
+            min-width: 0;
+            max-width: 100% !important;
+            box-sizing: border-box;
+        }
     }
     .fc-table-wrap {
         width: 100%;
@@ -874,7 +930,7 @@
                                 <div class="custom-option" data-value="all"><span class="opt-text">All Fields</span></div>
                             </div>
                         </div>
-                        <div style="position:relative; flex:1; min-width:170px;">
+                        <div class="fc-search-input-wrap">
                             <svg style="position:absolute; left:11px; top:50%; transform:translateY(-50%); width:17px; height:17px; stroke:var(--text-muted); stroke-width:2; fill:none; z-index:5; pointer-events:none;" viewBox="0 0 24 24">
                                 <circle cx="11" cy="11" r="8"></circle>
                                 <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
@@ -1808,7 +1864,7 @@ ${bodyRowsHtml.join('')}
 
     return {
         name: 'FreightClaimsModule',
-        version: '1.1.0',
+        version: '1.1.1',
         init: init,
         whenReady: whenReady,
         getLedger: function () {

@@ -1498,7 +1498,8 @@
     }
     details.nc-sec-card > summary.nc-sec-h::after { margin-left: auto; }
     .nc-import-toggle[aria-expanded="false"] .nc-import-chevron,
-    details.nc-sec-card:not([open]) > summary.nc-sec-h::after { transform: rotate(-90deg); }
+    details.nc-sec-card:not([open]) > summary.nc-sec-h::after,
+    details.nc-sec-card > summary.nc-sec-h[aria-expanded="false"]::after { transform: rotate(-90deg); }
     .nc-import-toggle:hover .nc-import-chevron,
     details.nc-sec-card > summary.nc-sec-h:hover::after { color: var(--primary, #2ab5a5); }
     @media (prefers-reduced-motion: reduce) {
@@ -2182,6 +2183,49 @@
         bindEvents();
     }
 
+    // Animate the actual panel, not just its chevron. Reversals start from the current frame.
+    const disclosureAnimations = new WeakMap();
+    function animateDisclosure(body, expanded, reveal, conceal) {
+        const running = disclosureAnimations.get(body);
+        const canAnimate = typeof body.animate === 'function' && typeof body.getBoundingClientRect === 'function' &&
+            typeof window.getComputedStyle === 'function' &&
+            !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+        const frame = () => {
+            const css = window.getComputedStyle(body);
+            return {
+                height: body.getBoundingClientRect().height + 'px', opacity: css.opacity,
+                paddingTop: css.paddingTop, paddingBottom: css.paddingBottom,
+                marginTop: css.marginTop, marginBottom: css.marginBottom,
+                borderTopWidth: css.borderTopWidth, borderBottomWidth: css.borderBottomWidth,
+                overflow: 'hidden', minHeight: '0px', boxSizing: 'border-box'
+            };
+        };
+        const current = running && canAnimate ? frame() : null;
+        if (running) {
+            running.onfinish = null;
+            running.cancel();
+            disclosureAnimations.delete(body);
+        }
+        if (!canAnimate) { expanded ? reveal() : conceal(); return; }
+        if (expanded) reveal();
+        const full = frame();
+        const empty = {
+            height: '0px', opacity: 0, paddingTop: '0px', paddingBottom: '0px',
+            marginTop: '0px', marginBottom: '0px', borderTopWidth: '0px', borderBottomWidth: '0px',
+            overflow: 'hidden', minHeight: '0px', boxSizing: 'border-box'
+        };
+        const animation = body.animate([current || (expanded ? empty : full), expanded ? full : empty], {
+            duration: 240, easing: 'cubic-bezier(.22, 1, .36, 1)', fill: 'both'
+        });
+        disclosureAnimations.set(body, animation);
+        animation.onfinish = () => {
+            if (disclosureAnimations.get(body) !== animation) return;
+            if (!expanded) conceal();
+            disclosureAnimations.delete(body);
+            animation.cancel();
+        };
+    }
+
     function bindEvents() {
         document.getElementById('ncBtnBack').onclick = () => {
             if (handleBack()) return;
@@ -2200,9 +2244,10 @@
             impToggle.onclick = () => {
                 const body = document.getElementById('ncImportBody');
                 if (!body) return;
-                const isCollapsed = body.classList.toggle('collapsed');
-                impToggle.setAttribute('aria-expanded', String(!isCollapsed));
-                try { localStorage.setItem('nc_import_collapsed', isCollapsed ? '1' : '0'); } catch (_) {}
+                const expanded = impToggle.getAttribute('aria-expanded') !== 'true';
+                impToggle.setAttribute('aria-expanded', String(expanded));
+                animateDisclosure(body, expanded, () => body.classList.remove('collapsed'), () => body.classList.add('collapsed'));
+                try { localStorage.setItem('nc_import_collapsed', expanded ? '0' : '1'); } catch (_) {}
             };
         }
         document.getElementById('ncBtnImport').onclick = () => importDateRange('import');
@@ -2231,8 +2276,9 @@
         const filterBody = document.getElementById('ncFilterBody');
         filterBody.hidden = true;
         filterToggle.onclick = () => {
-            filterBody.hidden = !filterBody.hidden;
-            filterToggle.setAttribute('aria-expanded', String(!filterBody.hidden));
+            const expanded = filterToggle.getAttribute('aria-expanded') !== 'true';
+            filterToggle.setAttribute('aria-expanded', String(expanded));
+            animateDisclosure(filterBody, expanded, () => { filterBody.hidden = false; }, () => { filterBody.hidden = true; });
         };
 
         const searchInput = document.getElementById('ncSearch');
@@ -2461,13 +2507,29 @@
         const summary = c.summary || {};
         const parts = Array.isArray(c.claimParts) ? c.claimParts : [];
         const labor = Array.isArray(c.claimLabor) ? c.claimLabor : [];
-        const validCode = value => value !== undefined && value !== null && !['', '-', 'n/a', 'null', 'none'].includes(String(value).trim().toLowerCase());
+        const validCode = value => value !== undefined && value !== null && !['', '-', 'n/a', 'null', 'none', 'zero'].includes(String(value).trim().toLowerCase()) && !/^0+(?:\.0+)?$/.test(String(value).trim());
         const code = (...values) => values.find(validCode);
         const sameCode = (a, b) => String(a || '').trim().toUpperCase() === String(b || '').trim().toUpperCase();
         const partKeys = ['partNo', 'itemCd', 'causalPartNo'];
         const labrKeys = ['labrCd', 'labrCode', 'opCode', 'opCd', 'lbrCd', 'lbrCode'];
+        const laborDescKeys = ['labrDesc', 'labrNm', 'labrName', 'labrDsctn', 'opDesc', 'opNm', 'lbrDesc', 'lbrNm', 'lbrName', 'desc'];
+        const number = (...values) => {
+            for (const value of values) {
+                if (value === null || value === undefined || String(value).trim() === '') continue;
+                const n = Number(String(value).replace(/[,\s]/g, ''));
+                if (Number.isFinite(n)) return n;
+            }
+            return null;
+        };
+        const partAmt = number(ci.partAmt, summary.partAmt);
+        const causeQty = number(ci.causePartQty, summary.causePartQty);
+        const quantities = parts.map(part => number(pick(part, ['partQty', 'qty', 'itemQty', 'useQty'], '')));
+        const noParts = partAmt === 0 ||
+            (quantities.length > 0 && quantities.every(qty => qty === 0)) ||
+            (causeQty === 0 && !(partAmt > 0) && !quantities.some(qty => qty > 0)) ||
+            (c.enriched && Array.isArray(c.claimParts) && parts.length === 0 && !(partAmt > 0) && !(causeQty > 0));
         const causalNo = code(ci.causePartNo, summary.causePartNo);
-        if (causalNo !== undefined) {
+        if (!noParts && causalNo !== undefined) {
             const row = parts.find(part => sameCode(pick(part, partKeys, ''), causalNo));
             return {
                 label: 'Causal Part', code: causalNo,
@@ -2477,11 +2539,11 @@
         const mainLabor = code(ci.mainLabrCode, summary.mainLabrCode);
         const row = mainLabor !== undefined
             ? labor.find(item => sameCode(pick(item, labrKeys, ''), mainLabor))
-            : labor.find(item => validCode(pick(item, labrKeys, '')));
+            : labor.find(item => validCode(pick(item, laborDescKeys, ''))) || labor.find(item => validCode(pick(item, labrKeys, '')));
         const laborCode = code(mainLabor, pick(row, labrKeys, ''));
-        return laborCode === undefined ? { label: '', code: '-', description: '' } : {
-            label: 'Labor', code: laborCode,
-            description: code(pick(row, ['labrDesc', 'labrNm', 'labrName', 'labrDsctn', 'opDesc', 'opNm', 'lbrDesc', 'lbrNm', 'lbrName', 'desc'], '')) || ''
+        const description = code(pick(row, laborDescKeys, ''), ci.mainLabrName, ci.mainLabrDesc, summary.mainLabrName, summary.mainLabrDesc) || '';
+        return laborCode === undefined && !description ? { label: '', code: '-', description: '' } : {
+            label: 'Labor', code: laborCode || '', description
         };
     }
 
@@ -2589,7 +2651,8 @@
                     <td>${esc(typeLabel(ci.clmType))}</td>
                     <td>${esc(dm.regNo)}</td>
                     <td>${esc(c.vinNo || '-')}</td>
-                    <td>${esc(dm.engNo)}</td>
+                    <td>${esc(fmtDate(dm.saleDate))}</td>
+                    <td>${esc(fmtDate(dm.prodDate))}</td>
                     <td>${esc(dm.model)}</td>
                     <td>${esc(c.roNo || '-')}</td>
                     <td class="nc-list-cause">${renderListCause(c)}</td>
@@ -2613,14 +2676,15 @@
                         <div>Reg: <b>${esc(dm.regNo)}</b></div>
                         <div>Model: <b>${esc(dm.model)}</b></div>
                         <div style="grid-column:span 2;">VIN: <b>${esc(c.vinNo || '-')}</b></div>
-                        <div>Engine: <b>${esc(dm.engNo)}</b></div>
-                        <div>Total: <b>${fmtAmt(totalAmt)}</b></div>
+                        <div>Sale Date: <b>${esc(fmtDate(dm.saleDate))}</b></div>
+                        <div>Prod. Date: <b>${esc(fmtDate(dm.prodDate))}</b></div>
+                        <div style="grid-column:span 2;">Total: <b>${fmtAmt(totalAmt)}</b></div>
                         <div class="nc-list-cause">${renderListCause(c)}</div>
                     </div>
                 </div>`;
             }).join('');
             host.innerHTML = `<div class="nc-table-wrap"><table class="nc-table"><thead><tr>
-                <th>Claim No</th><th>Date</th><th>Status</th><th>Type</th><th>Reg No</th><th>VIN</th><th>Engine No</th><th>Model</th><th>RO No</th><th>Causal Part / Labor</th><th style="text-align:right;">Total</th>
+                <th>Claim No</th><th>Date</th><th>Status</th><th>Type</th><th>Reg No</th><th>VIN</th><th>Sale Date</th><th>Production Date</th><th>Model</th><th>RO No</th><th>Causal Part / Labor</th><th style="text-align:right;">Total</th>
             </tr></thead><tbody>${rowsHtml}</tbody></table></div><div class="nc-mobile-cards">${cardsHtml}</div>`;
             host.querySelectorAll('[data-open-claim]').forEach(el => {
                 el.onclick = () => openDetail('claim', el.dataset.openClaim, 'overview');
@@ -2743,11 +2807,14 @@
     function getClaimDisplayMeta(c) {
         const veh = c && c.vinNo ? store.vehicles[c.vinNo] : null;
         const ro = c && c.roNo ? store.ros[c.roNo] : null;
-        const ci = (c && (c.clmInfo || c.summary)) || {};
+        const ci = (c && c.clmInfo) || {};
+        const summary = (c && c.summary) || {};
+        const vi = (veh && veh.vehicle && veh.vehicle.vehicleInfo) || {};
         return {
             regNo: (c && c.regNo) || (veh && veh.regNo) || (ro && ro.regNo) || '-',
-            engNo: (c && c.engNo) || (veh && veh.engNo) || (ro && ro.engNo) || ci.engneNo || '-',
-            model: (c && c.modelName) || (veh && veh.modelName) || (veh && veh.vehicle && veh.vehicle.vehicleInfo && veh.vehicle.vehicleInfo.modelName) || ci.modelCode || '-'
+            saleDate: ci.saleDate || summary.saleDate || (c && c.saleDate) || vi.saleDate || (veh && veh.saleDate),
+            prodDate: ci.prodDate || summary.prodDate || (c && c.prodDate) || vi.prodDate || vi.productionDate || (veh && veh.prodDate),
+            model: (c && c.modelName) || (veh && veh.modelName) || (veh && veh.vehicle && veh.vehicle.vehicleInfo && veh.vehicle.vehicleInfo.modelName) || ci.modelCode || summary.modelCode || '-'
         };
     }
 
@@ -3057,9 +3124,19 @@
                 </details>` : ''}
             `;
             const renderedDetail = detailState;
-            bodyEl.querySelectorAll('details[data-nc-section]').forEach(section => {
-                section.addEventListener('toggle', () => {
-                    if (detailState === renderedDetail) renderedDetail.expandedSections[section.dataset.ncSection] = section.open;
+            bodyEl.querySelectorAll('details.nc-sec-card').forEach(section => {
+                const summary = section.querySelector('summary');
+                const content = section.querySelector('.nc-sec-body');
+                if (!summary || !content) return;
+                summary.setAttribute('aria-expanded', String(section.open));
+                summary.addEventListener('click', event => {
+                    event.preventDefault();
+                    const expanded = summary.getAttribute('aria-expanded') !== 'true';
+                    summary.setAttribute('aria-expanded', String(expanded));
+                    if (detailState === renderedDetail && section.dataset.ncSection) {
+                        renderedDetail.expandedSections[section.dataset.ncSection] = expanded;
+                    }
+                    animateDisclosure(content, expanded, () => { section.open = true; }, () => { section.open = false; });
                 });
             });
         } else if (active === 'vehicle') {
@@ -3237,7 +3314,7 @@
 
     return {
         name: 'NdmsClaimsModule',
-        version: '6.13.9',
+        version: '6.13.10',
         handleBack,
         handleHistoryPop,
         init,

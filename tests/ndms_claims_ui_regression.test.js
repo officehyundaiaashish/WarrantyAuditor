@@ -16,7 +16,7 @@ function harness(savedMode) {
         ['ndms_wc_store_v1', JSON.stringify({
             claims: { 'TEST-001': {
                 clmNo: 'TEST-001', roNo: 'RO-100', vinNo: 'VIN-TEST-001', enriched: true,
-                clmInfo: { clmType: 'W', clmStat: 'A', prblmRmrks: 'Test diagnosis', causePartNo: 'P123', mainLabrCode: 'L123', dtcCode2: 'P0420' },
+                clmInfo: { clmType: 'W', clmStat: 'A', prblmRmrks: 'Test diagnosis', causePartNo: 'P123', prodDate: '2024-01-15', mainLabrCode: 'L123', dtcCode2: 'P0420' },
                 claimParts: [
                     { partNo: 'P123', partDesc: 'Filter & seal', partQty: 2, partAmt: 1234.50 },
                     { partNo: 'P456', partDesc: 'Bolt', partQty: 0, partAmt: 0 }
@@ -28,8 +28,13 @@ function harness(savedMode) {
             }, 'TEST-003': {
                 clmNo: 'TEST-003', enriched: true, clmInfo: { clmType: 'W', clmStat: 'A', causePartNo: '-' },
                 claimLabor: [{ labrCd: 'L333', labrDesc: 'Diagnose transmission' }]
-            }, 'TEST-004': { clmNo: 'TEST-004', enriched: true, clmInfo: { clmType: 'W', clmStat: 'A' } } },
-            vehicles: { 'VIN-TEST-001': { vinNo: 'VIN-TEST-001', regNo: 'UK17XX0001', engNo: 'ENGINE001', modelName: 'Creta', vehicle: { custInfo: { custNm: 'Sample Customer' } } } },
+            }, 'TEST-004': { clmNo: 'TEST-004', enriched: true, clmInfo: { clmType: 'W', clmStat: 'A' } },
+            'TEST-005': { clmNo: 'TEST-005', enriched: true, clmInfo: { causePartNo: 'P005', partAmt: '0.00', mainLabrCode: 'L005' },
+                claimParts: [{ partNo: 'P005', partQty: 0 }], claimLabor: [{ labrCd: 'L005', labrDesc: 'Adjust alignment' }] },
+            'TEST-006': { clmNo: 'TEST-006', enriched: true, clmInfo: { causePartNo: '0000' },
+                claimParts: [], claimLabor: [{ labrDesc: 'Road test' }] }
+            },
+            vehicles: { 'VIN-TEST-001': { vinNo: 'VIN-TEST-001', regNo: 'UK17XX0001', engNo: 'ENGINE001', modelName: 'Creta', vehicle: { vehicleInfo: { saleDate: '2024-02-20' }, custInfo: { custNm: 'Sample Customer' } } } },
             ros: { 'RO-100': { roNo: 'RO-100', roInfo: { carOwnerNm: 'Alternate Customer' } } }, meta: {}
         })]
     ]);
@@ -126,6 +131,14 @@ function harness(savedMode) {
     assert.match(firstList, /Labor: <\/span><b>L333<\/b><span class="nc-list-cause-desc">Diagnose transmission<\/span>/);
     assert.match(firstList, /class="nc-list-cause"><b>-<\/b>/);
     assert.ok(!firstList.includes('Labor: </span><b>L123</b>'), 'Causal part takes priority over main labor');
+    assert.match(firstList, /<th>Sale Date<\/th><th>Production Date<\/th>/);
+    assert.match(firstList, /Sale Date: <b>20\/02\/2024<\/b>/);
+    assert.match(firstList, /Prod\. Date: <b>15\/01\/2024<\/b>/);
+    assert.match(firstList, /<td>20\/02\/2024<\/td>\s*<td>15\/01\/2024<\/td>/);
+    assert.ok(!firstList.includes('ENGINE001') && !firstList.includes('<th>Engine No</th>'));
+    assert.match(firstList, /Labor: <\/span><b>L005<\/b><span class="nc-list-cause-desc">Adjust alignment<\/span>/);
+    assert.ok(!firstList.includes('Causal Part: </span><b>P005</b>'));
+    assert.match(firstList, /Labor: <\/span><b><\/b><span class="nc-list-cause-desc">Road test<\/span>/);
     // Use a cached claim, so no live NDMS extension or customer data is needed.
     const openClaim = (id = 'TEST-001') => {
         const card = element('ncListHost').querySelectorAll('[data-open-claim]')
@@ -244,7 +257,7 @@ function harness(savedMode) {
     clear.onclick();
     assert.equal(selector.value, 'all', 'Clear must retain the selected field');
     assert.equal(search.placeholder, 'Search all');
-    assert.equal(visibleClaims().length, 4);
+    assert.equal(visibleClaims().length, 6);
     setType('claim');
     const filterButton = element('ncFilterToggle'), filterBody = element('ncFilterBody');
     assert.equal(filterBody.hidden, true, 'Filters collapsed by default');
@@ -252,6 +265,36 @@ function harness(savedMode) {
     assert.equal(filterButton.getAttribute('aria-expanded'), 'true');
     filterButton.onclick(); assert.equal(filterBody.hidden, true);
     assert.equal(filterButton.getAttribute('aria-expanded'), 'false');
+    // Exercise both animation directions and a mid-animation reversal.
+    const animations = [];
+    let measuredHeight = 120;
+    context.getComputedStyle = () => ({ opacity: '1', paddingTop: '5px', paddingBottom: '5px', marginTop: '0px', marginBottom: '0px', borderTopWidth: '0px', borderBottomWidth: '0px' });
+    filterBody.getBoundingClientRect = () => ({ height: measuredHeight });
+    filterBody.animate = (frames, options) => {
+        const animation = { frames, options, cancel() { this.cancelled = true; } };
+        animations.push(animation); return animation;
+    };
+    filterButton.onclick();
+    assert.equal(filterBody.hidden, false);
+    assert.equal(animations[0].frames[0].height, '0px');
+    assert.equal(animations[0].frames[1].height, '120px');
+    animations[0].onfinish();
+    filterButton.onclick();
+    assert.equal(filterBody.hidden, false, 'Collapse keeps content visible during animation');
+    assert.equal(animations[1].frames[1].height, '0px');
+    measuredHeight = 60;
+    filterButton.onclick();
+    assert.equal(animations[1].cancelled, true);
+    assert.equal(animations[2].frames[0].height, '60px');
+    measuredHeight = 120;
+    animations[2].onfinish();
+    filterButton.onclick(); animations[3].onfinish();
+    assert.equal(filterBody.hidden, true, 'Collapse hides content at animation finish');
+    context.matchMedia = () => ({matches: true});
+    filterButton.onclick(); assert.equal(filterBody.hidden, false);
+    filterButton.onclick(); assert.equal(filterBody.hidden, true);
+    assert.equal(animations.length, 4, 'Reduced motion skips animations');
+    delete context.matchMedia;
     context.toggleKeyboardMode('ncSearch', keypad);
     assert.equal(search.dataset.kbMode, 'floating');
     assert.equal(saved.get('auditor_kb_mode_ncSearch'), 'floating');

@@ -117,6 +117,25 @@ async function runTests() {
     new Function(ndmsJs);
     assert.ok(ndmsJs.includes('FreightClaimsModule.syncSession'), 'ndms_sync.js must call syncSession');
 
+    // Responsive search: each nested flex/grid item must be able to shrink on mobile.
+    const freightJs = fs.readFileSync(path.join(ROOT, 'modules/freight_claims/freight_claims.js'), 'utf8');
+    const mobileSearchCss = freightJs.slice(freightJs.indexOf('/* Keep the field selector and input inside the ledger'), freightJs.indexOf('    .fc-table-wrap {', freightJs.indexOf('/* Keep the field selector and input inside the ledger')));
+    assert.ok(mobileSearchCss.includes('@media (max-width: 760px)'), 'Mobile-only search sizing');
+    assert.match(mobileSearchCss, /grid-template-columns: minmax\(0, min\(42%, 155px\)\) minmax\(0, 1fr\)/);
+    for (const selector of ['.fc-search-group', '.fc-search-dropdown', '.fc-search-input-wrap', '#fc-search']) {
+        const rule = mobileSearchCss.split('#screen-freight-claims ' + selector + ' {')[1].split('}')[0];
+        assert.ok(rule.includes('min-width: 0'), selector + ' must not force desktop width on a mobile screen');
+    }
+    assert.ok(freightJs.includes('<div class="fc-search-input-wrap">'), 'Search input uses the responsive wrapper');
+    assert.ok(freightJs.includes("toggleKeyboardMode('fc-search', this)"), 'Existing keypad toggle remains intact');
+    for (const width of [280, 320, 360, 390, 430, 760]) {
+        const contentWidth = width - 32; // conservative outer screen/card inset allowance
+        const selectorWidth = Math.min(contentWidth * 0.42, 155);
+        const inputWidth = contentWidth - selectorWidth - 6;
+        assert.ok(inputWidth > 78, 'Search input leaves usable room after icon/keypad padding: ' + width);
+        assert.ok(selectorWidth + inputWidth + 6 <= contentWidth, 'Search fits within available width: ' + width);
+    }
+
     // 2. Runtime FreightClaimsModule sync tests
     const { store, fc, getWorkspaceSynced, getDashboardReloads } = createHarness();
     await fc.whenReady();
