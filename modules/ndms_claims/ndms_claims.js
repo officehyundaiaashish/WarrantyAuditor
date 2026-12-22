@@ -1530,21 +1530,13 @@
             bodyEl.innerHTML = `
                 ${claim ? `
                 <div class="nc-sec-card">
-                    <div class="nc-sec-h"><span>Claim Parts</span><span class="nc-pill info">${(claim.claimParts || []).length}</span></div>
+                    <div class="nc-sec-h"><span>Warranty Claim Parts</span><span class="nc-pill info">${(claim.claimParts || []).length}</span></div>
                     ${renderMiniTable(claim.claimParts, partCols)}
                 </div>
                 <div class="nc-sec-card">
-                    <div class="nc-sec-h"><span>Claim Labor</span><span class="nc-pill info">${(claim.claimLabor || []).length}</span></div>
+                    <div class="nc-sec-h"><span>Warranty Claim Labor</span><span class="nc-pill info">${(claim.claimLabor || []).length}</span></div>
                     ${renderMiniTable(claim.claimLabor, laborCols)}
-                </div>` : ''}
-                <div class="nc-sec-card">
-                    <div class="nc-sec-h"><span>RO Parts</span><span class="nc-pill info">${ro ? (ro.roParts || []).length : 0}</span></div>
-                    ${renderMiniTable(ro ? ro.roParts : [], partCols)}
-                </div>
-                <div class="nc-sec-card">
-                    <div class="nc-sec-h"><span>RO Labor</span><span class="nc-pill info">${ro ? (ro.roLabor || []).length : 0}</span></div>
-                    ${renderMiniTable(ro ? ro.roLabor : [], laborCols)}
-                </div>
+                </div>` : '<div class="nc-empty">Open a Warranty Claim to view its Claim Parts &amp; Labor.</div>'}
                 ${claim && (claim.claimVersions || []).length ? `
                 <div class="nc-sec-card">
                     <div class="nc-sec-h">Claim Version History</div>
@@ -1624,7 +1616,7 @@
 
     return {
         name: 'NdmsClaimsModule',
-        version: '6.11.1',
+        version: '6.11.3',
         init,
         open,
         pingBridge,
