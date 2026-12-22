@@ -11,7 +11,14 @@ const mainNav = [...app.matchAll(/<script>([\s\S]*?)<\/script>/g)].find(m => m[1
 function harness() {
     const els = new Map(), listeners = [], saved = new Map([
         ['ndms_wc_store_v1', JSON.stringify({
-            claims: { 'TEST-001': { clmNo: 'TEST-001', enriched: true, clmInfo: { clmType: 'W', clmStat: 'A' } } },
+            claims: { 'TEST-001': {
+                clmNo: 'TEST-001', enriched: true, clmInfo: { clmType: 'W', clmStat: 'A' },
+                claimParts: [
+                    { partNo: 'P123', partDesc: 'Filter & seal', partQty: 2, partAmt: 1234.50 },
+                    { partNo: 'P456', partDesc: 'Bolt', partQty: 0, partAmt: 0 }
+                ],
+                claimLabor: [{ labrCd: 'L123', labrDesc: 'Replace filter', labrQty: 1.5, labrAmt: 500 }]
+            } },
             vehicles: {}, ros: {}, meta: {}
         })]
     ]);
@@ -53,6 +60,7 @@ function harness() {
         replaceState(state) { entries[index] = state; },
         pushState(state) { entries.splice(++index, entries.length, state); },
         back() { if (index > 0) eventQueue.push(entries[--index]); },
+        skipBack() { if (index >= 2) { index -= 2; eventQueue.push(entries[index]); } },
         forward() { if (index < entries.length - 1) eventQueue.push(entries[++index]); }
     };
     function flush() {
@@ -89,7 +97,18 @@ function harness() {
     openClaim();
     assert.equal(history.length, 4);
     assert.ok(element('ncDrawerBg').classList.contains('active'));
-    assert.match(element('ncDrawerBody').innerHTML, /Claim &amp; Vehicle Form Details/);
+    const overview = element('ncDrawerBody').innerHTML;
+    assert.match(overview, /Claim &amp; Vehicle Form Details/);
+    assert.equal((overview.match(/class="nc-kv-grid nc-claim-kv-grid"/g) || []).length, 2);
+    assert.equal((overview.match(/class="nc-claim-items-table"/g) || []).length, 2);
+    assert.match(overview, /aria-label="Claim Parts"/);
+    assert.match(overview, /aria-label="Claim Labor"/);
+    assert.match(overview, /<th scope="col" class="nc-item-no">Sr\.<\/th>/);
+    assert.match(overview, /<td class="nc-item-no">2<\/td>/);
+    assert.match(overview, /Filter &amp; seal/);
+    assert.match(overview, /<td class="nc-item-num">0<\/td><td class="nc-item-num">₹0<\/td>/);
+    assert.ok(!overview.includes('class="nc-mini-cards"'), 'Line items must remain tables, not mobile cards');
+    assert.match(element('ncDrawerBg').innerHTML, /class="nc-btn sm danger nc-close-btn"/);
     history.back(); flush();
     assert.ok(host.classList.contains('active'), 'Hardware back returns to the claim list');
     assert.ok(!element('ncDrawerBg').classList.contains('active'));
@@ -107,6 +126,28 @@ function harness() {
     host.scrollTop = 120;
     openClaim(); history.back(); flush();
     assert.equal(host.scrollTop, 120, 'List scroll state is retained');
+    // Application-level Back (Escape, header Home, iframe message) calls showScreen(menu)
+    // rather than browser history.back(). This must also dismiss the portal first.
+    openClaim();
+    context.showScreen('screen-menu');
+    assert.ok(!element('ncDrawerBg').classList.contains('active'), 'App Back dismisses the portal immediately');
+    flush();
+    assert.ok(host.classList.contains('active'), 'App Back returns to list');
+    context.showScreen('screen-menu'); flush();
+    assert.ok(menu.classList.contains('active'), 'App Back on list goes to menu');
+    await context.NdmsClaimsModule.open();
+    openClaim(); history.skipBack(); flush();
+    assert.ok(host.classList.contains('active'), 'Skipped browser history must restore list entry');
+    assert.equal(history.state.screen, 'screen-ndms-claims');
+    assert.ok(!element('ncDrawerBg').classList.contains('active'));
+    history.back(); flush();
+    assert.ok(menu.classList.contains('active'));
+    await context.NdmsClaimsModule.open();
+    // Simulate a native host that has already changed the visible background screen.
+    openClaim(); host.classList.remove('active'); menu.classList.add('active');
+    history.back(); flush();
+    assert.ok(host.classList.contains('active'), 'Orphan drawer back must restore the claims list');
+    assert.ok(!element('ncDrawerBg').classList.contains('active'));
     const toggle = element('ncImportToggle');
     assert.equal(toggle.getAttribute('aria-expanded'), 'false');
     toggle.onclick();
@@ -119,6 +160,9 @@ function harness() {
     assert.match(css, /#screen-ndms-claims\.screen\.active\s*\{\s*min-height: 0; min-width: 0;\s*padding: 0 !important;/);
     for (const mode of [2,3,4]) assert.ok(css.includes('html[data-compact="' + mode + '"] #screen-ndms-claims .nc-wrap { padding-bottom: calc('));
     assert.match(css, /prefers-reduced-motion: reduce/);
+    assert.match(css, /#ncDrawerBg \.nc-claim-kv-grid \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
+    assert.match(css, /#ncDrawerClose\.nc-close-btn \{\s*background: var\(--danger/);
+    assert.match(css, /\.nc-claim-items-wrap \{\s*max-width: 100%; min-width: 0; overflow-x: auto/);
     assert.match(css, /aria-expanded="false"\] \.nc-import-chevron/);
-    console.log('NDMS UI regression checks passed: navigation, close, forward, scroll, collapse state and mobile density CSS.');
+    console.log('NDMS UI regression checks passed: browser/app navigation, skipped history, orphan drawer, close, forward, scroll, collapse, item tables and two-column layouts.');
 })().catch(err => { console.error(err); process.exitCode = 1; });

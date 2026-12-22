@@ -108,6 +108,7 @@
     let initialized = false;
     let detailState = null; // { kind: 'claim'|'vehicle'|'ro', id, tab: 'overview' }
     let drawerBackPending = false;
+    let drawerBackTimer = null;
     let reqCounter = 0;
 
     // ─── HELPERS ──────────────────────────────────────────────────────────
@@ -1329,6 +1330,43 @@
     .nc-btn.danger:hover:not(:disabled) {
         background: var(--danger, #ef4444); color: #ffffff; border-color: var(--danger, #ef4444);
     }
+    #ncDrawerClose.nc-close-btn {
+        background: var(--danger, #ef4444); color: #fff; border-color: transparent;
+        justify-content: center; gap: 5px; transition: filter .18s ease, transform .18s ease;
+    }
+    #ncDrawerClose.nc-close-btn:hover { filter: brightness(.9); }
+    #ncDrawerClose.nc-close-btn:active { transform: scale(.96); }
+
+    /* True tabular claim line items on every screen; only this wrapper may scroll horizontally. */
+    .nc-claim-items-wrap {
+        max-width: 100%; min-width: 0; overflow-x: auto; border: 1px solid var(--border, #e2e8f0);
+        border-radius: 12px; background: var(--surface, #fff); -webkit-overflow-scrolling: touch;
+        touch-action: pan-x pan-y; overscroll-behavior-x: contain;
+    }
+    .nc-claim-items-table {
+        width: 100%; min-width: 460px; border-collapse: separate; border-spacing: 0;
+        color: var(--text-main, #0f172a); font-size: .77rem; font-variant-numeric: tabular-nums;
+    }
+    .nc-claim-items-table th {
+        padding: 10px 9px; text-align: left; font-size: .69rem; font-weight: 800;
+        color: var(--text-main, #0f172a); background: var(--bg-base, #f8fafc);
+        border-bottom: 2px solid var(--primary, #2ab5a5); white-space: nowrap;
+    }
+    .nc-claim-items-table td {
+        padding: 10px 9px; vertical-align: middle; border-bottom: 1px solid var(--border, #e2e8f0);
+        line-height: 1.4;
+    }
+    .nc-claim-items-table tr:last-child td { border-bottom: 0; }
+    .nc-claim-items-table tbody tr:nth-child(even) td { background: var(--bg-base, #f8fafc); }
+    .nc-claim-items-table .nc-item-no { width: 2.5rem; text-align: center; color: var(--text-muted, #64748b); }
+    .nc-claim-items-table .nc-item-code { white-space: nowrap; font-weight: 700; }
+    .nc-claim-items-table .nc-item-desc { min-width: 105px; width: 100%; overflow-wrap: anywhere; }
+    .nc-claim-items-table .nc-item-num { text-align: right; white-space: nowrap; }
+    @media (max-width: 760px) {
+        .nc-claim-items-table { min-width: 400px; font-size: .72rem; }
+        .nc-claim-items-table th, .nc-claim-items-table td { padding: 7px 6px; }
+        .nc-claim-items-table .nc-item-desc { min-width: 95px; }
+    }
     .nc-table-wrap { overflow-x: auto; border: 1px solid var(--border, #e2e8f0); border-radius: 12px; }
     .nc-table { width: 100%; border-collapse: collapse; font-size: 0.76rem; min-width: 820px; }
     .nc-table th {
@@ -1404,7 +1442,7 @@
     }
     .nc-d-body {
         flex: 1 1 0%; min-height: 0; overflow-y: auto; overflow-x: hidden;
-        -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; touch-action: pan-y;
+        -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; touch-action: pan-x pan-y;
         padding: 18px 20px; display: flex; flex-direction: column; gap: 14px;
     }
     .nc-amt-strip {
@@ -1753,6 +1791,13 @@
         .nc-kv-grid { grid-template-columns: 1fr; }
         .nc-mcard-grid { font-size: 0.66rem; }
     }
+    /* Two-column claim and warranty grids, even on the narrowest mobile density. */
+    @media (max-width: 760px) {
+        #ncDrawerBg .nc-claim-kv-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        #ncDrawerBg .nc-claim-kv-grid .nc-kv { min-width: 0; }
+        #ncDrawerBg .nc-claim-kv-grid .k,
+        #ncDrawerBg .nc-claim-kv-grid .v { overflow-wrap: anywhere; }
+    }
 
     /* ─── Global Website Compactness Sync (PC & Mobile) ────────────────── */
     /* Matches audit-it.html html[data-compact="1..4"] scale */
@@ -1968,7 +2013,7 @@
                     <div style="display:flex;gap:6px;flex-shrink:0;">
                         <button type="button" class="nc-btn sm" id="ncDrawerRefresh">↻ Refresh</button>
                         <button type="button" class="nc-btn sm danger" id="ncDrawerDelete">Delete</button>
-                        <button type="button" class="nc-btn sm" id="ncDrawerClose">✕</button>
+                        <button type="button" class="nc-btn sm danger nc-close-btn" id="ncDrawerClose" aria-label="Close claim overview" title="Close claim overview"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg> Close</button>
                     </div>
                 </div>
                 <div class="nc-d-tabs" id="ncDrawerTabs"></div>
@@ -2001,17 +2046,10 @@
                 window.history.back();
             } else if (typeof showScreen === 'function') showScreen('screen-menu');
         };
-        // Consume only drawer-level history before the application's screen-level handler.
+        // Compatibility for a cached app shell that has not yet loaded the shared handler.
         window.addEventListener('popstate', (event) => {
-            const host = document.getElementById('screen-ndms-claims');
-            if (!host || !host.classList.contains('active')) return;
-            if (detailState || drawerBackPending) {
+            if (!window._waNdmsHistoryIntegrated && handleHistoryPop(event)) {
                 event.stopImmediatePropagation();
-                drawerBackPending = false;
-                closeDrawer(true);
-            } else if (event.state && event.state.ncDrawer) {
-                event.stopImmediatePropagation();
-                openDetail(event.state.kind, event.state.id, 'overview', true);
             }
         }, true);
         const impToggle = document.getElementById('ncImportToggle');
@@ -2511,9 +2549,52 @@
         }
     }
 
+    function isDrawerOpen() {
+        const drawer = document.getElementById('ncDrawerBg');
+        return !!(detailState || (drawer && drawer.classList.contains('active')));
+    }
+
+    // Called by the app's Home/Escape/back entry points before any screen transition.
+    function handleBack() {
+        if (drawerBackPending) return true;
+        if (!isDrawerOpen()) return false;
+        closeDrawer();
+        const host = document.getElementById('screen-ndms-claims');
+        if (host && !host.classList.contains('active') && typeof window.showScreen === 'function') {
+            window.showScreen('screen-ndms-claims');
+        }
+        return true;
+    }
+
+    // Called by the app's single popstate handler, before its screen history changes.
+    function handleHistoryPop(event) {
+        const host = document.getElementById('screen-ndms-claims');
+        if (isDrawerOpen() || drawerBackPending) {
+            drawerBackPending = false;
+            clearTimeout(drawerBackTimer);
+            drawerBackTimer = null;
+            closeDrawer(true);
+            if (host && !host.classList.contains('active') && typeof window.showScreen === 'function') {
+                window.showScreen('screen-ndms-claims');
+            }
+            // Some browsers skip intermediate history entries on hardware Back.
+            // Re-establish the list entry if the browser has already moved past it.
+            if (!window.history.state || window.history.state.screen !== 'screen-ndms-claims') {
+                try { window.history.pushState({ screen: 'screen-ndms-claims' }, '', window.location.href); } catch (_) {}
+            }
+            return true;
+        }
+        if (host && host.classList.contains('active') && event.state && event.state.ncDrawer) {
+            openDetail(event.state.kind, event.state.id, 'overview', true);
+            return true;
+        }
+        return false;
+    }
+
     function closeDrawer(fromPopState) {
-        const wasOpen = !!detailState;
-        document.getElementById('ncDrawerBg').classList.remove('active');
+        const wasOpen = isDrawerOpen();
+        const drawer = document.getElementById('ncDrawerBg');
+        if (drawer) drawer.classList.remove('active');
         const host = document.getElementById('screen-ndms-claims');
         if (host) host.classList.remove('nc-scroll-locked');
         document.body.classList.remove('nc-scroll-locked');
@@ -2521,7 +2602,18 @@
         detailState = null;
         if (wasOpen && !fromPopState && window.history.state && window.history.state.ncDrawer) {
             drawerBackPending = true;
-            try { window.history.back(); } catch (_) { drawerBackPending = false; }
+            try {
+                window.history.back();
+                // A native host may swallow history traversal; never block future opens indefinitely.
+                drawerBackTimer = setTimeout(() => {
+                    drawerBackTimer = null;
+                    if (!drawerBackPending) return;
+                    drawerBackPending = false;
+                    if (window.history.state && window.history.state.ncDrawer) {
+                        try { window.history.replaceState({ screen: 'screen-ndms-claims' }, '', window.location.href); } catch (_) {}
+                    }
+                }, 600);
+            } catch (_) { drawerBackPending = false; }
         }
     }
 
@@ -2552,6 +2644,18 @@
             return `<div class="nc-mini-row"><span class="nc-mini-k">${esc(c.label)}</span><span class="nc-mini-v">${esc(val)}</span></div>`;
         }).join('')}</div>`).join('');
         return `<div class="nc-table-wrap"><table class="nc-table" style="min-width:520px;"><thead><tr>${th}</tr></thead><tbody>${tr}</tbody></table></div><div class="nc-mini-cards">${cards}</div>`;
+    }
+
+    function renderClaimItemsTable(rows, cols, label) {
+        if (!Array.isArray(rows) || !rows.length) return '<div class="nc-empty">No records found.</div>';
+        const classes = ['nc-item-code', 'nc-item-desc', 'nc-item-num', 'nc-item-num'];
+        const headers = cols.map((c, i) => `<th scope="col" class="${classes[i]}">${esc(c.label)}</th>`).join('');
+        const body = rows.map((row, index) => `<tr><td class="nc-item-no">${index + 1}</td>${cols.map((c, i) => {
+            const raw = c.keys ? pick(row, c.keys, '') : row[c.key];
+            const val = raw === '' || raw === null || raw === undefined ? '-' : (c.fmt ? c.fmt(raw, row) : raw);
+            return `<td class="${classes[i]}">${esc(val)}</td>`;
+        }).join('')}</tr>`).join('');
+        return `<div class="nc-claim-items-wrap" tabindex="0" role="region" aria-label="${esc(label)} table; scroll horizontally if needed"><table class="nc-claim-items-table" aria-label="${esc(label)}"><thead><tr><th scope="col" class="nc-item-no">Sr.</th>${headers}</tr></thead><tbody>${body}</tbody></table></div>`;
     }
 
     async function fetchAndShowRoHistoryDetail(roNo, dlrNo, vinNo) {
@@ -2667,7 +2771,7 @@
                 <details class="nc-sec-card" open>
                     <summary class="nc-sec-h"><span>Claim &amp; Vehicle Form Details</span></summary>
                     <div class="nc-sec-body">
-                        <div class="nc-kv-grid">
+                        <div class="nc-kv-grid nc-claim-kv-grid">
                             ${kv('Claim No', claim.clmNo)}
                             ${kv('Claim Date', fmtDate(ci.clmDate))}
                             ${kv('Customer Name', custNm)}
@@ -2721,7 +2825,7 @@
                 <details class="nc-sec-card" open>
                     <summary class="nc-sec-h"><span>Warranty &amp; Coverage Summary</span></summary>
                     <div class="nc-sec-body">
-                        <div class="nc-kv-grid">
+                        <div class="nc-kv-grid nc-claim-kv-grid">
                             ${kv('Standard Warranty', ws.stdEnd ? `${fmtDate(vi.saleDate || ci.saleDate)} → ${fmtDate(ws.stdEnd)} (${ws.rule.years}Y)` : '-')}
                             ${kv('Extended Warranty (EW)', ext.extFnshDate ? `${fmtDate(ext.extStartDate)} → ${fmtDate(ext.extFnshDate)}${ext.extSchmDesc ? ' | ' + ext.extSchmDesc : ''}` : 'None')}
                             ${kv('TMA / SOT / Super', tma.tmaToDate ? `${fmtDate(tma.tmaFromDate)} → ${fmtDate(tma.tmaToDate)}${tma.tmaSchmDsctn ? ' | ' + tma.tmaSchmDsctn : ''}` : 'None')}
@@ -2734,11 +2838,11 @@
                 </details>
                 <details class="nc-sec-card" open>
                     <summary class="nc-sec-h"><span>Claim Labor</span><span class="nc-pill info">${(claim.claimLabor || []).length}</span></summary>
-                    <div class="nc-sec-body">${renderMiniTable(claim.claimLabor, laborCols)}</div>
+                    <div class="nc-sec-body">${renderClaimItemsTable(claim.claimLabor, laborCols, 'Claim Labor')}</div>
                 </details>
                 <details class="nc-sec-card" open>
                     <summary class="nc-sec-h"><span>Claim Parts</span><span class="nc-pill info">${(claim.claimParts || []).length}</span></summary>
-                    <div class="nc-sec-body">${renderMiniTable(claim.claimParts, partCols)}</div>
+                    <div class="nc-sec-body">${renderClaimItemsTable(claim.claimParts, partCols, 'Claim Parts')}</div>
                 </details>
                 ${(claim.claimVersions || []).length ? `
                 <details class="nc-sec-card" open>
@@ -2926,7 +3030,9 @@
 
     return {
         name: 'NdmsClaimsModule',
-        version: '6.13.5',
+        version: '6.13.6',
+        handleBack,
+        handleHistoryPop,
         init,
         open,
         pingBridge,

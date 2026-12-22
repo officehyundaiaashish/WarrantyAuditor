@@ -13263,7 +13263,7 @@ Upload the correct file.`);
     <script src="modules/menu_reorder/menu_reorder.js"></script>
     <!-- NDMS Live Sync & Diff Merge Module -->
     <script src="modules/ndms_sync/ndms_sync.js"></script>
-    <script src="modules/ndms_claims/ndms_claims.js"></script>
+    <script src="modules/ndms_claims/ndms_claims.js?v=6.13.6"></script>
     <script>
         window.addEventListener('message', function (e) {
             if (e && e.data && e.data.type === 'audit_it_show_menu' && typeof showScreen === 'function') {
@@ -13298,6 +13298,13 @@ Upload the correct file.`);
                 showScreen = function (id) {
                     const current = document.querySelector('.screen.active');
                     const currentId = current ? current.id : 'screen-menu';
+                    if (!handlingPop && id === 'screen-menu' && window.NdmsClaimsModule) {
+                        if (typeof window.NdmsClaimsModule.handleBack === 'function' && window.NdmsClaimsModule.handleBack()) return;
+                        if (currentId === 'screen-ndms-claims' && history.state && history.state.screen === currentId) {
+                            history.back();
+                            return;
+                        }
+                    }
                     _prevShowScreen(id);
                     if (!handlingPop && id && id !== currentId) {
                         if (id === 'screen-menu') {
@@ -13313,7 +13320,8 @@ Upload the correct file.`);
                 };
             }
 
-            window.addEventListener('popstate', function () {
+            window._waNdmsHistoryIntegrated = true;
+            window.addEventListener('popstate', function (event) {
                 const active = document.querySelector('.screen.active');
                 const activeId = active ? active.id : 'screen-menu';
 
@@ -13324,6 +13332,10 @@ Upload the correct file.`);
                     try { history.pushState({ screen: activeId }, '', window.location.href); } catch (e) {}
                     return;
                 }
+
+                // Drawer UI is body-portaled, so dismiss it before changing the active screen.
+                if (window.NdmsClaimsModule && typeof window.NdmsClaimsModule.handleHistoryPop === 'function' &&
+                    window.NdmsClaimsModule.handleHistoryPop(event)) return;
 
                 // Never navigate away / logout when already on Home (screen-menu)
                 if (activeId === 'screen-menu') {
