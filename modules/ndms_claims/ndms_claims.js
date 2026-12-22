@@ -484,7 +484,13 @@
 
         if (clmNo) {
             store.claims[clmNo] = Object.assign({}, store.claims[clmNo] || {}, bundle, {
-                clmNo, vinNo, roNo, syncedAt: bundle.syncedAt || now
+                clmNo,
+                vinNo,
+                roNo,
+                regNo: bundle.regNo || (store.claims[clmNo] && store.claims[clmNo].regNo) || '',
+                engNo: bundle.engNo || (store.claims[clmNo] && store.claims[clmNo].engNo) || '',
+                modelName: bundle.modelName || (bundle.vehicle && bundle.vehicle.vehicleInfo && bundle.vehicle.vehicleInfo.modelName) || (store.claims[clmNo] && store.claims[clmNo].modelName) || '',
+                syncedAt: bundle.syncedAt || now
             });
         }
         if (vinNo && vinNo.length >= 10) {
@@ -660,8 +666,16 @@
             renderAll();
             const secs = ((Date.now() - t0) / 1000).toFixed(1);
             if (mode === 'import') {
-                setStatusText(`Imported ${rows.length} claim(s) in ${secs}s. Click any claim for full details, or click "Resync All" to cache all details for offline mobile.`);
-                if (window._fbUser && rows.length) pushToCloud();
+                const needFill = rows.filter(r => {
+                    const ex = store.claims[String(r.clmNo || '').trim()];
+                    return !ex || !ex.regNo || !ex.engNo || !ex.modelName;
+                });
+                setStatusText(`Imported ${rows.length} claim(s) in ${secs}s. ${needFill.length ? 'Fetching Reg No, Engine No & Model details...' : ''}`);
+                if (needFill.length) {
+                    await runBatchEnrich(needFill, 'Enrich Details');
+                } else if (window._fbUser && rows.length) {
+                    pushToCloud();
+                }
             } else {
                 await runBatchEnrich(rows, 'Resync Range');
             }
@@ -745,9 +759,23 @@
     .nc-presets { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
     .nc-status-line { font-size: 0.76rem; color: var(--text-muted, #64748b); margin-top: 8px; min-height: 18px; }
     .nc-status-line.err { color: var(--danger, #ef4444); font-weight: 600; }
-    .nc-progress { margin-top: 8px; display: none; flex-direction: column; gap: 4px; }
-    .nc-progress-bar { height: 8px; background: var(--bg-base, #e2e8f0); border-radius: 99px; overflow: hidden; }
-    .nc-progress-fill { height: 100%; width: 0; background: linear-gradient(90deg, var(--primary, #2ab5a5), var(--accent, #0ea5e9)); transition: width .2s; }
+    .nc-progress {
+        margin-top: 10px; display: none; align-items: center; gap: 14px;
+        padding: 10px 14px; border-radius: 12px;
+        background: var(--bg-base, #f8fafc); border: 1px solid var(--border, #e2e8f0);
+    }
+    .nc-ring-wrap { position: relative; width: 48px; height: 48px; flex-shrink: 0; }
+    .nc-ring-wrap svg { width: 48px; height: 48px; transform: rotate(-90deg); }
+    .nc-ring-bg { fill: none; stroke: var(--border, #cbd5e1); stroke-width: 4.5; }
+    .nc-ring-fg {
+        fill: none; stroke: var(--primary, #2ab5a5); stroke-width: 4.5;
+        stroke-linecap: round; stroke-dasharray: 119.38; stroke-dashoffset: 119.38;
+        transition: stroke-dashoffset .2s ease;
+    }
+    .nc-ring-pct {
+        position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+        font-size: 0.72rem; font-weight: 800; color: var(--text-main, #0f172a);
+    }
     .nc-tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
     .nc-tab {
         padding: 8px 14px; border-radius: 10px; border: 1px solid var(--border, #e2e8f0);
@@ -881,16 +909,16 @@
             <div class="nc-card">
                 <div class="nc-top-row">
                     <div class="nc-title">
-                        <button type="button" class="nc-btn sm" id="ncBtnBack">← Menu</button>
+                        <button type="button" class="btn-main-menu" id="ncBtnBack">
+                            <svg viewBox="0 0 24 24"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+                            Main Menu
+                        </button>
                         <h3>NDMS Claims &amp; Vehicles</h3>
-                        <span class="nc-pill info" id="ncBridgeBadge">Checking bridge…</span>
+                        <span class="nc-pill info" id="ncBridgeBadge">Checking…</span>
                         <span class="nc-pill ok" id="ncStatsBadge">0 Claims</span>
                     </div>
                     <div class="nc-presets">
-                        <button type="button" class="nc-btn sm" id="ncBtnPullCloud">☁ Pull</button>
-                        <button type="button" class="nc-btn sm" id="ncBtnPushCloud">↑ Push</button>
-                        <button type="button" class="nc-btn sm" id="ncBtnPing">↻ Check</button>
-                        <button type="button" class="nc-btn sm danger" id="ncBtnDeleteAll" title="Requires Master PIN">Delete All</button>
+                        <button type="button" class="nc-btn sm danger" id="ncBtnDeleteAll" title="Requires Master PIN" disabled>Delete All</button>
                     </div>
                 </div>
                 <div class="nc-toolbar">
@@ -914,9 +942,15 @@
                     <button type="button" class="nc-btn" id="ncBtnResyncAll">Resync All</button>
                 </div>
                 <div class="nc-progress" id="ncProgress">
-                    <div class="nc-progress-bar"><div class="nc-progress-fill" id="ncProgressFill"></div></div>
-                    <div style="display:flex;justify-content:space-between;font-size:0.72rem;color:var(--text-muted,#64748b);">
-                        <span id="ncProgressText"></span>
+                    <div class="nc-ring-wrap">
+                        <svg viewBox="0 0 46 46">
+                            <circle class="nc-ring-bg" cx="23" cy="23" r="19"></circle>
+                            <circle class="nc-ring-fg" id="ncRingFg" cx="23" cy="23" r="19"></circle>
+                        </svg>
+                        <span class="nc-ring-pct" id="ncRingPct">0%</span>
+                    </div>
+                    <div style="flex:1;min-width:0;display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:0.78rem;color:var(--text-main,#0f172a);">
+                        <span id="ncProgressText" style="font-weight:600;"></span>
                         <a class="nc-link" id="ncBtnCancelSync">Stop</a>
                     </div>
                 </div>
@@ -963,12 +997,9 @@
 
     function bindEvents() {
         document.getElementById('ncBtnBack').onclick = () => { if (typeof showScreen === 'function') showScreen('screen-menu'); };
-        document.getElementById('ncBtnPing').onclick = () => pingBridge();
         document.getElementById('ncBtnImport').onclick = () => importDateRange('import');
         document.getElementById('ncBtnResyncRange').onclick = () => importDateRange('resync');
         document.getElementById('ncBtnResyncAll').onclick = () => resyncAllImported();
-        document.getElementById('ncBtnPullCloud').onclick = () => pullFromCloud(false);
-        document.getElementById('ncBtnPushCloud').onclick = () => pushToCloud();
         document.getElementById('ncBtnDeleteAll').onclick = () => deleteAllRecordsFlow();
         document.getElementById('ncBtnCancelSync').onclick = () => { syncCancelled = true; };
 
@@ -1061,12 +1092,16 @@
 
     function updateProgress(done, total, text) {
         const wrap = document.getElementById('ncProgress');
-        const fill = document.getElementById('ncProgressFill');
+        const fg = document.getElementById('ncRingFg');
+        const pctEl = document.getElementById('ncRingPct');
         const lbl = document.getElementById('ncProgressText');
         if (!wrap) return;
+        const pct = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0;
+        const circum = 2 * Math.PI * 19; // ~119.38
         wrap.style.display = 'flex';
-        fill.style.width = total > 0 ? Math.min(100, Math.round((done / total) * 100)) + '%' : '0%';
-        lbl.textContent = text || '';
+        if (fg) fg.style.strokeDashoffset = String(circum * (1 - pct / 100));
+        if (pctEl) pctEl.textContent = pct + '%';
+        if (lbl) lbl.textContent = text || '';
     }
 
     function hideProgress() {
@@ -1076,11 +1111,13 @@
 
     function renderHeaderStats() {
         const el = document.getElementById('ncStatsBadge');
-        if (!el) return;
         const c = Object.keys(store.claims).length;
         const v = Object.keys(store.vehicles).length;
         const r = Object.keys(store.ros).length;
-        el.textContent = `${c} Claims • ${v} Vehicles • ${r} ROs`;
+        if (el) el.textContent = `${c} Claims • ${v} Vehicles • ${r} ROs`;
+        // Freeze Delete All button whenever there are no stored records
+        const delBtn = document.getElementById('ncBtnDeleteAll');
+        if (delBtn) delBtn.disabled = (c + v + r) === 0;
     }
 
     function renderAll() {
@@ -1194,17 +1231,17 @@
                 const ci = c.clmInfo || c.summary || {};
                 const st = statLabel(ci.clmStat);
                 const tn = statTone(ci.clmStat);
+                const dm = getClaimDisplayMeta(c);
                 const totalAmt = ci.totalAmt || ((Number(ci.partAmt) || 0) + (Number(ci.labrAmt) || 0) + (Number(ci.subltAmt) || 0));
-                const model = (c.vehicle && c.vehicle.vehicleInfo && c.vehicle.vehicleInfo.modelName) || ci.modelCode || '-';
                 return `<tr data-open-claim="${esc(c.clmNo)}">
                     <td><span class="nc-link">${esc(c.clmNo)}</span></td>
                     <td>${fmtDate(ci.clmDate)}</td>
                     <td><span class="nc-pill ${tn}">${esc(st)}</span></td>
                     <td>${esc(typeLabel(ci.clmType))}</td>
-                    <td>${esc(c.regNo || '-')}</td>
+                    <td>${esc(dm.regNo)}</td>
                     <td>${esc(c.vinNo || '-')}</td>
-                    <td>${esc(c.engNo || '-')}</td>
-                    <td>${esc(model)}</td>
+                    <td>${esc(dm.engNo)}</td>
+                    <td>${esc(dm.model)}</td>
                     <td>${esc(c.roNo || '-')}</td>
                     <td style="text-align:right;font-weight:700;">${fmtAmt(totalAmt)}</td>
                 </tr>`;
@@ -1213,6 +1250,7 @@
                 const ci = c.clmInfo || c.summary || {};
                 const st = statLabel(ci.clmStat);
                 const tn = statTone(ci.clmStat);
+                const dm = getClaimDisplayMeta(c);
                 const totalAmt = ci.totalAmt || ((Number(ci.partAmt) || 0) + (Number(ci.labrAmt) || 0) + (Number(ci.subltAmt) || 0));
                 return `<div class="nc-mcard" data-open-claim="${esc(c.clmNo)}">
                     <div class="nc-mcard-top">
@@ -1222,10 +1260,10 @@
                     <div class="nc-mcard-grid">
                         <div>Date: <b>${fmtDate(ci.clmDate)}</b></div>
                         <div>Type: <b>${esc(typeLabel(ci.clmType))}</b></div>
-                        <div>Reg: <b>${esc(c.regNo || '-')}</b></div>
-                        <div>RO: <b>${esc(c.roNo || '-')}</b></div>
+                        <div>Reg: <b>${esc(dm.regNo)}</b></div>
+                        <div>Model: <b>${esc(dm.model)}</b></div>
                         <div style="grid-column:span 2;">VIN: <b>${esc(c.vinNo || '-')}</b></div>
-                        <div>Engine: <b>${esc(c.engNo || '-')}</b></div>
+                        <div>Engine: <b>${esc(dm.engNo)}</b></div>
                         <div>Total: <b>${fmtAmt(totalAmt)}</b></div>
                     </div>
                 </div>`;
@@ -1353,9 +1391,23 @@
     }
 
     // ─── DETAIL DRAWER ────────────────────────────────────────────────────
+    function getClaimDisplayMeta(c) {
+        const veh = c && c.vinNo ? store.vehicles[c.vinNo] : null;
+        const ro = c && c.roNo ? store.ros[c.roNo] : null;
+        const ci = (c && (c.clmInfo || c.summary)) || {};
+        return {
+            regNo: (c && c.regNo) || (veh && veh.regNo) || (ro && ro.regNo) || '-',
+            engNo: (c && c.engNo) || (veh && veh.engNo) || (ro && ro.engNo) || ci.engneNo || '-',
+            model: (c && c.modelName) || (c && c.vehicle && c.vehicle.vehicleInfo && c.vehicle.vehicleInfo.modelName) || (veh && veh.modelName) || ci.modelCode || '-'
+        };
+    }
+
     function openDetail(kind, id, initialTab) {
-        detailState = { kind, id, tab: initialTab || 'overview' };
+        detailState = { kind, id, tab: initialTab || 'overview', selectedHistRo: null };
         document.getElementById('ncDrawerBg').classList.add('active');
+        // Lock background page scroll while side panel is open
+        document.body.style.overflow = 'hidden';
+        document.documentElement.style.overflow = 'hidden';
         renderDetail();
         if (kind === 'claim' && store.claims[id] && !store.claims[id].enriched) {
             enrichSingleClaim(id, false);
@@ -1364,6 +1416,8 @@
 
     function closeDrawer() {
         document.getElementById('ncDrawerBg').classList.remove('active');
+        document.body.style.overflow = '';
+        document.documentElement.style.overflow = '';
         detailState = null;
     }
 
@@ -1391,6 +1445,36 @@
         return `<div class="nc-table-wrap" style="display:block;"><table class="nc-table" style="min-width:520px;"><thead><tr>${th}</tr></thead><tbody>${tr}</tbody></table></div>`;
     }
 
+    async function fetchAndShowRoHistoryDetail(roNo, dlrNo) {
+        if (!detailState) return;
+        detailState.selectedHistRo = roNo;
+        renderDetail();
+        const cached = store.ros[roNo];
+        if (cached && cached.histDetailLoaded) return;
+        const st = await pingBridge();
+        if (!st.connected || !st.siteOpen || !st.loggedIn) return;
+        try {
+            const resp = await bridgeCall('NDMS_FETCH_RO_DETAIL', 'NDMS_RO_DETAIL_DATA', { roNo, dlrNo: dlrNo || '' }, 25000);
+            if (resp && resp.detail) {
+                const d = resp.detail;
+                store.ros[roNo] = Object.assign({}, store.ros[roNo] || {}, {
+                    roNo,
+                    dlrNo: d.dlrNo || dlrNo || '',
+                    roInfo: (d.roInfo && Object.keys(d.roInfo).length) ? d.roInfo : ((store.ros[roNo] && store.ros[roNo].roInfo) || {}),
+                    roParts: Array.isArray(d.roParts) ? d.roParts : [],
+                    roLabor: Array.isArray(d.roLabor) ? d.roLabor : [],
+                    demands: Array.isArray(d.demands) ? d.demands : [],
+                    histDetailLoaded: true,
+                    updatedAt: new Date().toISOString()
+                });
+                await saveStore();
+                if (detailState && detailState.selectedHistRo === roNo) renderDetail();
+            }
+        } catch (err) {
+            setStatusText(err.message || `Could not fetch details for RO ${roNo}`, true);
+        }
+    }
+
     function renderDetail() {
         if (!detailState) return;
         const { kind, id, tab } = detailState;
@@ -1416,7 +1500,6 @@
         const tabs = [
             claim && { id: 'overview', label: 'Overview' },
             { id: 'vehicle', label: 'Vehicle & Warranty' },
-            { id: 'parts', label: 'Parts & Labor' },
             { id: 'ro', label: 'RO & History' }
         ].filter(Boolean);
 
@@ -1426,11 +1509,40 @@
             b.onclick = () => { detailState.tab = b.dataset.dtab; renderDetail(); };
         });
 
+        const partCols = [
+            { label: 'Part No', keys: ['partNo', 'itemCd', 'causalPartNo'] },
+            { label: 'Description', keys: ['partDesc', 'partNm', 'partName', 'partDsctn', 'itemNm', 'itemDesc', 'desc'] },
+            { label: 'Qty', keys: ['partQty', 'qty', 'itemQty', 'useQty'] },
+            { label: 'Amount', keys: ['partAmt', 'itemAmt', 'totAmt', 'amt', 'partPrice'], fmt: fmtAmt }
+        ];
+        const laborCols = [
+            { label: 'Labor Code', keys: ['labrCd', 'labrCode', 'opCode', 'opCd', 'lbrCd', 'lbrCode'] },
+            { label: 'Description', keys: ['labrDesc', 'labrNm', 'labrName', 'labrDsctn', 'opDesc', 'opNm', 'lbrDesc', 'lbrNm', 'lbrName', 'desc'] },
+            { label: 'Qty / Hrs', keys: ['labrQty', 'qty', 'opQty', 'labrHr', 'frt'] },
+            { label: 'Amount', keys: ['labrAmt', 'opAmt', 'lbrAmt', 'totAmt', 'amt'], fmt: fmtAmt }
+        ];
+
         const active = detailState.tab;
         if (active === 'overview' && claim) {
             const ci = claim.clmInfo || claim.summary || {};
-            const ws = computeWarrantySummary(veh && veh.vehicle, ci.milg);
+            const vb = veh && veh.vehicle;
+            const vi = (vb && vb.vehicleInfo) || {};
+            const ext = (vb && vb.extInfo) || {};
+            const tma = (vb && vb.tmaInfo) || {};
+            const sot = (vb && vb.sotInfo) || {};
+            const has = (vb && vb.hasInfo) || {};
+            const amc = (vb && vb.amcInfo) || {};
+            const rsa = (vb && vb.rsaInfo) || {};
+            const ws = computeWarrantySummary(vb, ci.milg);
             const totalAmt = ci.totalAmt || ((Number(ci.partAmt) || 0) + (Number(ci.labrAmt) || 0) + (Number(ci.subltAmt) || 0));
+
+            // Find Causal Part description from claimParts list if available
+            const causalPartRow = (claim.claimParts || []).find(p => String(pick(p, ['partNo', 'itemCd'], '')).trim().toUpperCase() === String(ci.causePartNo || '').trim().toUpperCase());
+            const causalDesc = causalPartRow ? pick(causalPartRow, ['partDesc', 'partNm', 'partName', 'partDsctn', 'itemNm', 'desc'], '') : '';
+            const causalDisp = ci.causePartNo
+                ? `${ci.causePartNo}${causalDesc ? ' — ' + causalDesc : ''} (Qty: ${ci.causePartQty || 1})`
+                : '-';
+
             bodyEl.innerHTML = `
                 <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
                     <span class="nc-pill ${statTone(ci.clmStat)}">${esc(statLabel(ci.clmStat))}</span>
@@ -1444,34 +1556,73 @@
                     <div class="nc-amt-box"><div class="ak">Total Tax</div><div class="av">${fmtAmt(ci.totalTax)}</div></div>
                     <div class="nc-amt-box grand"><div class="ak">Grand Total</div><div class="av">${fmtAmt(totalAmt)}</div></div>
                 </div>
-                <div class="nc-kv-grid">
-                    ${kv('Claim No', claim.clmNo)}
-                    ${kv('Claim Date', fmtDate(ci.clmDate))}
-                    ${kv('Customer Name', custNm)}
-                    ${kv('RO No', claim.roNo)}
-                    ${kv('RO Open / Close', `${fmtDate(ci.roDate)} / ${fmtDate(ci.roClseDate)}`)}
-                    ${kv('VIN', claim.vinNo)}
-                    ${kv('Engine No', claim.engNo)}
-                    ${kv('Reg No', claim.regNo)}
-                    ${kv('Mileage', fmtKm(ci.milg))}
-                    ${kv('Sale Date', fmtDate(ci.saleDate))}
-                    ${kv('Model / Variant', [ci.modelCode, ci.vrntCode, ci.fuelType].filter(Boolean).join(' / '))}
-                    ${kv('Sub Claim Type', ci.subClaimName)}
-                    ${kv('Causal Part', ci.causePartNo ? `${ci.causePartNo} (x${ci.causePartQty || 1})` : '-')}
-                    ${kv('Main Labor', ci.mainLabrCode ? `${ci.mainLabrCode} (x${ci.mainLabrQty || 1})` : '-')}
-                    ${kv('Nature / Cause', [ci.ntrCode, ci.ntrCodeName, ci.causeCode, ci.causeCodeName].filter(Boolean).join(' - '))}
-                    ${kv('DTC Codes', [ci.dtcCode1, ci.dtcCode2, ci.dtcCode3].filter(Boolean).join(', '))}
-                    ${kv('Invoice / Status', [ci.invcNo, ci.invcStatus].filter(Boolean).join(' / '))}
-                    ${kv('PWA / Batch', [ci.pwaAprvlNo, ci.batchNo].filter(Boolean).join(' / '))}
-                    ${kv('IRN No', ci.irnNo)}
+                <div class="nc-sec-card">
+                    <div class="nc-sec-h">Warranty &amp; Coverage Summary</div>
+                    <div class="nc-kv-grid">
+                        ${kv('Standard Warranty', ws.stdEnd ? `${fmtDate(vi.saleDate || ci.saleDate)} → ${fmtDate(ws.stdEnd)} (${ws.rule.years}Y)` : '-')}
+                        ${kv('Extended Warranty (EW)', ext.extFnshDate ? `${fmtDate(ext.extStartDate)} → ${fmtDate(ext.extFnshDate)}${ext.extSchmDesc ? ' | ' + ext.extSchmDesc : ''}` : 'None')}
+                        ${kv('TMA / SOT / Super', tma.tmaToDate ? `${fmtDate(tma.tmaFromDate)} → ${fmtDate(tma.tmaToDate)}${tma.tmaSchmDsctn ? ' | ' + tma.tmaSchmDsctn : ''}` : 'None')}
+                        ${kv('SOT Body Care', sot.sotToDate ? `${fmtDate(sot.sotFromDate)} → ${fmtDate(sot.sotToDate)}${sot.sotSchmDsctn ? ' | ' + sot.sotSchmDsctn : ''}` : 'None')}
+                        ${has.hasPolicyEndDate ? kv('Hyundai Assurance', `${fmtDate(has.hasPolicyStartDate)} → ${fmtDate(has.hasPolicyEndDate)}`) : ''}
+                        ${amc.amcToDate ? kv('AMC', `${fmtDate(amc.amcFromDate)} → ${fmtDate(amc.amcToDate)}`) : ''}
+                        ${rsa.rsaPolicyEndDate ? kv('RSA', `${fmtDate(rsa.rsaPolicyStartDate)} → ${fmtDate(rsa.rsaPolicyEndDate)}`) : ''}
+                    </div>
+                </div>
+                <div class="nc-sec-card">
+                    <div class="nc-sec-h">Claim &amp; Vehicle Form Details</div>
+                    <div class="nc-kv-grid">
+                        ${kv('Claim No', claim.clmNo)}
+                        ${kv('Claim Date', fmtDate(ci.clmDate))}
+                        ${kv('Customer Name', custNm)}
+                        ${kv('Reg No', regNo)}
+                        ${kv('VIN', claim.vinNo)}
+                        ${kv('Engine No', engNo)}
+                        ${kv('Model / Variant / Fuel', [vi.modelName || ci.modelCode, ci.vrntCode, ci.fuelType].filter(Boolean).join(' / '))}
+                        ${kv('Sale / Prod Date', `${fmtDate(ci.saleDate || vi.saleDate)} / ${fmtDate(ci.prodDate)}`)}
+                        ${kv('Mileage', fmtKm(ci.milg))}
+                        ${kv('RO No', claim.roNo)}
+                        ${kv('RO Open / Close', `${fmtDate(ci.roDate)} / ${fmtDate(ci.roClseDate)}`)}
+                        ${kv('Previous RO / Date / KM', ci.prvsRoNo ? `${ci.prvsRoNo} | ${fmtDate(ci.prvRoDt)} | ${fmtKm(ci.prvRoMilg)}` : '-')}
+                        ${kv('Sub Claim Type', ci.subClaimName)}
+                        ${kv('Causal Part', causalDisp)}
+                        ${kv('Main Labor Code', ci.mainLabrCode ? `${ci.mainLabrCode} (Qty: ${ci.mainLabrQty || 1})` : '-')}
+                        ${kv('Nature', [ci.ntrCode, ci.ntrCodeName].filter(Boolean).join(' - '))}
+                        ${kv('Cause', [ci.causeCode, ci.causeCodeName].filter(Boolean).join(' - '))}
+                        ${kv('DTC Codes', [ci.dtcCode1, ci.dtcCode2, ci.dtcCode3].filter(Boolean).join(', '))}
+                        ${kv('Invoice No / Date / Status', [ci.invcNo, ci.invcDate ? fmtDate(ci.invcDate) : '', ci.invcStatus].filter(Boolean).join(' / '))}
+                        ${kv('PWA / Batch', [ci.pwaAprvlNo, ci.batchNo].filter(Boolean).join(' / '))}
+                        ${kv('IRN No', ci.irnNo)}
+                        ${kv('Vendor / Sublet / DCRR', [ci.vndrNo, ci.subltCode, ci.dcrrNo].filter(Boolean).join(' / '))}
+                        ${kv('Used Car Flag', ci.usedFlag === 'Y' ? 'YES' : 'NO')}
+                        ${ci.fileName ? kv('Attachment', ci.fileName) : ''}
+                    </div>
                 </div>
                 ${(ci.prblmRmrks || ci.custComplaints || ci.techDiagnosis || ci.repairDescription || ci.rejectRemarks) ? `
                 <div class="nc-sec-card">
-                    ${ci.prblmRmrks ? `<div class="nc-sec-h">Problem Description</div><div class="nc-note-box">${esc(ci.prblmRmrks)}</div>` : ''}
-                    ${ci.custComplaints ? `<div class="nc-sec-h">Customer Complaints</div><div class="nc-note-box">${esc(ci.custComplaints)}</div>` : ''}
-                    ${ci.techDiagnosis ? `<div class="nc-sec-h">Technical Diagnosis</div><div class="nc-note-box">${esc(ci.techDiagnosis)}</div>` : ''}
-                    ${ci.repairDescription ? `<div class="nc-sec-h">Repair Description</div><div class="nc-note-box">${esc(ci.repairDescription)}</div>` : ''}
-                    ${ci.rejectRemarks ? `<div class="nc-sec-h" style="color:#b91c1c;">Rejection Remarks</div><div class="nc-note-box" style="border-color:rgba(239,68,68,.35);">${esc(ci.rejectRemarks)}</div>` : ''}
+                    <div class="nc-sec-h">Remarks &amp; Diagnosis</div>
+                    ${ci.prblmRmrks ? `<div style="font-size:0.7rem;font-weight:700;color:var(--text-muted,#64748b);">Problem Description</div><div class="nc-note-box">${esc(ci.prblmRmrks)}</div>` : ''}
+                    ${ci.custComplaints ? `<div style="font-size:0.7rem;font-weight:700;color:var(--text-muted,#64748b);">Customer Complaints</div><div class="nc-note-box">${esc(ci.custComplaints)}</div>` : ''}
+                    ${ci.techDiagnosis ? `<div style="font-size:0.7rem;font-weight:700;color:var(--text-muted,#64748b);">Technical Diagnosis</div><div class="nc-note-box">${esc(ci.techDiagnosis)}</div>` : ''}
+                    ${ci.repairDescription ? `<div style="font-size:0.7rem;font-weight:700;color:var(--text-muted,#64748b);">Repair Description</div><div class="nc-note-box">${esc(ci.repairDescription)}</div>` : ''}
+                    ${ci.rejectRemarks ? `<div style="font-size:0.7rem;font-weight:700;color:#b91c1c;">Rejection Remarks</div><div class="nc-note-box" style="border-color:rgba(239,68,68,.35);">${esc(ci.rejectRemarks)}</div>` : ''}
+                </div>` : ''}
+                <div class="nc-sec-card">
+                    <div class="nc-sec-h"><span>Claim Labor</span><span class="nc-pill info">${(claim.claimLabor || []).length}</span></div>
+                    ${renderMiniTable(claim.claimLabor, laborCols)}
+                </div>
+                <div class="nc-sec-card">
+                    <div class="nc-sec-h"><span>Claim Parts</span><span class="nc-pill info">${(claim.claimParts || []).length}</span></div>
+                    ${renderMiniTable(claim.claimParts, partCols)}
+                </div>
+                ${(claim.claimVersions || []).length ? `
+                <div class="nc-sec-card">
+                    <div class="nc-sec-h">Claim Version History</div>
+                    ${renderMiniTable(claim.claimVersions, [
+                        { label: 'Ver', keys: ['clmVer', 'ver'] },
+                        { label: 'Status', keys: ['clmStat'], fmt: statLabel },
+                        { label: 'Updated', keys: ['updatedDt', 'updtDtime'], fmt: fmtDate },
+                        { label: 'By', keys: ['updatedBy', 'updtUsrId'] }
+                    ])}
                 </div>` : ''}
             `;
         } else if (active === 'vehicle') {
@@ -1488,25 +1639,28 @@
 
             bodyEl.innerHTML = `
                 <div class="nc-pill ${ws.tone}" style="align-self:flex-start;">${esc(ws.label)}</div>
-                <div class="nc-kv-grid">
-                    ${kv('Customer Name', custNm)}
-                    ${kv('VIN', vinNo)}
-                    ${kv('Registration No', regNo)}
-                    ${kv('Engine No', engNo)}
-                    ${kv('Model', vi.modelName || vi.modelCode)}
-                    ${kv('Model Year', vi.modelYear)}
-                    ${kv('Sale / Delivery Date', `${fmtDate(vi.saleDate)} / ${fmtDate(vi.dlvryDate)}`)}
-                    ${kv('Last Mileage', fmtKm(vi.lastMilg))}
-                    ${kv('Std Warranty Till', ws.stdEnd ? `${fmtDate(ws.stdEnd)} (${ws.rule.years}Y)` : '-')}
-                    ${kv('Pre-Owned / Used Car', vi.usedCarYn === 'Y' ? 'YES' : 'NO')}
-                    ${kv('Extended Warranty', ext.extFnshDate ? `${fmtDate(ext.extStartDate)} → ${fmtDate(ext.extFnshDate)}` : 'None')}
-                    ${kv('EW Scheme', ext.extSchmDesc)}
-                    ${kv('TMA / SOT', tma.tmaToDate ? `${fmtDate(tma.tmaFromDate)} → ${fmtDate(tma.tmaToDate)}` : 'None')}
-                    ${kv('SOT Scheme', tma.tmaSchmDsctn)}
-                    ${kv('SOT (Extra)', sot.sotToDate ? `${fmtDate(sot.sotFromDate)} → ${fmtDate(sot.sotToDate)} ${sot.sotSchmDsctn || ''}` : 'None')}
-                    ${kv('Hyundai Assurance', has.hasPolicyEndDate ? `${fmtDate(has.hasPolicyStartDate)} → ${fmtDate(has.hasPolicyEndDate)}` : 'None')}
-                    ${kv('AMC', amc.amcToDate ? `${fmtDate(amc.amcFromDate)} → ${fmtDate(amc.amcToDate)}` : 'None')}
-                    ${kv('RSA', rsa.rsaPolicyEndDate ? `${fmtDate(rsa.rsaPolicyStartDate)} → ${fmtDate(rsa.rsaPolicyEndDate)}` : 'None')}
+                <div class="nc-sec-card">
+                    <div class="nc-sec-h">Vehicle Management Details</div>
+                    <div class="nc-kv-grid">
+                        ${kv('Customer Name', custNm)}
+                        ${kv('VIN', vinNo)}
+                        ${kv('Registration No', regNo)}
+                        ${kv('Engine No', engNo)}
+                        ${kv('Model', vi.modelName || vi.modelCode)}
+                        ${kv('Model Year', vi.modelYear)}
+                        ${kv('Sale / Delivery Date', `${fmtDate(vi.saleDate)} / ${fmtDate(vi.dlvryDate)}`)}
+                        ${kv('Last Mileage', fmtKm(vi.lastMilg))}
+                        ${kv('Std Warranty Till', ws.stdEnd ? `${fmtDate(ws.stdEnd)} (${ws.rule.years}Y)` : '-')}
+                        ${kv('Pre-Owned / Used Car', vi.usedCarYn === 'Y' ? 'YES' : 'NO')}
+                        ${kv('Extended Warranty', ext.extFnshDate ? `${fmtDate(ext.extStartDate)} → ${fmtDate(ext.extFnshDate)}` : 'None')}
+                        ${kv('EW Scheme', ext.extSchmDesc)}
+                        ${kv('TMA / SOT', tma.tmaToDate ? `${fmtDate(tma.tmaFromDate)} → ${fmtDate(tma.tmaToDate)}` : 'None')}
+                        ${kv('SOT Scheme', tma.tmaSchmDsctn)}
+                        ${kv('SOT (Extra)', sot.sotToDate ? `${fmtDate(sot.sotFromDate)} → ${fmtDate(sot.sotToDate)} ${sot.sotSchmDsctn || ''}` : 'None')}
+                        ${kv('Hyundai Assurance', has.hasPolicyEndDate ? `${fmtDate(has.hasPolicyStartDate)} → ${fmtDate(has.hasPolicyEndDate)}` : 'None')}
+                        ${kv('AMC', amc.amcToDate ? `${fmtDate(amc.amcFromDate)} → ${fmtDate(amc.amcToDate)}` : 'None')}
+                        ${kv('RSA', rsa.rsaPolicyEndDate ? `${fmtDate(rsa.rsaPolicyStartDate)} → ${fmtDate(rsa.rsaPolicyEndDate)}` : 'None')}
+                    </div>
                 </div>
                 ${ws.pkgs.length ? `<div class="nc-sec-card"><div class="nc-sec-h">Packages Status</div><div style="display:flex;flex-wrap:wrap;gap:6px;">${ws.pkgs.map(p => `<span class="nc-pill ${p.active ? 'ok' : 'err'}">${esc(p.label)}: ${p.active ? 'Till ' + p.toRaw : 'Exp ' + p.toRaw}</span>`).join('')}</div></div>` : ''}
                 ${relatedClaims.length ? `<div class="nc-sec-card"><div class="nc-sec-h">Imported Claims for this VIN (${relatedClaims.length})</div><div style="display:flex;flex-wrap:wrap;gap:6px;">${relatedClaims.map(rc => `<button type="button" class="nc-btn sm" data-jump-claim="${esc(rc.clmNo)}">${esc(rc.clmNo)}</button>`).join('')}</div></div>` : ''}
@@ -1514,46 +1668,57 @@
             bodyEl.querySelectorAll('[data-jump-claim]').forEach(b => {
                 b.onclick = () => openDetail('claim', b.dataset.jumpClaim, 'overview');
             });
-        } else if (active === 'parts') {
-            const partCols = [
-                { label: 'Part No', keys: ['partNo', 'itemCd', 'causalPartNo'] },
-                { label: 'Description', keys: ['partDesc', 'partNm', 'partName', 'partDsctn', 'itemNm', 'itemDesc', 'desc'] },
-                { label: 'Qty', keys: ['partQty', 'qty', 'itemQty', 'useQty'] },
-                { label: 'Amount', keys: ['partAmt', 'itemAmt', 'totAmt', 'amt', 'partPrice'], fmt: fmtAmt }
-            ];
-            const laborCols = [
-                { label: 'Labor Code', keys: ['labrCd', 'labrCode', 'opCode', 'opCd', 'lbrCd', 'lbrCode'] },
-                { label: 'Description', keys: ['labrDesc', 'labrNm', 'labrName', 'labrDsctn', 'opDesc', 'opNm', 'lbrDesc', 'lbrNm', 'lbrName', 'desc'] },
-                { label: 'Qty / Hrs', keys: ['labrQty', 'qty', 'opQty', 'labrHr', 'frt'] },
-                { label: 'Amount', keys: ['labrAmt', 'opAmt', 'lbrAmt', 'totAmt', 'amt'], fmt: fmtAmt }
-            ];
-            bodyEl.innerHTML = `
-                ${claim ? `
-                <div class="nc-sec-card">
-                    <div class="nc-sec-h"><span>Warranty Claim Parts</span><span class="nc-pill info">${(claim.claimParts || []).length}</span></div>
-                    ${renderMiniTable(claim.claimParts, partCols)}
-                </div>
-                <div class="nc-sec-card">
-                    <div class="nc-sec-h"><span>Warranty Claim Labor</span><span class="nc-pill info">${(claim.claimLabor || []).length}</span></div>
-                    ${renderMiniTable(claim.claimLabor, laborCols)}
-                </div>` : '<div class="nc-empty">Open a Warranty Claim to view its Claim Parts &amp; Labor.</div>'}
-                ${claim && (claim.claimVersions || []).length ? `
-                <div class="nc-sec-card">
-                    <div class="nc-sec-h">Claim Version History</div>
-                    ${renderMiniTable(claim.claimVersions, [
-                        { label: 'Ver', keys: ['clmVer', 'ver'] },
-                        { label: 'Status', keys: ['clmStat'], fmt: statLabel },
-                        { label: 'Updated', keys: ['updatedDt', 'updtDtime'], fmt: fmtDate },
-                        { label: 'By', keys: ['updatedBy', 'updtUsrId'] }
-                    ])}
-                </div>` : ''}
-            `;
         } else if (active === 'ro') {
             const ri = (ro && ro.roInfo) || {};
             const hist = (veh && veh.roHistory) || [];
+            const selRoNo = detailState.selectedHistRo;
+            const selRo = selRoNo ? store.ros[selRoNo] : null;
+            const selInfo = (selRo && selRo.roInfo) || {};
+
+            const histRows = hist.length
+                ? `<div class="nc-table-wrap" style="display:block;"><table class="nc-table" style="min-width:520px;"><thead><tr>
+                    <th>RO No</th><th>Date</th><th>KM</th><th>Work Type</th><th>Dealer</th><th>Advisor</th>
+                </tr></thead><tbody>${hist.map(h => {
+                    const hrNo = pick(h, ['roNo'], '');
+                    const hrDlr = pick(h, ['dlrNo', 'dlrCd'], '');
+                    return `<tr data-hist-ro="${esc(hrNo)}" data-hist-dlr="${esc(hrDlr)}" style="${selRoNo === hrNo ? 'background:rgba(42,181,165,.12);' : ''}">
+                        <td><span class="nc-link">${esc(hrNo || '-')}</span></td>
+                        <td>${esc(fmtDate(pick(h, ['roDate', 'procDate'], '')))}</td>
+                        <td>${esc(fmtKm(pick(h, ['milg', 'roMilg', 'exitMilg'], '')))}</td>
+                        <td>${esc(pick(h, ['workType', 'roType', 'svcType'], '-'))}</td>
+                        <td>${esc(pick(h, ['dlrName', 'dlrNm', 'dlrNo'], '-'))}</td>
+                        <td>${esc(pick(h, ['saEmpName', 'saNm'], '-'))}</td>
+                    </tr>`;
+                }).join('')}</tbody></table></div>`
+                : '<div style="font-size:0.76rem;color:var(--text-muted,#64748b);">No RO history found.</div>';
+
+            const selDetailHtml = selRoNo ? `
+                <div class="nc-sec-card" style="border-color:rgba(42,181,165,.45);">
+                    <div class="nc-sec-h"><span>Selected History RO: ${esc(selRoNo)}</span><button type="button" class="nc-btn sm" id="ncCloseHistRo">Close</button></div>
+                    ${!selRo || !selRo.histDetailLoaded ? '<div style="font-size:0.76rem;color:var(--text-muted,#64748b);">Fetching RO details, customer demands, parts &amp; labor from NDMS…</div>' : `
+                        <div class="nc-kv-grid">
+                            ${kv('RO No', selRoNo)}
+                            ${kv('RO Date', fmtDate(selInfo.roDate || selInfo.procDate))}
+                            ${kv('Customer', selInfo.carOwnerNm || selInfo.custNm || custNm)}
+                            ${kv('Advisor', selInfo.saEmpName)}
+                            ${kv('Mileage', fmtKm(selInfo.milg || selInfo.exitMilg))}
+                            ${kv('Status', selInfo.roStatNm || selInfo.roStat)}
+                        </div>
+                        <div class="nc-sec-h" style="margin-top:6px;">Customer Demands (${(selRo.demands || []).length})</div>
+                        ${renderMiniTable(selRo.demands, [
+                            { label: 'Code', keys: ['dmndCd', 'custReqCd', 'reqCd'] },
+                            { label: 'Customer Demand', keys: ['dmndNm', 'custReqCont', 'reqCont', 'dmndCont', 'desc'] }
+                        ])}
+                        <div class="nc-sec-h" style="margin-top:6px;">Parts Issued on RO (${(selRo.roParts || []).length})</div>
+                        ${renderMiniTable(selRo.roParts, partCols)}
+                        <div class="nc-sec-h" style="margin-top:6px;">Labor on RO (${(selRo.roLabor || []).length})</div>
+                        ${renderMiniTable(selRo.roLabor, laborCols)}
+                    `}
+                </div>` : '';
+
             bodyEl.innerHTML = `
                 <div class="nc-sec-card">
-                    <div class="nc-sec-h">Repair Order Info</div>
+                    <div class="nc-sec-h">Current Claim RO Info</div>
                     <div class="nc-kv-grid">
                         ${kv('RO No', (ro && ro.roNo) || ri.roNo)}
                         ${kv('RO Date', fmtDate(ri.roDate || ri.procDate))}
@@ -1566,17 +1731,21 @@
                     </div>
                 </div>
                 <div class="nc-sec-card">
-                    <div class="nc-sec-h"><span>Vehicle Service / RO History</span><span class="nc-pill info">${hist.length}</span></div>
-                    ${renderMiniTable(hist, [
-                        { label: 'RO No', keys: ['roNo'] },
-                        { label: 'Date', keys: ['roDate', 'procDate'], fmt: fmtDate },
-                        { label: 'KM', keys: ['milg', 'roMilg', 'exitMilg'], fmt: fmtKm },
-                        { label: 'Work Type', keys: ['workType', 'roType', 'svcType'] },
-                        { label: 'Dealer', keys: ['dlrName', 'dlrNm', 'dlrNo'] },
-                        { label: 'Advisor', keys: ['saEmpName', 'saNm'] }
-                    ])}
+                    <div class="nc-sec-h"><span>Vehicle Service / RO History (click any RO for demands &amp; parts)</span><span class="nc-pill info">${hist.length}</span></div>
+                    ${histRows}
                 </div>
+                ${selDetailHtml}
             `;
+
+            bodyEl.querySelectorAll('[data-hist-ro]').forEach(tr => {
+                tr.onclick = () => {
+                    const hrNo = tr.dataset.histRo;
+                    const hrDlr = tr.dataset.histDlr;
+                    if (hrNo) fetchAndShowRoHistoryDetail(hrNo, hrDlr);
+                };
+            });
+            const cls = document.getElementById('ncCloseHistRo');
+            if (cls) cls.onclick = () => { detailState.selectedHistRo = null; renderDetail(); };
         }
     }
 
@@ -1616,7 +1785,7 @@
 
     return {
         name: 'NdmsClaimsModule',
-        version: '6.11.3',
+        version: '6.11.6',
         init,
         open,
         pingBridge,
