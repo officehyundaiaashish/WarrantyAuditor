@@ -359,13 +359,15 @@
             for (let i = 0; i < jsonStr.length; i += CHUNK_CHAR_LIMIT) {
                 chunks.push(jsonStr.slice(i, i + CHUNK_CHAR_LIMIT));
             }
+            const verId = 'ndms_claims_latest';
             for (let i = 0; i < chunks.length; i++) {
-                const cRef = window._fbDoc(window._fbDb, 'users', dealerId, 'ndms_claims_chunks', `chunk_${i}`);
+                const cRef = window._fbDoc(window._fbDb, 'users', dealerId, 'backups', verId, 'chunks', `chunk_${i}`);
                 await window._fbSetDoc(cRef, { idx: i, data: chunks[i], updatedAt: new Date().toISOString() });
             }
             store.meta.cloudUpdatedAt = new Date().toISOString();
-            const mRef = window._fbDoc(window._fbDb, 'users', dealerId, 'ndms_claims_meta', 'state');
+            const mRef = window._fbDoc(window._fbDb, 'users', dealerId, 'backups', verId);
             await window._fbSetDoc(mRef, {
+                isNdmsClaimsSync: true,
                 chunkCount: chunks.length,
                 claimsCount: Object.keys(store.claims).length,
                 vehiclesCount: Object.keys(store.vehicles).length,
@@ -390,7 +392,8 @@
         }
         try {
             if (!silent) setStatusText('Checking cloud backup...');
-            const mRef = window._fbDoc(window._fbDb, 'users', dealerId, 'ndms_claims_meta', 'state');
+            const verId = 'ndms_claims_latest';
+            const mRef = window._fbDoc(window._fbDb, 'users', dealerId, 'backups', verId);
             const mSnap = await window._fbGetDoc(mRef);
             if (!mSnap.exists()) {
                 if (!silent) setStatusText('No cloud data yet — import from NDMS on PC first.');
@@ -401,7 +404,7 @@
             if (!count) return false;
             let raw = '';
             for (let i = 0; i < count; i++) {
-                const cRef = window._fbDoc(window._fbDb, 'users', dealerId, 'ndms_claims_chunks', `chunk_${i}`);
+                const cRef = window._fbDoc(window._fbDb, 'users', dealerId, 'backups', verId, 'chunks', `chunk_${i}`);
                 const cSnap = await window._fbGetDoc(cRef);
                 if (!cSnap.exists()) throw new Error(`Missing cloud chunk ${i}`);
                 raw += cSnap.data().data || '';
@@ -416,6 +419,60 @@
             if (!silent) setStatusText('Cloud pull failed: ' + (err.message || err), true);
             return false;
         }
+    }
+
+    function requestMasterPin(onOk) {
+        if (typeof window.verifyPasswordFlow === 'function') {
+            window.verifyPasswordFlow(onOk);
+        } else if (typeof verifyPasswordFlow === 'function') {
+            verifyPasswordFlow(onOk);
+        } else {
+            setStatusText('Master PIN verification requires an active Warranty Auditor session.', true);
+        }
+    }
+
+    function deleteSingleRecord(kind, id) {
+        const label = kind === 'claim' ? `Claim ${id}` : (kind === 'vehicle' ? `Vehicle ${id}` : `RO ${id}`);
+        const doDel = async () => {
+            if (kind === 'claim') delete store.claims[id];
+            else if (kind === 'vehicle') delete store.vehicles[id];
+            else if (kind === 'ro') delete store.ros[id];
+            await saveStore();
+            closeDrawer();
+            renderAll();
+            setStatusText(`Deleted ${label}.`);
+        };
+        if (typeof showAppConfirm === 'function') {
+            showAppConfirm(`Delete ${label} from local storage?`, doDel);
+        } else {
+            doDel();
+        }
+    }
+
+    function deleteAllRecordsFlow() {
+        const count = Object.keys(store.claims).length + Object.keys(store.vehicles).length + Object.keys(store.ros).length;
+        if (!count) return setStatusText('Nothing to delete — storage is already empty.');
+        requestMasterPin(async () => {
+            store = {
+                claims: {},
+                vehicles: {},
+                ros: {},
+                meta: { lastSyncAt: '', lastFromDate: '', lastToDate: '', cloudUpdatedAt: '' }
+            };
+            await saveStore();
+            // Also clear cloud snapshot if connected
+            try {
+                const dealerId = getDealerId();
+                if (dealerId && window._fbDb && window._fbDoc && window._fbDeleteDoc) {
+                    await window._fbDeleteDoc(window._fbDoc(window._fbDb, 'users', dealerId, 'backups', 'ndms_claims_latest'));
+                }
+            } catch (_) {}
+            closeDrawer();
+            statusFilter = 'ALL';
+            currentPage = 1;
+            renderAll();
+            setStatusText('All NDMS Claims, Vehicles, and RO records deleted.');
+        });
     }
 
     function mergeBundleIntoStore(bundle) {
@@ -479,13 +536,33 @@
         }
     }
 
+    function mergeSummaryRow(row) {
+        if (!row || !row.clmNo) return;
+        const clmNo = String(row.clmNo).trim();
+        const vinNo = String(row.vinNo || '').trim().toUpperCase();
+        const roNo = String(row.roNo || '').trim();
+        const existing = store.claims[clmNo] || {};
+        store.claims[clmNo] = Object.assign({}, existing, {
+            clmNo,
+            dlrNo: String(row.clmDlrNo || existing.dlrNo || '').trim(),
+            roNo: roNo || existing.roNo || '',
+            vinNo: vinNo || existing.vinNo || '',
+            regNo: existing.regNo || '',
+            engNo: existing.engNo || '',
+            summary: row,
+            clmInfo: existing.clmInfo || null,
+            enriched: !!existing.enriched,
+            syncedAt: new Date().toISOString()
+        });
+    }
+
     // ─── IMPORT & RESYNC WORKFLOWS ────────────────────────────────────────
     async function runBatchEnrich(items, label) {
         if (!items.length) {
             setStatusText(`No claims found for ${label}.`);
             return;
         }
-        const batchSize = 8;
+        const batchSize = 20;
         let done = 0;
         updateProgress(0, items.length, `${label}: 0 / ${items.length}`);
 
@@ -495,10 +572,13 @@
             const resp = await bridgeCall('NDMS_BATCH_ENRICH', 'NDMS_BATCH_ENRICH_DATA', { claims: slice }, 90000);
             if (resp.error) throw new Error(resp.error);
             const bundles = Array.isArray(resp.bundles) ? resp.bundles : [];
-            for (const b of bundles) mergeBundleIntoStore(b);
+            for (const b of bundles) {
+                b.enriched = true;
+                mergeBundleIntoStore(b);
+            }
             done += slice.length;
             updateProgress(done, items.length, `${label}: ${done} / ${items.length}`);
-            if (done % 16 === 0 || done === items.length) {
+            if (done % 40 === 0 || done === items.length) {
                 await saveStore();
                 renderHeaderStats();
             }
@@ -515,10 +595,35 @@
             : `${label} complete — ${done} claim(s) updated without duplicates.`);
     }
 
+    async function enrichSingleClaim(clmNo, silent) {
+        const c = store.claims[clmNo];
+        if (!c) return;
+        const st = await pingBridge();
+        if (!st.connected || !st.siteOpen || !st.loggedIn) return;
+        try {
+            if (!silent) setStatusText(`Fetching full details for ${clmNo}...`);
+            const resp = await bridgeCall('NDMS_FETCH_FULL_BUNDLE', 'NDMS_FULL_BUNDLE_DATA', {
+                claim: { clmNo: c.clmNo, clmDlrNo: c.dlrNo || (c.summary && c.summary.clmDlrNo) || '', roNo: c.roNo, vinNo: c.vinNo, usedFlag: (c.summary && c.summary.usedFlag) || '' }
+            }, 30000);
+            if (resp && resp.bundle) {
+                resp.bundle.enriched = true;
+                mergeBundleIntoStore(resp.bundle);
+                await saveStore();
+                renderHeaderStats();
+                if (detailState && detailState.kind === 'claim' && detailState.id === clmNo) {
+                    renderDetail();
+                }
+                if (!silent) setStatusText(`Full details saved for ${clmNo}.`);
+            }
+        } catch (err) {
+            if (!silent) setStatusText(err.message || 'Could not enrich claim.', true);
+        }
+    }
+
     async function ensureReadyToSync() {
         const st = await pingBridge();
         if (!st.connected) {
-            if (st.disconnected || st.bridgeEnabled === false) {
+            if (st.disconnected) {
                 throw new Error('NDMS Desk integration is switched OFF. Enable "Warranty Auditor Bridge" in NDMS Desk Tools.');
             }
             throw new Error('NDMS Desk extension not detected. Install/enable NDMS Desk on this PC browser to import.');
@@ -542,13 +647,24 @@
         setSyncButtonsDisabled(true);
         try {
             await ensureReadyToSync();
+            const t0 = Date.now();
             setStatusText(`Fetching NDMS claim list (${fromDate} → ${toDate})...`);
             const listRes = await bridgeCall('NDMS_FETCH_CLAIM_REQUEST_LIST', 'NDMS_CLAIM_REQUEST_LIST_DATA', { fromDate, toDate }, 60000);
             if (listRes.error) throw new Error(listRes.error);
             const rows = Array.isArray(listRes.rows) ? listRes.rows : [];
             store.meta.lastFromDate = fromDate;
             store.meta.lastToDate = toDate;
-            await runBatchEnrich(rows, mode === 'resync' ? 'Resync Range' : 'Import');
+            for (const row of rows) mergeSummaryRow(row);
+            store.meta.lastSyncAt = new Date().toISOString();
+            await saveStore();
+            renderAll();
+            const secs = ((Date.now() - t0) / 1000).toFixed(1);
+            if (mode === 'import') {
+                setStatusText(`Imported ${rows.length} claim(s) in ${secs}s. Click any claim for full details, or click "Resync All" to cache all details for offline mobile.`);
+                if (window._fbUser && rows.length) pushToCloud();
+            } else {
+                await runBatchEnrich(rows, 'Resync Range');
+            }
         } catch (err) {
             hideProgress();
             setStatusText(err.message || 'Import failed.', true);
@@ -564,7 +680,8 @@
             clmNo: c.clmNo,
             clmDlrNo: c.dlrNo || (c.summary && c.summary.clmDlrNo) || '',
             roNo: c.roNo,
-            vinNo: c.vinNo
+            vinNo: c.vinNo,
+            usedFlag: (c.summary && c.summary.usedFlag) || ''
         }));
         if (!all.length) return setStatusText('No previously imported claims to resync.', true);
 
@@ -642,11 +759,22 @@
     .nc-search-row .nc-input { flex: 1; min-width: 220px; }
     .nc-filter-chips { display: flex; flex-wrap: wrap; gap: 5px; }
     .nc-chip {
-        padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border, #cbd5e1);
-        background: var(--surface, #fff); color: var(--text-muted, #64748b);
-        font-size: 0.71rem; font-weight: 700; cursor: pointer;
+        padding: 4px 11px; border-radius: 999px; border: 1.5px solid var(--border, #cbd5e1);
+        background: var(--bg-base, #f1f5f9); color: var(--text-main, #0f172a);
+        font-size: 0.72rem; font-weight: 700; cursor: pointer; transition: .15s;
     }
-    .nc-chip.active { background: var(--text-main, #0f172a); color: #fff; border-color: transparent; }
+    .nc-chip:hover { border-color: var(--primary, #2ab5a5); color: var(--primary, #2ab5a5); }
+    .nc-chip.active {
+        background: var(--primary, #2ab5a5); color: #ffffff;
+        border-color: var(--primary, #2ab5a5);
+    }
+    .nc-btn.danger {
+        color: var(--danger, #ef4444); border-color: rgba(239,68,68,.35);
+        background: rgba(239,68,68,.06);
+    }
+    .nc-btn.danger:hover:not(:disabled) {
+        background: var(--danger, #ef4444); color: #ffffff; border-color: var(--danger, #ef4444);
+    }
     .nc-table-wrap { overflow-x: auto; border: 1px solid var(--border, #e2e8f0); border-radius: 12px; }
     .nc-table { width: 100%; border-collapse: collapse; font-size: 0.76rem; min-width: 820px; }
     .nc-table th {
@@ -669,29 +797,58 @@
     .nc-pager { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 0.78rem; color: var(--text-muted, #64748b); }
     .nc-empty { text-align: center; padding: 36px 16px; color: var(--text-muted, #64748b); font-size: 0.85rem; }
 
-    /* Detail Drawer */
+    /* Detail Drawer — Modern Spacious Layout */
     .nc-drawer-bg {
-        position: fixed; inset: 0; background: rgba(11,17,32,.55); z-index: 9960;
-        display: none; justify-content: flex-end;
+        position: fixed; inset: 0; background: rgba(11,17,32,.62); backdrop-filter: blur(2px);
+        z-index: 9960; display: none; justify-content: flex-end;
     }
     .nc-drawer-bg.active { display: flex; }
     .nc-drawer {
-        width: 100%; max-width: 780px; height: 100%; background: var(--surface, #fff);
-        display: flex; flex-direction: column; box-shadow: -12px 0 36px rgba(0,0,0,.25); overflow: hidden;
+        width: 100%; max-width: 860px; height: 100%; background: var(--bg-base, #f4f7f6);
+        display: flex; flex-direction: column; box-shadow: -16px 0 42px rgba(0,0,0,.32); overflow: hidden;
     }
     .nc-d-head {
-        padding: 14px 18px; border-bottom: 1px solid var(--border, #e2e8f0);
-        display: flex; justify-content: space-between; align-items: center; gap: 10px;
+        padding: 16px 20px; background: var(--surface, #fff); border-bottom: 1px solid var(--border, #e2e8f0);
+        display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-shrink: 0;
     }
-    .nc-d-head h4 { margin: 0; font-size: 1rem; font-weight: 800; color: var(--text-main, #0f172a); }
-    .nc-d-tabs { display: flex; gap: 6px; padding: 10px 18px; border-bottom: 1px solid var(--border, #e2e8f0); overflow-x: auto; flex-shrink: 0; }
-    .nc-d-body { flex: 1; overflow-y: auto; padding: 16px 18px; display: flex; flex-direction: column; gap: 14px; }
-    .nc-kv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
-    .nc-kv { background: var(--bg-base, #f8fafc); border: 1px solid var(--border, #e2e8f0); border-radius: 10px; padding: 8px 10px; }
-    .nc-kv .k { font-size: 0.66rem; font-weight: 700; color: var(--text-muted, #64748b); text-transform: uppercase; }
-    .nc-kv .v { font-size: 0.8rem; font-weight: 600; color: var(--text-main, #0f172a); margin-top: 2px; word-break: break-word; }
-    .nc-sec-h { font-size: 0.78rem; font-weight: 800; color: var(--text-main, #0f172a); margin: 4px 0 0; }
-    .nc-note-box { background: var(--bg-base, #f8fafc); border: 1px solid var(--border, #e2e8f0); border-radius: 10px; padding: 10px; font-size: 0.78rem; color: var(--text-main, #0f172a); white-space: pre-wrap; }
+    .nc-d-head h4 { margin: 0; font-size: 1.08rem; font-weight: 800; color: var(--text-main, #0f172a); }
+    .nc-d-tabs {
+        display: flex; gap: 6px; padding: 10px 20px; background: var(--surface, #fff);
+        border-bottom: 1px solid var(--border, #e2e8f0); overflow-x: auto; flex-shrink: 0;
+    }
+    .nc-d-body {
+        flex: 1; overflow-y: auto; padding: 18px 20px; display: flex; flex-direction: column; gap: 14px;
+    }
+    .nc-amt-strip {
+        display: grid; grid-template-columns: repeat(auto-fit, minmax(115px, 1fr)); gap: 10px;
+    }
+    .nc-amt-box {
+        background: var(--surface, #fff); border: 1px solid var(--border, #e2e8f0);
+        border-radius: 12px; padding: 10px 12px;
+    }
+    .nc-amt-box.grand {
+        background: linear-gradient(135deg, rgba(42,181,165,.14), rgba(14,165,233,.12));
+        border-color: rgba(42,181,165,.4);
+    }
+    .nc-amt-box .ak { font-size: 0.65rem; font-weight: 700; color: var(--text-muted, #64748b); text-transform: uppercase; }
+    .nc-amt-box .av { font-size: 0.98rem; font-weight: 800; color: var(--text-main, #0f172a); margin-top: 2px; }
+    .nc-kv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+    .nc-kv {
+        background: var(--surface, #fff); border: 1px solid var(--border, #e2e8f0);
+        border-radius: 12px; padding: 10px 12px;
+    }
+    .nc-kv .k { font-size: 0.65rem; font-weight: 700; color: var(--text-muted, #64748b); text-transform: uppercase; letter-spacing: .25px; }
+    .nc-kv .v { font-size: 0.82rem; font-weight: 600; color: var(--text-main, #0f172a); margin-top: 3px; word-break: break-word; }
+    .nc-sec-card {
+        background: var(--surface, #fff); border: 1px solid var(--border, #e2e8f0);
+        border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .nc-sec-h { font-size: 0.8rem; font-weight: 800; color: var(--text-main, #0f172a); margin: 0; display: flex; justify-content: space-between; align-items: center; }
+    .nc-note-box {
+        background: var(--bg-base, #f8fafc); border: 1px solid var(--border, #e2e8f0);
+        border-radius: 10px; padding: 10px 12px; font-size: 0.8rem; color: var(--text-main, #0f172a);
+        white-space: pre-wrap; line-height: 1.5;
+    }
 
     @media (max-width: 760px) {
         #screen-ndms-claims .nc-wrap { padding: 10px; }
@@ -733,6 +890,7 @@
                         <button type="button" class="nc-btn sm" id="ncBtnPullCloud">☁ Pull</button>
                         <button type="button" class="nc-btn sm" id="ncBtnPushCloud">↑ Push</button>
                         <button type="button" class="nc-btn sm" id="ncBtnPing">↻ Check</button>
+                        <button type="button" class="nc-btn sm danger" id="ncBtnDeleteAll" title="Requires Master PIN">Delete All</button>
                     </div>
                 </div>
                 <div class="nc-toolbar">
@@ -784,11 +942,15 @@
         <div class="nc-drawer-bg" id="ncDrawerBg">
             <div class="nc-drawer">
                 <div class="nc-d-head">
-                    <div>
+                    <div style="min-width:0;">
                         <h4 id="ncDrawerTitle">Details</h4>
-                        <div style="font-size:0.72rem;color:var(--text-muted,#64748b);" id="ncDrawerSub"></div>
+                        <div style="font-size:0.74rem;color:var(--text-muted,#64748b);margin-top:2px;word-break:break-word;" id="ncDrawerSub"></div>
                     </div>
-                    <button type="button" class="nc-btn sm" id="ncDrawerClose">✕</button>
+                    <div style="display:flex;gap:6px;flex-shrink:0;">
+                        <button type="button" class="nc-btn sm" id="ncDrawerRefresh">↻ Refresh</button>
+                        <button type="button" class="nc-btn sm danger" id="ncDrawerDelete">Delete</button>
+                        <button type="button" class="nc-btn sm" id="ncDrawerClose">✕</button>
+                    </div>
                 </div>
                 <div class="nc-d-tabs" id="ncDrawerTabs"></div>
                 <div class="nc-d-body" id="ncDrawerBody"></div>
@@ -807,6 +969,7 @@
         document.getElementById('ncBtnResyncAll').onclick = () => resyncAllImported();
         document.getElementById('ncBtnPullCloud').onclick = () => pullFromCloud(false);
         document.getElementById('ncBtnPushCloud').onclick = () => pushToCloud();
+        document.getElementById('ncBtnDeleteAll').onclick = () => deleteAllRecordsFlow();
         document.getElementById('ncBtnCancelSync').onclick = () => { syncCancelled = true; };
 
         document.querySelectorAll('[data-nc-preset]').forEach(btn => {
@@ -839,6 +1002,12 @@
         });
 
         document.getElementById('ncDrawerClose').onclick = closeDrawer;
+        document.getElementById('ncDrawerRefresh').onclick = () => {
+            if (detailState && detailState.kind === 'claim') enrichSingleClaim(detailState.id, false);
+        };
+        document.getElementById('ncDrawerDelete').onclick = () => {
+            if (detailState) deleteSingleRecord(detailState.kind, detailState.id);
+        };
         document.getElementById('ncDrawerBg').addEventListener('click', (e) => {
             if (e.target.id === 'ncDrawerBg') closeDrawer();
         });
@@ -923,17 +1092,28 @@
     function renderStatusChips() {
         const host = document.getElementById('ncStatusChips');
         if (!host) return;
-        if (activeTab !== 'claims') {
+        const totalClaims = Object.keys(store.claims).length;
+        if (activeTab !== 'claims' || totalClaims === 0) {
             host.innerHTML = '';
+            host.style.display = 'none';
             return;
         }
-        const statuses = new Set();
+        const counts = {};
         Object.values(store.claims).forEach(c => {
             const s = statLabel((c.clmInfo && c.clmInfo.clmStat) || (c.summary && c.summary.clmStat));
-            if (s && s !== '-') statuses.add(s);
+            if (s && s !== '-') counts[s] = (counts[s] || 0) + 1;
         });
-        const list = ['ALL', ...Array.from(statuses).sort()];
-        host.innerHTML = list.map(s => `<button type="button" class="nc-chip ${statusFilter === s ? 'active' : ''}" data-nc-stat="${esc(s)}">${esc(s)}</button>`).join('');
+        const keys = Object.keys(counts).sort();
+        if (keys.length <= 1) {
+            host.innerHTML = '';
+            host.style.display = 'none';
+            return;
+        }
+        host.style.display = 'flex';
+        const labelHtml = `<span style="font-size:0.7rem;font-weight:700;color:var(--text-muted,#64748b);margin-right:2px;align-self:center;">Filter Status:</span>`;
+        const allChip = `<button type="button" class="nc-chip ${statusFilter === 'ALL' ? 'active' : ''}" data-nc-stat="ALL">All (${totalClaims})</button>`;
+        const rest = keys.map(s => `<button type="button" class="nc-chip ${statusFilter === s ? 'active' : ''}" data-nc-stat="${esc(s)}">${esc(s)} (${counts[s]})</button>`).join('');
+        host.innerHTML = labelHtml + allChip + rest;
         host.querySelectorAll('[data-nc-stat]').forEach(btn => {
             btn.onclick = () => {
                 statusFilter = btn.dataset.ncStat;
@@ -1177,6 +1357,9 @@
         detailState = { kind, id, tab: initialTab || 'overview' };
         document.getElementById('ncDrawerBg').classList.add('active');
         renderDetail();
+        if (kind === 'claim' && store.claims[id] && !store.claims[id].enriched) {
+            enrichSingleClaim(id, false);
+        }
     }
 
     function closeDrawer() {
@@ -1188,11 +1371,24 @@
         return `<div class="nc-kv"><div class="k">${esc(k)}</div><div class="v">${esc(v || '-')}</div></div>`;
     }
 
+    function pick(obj, keys, fallback) {
+        if (!obj || typeof obj !== 'object') return fallback !== undefined ? fallback : '-';
+        for (const k of keys) {
+            const v = obj[k];
+            if (v !== null && v !== undefined && String(v).trim() !== '') return v;
+        }
+        return fallback !== undefined ? fallback : '-';
+    }
+
     function renderMiniTable(rows, cols) {
-        if (!Array.isArray(rows) || !rows.length) return '<div style="font-size:0.76rem;color:var(--text-muted,#64748b);">No records.</div>';
+        if (!Array.isArray(rows) || !rows.length) return '<div style="font-size:0.76rem;color:var(--text-muted,#64748b);padding:6px 0;">No records found.</div>';
         const th = cols.map(c => `<th>${esc(c.label)}</th>`).join('');
-        const tr = rows.map(r => `<tr>${cols.map(c => `<td>${esc(c.fmt ? c.fmt(r[c.key], r) : (r[c.key] ?? '-'))}</td>`).join('')}</tr>`).join('');
-        return `<div class="nc-table-wrap"><table class="nc-table" style="min-width:520px;"><thead><tr>${th}</tr></thead><tbody>${tr}</tbody></table></div>`;
+        const tr = rows.map(r => `<tr>${cols.map(c => {
+            const raw = c.keys ? pick(r, c.keys, '') : r[c.key];
+            const val = c.fmt ? c.fmt(raw, r) : (raw !== '' && raw !== null && raw !== undefined ? raw : '-');
+            return `<td>${esc(val)}</td>`;
+        }).join('')}</tr>`).join('');
+        return `<div class="nc-table-wrap" style="display:block;"><table class="nc-table" style="min-width:520px;"><thead><tr>${th}</tr></thead><tbody>${tr}</tbody></table></div>`;
     }
 
     function renderDetail() {
@@ -1206,16 +1402,19 @@
         const subEl = document.getElementById('ncDrawerSub');
         const tabsEl = document.getElementById('ncDrawerTabs');
         const bodyEl = document.getElementById('ncDrawerBody');
+        const refBtn = document.getElementById('ncDrawerRefresh');
+        if (refBtn) refBtn.style.display = kind === 'claim' ? 'inline-flex' : 'none';
 
         const regNo = (claim && claim.regNo) || (veh && veh.regNo) || (ro && ro.regNo) || '';
         const engNo = (claim && claim.engNo) || (veh && veh.engNo) || (ro && ro.engNo) || '';
         const vinNo = (claim && claim.vinNo) || (veh && veh.vinNo) || (ro && ro.vinNo) || '';
+        const custNm = (claim && claim.custName) || (ro && ro.roInfo && (ro.roInfo.carOwnerNm || ro.roInfo.custNm || ro.roInfo.custName)) || (veh && veh.vehicle && veh.vehicle.custInfo && veh.vehicle.custInfo.custNm) || '';
 
         titleEl.textContent = kind === 'claim' ? `Claim ${id}` : (kind === 'vehicle' ? `Vehicle ${regNo || id}` : `Repair Order ${id}`);
-        subEl.textContent = [regNo && `Reg: ${regNo}`, vinNo && `VIN: ${vinNo}`, engNo && `Eng: ${engNo}`].filter(Boolean).join('  •  ');
+        subEl.textContent = [custNm, regNo && `Reg: ${regNo}`, vinNo && `VIN: ${vinNo}`, engNo && `Eng: ${engNo}`].filter(Boolean).join('  •  ');
 
         const tabs = [
-            claim && { id: 'overview', label: 'Claim Overview' },
+            claim && { id: 'overview', label: 'Overview' },
             { id: 'vehicle', label: 'Vehicle & Warranty' },
             { id: 'parts', label: 'Parts & Labor' },
             { id: 'ro', label: 'RO & History' }
@@ -1231,17 +1430,26 @@
         if (active === 'overview' && claim) {
             const ci = claim.clmInfo || claim.summary || {};
             const ws = computeWarrantySummary(veh && veh.vehicle, ci.milg);
+            const totalAmt = ci.totalAmt || ((Number(ci.partAmt) || 0) + (Number(ci.labrAmt) || 0) + (Number(ci.subltAmt) || 0));
             bodyEl.innerHTML = `
                 <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
                     <span class="nc-pill ${statTone(ci.clmStat)}">${esc(statLabel(ci.clmStat))}</span>
                     <span class="nc-pill info">${esc(typeLabel(ci.clmType))}</span>
                     <span class="nc-pill ${ws.tone}">${esc(ws.label)}</span>
                 </div>
+                <div class="nc-amt-strip">
+                    <div class="nc-amt-box"><div class="ak">Parts</div><div class="av">${fmtAmt(ci.partAmt)}</div></div>
+                    <div class="nc-amt-box"><div class="ak">Labor</div><div class="av">${fmtAmt(ci.labrAmt)}</div></div>
+                    <div class="nc-amt-box"><div class="ak">Sublet</div><div class="av">${fmtAmt(ci.subltAmt)}</div></div>
+                    <div class="nc-amt-box"><div class="ak">Total Tax</div><div class="av">${fmtAmt(ci.totalTax)}</div></div>
+                    <div class="nc-amt-box grand"><div class="ak">Grand Total</div><div class="av">${fmtAmt(totalAmt)}</div></div>
+                </div>
                 <div class="nc-kv-grid">
                     ${kv('Claim No', claim.clmNo)}
                     ${kv('Claim Date', fmtDate(ci.clmDate))}
+                    ${kv('Customer Name', custNm)}
                     ${kv('RO No', claim.roNo)}
-                    ${kv('RO Date / Close', `${fmtDate(ci.roDate)} / ${fmtDate(ci.roClseDate)}`)}
+                    ${kv('RO Open / Close', `${fmtDate(ci.roDate)} / ${fmtDate(ci.roClseDate)}`)}
                     ${kv('VIN', claim.vinNo)}
                     ${kv('Engine No', claim.engNo)}
                     ${kv('Reg No', claim.regNo)}
@@ -1256,16 +1464,15 @@
                     ${kv('Invoice / Status', [ci.invcNo, ci.invcStatus].filter(Boolean).join(' / '))}
                     ${kv('PWA / Batch', [ci.pwaAprvlNo, ci.batchNo].filter(Boolean).join(' / '))}
                     ${kv('IRN No', ci.irnNo)}
-                    ${kv('Part Amt / Tax', `${fmtAmt(ci.partAmt)} / ${fmtAmt(ci.partTax)}`)}
-                    ${kv('Labor Amt / Tax', `${fmtAmt(ci.labrAmt)} / ${fmtAmt(ci.labrTax)}`)}
-                    ${kv('Sublet Amt / Tax', `${fmtAmt(ci.subltAmt)} / ${fmtAmt(ci.subltTax)}`)}
-                    ${kv('Total Tax / Grand', `${fmtAmt(ci.totalTax)} / ${fmtAmt(ci.totalAmt)}`)}
                 </div>
-                ${ci.prblmRmrks ? `<div class="nc-sec-h">Problem Description</div><div class="nc-note-box">${esc(ci.prblmRmrks)}</div>` : ''}
-                ${ci.custComplaints ? `<div class="nc-sec-h">Customer Complaints</div><div class="nc-note-box">${esc(ci.custComplaints)}</div>` : ''}
-                ${ci.techDiagnosis ? `<div class="nc-sec-h">Technical Diagnosis</div><div class="nc-note-box">${esc(ci.techDiagnosis)}</div>` : ''}
-                ${ci.repairDescription ? `<div class="nc-sec-h">Repair Description</div><div class="nc-note-box">${esc(ci.repairDescription)}</div>` : ''}
-                ${ci.rejectRemarks ? `<div class="nc-sec-h" style="color:#b91c1c;">Rejection Remarks</div><div class="nc-note-box">${esc(ci.rejectRemarks)}</div>` : ''}
+                ${(ci.prblmRmrks || ci.custComplaints || ci.techDiagnosis || ci.repairDescription || ci.rejectRemarks) ? `
+                <div class="nc-sec-card">
+                    ${ci.prblmRmrks ? `<div class="nc-sec-h">Problem Description</div><div class="nc-note-box">${esc(ci.prblmRmrks)}</div>` : ''}
+                    ${ci.custComplaints ? `<div class="nc-sec-h">Customer Complaints</div><div class="nc-note-box">${esc(ci.custComplaints)}</div>` : ''}
+                    ${ci.techDiagnosis ? `<div class="nc-sec-h">Technical Diagnosis</div><div class="nc-note-box">${esc(ci.techDiagnosis)}</div>` : ''}
+                    ${ci.repairDescription ? `<div class="nc-sec-h">Repair Description</div><div class="nc-note-box">${esc(ci.repairDescription)}</div>` : ''}
+                    ${ci.rejectRemarks ? `<div class="nc-sec-h" style="color:#b91c1c;">Rejection Remarks</div><div class="nc-note-box" style="border-color:rgba(239,68,68,.35);">${esc(ci.rejectRemarks)}</div>` : ''}
+                </div>` : ''}
             `;
         } else if (active === 'vehicle') {
             const vb = veh && veh.vehicle;
@@ -1282,6 +1489,7 @@
             bodyEl.innerHTML = `
                 <div class="nc-pill ${ws.tone}" style="align-self:flex-start;">${esc(ws.label)}</div>
                 <div class="nc-kv-grid">
+                    ${kv('Customer Name', custNm)}
                     ${kv('VIN', vinNo)}
                     ${kv('Registration No', regNo)}
                     ${kv('Engine No', engNo)}
@@ -1300,61 +1508,82 @@
                     ${kv('AMC', amc.amcToDate ? `${fmtDate(amc.amcFromDate)} → ${fmtDate(amc.amcToDate)}` : 'None')}
                     ${kv('RSA', rsa.rsaPolicyEndDate ? `${fmtDate(rsa.rsaPolicyStartDate)} → ${fmtDate(rsa.rsaPolicyEndDate)}` : 'None')}
                 </div>
-                ${ws.pkgs.length ? `<div class="nc-sec-h">Packages Status</div><div style="display:flex;flex-wrap:wrap;gap:6px;">${ws.pkgs.map(p => `<span class="nc-pill ${p.active ? 'ok' : 'err'}">${esc(p.label)}: ${p.active ? 'Till ' + p.toRaw : 'Exp ' + p.toRaw}</span>`).join('')}</div>` : ''}
-                ${relatedClaims.length ? `<div class="nc-sec-h">Imported Claims for this VIN (${relatedClaims.length})</div><div style="display:flex;flex-wrap:wrap;gap:6px;">${relatedClaims.map(rc => `<button type="button" class="nc-btn sm" data-jump-claim="${esc(rc.clmNo)}">${esc(rc.clmNo)}</button>`).join('')}</div>` : ''}
+                ${ws.pkgs.length ? `<div class="nc-sec-card"><div class="nc-sec-h">Packages Status</div><div style="display:flex;flex-wrap:wrap;gap:6px;">${ws.pkgs.map(p => `<span class="nc-pill ${p.active ? 'ok' : 'err'}">${esc(p.label)}: ${p.active ? 'Till ' + p.toRaw : 'Exp ' + p.toRaw}</span>`).join('')}</div></div>` : ''}
+                ${relatedClaims.length ? `<div class="nc-sec-card"><div class="nc-sec-h">Imported Claims for this VIN (${relatedClaims.length})</div><div style="display:flex;flex-wrap:wrap;gap:6px;">${relatedClaims.map(rc => `<button type="button" class="nc-btn sm" data-jump-claim="${esc(rc.clmNo)}">${esc(rc.clmNo)}</button>`).join('')}</div></div>` : ''}
             `;
             bodyEl.querySelectorAll('[data-jump-claim]').forEach(b => {
                 b.onclick = () => openDetail('claim', b.dataset.jumpClaim, 'overview');
             });
         } else if (active === 'parts') {
+            const partCols = [
+                { label: 'Part No', keys: ['partNo', 'itemCd', 'causalPartNo'] },
+                { label: 'Description', keys: ['partDesc', 'partNm', 'partName', 'partDsctn', 'itemNm', 'itemDesc', 'desc'] },
+                { label: 'Qty', keys: ['partQty', 'qty', 'itemQty', 'useQty'] },
+                { label: 'Amount', keys: ['partAmt', 'itemAmt', 'totAmt', 'amt', 'partPrice'], fmt: fmtAmt }
+            ];
+            const laborCols = [
+                { label: 'Labor Code', keys: ['labrCd', 'labrCode', 'opCode', 'opCd', 'lbrCd', 'lbrCode'] },
+                { label: 'Description', keys: ['labrDesc', 'labrNm', 'labrName', 'labrDsctn', 'opDesc', 'opNm', 'lbrDesc', 'lbrNm', 'lbrName', 'desc'] },
+                { label: 'Qty / Hrs', keys: ['labrQty', 'qty', 'opQty', 'labrHr', 'frt'] },
+                { label: 'Amount', keys: ['labrAmt', 'opAmt', 'lbrAmt', 'totAmt', 'amt'], fmt: fmtAmt }
+            ];
             bodyEl.innerHTML = `
-                ${claim ? `<div class="nc-sec-h">Claim Parts (${(claim.claimParts || []).length})</div>
-                ${renderMiniTable(claim.claimParts, [
-                    { key: 'partNo', label: 'Part No' }, { key: 'partNm', label: 'Description' },
-                    { key: 'partQty', label: 'Qty' }, { key: 'partAmt', label: 'Amount', fmt: fmtAmt }
-                ])}
-                <div class="nc-sec-h">Claim Labor (${(claim.claimLabor || []).length})</div>
-                ${renderMiniTable(claim.claimLabor, [
-                    { key: 'labrCd', label: 'Labor Code' }, { key: 'labrNm', label: 'Description' },
-                    { key: 'labrQty', label: 'Qty' }, { key: 'labrAmt', label: 'Amount', fmt: fmtAmt }
-                ])}` : ''}
-                <div class="nc-sec-h">RO Parts (${ro ? (ro.roParts || []).length : 0})</div>
-                ${renderMiniTable(ro ? ro.roParts : [], [
-                    { key: 'partNo', label: 'Part No' }, { key: 'partNm', label: 'Description' },
-                    { key: 'partQty', label: 'Qty' }, { key: 'partAmt', label: 'Amount', fmt: fmtAmt }
-                ])}
-                <div class="nc-sec-h">RO Labor (${ro ? (ro.roLabor || []).length : 0})</div>
-                ${renderMiniTable(ro ? ro.roLabor : [], [
-                    { key: 'labrCd', label: 'Labor Code' }, { key: 'labrNm', label: 'Description' },
-                    { key: 'labrQty', label: 'Qty' }, { key: 'labrAmt', label: 'Amount', fmt: fmtAmt }
-                ])}
-                ${claim && (claim.claimVersions || []).length ? `<div class="nc-sec-h">Claim Version History</div>
-                ${renderMiniTable(claim.claimVersions, [
-                    { key: 'clmVer', label: 'Ver' }, { key: 'clmStat', label: 'Status', fmt: statLabel },
-                    { key: 'updatedDt', label: 'Updated', fmt: fmtDate }, { key: 'updatedBy', label: 'By' }
-                ])}` : ''}
+                ${claim ? `
+                <div class="nc-sec-card">
+                    <div class="nc-sec-h"><span>Claim Parts</span><span class="nc-pill info">${(claim.claimParts || []).length}</span></div>
+                    ${renderMiniTable(claim.claimParts, partCols)}
+                </div>
+                <div class="nc-sec-card">
+                    <div class="nc-sec-h"><span>Claim Labor</span><span class="nc-pill info">${(claim.claimLabor || []).length}</span></div>
+                    ${renderMiniTable(claim.claimLabor, laborCols)}
+                </div>` : ''}
+                <div class="nc-sec-card">
+                    <div class="nc-sec-h"><span>RO Parts</span><span class="nc-pill info">${ro ? (ro.roParts || []).length : 0}</span></div>
+                    ${renderMiniTable(ro ? ro.roParts : [], partCols)}
+                </div>
+                <div class="nc-sec-card">
+                    <div class="nc-sec-h"><span>RO Labor</span><span class="nc-pill info">${ro ? (ro.roLabor || []).length : 0}</span></div>
+                    ${renderMiniTable(ro ? ro.roLabor : [], laborCols)}
+                </div>
+                ${claim && (claim.claimVersions || []).length ? `
+                <div class="nc-sec-card">
+                    <div class="nc-sec-h">Claim Version History</div>
+                    ${renderMiniTable(claim.claimVersions, [
+                        { label: 'Ver', keys: ['clmVer', 'ver'] },
+                        { label: 'Status', keys: ['clmStat'], fmt: statLabel },
+                        { label: 'Updated', keys: ['updatedDt', 'updtDtime'], fmt: fmtDate },
+                        { label: 'By', keys: ['updatedBy', 'updtUsrId'] }
+                    ])}
+                </div>` : ''}
             `;
         } else if (active === 'ro') {
             const ri = (ro && ro.roInfo) || {};
             const hist = (veh && veh.roHistory) || [];
             bodyEl.innerHTML = `
-                <div class="nc-sec-h">Repair Order Info</div>
-                <div class="nc-kv-grid">
-                    ${kv('RO No', (ro && ro.roNo) || ri.roNo)}
-                    ${kv('RO Date', fmtDate(ri.roDate || ri.procDate))}
-                    ${kv('Customer', ri.carOwnerNm || ri.custNm)}
-                    ${kv('Reg No', regNo)}
-                    ${kv('Advisor', ri.saEmpName)}
-                    ${kv('FI / Tech', [ri.fiName, ri.fnlInsName].filter(Boolean).join(' / '))}
-                    ${kv('Mileage / Prev', `${fmtKm(ri.milg || ri.exitMilg)} / ${fmtKm(ri.prvsMilg)}`)}
-                    ${kv('RO Status', ri.roStatNm || ri.roStat)}
+                <div class="nc-sec-card">
+                    <div class="nc-sec-h">Repair Order Info</div>
+                    <div class="nc-kv-grid">
+                        ${kv('RO No', (ro && ro.roNo) || ri.roNo)}
+                        ${kv('RO Date', fmtDate(ri.roDate || ri.procDate))}
+                        ${kv('Customer Name', custNm)}
+                        ${kv('Reg No', regNo)}
+                        ${kv('Advisor', ri.saEmpName)}
+                        ${kv('FI / Tech', [ri.fiName, ri.fnlInsName].filter(Boolean).join(' / '))}
+                        ${kv('Mileage / Prev', `${fmtKm(ri.milg || ri.exitMilg)} / ${fmtKm(ri.prvsMilg)}`)}
+                        ${kv('RO Status', ri.roStatNm || ri.roStat)}
+                    </div>
                 </div>
-                <div class="nc-sec-h">Vehicle Service / RO History (${hist.length})</div>
-                ${renderMiniTable(hist, [
-                    { key: 'roNo', label: 'RO No' }, { key: 'roDate', label: 'Date', fmt: fmtDate },
-                    { key: 'milg', label: 'KM', fmt: fmtKm }, { key: 'workType', label: 'Work Type' },
-                    { key: 'dlrName', label: 'Dealer' }, { key: 'saEmpName', label: 'Advisor' }
-                ])}
+                <div class="nc-sec-card">
+                    <div class="nc-sec-h"><span>Vehicle Service / RO History</span><span class="nc-pill info">${hist.length}</span></div>
+                    ${renderMiniTable(hist, [
+                        { label: 'RO No', keys: ['roNo'] },
+                        { label: 'Date', keys: ['roDate', 'procDate'], fmt: fmtDate },
+                        { label: 'KM', keys: ['milg', 'roMilg', 'exitMilg'], fmt: fmtKm },
+                        { label: 'Work Type', keys: ['workType', 'roType', 'svcType'] },
+                        { label: 'Dealer', keys: ['dlrName', 'dlrNm', 'dlrNo'] },
+                        { label: 'Advisor', keys: ['saEmpName', 'saNm'] }
+                    ])}
+                </div>
             `;
         }
     }
@@ -1395,7 +1624,7 @@
 
     return {
         name: 'NdmsClaimsModule',
-        version: '6.10.8',
+        version: '6.11.1',
         init,
         open,
         pingBridge,
