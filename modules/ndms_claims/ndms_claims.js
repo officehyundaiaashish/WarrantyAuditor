@@ -508,7 +508,7 @@
 
     function deleteSingleRecord(kind, id) {
         const label = kind === 'claim' ? `Claim ${id}` : (kind === 'vehicle' ? `Vehicle ${id}` : `RO ${id}`);
-        const doDel = async () => {
+        requestMasterPin(async () => {
             if (kind === 'claim') delete store.claims[id];
             else if (kind === 'vehicle') delete store.vehicles[id];
             else if (kind === 'ro') delete store.ros[id];
@@ -516,12 +516,7 @@
             closeDrawer();
             renderAll();
             setStatusText(`Deleted ${label}.`);
-        };
-        if (typeof showAppConfirm === 'function') {
-            showAppConfirm(`Delete ${label} from local storage?`, doDel);
-        } else {
-            doDel();
-        }
+        });
     }
 
     function deleteAllRecordsFlow() {
@@ -1037,86 +1032,21 @@
 
     async function resyncAllImported() {
         if (isSyncing) return;
-        const storedList = Object.values(store.claims);
-        if (!storedList.length) return setStatusText('No previously imported claims to resync.', true);
+        const all = Object.values(store.claims).map(c => ({
+            clmNo: c.clmNo,
+            clmDlrNo: c.dlrNo || (c.summary && c.summary.clmDlrNo) || '',
+            roNo: c.roNo,
+            vinNo: c.vinNo,
+            usedFlag: (c.summary && c.summary.usedFlag) || ''
+        }));
+        if (!all.length) return setStatusText('No previously imported claims to resync.', true);
 
         isSyncing = true;
         syncCancelled = false;
         setSyncButtonsDisabled(true);
         try {
             await ensureReadyToSync();
-            const t0 = Date.now();
-
-            // Determine date span of stored claims for a smart summary diff
-            let minDate = null;
-            let maxDate = null;
-            for (const c of storedList) {
-                const d = parseDate((c.clmInfo && c.clmInfo.clmDate) || (c.summary && c.summary.clmDate));
-                if (!d) continue;
-                if (!minDate || d < minDate) minDate = d;
-                if (!maxDate || d > maxDate) maxDate = d;
-            }
-            const today = new Date();
-            if (!minDate) minDate = new Date(today.getTime() - 90 * 86400000);
-            if (!maxDate || maxDate < today) maxDate = today;
-
-            const fromDate = fmtIsoDate(minDate);
-            const toDate = fmtIsoDate(maxDate);
-            setStatusText(`Smart Resync All: checking NDMS statuses (${fromDate} → ${toDate})...`);
-
-            const freshRows = await fetchDedupedClaimList(fromDate, toDate);
-            const freshMap = new Map();
-            for (const r of freshRows) {
-                const k = normKey(r.clmNo);
-                if (k) freshMap.set(k, r);
-            }
-
-            const toEnrich = [];
-            let newCount = 0;
-            let changedCount = 0;
-            let skippedCount = 0;
-            let anySummaryUpdated = false;
-
-            // Check every stored claim against fresh NDMS summary (ultra-fast: ~8 requests for 3,600 claims)
-            for (const c of storedList) {
-                const k = normKey(c.clmNo);
-                if (!k) continue;
-                const fresh = freshMap.get(k);
-                if (fresh) {
-                    const diff = inspectIncomingRow(fresh);
-                    const mRes = mergeSummaryRow(fresh);
-                    if (mRes.updated || diff.changed) anySummaryUpdated = true;
-                    if (c.enriched && diff.needsEnrich) {
-                        toEnrich.push(fresh);
-                        changedCount++;
-                    } else if (diff.statusChanged || diff.changed) {
-                        // Status/amount updated in-place from summary — 0 extra API calls!
-                        changedCount++;
-                    } else {
-                        skippedCount++;
-                    }
-                    freshMap.delete(k);
-                } else {
-                    skippedCount++;
-                }
-            }
-
-            const secs = ((Date.now() - t0) / 1000).toFixed(1);
-            if (anySummaryUpdated) {
-                store.meta.lastSyncAt = new Date().toISOString();
-                await saveStore();
-                renderAll();
-            }
-
-            const stats = { checked: storedList.length, newCount, changedCount, skippedCount, secs };
-            if (!toEnrich.length) {
-                hideProgress();
-                setStatusText(`Resync All complete in ${secs}s — ${storedList.length} checked, 0 changes found (all already up to date).`);
-                if (anySummaryUpdated && window._fbUser) pushToCloud();
-            } else {
-                setStatusText(`Resync All: ${storedList.length} checked in ${secs}s — updating only ${toEnrich.length} changed/incomplete claim(s) (${skippedCount} skipped)...`);
-                await runBatchEnrich(toEnrich, 'Resync All', stats);
-            }
+            await runBatchEnrich(all, 'Resync All');
         } catch (err) {
             hideProgress();
             setStatusText(err.message || 'Resync All failed.', true);
@@ -2340,7 +2270,7 @@
 
     return {
         name: 'NdmsClaimsModule',
-        version: '6.12.4',
+        version: '6.12.5',
         init,
         open,
         pingBridge,
