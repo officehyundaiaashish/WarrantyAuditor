@@ -101,6 +101,20 @@
     let statusFilter = 'ALL';
     let typeFilter = 'ALL';
     let searchQuery = '';
+    const SEARCH_TYPES = [
+        { key: 'claim', label: 'Claim No.', placeholder: 'Claim number' },
+        { key: 'ro', label: 'RO No.', placeholder: 'RO number' },
+        { key: 'reg', label: 'Reg. No.', placeholder: 'Registration' },
+        { key: 'vin', label: 'VIN', placeholder: 'VIN' },
+        { key: 'engine', label: 'Engine No.', placeholder: 'Engine number' },
+        { key: 'model', label: 'Model', placeholder: 'Model' },
+        { key: 'customer', label: 'Customer', placeholder: 'Customer name' },
+        { key: 'part', label: 'Part No.', placeholder: 'Part number' },
+        { key: 'labor', label: 'Labor Code', placeholder: 'Labor code' },
+        { key: 'dtc', label: 'DTC', placeholder: 'DTC code' },
+        { key: 'all', label: 'All Fields', placeholder: 'Search all' }
+    ];
+    let searchType = 'claim';
     let currentPage = 1;
     let bridgeState = { connected: false, bridgeEnabled: false, disconnected: false, siteOpen: false, loggedIn: false, user: '' };
     let isSyncing = false;
@@ -1906,12 +1920,60 @@
     .nc-import-footer #ncBtnDeleteAll { margin-left: auto; }
 
     /* Existing website keypad control and conditional clear button fit inside the search field. */
-    #screen-ndms-claims .nc-search-field { position: relative; width: 100%; min-width: 0; }
+    #screen-ndms-claims .nc-search-field {
+        display: flex; align-items: stretch; width: 100%; min-width: 0;
+        border: 1.5px solid var(--border, #cbd5e1); border-radius: 10px;
+        background: var(--bg-base, #f8fafc); overflow: hidden;
+        transition: border-color .15s ease, box-shadow .15s ease;
+    }
+    #screen-ndms-claims .nc-search-field:focus-within {
+        border-color: var(--primary, #2ab5a5); box-shadow: 0 0 0 2px rgba(42,181,165,.12);
+    }
+    .nc-search-type-wrap {
+        position: relative; display: flex; align-items: stretch;
+        flex: 0 0 clamp(86px, 30%, 125px); min-width: 0;
+        border-right: 1px solid var(--border, #e2e8f0); background: var(--surface, #fff);
+    }
+    .nc-search-type-wrap::after {
+        content: ''; position: absolute; right: 9px; top: 50%;
+        width: 6px; height: 6px; border-right: 1.8px solid var(--text-muted, #64748b);
+        border-bottom: 1.8px solid var(--text-muted, #64748b); transform: translateY(-70%) rotate(45deg);
+        pointer-events: none;
+    }
+    #screen-ndms-claims #ncSearchType {
+        appearance: none; -webkit-appearance: none; display: block; width: 100%; min-width: 0;
+        padding: 0 20px 0 9px; border: 0; margin: 0; background: transparent;
+        color: var(--text-main, #0f172a); font-family: inherit;
+        font-size: .74rem; font-weight: 700; cursor: pointer; text-overflow: ellipsis;
+    }
+    #screen-ndms-claims #ncSearchType option { background: var(--surface, #fff); color: var(--text-main, #0f172a); }
+    #screen-ndms-claims #ncSearchType:focus-visible { outline: 2px solid var(--primary, #2ab5a5); outline-offset: -2px; }
+    .nc-search-entry { position: relative; display: flex; align-items: center; flex: 1 1 0; min-width: 0; }
+    .nc-list-cause { min-width: 150px; max-width: 260px; overflow-wrap: anywhere; }
+    .nc-list-cause-label { color: var(--text-muted, #64748b); font-weight: 600; font-size: .68rem; }
+    .nc-list-cause-desc { display: block; color: var(--text-muted, #64748b); font-size: .72rem; line-height: 1.3; }
+    .nc-mcard-grid > .nc-list-cause {
+        grid-column: 1 / -1; min-width: 0; max-width: none; white-space: normal; overflow-wrap: anywhere;
+        border-top: 1px solid var(--border, #e2e8f0); padding-top: 5px;
+    }
+    .nc-filter-toggle {
+        display: flex; align-items: center; justify-content: space-between; width: 100%;
+        gap: 6px; background: transparent; border: 0; padding: 3px 0; cursor: pointer;
+        color: var(--text-main, #0f172a); font-family: inherit; font-size: .78rem; font-weight: 800; text-align: left;
+    }
+    .nc-filter-toggle[aria-expanded="false"] .nc-import-chevron { transform: rotate(-90deg); }
+    .nc-filter-body { display: flex; flex-direction: column; gap: 6px; }
+    .nc-filter-body[hidden] { display: none !important; }
     #screen-ndms-claims #ncSearch {
-        width: 100%; min-width: 0; margin: 0; padding-left: 34px !important; padding-right: 42px !important;
+        width: 100%; min-width: 0; margin: 0; border: 0; background: transparent; box-shadow: none;
+        padding-left: 9px !important; padding-right: 42px !important;
     }
     #screen-ndms-claims .nc-search-field.has-text #ncSearch { padding-right: 74px !important; }
-    .nc-search-icon { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--text-muted, #64748b); pointer-events: none; }
+    @media (max-width: 760px) {
+        .nc-search-type-wrap { flex-basis: clamp(84px, 30%, 110px); }
+        #screen-ndms-claims #ncSearchType { padding-left: 7px; padding-right: 18px; font-size: .72rem; }
+        .nc-search-type-wrap::after { right: 7px; }
+    }
     #ncSearchKeypad, #ncSearchClear {
         position: absolute; top: 50%; transform: translateY(-50%);
         width: 28px; height: 26px; max-height: calc(100% - 4px);
@@ -2052,16 +2114,25 @@
             <div class="nc-card" style="display:flex;flex-direction:column;gap:10px;">
                 <div class="nc-search-row">
                     <div class="nc-search-field" id="ncSearchField">
-                        <svg class="nc-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 4 4"/></svg>
-                        <input type="text" id="ncSearch" class="nc-input" inputmode="text" autocomplete="off" placeholder="Search Claim No, RO No, VIN, Reg No, Engine No, Model, Customer…" aria-label="Search NDMS Claims">
+                        <div class="nc-search-type-wrap">
+                            <select id="ncSearchType" aria-label="Search by" title="Search by">
+                                ${SEARCH_TYPES.map(type => `<option value="${esc(type.key)}"${type.key === searchType ? ' selected' : ''}>${esc(type.label)}</option>`).join('')}
+                            </select>
+                        </div>
+                        <div class="nc-search-entry">
+                        <input type="text" id="ncSearch" class="nc-input" inputmode="text" autocomplete="off" placeholder="Claim number" aria-label="Search by claim number">
                         <button type="button" id="ncSearchClear" aria-label="Clear search" title="Clear search" hidden><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
                         <button type="button" id="ncSearchKeypad" onclick="toggleKeyboardMode('ncSearch', this)" aria-label="Toggle keyboard mode" title="Textpad (tap for Floating Numpad)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg></button>
+                        </div>
                     </div>
                 </div>
                 <div class="nc-filter-box" id="ncFilterBox">
-                    <div class="nc-filter-chips" id="ncTypeChips"></div>
-                    <div class="nc-filter-divider" id="ncFilterDivider"></div>
-                    <div class="nc-filter-chips" id="ncStatusChips"></div>
+                    <button type="button" class="nc-filter-toggle" id="ncFilterToggle" aria-expanded="false" aria-controls="ncFilterBody"><span id="ncFilterLabel">Filters</span><span class="nc-import-chevron" aria-hidden="true"></span></button>
+                    <div class="nc-filter-body" id="ncFilterBody" hidden>
+                        <div class="nc-filter-chips" id="ncTypeChips"></div>
+                        <div class="nc-filter-divider" id="ncFilterDivider"></div>
+                        <div class="nc-filter-chips" id="ncStatusChips"></div>
+                    </div>
                 </div>
                 <div id="ncListHost"></div>
                 <div class="nc-pager" id="ncPager"></div>
@@ -2156,7 +2227,16 @@
             };
         });
 
+        const filterToggle = document.getElementById('ncFilterToggle');
+        const filterBody = document.getElementById('ncFilterBody');
+        filterBody.hidden = true;
+        filterToggle.onclick = () => {
+            filterBody.hidden = !filterBody.hidden;
+            filterToggle.setAttribute('aria-expanded', String(!filterBody.hidden));
+        };
+
         const searchInput = document.getElementById('ncSearch');
+        const searchSelector = document.getElementById('ncSearchType');
         const searchField = document.getElementById('ncSearchField');
         const searchClear = document.getElementById('ncSearchClear');
         const searchKeypad = document.getElementById('ncSearchKeypad');
@@ -2168,6 +2248,16 @@
             searchField.classList.toggle('has-text', value.length > 0);
             renderList();
         };
+        const setSearchType = () => {
+            const selected = SEARCH_TYPES.find(type => type.key === searchSelector.value) || SEARCH_TYPES[0];
+            searchType = selected.key;
+            searchSelector.value = selected.key;
+            searchInput.placeholder = selected.placeholder;
+            searchInput.setAttribute('aria-label', selected.key === 'all' ? 'Search all fields' : 'Search by ' + selected.placeholder);
+        };
+        searchSelector.value = searchType;
+        setSearchType();
+        searchSelector.addEventListener('change', () => { setSearchType(); updateSearch(); });
         searchClear.hidden = !searchInput.value;
         searchInput.addEventListener('input', updateSearch);
         searchClear.onclick = () => { searchInput.value = ''; updateSearch(); };
@@ -2296,6 +2386,9 @@
     }
 
     function renderStatusChips() {
+        const filterLabel = document.getElementById('ncFilterLabel');
+        const activeFilters = Number(typeFilter !== 'ALL') + Number(statusFilter !== 'ALL');
+        if (filterLabel) filterLabel.textContent = activeFilters ? `Filters (${activeFilters} active)` : 'Filters';
         const typeHost = document.getElementById('ncTypeChips');
         const host = document.getElementById('ncStatusChips');
         const allClaims = Object.values(store.claims);
@@ -2363,6 +2456,66 @@
         }
     }
 
+    function claimListCause(c) {
+        const ci = c.clmInfo || {};
+        const summary = c.summary || {};
+        const parts = Array.isArray(c.claimParts) ? c.claimParts : [];
+        const labor = Array.isArray(c.claimLabor) ? c.claimLabor : [];
+        const validCode = value => value !== undefined && value !== null && !['', '-', 'n/a', 'null', 'none'].includes(String(value).trim().toLowerCase());
+        const code = (...values) => values.find(validCode);
+        const sameCode = (a, b) => String(a || '').trim().toUpperCase() === String(b || '').trim().toUpperCase();
+        const partKeys = ['partNo', 'itemCd', 'causalPartNo'];
+        const labrKeys = ['labrCd', 'labrCode', 'opCode', 'opCd', 'lbrCd', 'lbrCode'];
+        const causalNo = code(ci.causePartNo, summary.causePartNo);
+        if (causalNo !== undefined) {
+            const row = parts.find(part => sameCode(pick(part, partKeys, ''), causalNo));
+            return {
+                label: 'Causal Part', code: causalNo,
+                description: code(pick(row, ['partDesc', 'partNm', 'partName', 'partDsctn', 'itemNm', 'itemDesc', 'desc'], ''), ci.causePartName, summary.causePartName) || ''
+            };
+        }
+        const mainLabor = code(ci.mainLabrCode, summary.mainLabrCode);
+        const row = mainLabor !== undefined
+            ? labor.find(item => sameCode(pick(item, labrKeys, ''), mainLabor))
+            : labor.find(item => validCode(pick(item, labrKeys, '')));
+        const laborCode = code(mainLabor, pick(row, labrKeys, ''));
+        return laborCode === undefined ? { label: '', code: '-', description: '' } : {
+            label: 'Labor', code: laborCode,
+            description: code(pick(row, ['labrDesc', 'labrNm', 'labrName', 'labrDsctn', 'opDesc', 'opNm', 'lbrDesc', 'lbrNm', 'lbrName', 'desc'], '')) || ''
+        };
+    }
+
+    function renderListCause(c) {
+        const item = claimListCause(c);
+        return `${item.label ? `<span class="nc-list-cause-label">${esc(item.label)}: </span>` : ''}<b>${esc(item.code)}</b>${item.description ? `<span class="nc-list-cause-desc">${esc(item.description)}</span>` : ''}`;
+    }
+
+    function matchesClaimSearch(c, query, type, status, claimType) {
+        if (!query) return true;
+        const ci = c.clmInfo || {};
+        const summary = c.summary || {};
+        const veh = (c.vinNo && store.vehicles[c.vinNo]) || {};
+        const ro = (c.roNo && store.ros[c.roNo]) || {};
+        const vehicleInfo = (veh.vehicle && veh.vehicle.vehicleInfo) || {};
+        const vehicleCustomer = (veh.vehicle && veh.vehicle.custInfo) || {};
+        const roInfo = ro.roInfo || {};
+        const contains = values => values.some(value => value !== undefined && value !== null && String(value).toLowerCase().includes(query));
+        const fields = {
+            claim: () => [c.clmNo, ci.clmNo, summary.clmNo],
+            ro: () => [c.roNo, ci.roNo, summary.roNo],
+            reg: () => [c.regNo, veh.regNo, ro.regNo, ci.regNo, summary.regNo],
+            vin: () => [c.vinNo, veh.vinNo, ro.vinNo, ci.vinNo, summary.vinNo],
+            engine: () => [c.engNo, veh.engNo, ro.engNo, ci.engneNo, summary.engneNo],
+            model: () => [c.modelName, veh.modelName, vehicleInfo.modelName, vehicleInfo.modelCode, ci.modelCode, summary.modelCode],
+            customer: () => [c.custName, vehicleCustomer.custNm, roInfo.carOwnerNm, roInfo.custNm, roInfo.custName, ci.custName, summary.custName],
+            part: () => [ci.causePartNo, summary.causePartNo, ...(Array.isArray(c.claimParts) ? c.claimParts : []).map(part => pick(part, ['partNo', 'itemCd', 'causalPartNo'], ''))],
+            labor: () => [ci.mainLabrCode, summary.mainLabrCode, ...(Array.isArray(c.claimLabor) ? c.claimLabor : []).map(row => pick(row, ['labrCd', 'labrCode', 'opCode', 'opCd', 'lbrCd', 'lbrCode'], ''))],
+            dtc: () => [ci.dtcCode1, ci.dtcCode2, ci.dtcCode3, summary.dtcCode1, summary.dtcCode2, summary.dtcCode3]
+        };
+        if (type === 'all') return contains([status, claimType]) || Object.values(fields).some(values => contains(values()));
+        return contains((fields[type] || fields.claim)());
+    }
+
     function getFilteredClaims() {
         const q = searchQuery;
         return Object.values(store.claims)
@@ -2372,17 +2525,7 @@
                 if (typeFilter !== 'ALL' && tp !== typeFilter) return false;
                 if (statusFilter !== 'ALL' && st !== statusFilter) return false;
                 if (!q) return true;
-                const veh = c.vinNo ? store.vehicles[c.vinNo] : null;
-                const ro = c.roNo ? store.ros[c.roNo] : null;
-                const hay = [
-                    c.clmNo, c.roNo, c.vinNo, c.regNo, c.engNo, c.modelName, c.custName,
-                    c.clmInfo && c.clmInfo.causePartNo,
-                    c.clmInfo && c.clmInfo.dtcCode1,
-                    veh && veh.vehicle && veh.vehicle.vehicleInfo && veh.vehicle.vehicleInfo.modelName,
-                    ro && ro.roInfo && (ro.roInfo.carOwnerNm || ro.roInfo.custNm),
-                    st, tp
-                ].join(' ').toLowerCase();
-                return hay.includes(q);
+                return matchesClaimSearch(c, q, searchType, st, tp);
             })
             .sort((a, b) => {
                 const da = String((a.clmInfo && a.clmInfo.clmDate) || (a.summary && a.summary.clmDate) || '');
@@ -2449,6 +2592,7 @@
                     <td>${esc(dm.engNo)}</td>
                     <td>${esc(dm.model)}</td>
                     <td>${esc(c.roNo || '-')}</td>
+                    <td class="nc-list-cause">${renderListCause(c)}</td>
                     <td style="text-align:right;font-weight:700;">${fmtAmt(totalAmt)}</td>
                 </tr>`;
             }).join('');
@@ -2471,11 +2615,12 @@
                         <div style="grid-column:span 2;">VIN: <b>${esc(c.vinNo || '-')}</b></div>
                         <div>Engine: <b>${esc(dm.engNo)}</b></div>
                         <div>Total: <b>${fmtAmt(totalAmt)}</b></div>
+                        <div class="nc-list-cause">${renderListCause(c)}</div>
                     </div>
                 </div>`;
             }).join('');
             host.innerHTML = `<div class="nc-table-wrap"><table class="nc-table"><thead><tr>
-                <th>Claim No</th><th>Date</th><th>Status</th><th>Type</th><th>Reg No</th><th>VIN</th><th>Engine No</th><th>Model</th><th>RO No</th><th style="text-align:right;">Total</th>
+                <th>Claim No</th><th>Date</th><th>Status</th><th>Type</th><th>Reg No</th><th>VIN</th><th>Engine No</th><th>Model</th><th>RO No</th><th>Causal Part / Labor</th><th style="text-align:right;">Total</th>
             </tr></thead><tbody>${rowsHtml}</tbody></table></div><div class="nc-mobile-cards">${cardsHtml}</div>`;
             host.querySelectorAll('[data-open-claim]').forEach(el => {
                 el.onclick = () => openDetail('claim', el.dataset.openClaim, 'overview');
@@ -3092,7 +3237,7 @@
 
     return {
         name: 'NdmsClaimsModule',
-        version: '6.13.8',
+        version: '6.13.9',
         handleBack,
         handleHistoryPop,
         init,

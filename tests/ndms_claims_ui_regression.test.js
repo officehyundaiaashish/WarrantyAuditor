@@ -15,14 +15,22 @@ function harness(savedMode) {
     const els = new Map(), listeners = [], saved = new Map([
         ['ndms_wc_store_v1', JSON.stringify({
             claims: { 'TEST-001': {
-                clmNo: 'TEST-001', enriched: true, clmInfo: { clmType: 'W', clmStat: 'A', prblmRmrks: 'Test diagnosis' },
+                clmNo: 'TEST-001', roNo: 'RO-100', vinNo: 'VIN-TEST-001', enriched: true,
+                clmInfo: { clmType: 'W', clmStat: 'A', prblmRmrks: 'Test diagnosis', causePartNo: 'P123', mainLabrCode: 'L123', dtcCode2: 'P0420' },
                 claimParts: [
                     { partNo: 'P123', partDesc: 'Filter & seal', partQty: 2, partAmt: 1234.50 },
                     { partNo: 'P456', partDesc: 'Bolt', partQty: 0, partAmt: 0 }
                 ],
                 claimLabor: [{ labrCd: 'L123', labrDesc: 'Replace filter', labrQty: 1.5, labrAmt: 500 }]
-            }, 'TEST-002': { clmNo: 'TEST-002', enriched: true, clmInfo: { clmType: 'W', clmStat: 'A' } } },
-            vehicles: {}, ros: {}, meta: {}
+            }, 'TEST-002': {
+                clmNo: 'TEST-002', enriched: true, clmInfo: { clmType: 'W', clmStat: 'A', mainLabrCode: 'L222' },
+                claimLabor: [{ labrCd: 'L222', labrDesc: 'Inspect engine' }]
+            }, 'TEST-003': {
+                clmNo: 'TEST-003', enriched: true, clmInfo: { clmType: 'W', clmStat: 'A', causePartNo: '-' },
+                claimLabor: [{ labrCd: 'L333', labrDesc: 'Diagnose transmission' }]
+            }, 'TEST-004': { clmNo: 'TEST-004', enriched: true, clmInfo: { clmType: 'W', clmStat: 'A' } } },
+            vehicles: { 'VIN-TEST-001': { vinNo: 'VIN-TEST-001', regNo: 'UK17XX0001', engNo: 'ENGINE001', modelName: 'Creta', vehicle: { custInfo: { custNm: 'Sample Customer' } } } },
+            ros: { 'RO-100': { roNo: 'RO-100', roInfo: { carOwnerNm: 'Alternate Customer' } } }, meta: {}
         })]
     ]);
     if (savedMode) saved.set('auditor_kb_mode_ncSearch', savedMode);
@@ -111,6 +119,13 @@ function harness(savedMode) {
     await context.NdmsClaimsModule.open();
     assert.equal(history.length, 3, 'One list history entry (in addition to home root and guard)');
     assert.ok(host.classList.contains('active'));
+    const firstList = element('ncListHost').innerHTML;
+    assert.match(firstList, /<th>Causal Part \/ Labor<\/th>/);
+    assert.match(firstList, /Causal Part: <\/span><b>P123<\/b><span class="nc-list-cause-desc">Filter &amp; seal<\/span>/);
+    assert.match(firstList, /Labor: <\/span><b>L222<\/b><span class="nc-list-cause-desc">Inspect engine<\/span>/);
+    assert.match(firstList, /Labor: <\/span><b>L333<\/b><span class="nc-list-cause-desc">Diagnose transmission<\/span>/);
+    assert.match(firstList, /class="nc-list-cause"><b>-<\/b>/);
+    assert.ok(!firstList.includes('Labor: </span><b>L123</b>'), 'Causal part takes priority over main labor');
     // Use a cached claim, so no live NDMS extension or customer data is needed.
     const openClaim = (id = 'TEST-001') => {
         const card = element('ncListHost').querySelectorAll('[data-open-claim]')
@@ -192,6 +207,10 @@ function harness(savedMode) {
     assert.ok(!element('ncDrawerBg').classList.contains('active'));
     // Actual search input event filters the cards; Clear restores the full list.
     const search = element('ncSearch'), clear = element('ncSearchClear'), keypad = element('ncSearchKeypad');
+    const selector = element('ncSearchType');
+    assert.equal(selector.value, 'claim');
+    assert.equal(search.placeholder, 'Claim number');
+    assert.match(host.innerHTML, /<option value="claim" selected>Claim No\.<\/option>/);
     assert.equal(clear.hidden, true);
     assert.equal(search.dataset.kbMode, 'text');
     assert.match(host.innerHTML, /onclick="toggleKeyboardMode\('ncSearch', this\)"/);
@@ -206,6 +225,33 @@ function harness(savedMode) {
     assert.ok(!element('ncSearchField').classList.contains('has-text'));
     assert.ok(element('ncListHost').innerHTML.includes('TEST-001'));
     assert.ok(element('ncListHost').innerHTML.includes('TEST-002'));
+    // Each selected category searches its own field, including linked vehicle/RO information.
+    const setType = type => { selector.value = type; selector.trigger('change'); };
+    const setQuery = query => { search.value = query; search.trigger('input'); };
+    const visibleClaims = () => element('ncListHost').querySelectorAll('[data-open-claim]')
+        .filter(row => row.tagName === 'DIV').map(row => row.dataset.openClaim);
+    setQuery('P123');
+    assert.deepEqual(visibleClaims(), [], 'Default Claim No must not match a part number');
+    setType('part');
+    assert.deepEqual(visibleClaims(), ['TEST-001'], 'Changing selector reuses the current search text');
+    assert.equal(search.placeholder, 'Part number');
+    for (const [type, query] of [['ro','RO-100'], ['reg','uk17xx0001'], ['vin','vin-test-001'],
+        ['engine','engine001'], ['model','creta'], ['customer','sample customer'], ['dtc','p0420'],
+        ['labor','l123'], ['all','P123']]) {
+        setType(type); setQuery(query);
+        assert.deepEqual(visibleClaims(), ['TEST-001'], 'Match selected field ' + type);
+    }
+    clear.onclick();
+    assert.equal(selector.value, 'all', 'Clear must retain the selected field');
+    assert.equal(search.placeholder, 'Search all');
+    assert.equal(visibleClaims().length, 4);
+    setType('claim');
+    const filterButton = element('ncFilterToggle'), filterBody = element('ncFilterBody');
+    assert.equal(filterBody.hidden, true, 'Filters collapsed by default');
+    filterButton.onclick(); assert.equal(filterBody.hidden, false);
+    assert.equal(filterButton.getAttribute('aria-expanded'), 'true');
+    filterButton.onclick(); assert.equal(filterBody.hidden, true);
+    assert.equal(filterButton.getAttribute('aria-expanded'), 'false');
     context.toggleKeyboardMode('ncSearch', keypad);
     assert.equal(search.dataset.kbMode, 'floating');
     assert.equal(saved.get('auditor_kb_mode_ncSearch'), 'floating');
@@ -247,5 +293,7 @@ function harness(savedMode) {
     assert.match(css, /aria-expanded="false"\] \.nc-import-chevron/);
     assert.match(css, /#ncSearchClear\[hidden\] \{ display: none !important; \}/);
     assert.match(css, /#ncDrawerBg \.nc-d-head \{\s*display: grid/);
-    console.log('NDMS UI regression checks passed: browser/app navigation, immediate repeated mobile-card reopen, zero Close history traversal, skipped history, orphan drawer, scroll, collapsed sections, sync controls, search/clear, shared keypad modes, mobile header, item tables and two-column layouts.');
+    assert.match(css, /\.nc-filter-body\[hidden\] \{ display: none !important; \}/);
+    assert.match(css, /\.nc-search-entry \{ position: relative; display: flex/);
+    console.log('NDMS UI regression checks passed: browser/app navigation, immediate repeated mobile-card reopen, zero Close history traversal, skipped history, orphan drawer, scroll, collapsed sections, sync controls, search selectors and clear, causal part or labor fallback, collapsed filters, shared keypad modes, mobile header, item tables and two-column layouts.');
 })().catch(err => { console.error(err); process.exitCode = 1; });
