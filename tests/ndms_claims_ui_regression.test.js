@@ -18,7 +18,7 @@ function harness() {
                     { partNo: 'P456', partDesc: 'Bolt', partQty: 0, partAmt: 0 }
                 ],
                 claimLabor: [{ labrCd: 'L123', labrDesc: 'Replace filter', labrQty: 1.5, labrAmt: 500 }]
-            } },
+            }, 'TEST-002': { clmNo: 'TEST-002', enriched: true, clmInfo: { clmType: 'W', clmStat: 'A' } } },
             vehicles: {}, ros: {}, meta: {}
         })]
     ]);
@@ -34,9 +34,13 @@ function harness() {
             },
             setAttribute: (k,v) => attrs.set(k,v), getAttribute: k => attrs.get(k),
             addEventListener() {}, appendChild(child) { els.set(child.id, child); },
-            querySelectorAll: () => [],
+            querySelectorAll(selector) {
+                return selector === '[data-open-claim]' ? (this._claimRows || []) : [];
+            },
             set innerHTML(html) {
                 this._html = html;
+                this._claimRows = [...html.matchAll(/<(tr|div)[^>]*data-open-claim="([^"]+)"/g)]
+                    .map(match => ({ tagName: match[1].toUpperCase(), dataset: { openClaim: match[2] } }));
                 for (const match of html.matchAll(/id="([^"]+)"/g)) element(match[1]);
                 if (html.includes('id="ncImportToggle"')) element('ncImportToggle').setAttribute('aria-expanded','true');
             },
@@ -54,12 +58,14 @@ function harness() {
         querySelector: () => [menu,host].find(el => el.classList.contains('active')),
         querySelectorAll: () => []
     };
-    const entries = [null]; let index = 0, eventQueue = [];
+    const entries = [null]; let index = 0, eventQueue = [], backCalls = 0;
     const history = {
         get state() { return entries[index]; }, get length() { return entries.length; },
         replaceState(state) { entries[index] = state; },
         pushState(state) { entries.splice(++index, entries.length, state); },
-        back() { if (index > 0) eventQueue.push(entries[--index]); },
+        get backCalls() { return backCalls; },
+        get pendingEvents() { return eventQueue.length; },
+        back() { backCalls++; if (index > 0) eventQueue.push(entries[--index]); },
         skipBack() { if (index >= 2) { index -= 2; eventQueue.push(entries[index]); } },
         forward() { if (index < entries.length - 1) eventQueue.push(entries[++index]); }
     };
@@ -81,8 +87,8 @@ function harness() {
         showScreen(id) { for (const e of [menu,host]) e.classList.remove('active'); element(id).classList.add('active'); }
     });
     context.window = context; context.self = context;
-    // Expose private entry point only within this test VM; production module stays unchanged.
-    vm.runInContext(moduleCode.replace('        name: \'NdmsClaimsModule\',', '        openDetail, name: \'NdmsClaimsModule\','), context);
+    // Load the unmodified production module and exercise the rendered mobile claim cards.
+    vm.runInContext(moduleCode, context);
     vm.runInContext(mainNav, context);
     return { context, host, menu, history, flush, element, saved };
 }
@@ -93,9 +99,16 @@ function harness() {
     assert.equal(history.length, 3, 'One list history entry (in addition to home root and guard)');
     assert.ok(host.classList.contains('active'));
     // Use a cached claim, so no live NDMS extension or customer data is needed.
-    const openClaim = () => context.NdmsClaimsModule.openDetail('claim', 'TEST-001', 'overview');
+    const openClaim = (id = 'TEST-001') => {
+        const card = element('ncListHost').querySelectorAll('[data-open-claim]')
+            .find(row => row.tagName === 'DIV' && row.dataset.openClaim === id);
+        assert.ok(card && typeof card.onclick === 'function', 'Rendered mobile claim card has its click handler');
+        card.onclick();
+        assert.ok(element('ncDrawerBg').classList.contains('active'), 'Click opens claim immediately');
+        assert.equal(element('ncDrawerTitle').textContent, 'Claim ' + id);
+    };
     openClaim();
-    assert.equal(history.length, 4);
+    assert.equal(history.length, 3, 'Opening a drawer does not create browser history');
     assert.ok(element('ncDrawerBg').classList.contains('active'));
     const overview = element('ncDrawerBody').innerHTML;
     assert.match(overview, /Claim &amp; Vehicle Form Details/);
@@ -113,16 +126,30 @@ function harness() {
     assert.ok(host.classList.contains('active'), 'Hardware back returns to the claim list');
     assert.ok(!element('ncDrawerBg').classList.contains('active'));
     assert.ok(!host.classList.contains('nc-scroll-locked'));
-    history.forward(); flush();
-    assert.ok(element('ncDrawerBg').classList.contains('active'));
-    element('ncDrawerClose').onclick({type:'click'}); flush();
-    assert.ok(host.classList.contains('active'), 'Close button must consume only drawer history');
-    assert.ok(!element('ncDrawerBg').classList.contains('active'));
-    openClaim();
+    // Reproduce the reported issue: Close, immediately open another card, close again.
+    // No browser history navigation or pending event is allowed for any Close click.
+    const beforeClose = history.backCalls;
+    for (let i = 0; i < 10; i++) {
+        openClaim(i % 2 === 0 ? 'TEST-001' : 'TEST-002');
+        element('ncDrawerClose').onclick({type:'click'});
+        assert.ok(host.classList.contains('active'), 'Close never opens dashboard');
+        assert.ok(!element('ncDrawerBg').classList.contains('active'));
+        assert.ok(!host.classList.contains('nc-scroll-locked'));
+        assert.equal(history.backCalls, beforeClose, 'Close must not invoke browser Back');
+        assert.equal(history.pendingEvents, 0, 'Close must not queue asynchronous navigation');
+        assert.equal(history.length, 3, 'Repeated open/close never grows history');
+    }
+    flush();
+    assert.ok(host.classList.contains('active'));
+    openClaim('TEST-002');
     history.back(); flush();
     element('ncBtnBack').onclick(); flush();
     assert.ok(menu.classList.contains('active'), 'Second back returns to dashboard');
     await context.NdmsClaimsModule.open();
+    openClaim('TEST-002');
+    element('ncDrawerClose').onclick({type:'click'});
+    openClaim('TEST-001');
+    element('ncDrawerClose').onclick({type:'click'});
     host.scrollTop = 120;
     openClaim(); history.back(); flush();
     assert.equal(host.scrollTop, 120, 'List scroll state is retained');
@@ -164,5 +191,5 @@ function harness() {
     assert.match(css, /#ncDrawerClose\.nc-close-btn \{\s*background: var\(--danger/);
     assert.match(css, /\.nc-claim-items-wrap \{\s*max-width: 100%; min-width: 0; overflow-x: auto/);
     assert.match(css, /aria-expanded="false"\] \.nc-import-chevron/);
-    console.log('NDMS UI regression checks passed: browser/app navigation, skipped history, orphan drawer, close, forward, scroll, collapse, item tables and two-column layouts.');
+    console.log('NDMS UI regression checks passed: browser/app navigation, immediate repeated mobile-card reopen, zero Close history traversal, skipped history, orphan drawer, scroll, collapse, item tables and two-column layouts.');
 })().catch(err => { console.error(err); process.exitCode = 1; });

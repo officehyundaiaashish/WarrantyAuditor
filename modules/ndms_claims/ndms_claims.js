@@ -107,8 +107,6 @@
     let syncCancelled = false;
     let initialized = false;
     let detailState = null; // { kind: 'claim'|'vehicle'|'ro', id, tab: 'overview' }
-    let drawerBackPending = false;
-    let drawerBackTimer = null;
     let reqCounter = 0;
 
     // ─── HELPERS ──────────────────────────────────────────────────────────
@@ -2040,8 +2038,7 @@
 
     function bindEvents() {
         document.getElementById('ncBtnBack').onclick = () => {
-            if (detailState) { closeDrawer(); return; }
-            if (drawerBackPending) return;
+            if (handleBack()) return;
             if (window.history.state && window.history.state.screen === 'screen-ndms-claims') {
                 window.history.back();
             } else if (typeof showScreen === 'function') showScreen('screen-menu');
@@ -2519,19 +2516,11 @@
         };
     }
 
-    function openDetail(kind, id, initialTab, fromHistory = false) {
-        if (drawerBackPending) return;
-        const hadDetail = !!detailState;
+    function openDetail(kind, id, initialTab) {
+        // The drawer is local UI, not a separate browser-history page.
+        // Opening another claim is always allowed, even immediately after Close.
         detailState = { kind, id, tab: initialTab || 'overview', selectedHistRo: null };
         document.getElementById('ncDrawerBg').classList.add('active');
-        // Push history state so Back button closes drawer first instead of exiting screen
-        if (!fromHistory && window.history && typeof window.history.pushState === 'function') {
-            const state = { ...window.history.state, screen: 'screen-ndms-claims', ncDrawer: true, kind, id };
-            try {
-                if (!hadDetail) window.history.pushState(state, '', window.location.href);
-                else if (window.history.state && window.history.state.ncDrawer) window.history.replaceState(state, '', window.location.href);
-            } catch (_) {}
-        }
         // Lock background scroll on body, html, AND the actual .screen.active scroll container
         const host = document.getElementById('screen-ndms-claims');
         if (host) host.classList.add('nc-scroll-locked');
@@ -2556,7 +2545,6 @@
 
     // Called by the app's Home/Escape/back entry points before any screen transition.
     function handleBack() {
-        if (drawerBackPending) return true;
         if (!isDrawerOpen()) return false;
         closeDrawer();
         const host = document.getElementById('screen-ndms-claims');
@@ -2567,32 +2555,18 @@
     }
 
     // Called by the app's single popstate handler, before its screen history changes.
-    function handleHistoryPop(event) {
-        const host = document.getElementById('screen-ndms-claims');
-        if (isDrawerOpen() || drawerBackPending) {
-            drawerBackPending = false;
-            clearTimeout(drawerBackTimer);
-            drawerBackTimer = null;
-            closeDrawer(true);
-            if (host && !host.classList.contains('active') && typeof window.showScreen === 'function') {
-                window.showScreen('screen-ndms-claims');
-            }
-            // Some browsers skip intermediate history entries on hardware Back.
-            // Re-establish the list entry if the browser has already moved past it.
-            if (!window.history.state || window.history.state.screen !== 'screen-ndms-claims') {
-                try { window.history.pushState({ screen: 'screen-ndms-claims' }, '', window.location.href); } catch (_) {}
-            }
-            return true;
+    function handleHistoryPop() {
+        if (!isDrawerOpen()) return false;
+        // Hardware/browser Back may already have traversed the list's history entry.
+        // Dismiss the local overlay first and restore that entry, keeping the list active.
+        handleBack();
+        if (!window.history.state || window.history.state.screen !== 'screen-ndms-claims') {
+            try { window.history.pushState({ screen: 'screen-ndms-claims' }, '', window.location.href); } catch (_) {}
         }
-        if (host && host.classList.contains('active') && event.state && event.state.ncDrawer) {
-            openDetail(event.state.kind, event.state.id, 'overview', true);
-            return true;
-        }
-        return false;
+        return true;
     }
 
-    function closeDrawer(fromPopState) {
-        const wasOpen = isDrawerOpen();
+    function closeDrawer() {
         const drawer = document.getElementById('ncDrawerBg');
         if (drawer) drawer.classList.remove('active');
         const host = document.getElementById('screen-ndms-claims');
@@ -2600,20 +2574,11 @@
         document.body.classList.remove('nc-scroll-locked');
         document.documentElement.classList.remove('nc-scroll-locked');
         detailState = null;
-        if (wasOpen && !fromPopState && window.history.state && window.history.state.ncDrawer) {
-            drawerBackPending = true;
-            try {
-                window.history.back();
-                // A native host may swallow history traversal; never block future opens indefinitely.
-                drawerBackTimer = setTimeout(() => {
-                    drawerBackTimer = null;
-                    if (!drawerBackPending) return;
-                    drawerBackPending = false;
-                    if (window.history.state && window.history.state.ncDrawer) {
-                        try { window.history.replaceState({ screen: 'screen-ndms-claims' }, '', window.location.href); } catch (_) {}
-                    }
-                }, 600);
-            } catch (_) { drawerBackPending = false; }
+        // Never call history.back() from a drawer dismissal: it can navigate the app
+        // away asynchronously on Android and interfere with the next claim click.
+        // Normalize legacy drawer entries left by an older cached module without navigating.
+        if (window.history.state && window.history.state.ncDrawer) {
+            try { window.history.replaceState({ screen: 'screen-ndms-claims' }, '', window.location.href); } catch (_) {}
         }
     }
 
@@ -3030,7 +2995,7 @@
 
     return {
         name: 'NdmsClaimsModule',
-        version: '6.13.6',
+        version: '6.13.7',
         handleBack,
         handleHistoryPop,
         init,
