@@ -1199,13 +1199,32 @@
 
     // ─── STYLES ───────────────────────────────────────────────────────────
     const CSS = `
-    /* Global box-sizing safeguard so nothing ever clips/overflows on any viewport */
+    /* Global box-sizing safeguard (includes body-portaled #ncDrawerBg) */
     #screen-ndms-claims,
     #screen-ndms-claims *,
     #screen-ndms-claims *::before,
-    #screen-ndms-claims *::after {
+    #screen-ndms-claims *::after,
+    #ncDrawerBg,
+    #ncDrawerBg *,
+    #ncDrawerBg *::before,
+    #ncDrawerBg *::after {
         box-sizing: border-box;
     }
+    .nc-import-toggle {
+        display: inline-flex; align-items: center; gap: 5px;
+        background: var(--bg-base, #f8fafc); border: 1px solid var(--border, #cbd5e1);
+        color: var(--text-main, #0f172a); border-radius: 8px; padding: 4px 10px;
+        font-size: 0.72rem; font-weight: 700; cursor: pointer; font-family: inherit;
+        transition: .15s; white-space: nowrap;
+    }
+    .nc-import-toggle:hover { border-color: var(--primary, #2ab5a5); color: var(--primary, #2ab5a5); }
+    .nc-import-body.collapsed { display: none; }
+    .nc-filter-box {
+        display: flex; flex-direction: column; gap: 6px;
+        background: var(--bg-base, #f8fafc); border: 1px solid var(--border, #e2e8f0);
+        border-radius: 12px; padding: 8px 10px;
+    }
+    .nc-filter-divider { height: 1px; background: var(--border, #e2e8f0); opacity: .7; }
 
     #screen-ndms-claims .nc-wrap {
         width: 100%; max-width: 1520px; margin: 0 auto; padding: 14px;
@@ -1337,7 +1356,7 @@
     }
     .nc-drawer-bg {
         position: fixed; inset: 0; background: rgba(11,17,32,.62); backdrop-filter: blur(2px);
-        z-index: 9960; display: flex; justify-content: flex-end; overscroll-behavior: none;
+        z-index: 10000; display: flex; justify-content: flex-end; overscroll-behavior: none;
         opacity: 0; visibility: hidden; pointer-events: none;
         transition: opacity .26s ease, visibility .26s ease;
     }
@@ -1415,13 +1434,32 @@
         white-space: pre-wrap; line-height: 1.5;
     }
 
-    /* Global box-sizing safeguard so nothing ever clips/overflows on any viewport */
+    /* Global box-sizing safeguard (includes body-portaled #ncDrawerBg) */
     #screen-ndms-claims,
     #screen-ndms-claims *,
     #screen-ndms-claims *::before,
-    #screen-ndms-claims *::after {
+    #screen-ndms-claims *::after,
+    #ncDrawerBg,
+    #ncDrawerBg *,
+    #ncDrawerBg *::before,
+    #ncDrawerBg *::after {
         box-sizing: border-box;
     }
+    .nc-import-toggle {
+        display: inline-flex; align-items: center; gap: 5px;
+        background: var(--bg-base, #f8fafc); border: 1px solid var(--border, #cbd5e1);
+        color: var(--text-main, #0f172a); border-radius: 8px; padding: 4px 10px;
+        font-size: 0.72rem; font-weight: 700; cursor: pointer; font-family: inherit;
+        transition: .15s; white-space: nowrap;
+    }
+    .nc-import-toggle:hover { border-color: var(--primary, #2ab5a5); color: var(--primary, #2ab5a5); }
+    .nc-import-body.collapsed { display: none; }
+    .nc-filter-box {
+        display: flex; flex-direction: column; gap: 6px;
+        background: var(--bg-base, #f8fafc); border: 1px solid var(--border, #e2e8f0);
+        border-radius: 12px; padding: 8px 10px;
+    }
+    .nc-filter-divider { height: 1px; background: var(--border, #e2e8f0); opacity: .7; }
 
     @media (max-width: 760px) {
     #screen-ndms-claims .nc-wrap {
@@ -1800,6 +1838,7 @@
             <div class="nc-card">
                 <div class="nc-top-row">
                     <div class="nc-title">
+                        <button type="button" class="nc-import-toggle" id="ncImportToggle" aria-expanded="true">▾ Import &amp; Sync</button>
                         <span class="nc-pill info" id="ncBridgeBadge">Checking…</span>
                         <span class="nc-pill ok" id="ncStatsBadge">0 Claims</span>
                     </div>
@@ -1807,6 +1846,7 @@
                         <button type="button" class="nc-btn sm danger" id="ncBtnDeleteAll" title="Requires Master PIN" disabled>Delete All</button>
                     </div>
                 </div>
+                <div class="nc-import-body" id="ncImportBody">
                 <div class="nc-toolbar">
                     <div class="nc-field">
                         <label for="ncFromDate">From Date</label>
@@ -1843,22 +1883,32 @@
                     </div>
                 </div>
                 <div class="nc-status-line" id="ncStatusLine">Saved data stays available even when NDMS is logged out or offline.</div>
+                </div>
             </div>
 
             <div class="nc-card" style="display:flex;flex-direction:column;gap:10px;">
                 <div class="nc-search-row">
                     <input type="text" id="ncSearch" class="nc-input" placeholder="Search Claim No, RO No, VIN, Reg No, Engine No, Model, Customer…">
                 </div>
-                <div style="display:flex;flex-direction:column;gap:6px;">
+                <div class="nc-filter-box" id="ncFilterBox">
                     <div class="nc-filter-chips" id="ncTypeChips"></div>
+                    <div class="nc-filter-divider" id="ncFilterDivider"></div>
                     <div class="nc-filter-chips" id="ncStatusChips"></div>
                 </div>
                 <div id="ncListHost"></div>
                 <div class="nc-pager" id="ncPager"></div>
             </div>
         </div>
+        `;
 
-        <div class="nc-drawer-bg" id="ncDrawerBg">
+        // Portal drawer directly to document.body so it escapes .screen.active's transform containing block
+        // and never clashes with .app-header (theme toggle / menu button) on PC or Mobile
+        let drawerBg = document.getElementById('ncDrawerBg');
+        if (!drawerBg) {
+            drawerBg = document.createElement('div');
+            drawerBg.className = 'nc-drawer-bg';
+            drawerBg.id = 'ncDrawerBg';
+            drawerBg.innerHTML = `
             <div class="nc-drawer">
                 <div class="nc-d-head">
                     <div style="min-width:0;">
@@ -1873,15 +1923,40 @@
                 </div>
                 <div class="nc-d-tabs" id="ncDrawerTabs"></div>
                 <div class="nc-d-body" id="ncDrawerBody"></div>
-            </div>
-        </div>
-        `;
+            </div>`;
+            document.body.appendChild(drawerBg);
+        }
+
+        // Restore collapsible Import & Sync state (remembered in localStorage)
+        try {
+            const saved = localStorage.getItem('nc_import_collapsed');
+            if (saved === '1') {
+                const body = document.getElementById('ncImportBody');
+                const tgl = document.getElementById('ncImportToggle');
+                if (body && tgl) {
+                    body.classList.add('collapsed');
+                    tgl.textContent = '▸ Import & Sync';
+                    tgl.setAttribute('aria-expanded', 'false');
+                }
+            }
+        } catch (_) {}
 
         bindEvents();
     }
 
     function bindEvents() {
         document.getElementById('ncBtnBack').onclick = () => { if (typeof showScreen === 'function') showScreen('screen-menu'); };
+        const impToggle = document.getElementById('ncImportToggle');
+        if (impToggle) {
+            impToggle.onclick = () => {
+                const body = document.getElementById('ncImportBody');
+                if (!body) return;
+                const isCollapsed = body.classList.toggle('collapsed');
+                impToggle.textContent = isCollapsed ? '▸ Import & Sync' : '▾ Import & Sync';
+                impToggle.setAttribute('aria-expanded', String(!isCollapsed));
+                try { localStorage.setItem('nc_import_collapsed', isCollapsed ? '1' : '0'); } catch (_) {}
+            };
+        }
         document.getElementById('ncBtnImport').onclick = () => importDateRange('import');
         document.getElementById('ncBtnResyncRange').onclick = () => importDateRange('resync');
         document.getElementById('ncBtnResyncAll').onclick = () => resyncAllImported();
@@ -2348,6 +2423,12 @@
         document.body.classList.add('nc-scroll-locked');
         document.documentElement.classList.add('nc-scroll-locked');
         renderDetail();
+        // Reset drawer scroll position to top whenever opening a claim
+        const bodyEl = document.getElementById('ncDrawerBody');
+        if (bodyEl) {
+            bodyEl.scrollTop = 0;
+            requestAnimationFrame(() => { bodyEl.scrollTop = 0; });
+        }
         if (kind === 'claim' && store.claims[id] && !store.claims[id].enriched) {
             enrichSingleClaim(id, false);
         }
@@ -2752,7 +2833,7 @@
 
     return {
         name: 'NdmsClaimsModule',
-        version: '6.13.3',
+        version: '6.13.4',
         init,
         open,
         pingBridge,
