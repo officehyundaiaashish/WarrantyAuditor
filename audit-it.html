@@ -11536,12 +11536,33 @@ Upload the correct file.`);
                 const versionId = 'v_' + batchId;
                 const chunksCol = window._fbCollection(window._fbDb, 'users', dealerID, 'backups', versionId, 'chunks');
 
+                // Compress backup with native browser gzip (typically 5-8x smaller — saves Firebase free plan quota)
+                let uploadPayload = fullJson;
+                let compressedMode = '';
+                if (typeof CompressionStream === 'function' && typeof Blob === 'function') {
+                    try {
+                        const cs = new CompressionStream('gzip');
+                        const gzBlob = await new Response(new Blob([fullJson]).stream().pipeThrough(cs)).blob();
+                        const bytes = new Uint8Array(await gzBlob.arrayBuffer());
+                        let bin = '';
+                        const step = 0x8000;
+                        for (let p = 0; p < bytes.length; p += step) {
+                            bin += String.fromCharCode.apply(null, bytes.subarray(p, p + step));
+                        }
+                        uploadPayload = btoa(bin);
+                        compressedMode = 'gzip-b64';
+                    } catch (_) {
+                        uploadPayload = fullJson;
+                        compressedMode = '';
+                    }
+                }
+
                 // STEP 1: Write chunks for this new version
                 const CHUNK_SIZE = 800000;
-                const totalChunks = Math.ceil(fullJson.length / CHUNK_SIZE);
+                const totalChunks = Math.ceil(uploadPayload.length / CHUNK_SIZE);
 
                 for (let i = 0; i < totalChunks; i++) {
-                    const chunkData = fullJson.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE);
+                    const chunkData = uploadPayload.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE);
                     const chunkRef = window._fbDoc(chunksCol, 'chunk_' + i);
                     await window._fbSetDoc(chunkRef, { idx: i, data: chunkData, batch: batchId });
                 }
@@ -11564,7 +11585,9 @@ Upload the correct file.`);
                     _savedAt: bk['_savedAt'],
                     _createdAtMs: batchId,
                     _totalChunks: totalChunks,
-                    _totalSize: fullJson.length,
+                    _totalSize: uploadPayload.length,
+                    _rawSize: fullJson.length,
+                    _compressed: compressedMode,
                     _auditCount: localAuditCount,
                     _mrsCount: localMrsCount,
                     _ndmsClaimsCount: (bk['ndms_wc_store_v1'] && bk['ndms_wc_store_v1'].claims) ? Object.keys(bk['ndms_wc_store_v1'].claims).length : 0,
@@ -11641,7 +11664,18 @@ Upload the correct file.`);
                             return showAppAlert("Restore aborted: cloud backup incomplete (" + chunks.length + "/" + meta._totalChunks + " chunks found).\n\nLocal data is untouched.");
                         }
 
-                        const fullJson = chunks.map(c => c.data).join('');
+                        let fullJson = chunks.map(c => c.data).join('');
+                        if (meta._compressed === 'gzip-b64') {
+                            if (typeof DecompressionStream !== 'function') {
+                                showLoader(false);
+                                return showAppAlert("This browser cannot decompress gzip cloud backups. Please update your browser.");
+                            }
+                            const bin = atob(fullJson);
+                            const bytes = new Uint8Array(bin.length);
+                            for (let p = 0; p < bin.length; p++) bytes[p] = bin.charCodeAt(p);
+                            const ds = new DecompressionStream('gzip');
+                            fullJson = await new Response(new Blob([bytes]).stream().pipeThrough(ds)).text();
+                        }
                         try {
                             data = JSON.parse(fullJson);
                         } catch (_) {
