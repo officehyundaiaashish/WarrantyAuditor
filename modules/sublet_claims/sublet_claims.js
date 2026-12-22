@@ -777,7 +777,7 @@ th { background-color: #059669; color: #ffffff; font-weight: bold; height: 28px;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        setTimeout(() => URL.revokeObjectURL(url), 15000);
     }
 
     function init() {
