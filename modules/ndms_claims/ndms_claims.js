@@ -2415,16 +2415,11 @@
         subEl.textContent = [custNm, regNo && `Reg: ${regNo}`, vinNo && `VIN: ${vinNo}`, engNo && `Eng: ${engNo}`].filter(Boolean).join('  •  ');
 
         const tabs = [
-            claim && { id: 'overview', label: 'Overview' },
-            { id: 'vehicle', label: 'Vehicle & Warranty' },
-            { id: 'ro', label: 'RO & History' }
+            claim && { id: 'overview', label: 'Claim Overview' }
         ].filter(Boolean);
 
-        if (!tabs.some(t => t.id === tab)) detailState.tab = tabs[0].id;
-        tabsEl.innerHTML = tabs.map(t => `<button type="button" class="nc-tab ${detailState.tab === t.id ? 'active' : ''}" data-dtab="${t.id}">${esc(t.label)}</button>`).join('');
-        tabsEl.querySelectorAll('[data-dtab]').forEach(b => {
-            b.onclick = () => { detailState.tab = b.dataset.dtab; renderDetail(); };
-        });
+        detailState.tab = 'overview';
+        tabsEl.innerHTML = tabs.map(t => `<button type="button" class="nc-tab active" data-dtab="${t.id}">${esc(t.label)}</button>`).join('');
 
         const partCols = [
             { label: 'Part No', keys: ['partNo', 'itemCd', 'causalPartNo'] },
@@ -2461,10 +2456,19 @@
                 : '-';
 
             bodyEl.innerHTML = `
-                <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
-                    <span class="nc-pill ${statTone(ci.clmStat)}">${esc(statLabel(ci.clmStat))}</span>
-                    <span class="nc-pill info">${esc(typeLabel(ci.clmType))}</span>
-                    <span class="nc-pill ${ws.tone}">${esc(ws.label)}</span>
+                <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+                    <div style="display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap;">
+                        <span style="font-size:0.68rem;font-weight:700;color:var(--text-muted,#64748b);text-transform:uppercase;letter-spacing:.3px;">Claim Status:</span>
+                        <span class="nc-pill ${statTone(ci.clmStat)}">${esc(statLabel(ci.clmStat))}</span>
+                    </div>
+                    <div style="display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap;">
+                        <span style="font-size:0.68rem;font-weight:700;color:var(--text-muted,#64748b);text-transform:uppercase;letter-spacing:.3px;">Claim Type:</span>
+                        <span class="nc-pill info">${esc(typeLabel(ci.clmType))}</span>
+                    </div>
+                    <div style="display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap;">
+                        <span style="font-size:0.68rem;font-weight:700;color:var(--text-muted,#64748b);text-transform:uppercase;letter-spacing:.3px;">Warranty Status:</span>
+                        <span class="nc-pill ${ws.tone}">${esc(ws.label)}</span>
+                    </div>
                 </div>
                 <div class="nc-amt-strip">
                     <div class="nc-amt-box"><div class="ak">Parts</div><div class="av">${fmtAmt(ci.partAmt)}</div></div>
@@ -2717,7 +2721,7 @@
 
     return {
         name: 'NdmsClaimsModule',
-        version: '6.13.0',
+        version: '6.13.1',
         init,
         open,
         pingBridge,
