@@ -11,8 +11,9 @@ const mainNav = [...app.matchAll(/<script>([\s\S]*?)<\/script>/g)].find(m => m[1
 const keypadFunctions = app.slice(app.indexOf('        function getSavedKeyboardMode('), app.indexOf('        function restoreSavedKeyboardModes(')) +
     app.slice(app.indexOf('        function toggleKeyboardMode('), app.indexOf('        // --- CUSTOM DROPDOWN ENGINE ---'));
 
+const dropdownEngine = app.slice(app.indexOf('        // --- CUSTOM DROPDOWN ENGINE ---'), app.indexOf('        function setCustomSelectValue('));
 function harness(savedMode) {
-    const els = new Map(), listeners = [], saved = new Map([
+    const els = new Map(), listeners = [], documentClicks = [], saved = new Map([
         ['ndms_wc_store_v1', JSON.stringify({
             claims: { 'TEST-001': {
                 clmNo: 'TEST-001', roNo: 'RO-100', vinNo: 'VIN-TEST-001', enriched: true,
@@ -45,7 +46,13 @@ function harness(savedMode) {
         const el = {
             id, style: {}, scrollTop: 0, dataset: {}, value: '', inputMode: 'text',
             focus() {},
-            trigger(type) { for (const fn of events.get(type) || []) fn({target: this}); },
+            trigger(type) {
+                const event = {target: this, stopPropagation() {}};
+                for (const fn of events.get(type) || []) fn(event);
+                if (type === 'click') for (const fn of documentClicks) fn(event);
+            },
+            closest(selector) { return this._closest?.[selector] || null; },
+            getBoundingClientRect() { return {top: 120, bottom: 160}; },
             classList: {
                 add: c => classes.add(c), remove: c => classes.delete(c),
                 contains: c => classes.has(c),
@@ -65,6 +72,22 @@ function harness(savedMode) {
                 this._claimRows = [...html.matchAll(/<(tr|div)[^>]*data-open-claim="([^"]+)"/g)]
                     .map(match => ({ tagName: match[1].toUpperCase(), dataset: { openClaim: match[2] } }));
                 for (const match of html.matchAll(/id="([^"]+)"/g)) element(match[1]);
+                if (html.includes('id="ncSearchTypeWrap"')) {
+                    const wrap = element('ncSearchTypeWrap'), trigger = element('ncSearchTypeTrigger');
+                    const menu = element('ncSearchTypeOptions'), label = element('ncSearchTypeLabel');
+                    const options = [...html.matchAll(/<div class="custom-option( selected)?" data-value="([^"]+)"><span class="opt-text">([^<]+)<\/span><\/div>/g)].map(match => {
+                        const option = element('option-' + match[2]);
+                        option.setAttribute('data-value', match[2]);
+                        option.innerText = match[3];
+                        if (match[1]) option.classList.add('selected');
+                        option._closest = {'.custom-option': option, '.custom-select-wrapper': wrap};
+                        option.querySelector = sel => sel === '.opt-text' ? {innerText: match[3]} : null;
+                        return option;
+                    });
+                    wrap.querySelectorAll = sel => sel === '.custom-option' ? options : [];
+                    wrap.querySelector = sel => ({'.custom-options': menu, '.trigger-text': label, 'input[type="hidden"]': element('ncSearchType')})[sel];
+                    trigger._closest = {'.custom-select-trigger': trigger, '.custom-select-wrapper': wrap};
+                }
                 if (html.includes('id="ncImportToggle"')) element('ncImportToggle').setAttribute('aria-expanded','true');
             },
             get innerHTML() { return this._html || ''; }
@@ -79,7 +102,8 @@ function harness(savedMode) {
         getElementById: id => els.get(id) || null,
         createElement: () => element('new-' + els.size),
         querySelector: () => [menu,host].find(el => el.classList.contains('active')),
-        querySelectorAll: () => []
+        querySelectorAll: sel => sel === '.custom-select-wrapper' ? [element('ncSearchTypeWrap')] : [],
+        addEventListener(type, fn) { if (type === 'click') documentClicks.push(fn); }
     };
     const entries = [null]; let index = 0, eventQueue = [], backCalls = 0;
     const history = {
@@ -102,7 +126,7 @@ function harness(savedMode) {
         }
     }
     const context = vm.createContext({
-        document: doc, history, location: { href: 'https://example.test/audit-it.html', hash: '' },
+        document: doc, history, innerHeight: 800, location: { href: 'https://example.test/audit-it.html', hash: '' },
         localStorage: { getItem: k => saved.get(k) || null, setItem: (k,v) => saved.set(k,v) },
         requestAnimationFrame: fn => fn(), setTimeout: () => 1, clearTimeout() {},
         addEventListener(type, fn, capture) { if (type === 'popstate') listeners.push({fn,capture}); },
@@ -114,6 +138,7 @@ function harness(savedMode) {
     context.window = context; context.self = context;
     // Load the unmodified production module and exercise the rendered mobile claim cards.
     vm.runInContext(keypadFunctions, context);
+    vm.runInContext(dropdownEngine, context);
     vm.runInContext(moduleCode, context);
     vm.runInContext(mainNav, context);
     return { context, host, menu, history, flush, element, saved };
@@ -223,7 +248,15 @@ function harness(savedMode) {
     const selector = element('ncSearchType');
     assert.equal(selector.value, 'claim');
     assert.equal(search.placeholder, 'Claim number');
-    assert.match(host.innerHTML, /<option value="claim" selected>Claim No\.<\/option>/);
+    assert.doesNotMatch(host.innerHTML, /<select id="ncSearchType"/);
+    assert.match(host.innerHTML, /<input type="hidden" id="ncSearchType" value="claim">/);
+    assert.match(host.innerHTML, /class="custom-option selected" data-value="claim"/);
+    const searchWrap = element('ncSearchTypeWrap'), searchTrigger = element('ncSearchTypeTrigger');
+    assert.equal(searchWrap.querySelectorAll('.custom-option').length, 11);
+    searchTrigger.trigger('click');
+    assert.ok(searchWrap.classList.contains('open'), 'Shared custom dropdown opens');
+    element('ncSearch').trigger('click');
+    assert.ok(!searchWrap.classList.contains('open'), 'Outside click closes shared menu');
     assert.equal(clear.hidden, true);
     assert.equal(search.dataset.kbMode, 'text');
     assert.match(host.innerHTML, /onclick="toggleKeyboardMode\('ncSearch', this\)"/);
@@ -239,7 +272,14 @@ function harness(savedMode) {
     assert.ok(element('ncListHost').innerHTML.includes('TEST-001'));
     assert.ok(element('ncListHost').innerHTML.includes('TEST-002'));
     // Each selected category searches its own field, including linked vehicle/RO information.
-    const setType = type => { selector.value = type; selector.trigger('change'); };
+    const setType = type => {
+        searchTrigger.trigger('click');
+        const option = searchWrap.querySelectorAll('.custom-option').find(item => item.getAttribute('data-value') === type);
+        option.trigger('click');
+        assert.equal(selector.value, type);
+        assert.ok(option.classList.contains('selected'));
+        assert.ok(!searchWrap.classList.contains('open'), 'Shared engine closes after selection');
+    };
     const setQuery = query => { search.value = query; search.trigger('input'); };
     const visibleClaims = () => element('ncListHost').querySelectorAll('[data-open-claim]')
         .filter(row => row.tagName === 'DIV').map(row => row.dataset.openClaim);

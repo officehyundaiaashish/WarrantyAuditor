@@ -1924,31 +1924,43 @@
     #screen-ndms-claims .nc-search-field {
         display: flex; align-items: stretch; width: 100%; min-width: 0;
         border: 1.5px solid var(--border, #cbd5e1); border-radius: 10px;
-        background: var(--bg-base, #f8fafc); overflow: hidden;
+        background: var(--bg-base, #f8fafc); overflow: visible;
         transition: border-color .15s ease, box-shadow .15s ease;
     }
     #screen-ndms-claims .nc-search-field:focus-within {
         border-color: var(--primary, #2ab5a5); box-shadow: 0 0 0 2px rgba(42,181,165,.12);
     }
-    .nc-search-type-wrap {
+    #screen-ndms-claims .nc-search-type-wrap {
         position: relative; display: flex; align-items: stretch;
         flex: 0 0 clamp(86px, 30%, 125px); min-width: 0;
-        border-right: 1px solid var(--border, #e2e8f0); background: var(--surface, #fff);
+        width: auto; margin: 0;
+        border-right: 1px solid var(--border, #e2e8f0);
     }
-    .nc-search-type-wrap::after {
-        content: ''; position: absolute; right: 9px; top: 50%;
-        width: 6px; height: 6px; border-right: 1.8px solid var(--text-muted, #64748b);
-        border-bottom: 1.8px solid var(--text-muted, #64748b); transform: translateY(-70%) rotate(45deg);
-        pointer-events: none;
+    #screen-ndms-claims .nc-search-type-wrap .custom-select-trigger {
+        width: 100%; min-width: 0; margin: 0 !important; padding: 0 9px !important; gap: 5px;
+        border: 0; border-radius: 8px 0 0 8px !important; box-shadow: none;
+        background: var(--surface, #fff); font-family: inherit;
+        font-size: .74rem; font-weight: 700;
     }
-    #screen-ndms-claims #ncSearchType {
-        appearance: none; -webkit-appearance: none; display: block; width: 100%; min-width: 0;
-        padding: 0 20px 0 9px; border: 0; margin: 0; background: transparent;
-        color: var(--text-main, #0f172a); font-family: inherit;
-        font-size: .74rem; font-weight: 700; cursor: pointer; text-overflow: ellipsis;
+    #screen-ndms-claims .nc-search-type-wrap .trigger-text {
+        min-width: 0; color: var(--text-main, #0f172a); text-align: left;
     }
-    #screen-ndms-claims #ncSearchType option { background: var(--surface, #fff); color: var(--text-main, #0f172a); }
-    #screen-ndms-claims #ncSearchType:focus-visible { outline: 2px solid var(--primary, #2ab5a5); outline-offset: -2px; }
+    #screen-ndms-claims .nc-search-type-wrap .arrow {
+        flex: 0 0 12px; color: var(--text-muted, #64748b);
+        transition: transform .2s ease;
+    }
+    #screen-ndms-claims .nc-search-type-wrap.open .arrow { transform: rotate(180deg); }
+    #screen-ndms-claims .nc-search-type-wrap .custom-select-trigger:focus-visible {
+        outline: 2px solid var(--primary, #2ab5a5); outline-offset: -2px;
+    }
+    #screen-ndms-claims .nc-search-type-wrap .custom-options {
+        right: auto; width: 190px; max-width: calc(100vw - 44px);
+        white-space: normal; overscroll-behavior: contain;
+    }
+    @media (prefers-reduced-motion: reduce) {
+        #screen-ndms-claims .nc-search-type-wrap .arrow,
+        #screen-ndms-claims .nc-search-type-wrap .custom-options { transition: none; }
+    }
     .nc-search-entry { position: relative; display: flex; align-items: center; flex: 1 1 0; min-width: 0; }
     .nc-list-cause { min-width: 150px; max-width: 260px; overflow-wrap: anywhere; }
     .nc-list-cause-label { color: var(--text-muted, #64748b); font-weight: 600; font-size: .68rem; }
@@ -1971,9 +1983,8 @@
     }
     #screen-ndms-claims .nc-search-field.has-text #ncSearch { padding-right: 74px !important; }
     @media (max-width: 760px) {
-        .nc-search-type-wrap { flex-basis: clamp(84px, 30%, 110px); }
-        #screen-ndms-claims #ncSearchType { padding-left: 7px; padding-right: 18px; font-size: .72rem; }
-        .nc-search-type-wrap::after { right: 7px; }
+        #screen-ndms-claims .nc-search-type-wrap { flex-basis: clamp(84px, 30%, 110px); }
+        #screen-ndms-claims .nc-search-type-wrap .custom-select-trigger { padding-inline: 7px !important; font-size: .72rem; }
     }
     #ncSearchKeypad, #ncSearchClear {
         position: absolute; top: 50%; transform: translateY(-50%);
@@ -2115,10 +2126,15 @@
             <div class="nc-card" style="display:flex;flex-direction:column;gap:10px;">
                 <div class="nc-search-row">
                     <div class="nc-search-field" id="ncSearchField">
-                        <div class="nc-search-type-wrap">
-                            <select id="ncSearchType" aria-label="Search by" title="Search by">
-                                ${SEARCH_TYPES.map(type => `<option value="${esc(type.key)}"${type.key === searchType ? ' selected' : ''}>${esc(type.label)}</option>`).join('')}
-                            </select>
+                        <div class="custom-select-wrapper nc-search-type-wrap has-value" id="ncSearchTypeWrap">
+                            <input type="hidden" id="ncSearchType" value="${esc(searchType)}">
+                            <button type="button" class="custom-select-trigger" id="ncSearchTypeTrigger" title="Search by">
+                                <span class="trigger-text">${esc((SEARCH_TYPES.find(type => type.key === searchType) || SEARCH_TYPES[0]).label)}</span>
+                                <svg class="arrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                            </button>
+                            <div class="custom-options" id="ncSearchTypeOptions">
+                                ${SEARCH_TYPES.map(type => `<div class="custom-option${type.key === searchType ? ' selected' : ''}" data-value="${esc(type.key)}"><span class="opt-text">${esc(type.label)}</span></div>`).join('')}
+                            </div>
                         </div>
                         <div class="nc-search-entry">
                         <input type="text" id="ncSearch" class="nc-input" inputmode="text" autocomplete="off" placeholder="Claim number" aria-label="Search by claim number">
@@ -2283,6 +2299,8 @@
 
         const searchInput = document.getElementById('ncSearch');
         const searchSelector = document.getElementById('ncSearchType');
+        const searchTypeWrap = document.getElementById('ncSearchTypeWrap');
+        const searchTypeTrigger = document.getElementById('ncSearchTypeTrigger');
         const searchField = document.getElementById('ncSearchField');
         const searchClear = document.getElementById('ncSearchClear');
         const searchKeypad = document.getElementById('ncSearchKeypad');
@@ -2299,11 +2317,20 @@
             searchType = selected.key;
             searchSelector.value = selected.key;
             searchInput.placeholder = selected.placeholder;
+            searchTypeTrigger.setAttribute('aria-label', 'Search by: ' + selected.label);
             searchInput.setAttribute('aria-label', selected.key === 'all' ? 'Search all fields' : 'Search by ' + selected.placeholder);
         };
         searchSelector.value = searchType;
         setSearchType();
-        searchSelector.addEventListener('change', () => { setSearchType(); updateSearch(); });
+        // Use the shared dropdown engine for opening, selection styling and closing.
+        // Like the Freight selector, bind option clicks locally to refresh the module list.
+        searchTypeWrap.querySelectorAll('.custom-option').forEach(option => {
+            option.addEventListener('click', () => {
+                searchSelector.value = option.getAttribute('data-value');
+                setSearchType();
+                updateSearch();
+            });
+        });
         searchClear.hidden = !searchInput.value;
         searchInput.addEventListener('input', updateSearch);
         searchClear.onclick = () => { searchInput.value = ''; updateSearch(); };
@@ -3314,7 +3341,7 @@
 
     return {
         name: 'NdmsClaimsModule',
-        version: '6.13.10',
+        version: '6.13.11',
         handleBack,
         handleHistoryPop,
         init,
