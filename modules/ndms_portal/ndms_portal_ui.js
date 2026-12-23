@@ -33,6 +33,7 @@
     .np-filter-toggle > span:first-child, .np-sec-head > span:first-child { flex:1; min-width:0; overflow-wrap:anywhere; }
     .np-filter-toggle, .np-sec-head { transition:background .2s, color .2s; }
     .np-filter-toggle:hover, .np-sec-head:hover { color:var(--accent); }
+    body:has(#screen-ndms-portal.active) #floating-numpad .np-opacity summary::after { transition:transform .22s ease; }
     .np-wrap { animation:npPortalEnter .25s cubic-bezier(.22,.8,.22,1) both; }
     #npResultsMount > *, .np-subpanel.active, .np-d-body > *, .np-modal-body > * { animation:npPortalEnter .22s ease-out both; }
     @keyframes npPortalEnter { from { opacity:0; transform:translateY(5px); } to { opacity:1; transform:translateY(0); } }
