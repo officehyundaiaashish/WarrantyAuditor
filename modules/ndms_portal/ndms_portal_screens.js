@@ -1070,6 +1070,7 @@
                 { key: 'dlrNo', label: 'Dealer', render: r => esc([r.dlrNo, r.dlrName].filter(Boolean).join(' ')) },
                 { key: 'hstType', label: 'Type' },
                 { key: 'rgstnNo', label: 'Reg. No' },
+                { key: 'vinNo', label: 'VIN' },
                 { key: 'milg', label: 'Mileage', align: 'right', render: r => esc(C.fmtNum(r.milg)) },
                 { key: 'custName', label: 'Customer' },
                 { key: 'totAmt', label: 'Billable Amt', align: 'right', render: r => esc(C.fmtAmt(r.totAmt)) }
@@ -1214,13 +1215,14 @@
                 { key: 'billDate', label: 'Bill Date', render: r => esc(C.fmtDate(r.billDate)) },
                 { key: 'roNo', label: 'R/O No' },
                 { key: 'regNo', label: 'Reg. No' },
+                { key: 'vin', label: 'VIN', render: r => esc(r.vin || r.vinNo) },
                 { key: 'custName', label: 'Customer' },
                 { key: 'workType', label: 'Work Type', render: r => esc(C.codeLabel(C.WORK_TYPES, r.workType)) },
                 { key: 'totalAmt', label: 'Total', align: 'right', render: r => esc(C.fmtAmt(r.totalAmt)) },
                 { key: 'receivedAmt', label: 'Received', align: 'right', render: r => esc(C.fmtAmt(r.receivedAmt)) },
                 { key: 'stat', label: 'Status', render: r => pill(C.codeLabel(C.BILL_STATUSES, r.stat), C.statusTone(r.stat)) }
             ],
-            cardBadgeIdx: 8,
+            cardBadgeIdx: 9,
             detailPayload: r => ({ sCondition: 'sBillNo', sKeyword: r.bilngNo, bilngNo: r.bilngNo, roNo: r.roNo }),
             renderDetail: renderBillingDetail
         }
@@ -1232,7 +1234,7 @@
 
     return {
         name: 'NdmsPortalScreens',
-        version: '1.0.1',
+        version: '1.0.2',
         SCREEN_DEFS,
         getScreen,
         adaptiveTable,
