@@ -6425,7 +6425,7 @@
                 if (left + npW > window.innerWidth - 8) left = window.innerWidth - npW - 8;
 
                 np.classList.toggle('np-below', isBelow);
-                np.style.top = Math.round(top) + 'px';
+                np.style.top = Math.round(Math.max(8, top)) + 'px';
                 np.style.left = Math.round(left) + 'px';
             }
 
@@ -6527,14 +6527,15 @@
             if (!np || np.style.display !== 'block' || _npPinned) return;
             if (e.target.closest('#floating-numpad')) return;
             if (_npTargetId && e.target.id === _npTargetId) return;
-            if (e.target.closest('[onclick*="toggleKeyboardMode"]')) return;
+            if (e.target.closest('[onclick*="toggleKeyboardMode"], [data-portal-keyboard-toggle]')) return;
             closeFloatingNumpad(false);
         });
 
         function getSavedKeyboardMode(inputId) {
             if (!inputId) return null;
             try {
-                const mode = localStorage.getItem('auditor_kb_mode_' + inputId);
+                const key = document.getElementById(inputId)?.dataset.kbStorageKey || inputId;
+                const mode = localStorage.getItem('auditor_kb_mode_' + key);
                 return (mode === 'numeric' || mode === 'text' || mode === 'floating') ? mode : null;
             } catch (_) {
                 return null;
@@ -6544,7 +6545,8 @@
         function saveKeyboardMode(inputId, mode) {
             if (!inputId) return;
             try {
-                localStorage.setItem('auditor_kb_mode_' + inputId, mode);
+                const key = document.getElementById(inputId)?.dataset.kbStorageKey || inputId;
+                localStorage.setItem('auditor_kb_mode_' + key, mode);
             } catch (_) {}
         }
 
@@ -13293,8 +13295,10 @@ Upload the correct file.`);
     <!-- NDMS Remote Portal & Supabase Bridge Modules -->
     <script src="modules/ndms_portal/ndms_codes.js?v=1.0.0"></script>
     <script src="modules/ndms_portal/supabase_client.js?v=1.0.0"></script>
-    <script src="modules/ndms_portal/ndms_portal_screens.js?v=1.0.1"></script>
-    <script src="modules/ndms_portal/ndms_portal.js?v=1.0.1"></script>
+    <script src="modules/ndms_portal/ndms_portal_screens.js?v=1.0.2"></script>
+    <script src="modules/ndms_portal/ndms_portal_search.js?v=1.0.0"></script>
+    <script src="modules/ndms_portal/ndms_portal_ui.js?v=1.0.0"></script>
+    <script src="modules/ndms_portal/ndms_portal.js?v=1.0.2"></script>
     <script>
         window.addEventListener('message', function (e) {
             if (e && e.data && e.data.type === 'audit_it_show_menu' && typeof showScreen === 'function') {
