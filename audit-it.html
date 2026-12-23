@@ -13293,8 +13293,8 @@ Upload the correct file.`);
     <!-- NDMS Remote Portal & Supabase Bridge Modules -->
     <script src="modules/ndms_portal/ndms_codes.js?v=1.0.0"></script>
     <script src="modules/ndms_portal/supabase_client.js?v=1.0.0"></script>
-    <script src="modules/ndms_portal/ndms_portal_screens.js?v=1.0.0"></script>
-    <script src="modules/ndms_portal/ndms_portal.js?v=1.0.0"></script>
+    <script src="modules/ndms_portal/ndms_portal_screens.js?v=1.0.1"></script>
+    <script src="modules/ndms_portal/ndms_portal.js?v=1.0.1"></script>
     <script>
         window.addEventListener('message', function (e) {
             if (e && e.data && e.data.type === 'audit_it_show_menu' && typeof showScreen === 'function') {
@@ -13329,7 +13329,14 @@ Upload the correct file.`);
                 showScreen = function (id) {
                     const current = document.querySelector('.screen.active');
                     const currentId = current ? current.id : 'screen-menu';
-                    if (!handlingPop && id === 'screen-menu' && window.NdmsPortalModule && typeof window.NdmsPortalModule.handleBack === 'function' && window.NdmsPortalModule.handleBack()) return;
+                    if (!handlingPop && id === 'screen-menu' && currentId === 'screen-ndms-portal') {
+                        if (window.NdmsPortalModule?.handleBack()) return;
+                        _prevShowScreen('screen-menu');
+                        screenStack.length = 1;
+                        screenStack[0] = 'screen-menu';
+                        try { history.replaceState({ screen: 'screen-menu', guard: true }, '', window.location.href); } catch (e) {}
+                        return;
+                    }
                     if (!handlingPop && id === 'screen-menu' && window.NdmsClaimsModule) {
                         if (typeof window.NdmsClaimsModule.handleBack === 'function' && window.NdmsClaimsModule.handleBack()) return;
                         if (currentId === 'screen-ndms-claims') {
@@ -13342,6 +13349,8 @@ Upload the correct file.`);
                         }
                     }
                     _prevShowScreen(id);
+                    if (!document.getElementById(id)?.classList.contains('active')) return;
+                    if (currentId === 'screen-ndms-portal' && id !== currentId) window.NdmsPortalModule?.onScreenExit?.();
                     if (!handlingPop && id && id !== currentId) {
                         if (id === 'screen-menu') {
                             screenStack.length = 1;
@@ -13384,7 +13393,7 @@ Upload the correct file.`);
                 // Navigate back through screen hierarchy
                 handlingPop = true;
                 try {
-                    if (activeId === 'screen-ndms-claims') {
+                    if (activeId === 'screen-ndms-claims' || activeId === 'screen-ndms-portal') {
                         // Hardware Back from the list always returns to the app dashboard.
                         screenStack.length = 1;
                         screenStack[0] = 'screen-menu';
@@ -13426,7 +13435,7 @@ Upload the correct file.`);
                     el.style.webkitTextSecurity = 'disc';
                     el.style.textSecurity = 'disc';
                 }
-                if (el.tagName === 'INPUT' && t !== 'search') {
+                if (el.tagName === 'INPUT' && t !== 'search' && !el.closest('#screen-ndms-portal, #npModalBg, #npDrawerBg')) {
                     el.setAttribute('type', 'search');
                 }
                 el.setAttribute('autocomplete', 'off');
@@ -13688,6 +13697,7 @@ Upload the correct file.`);
 
             function bindDateInput(el) {
                 if (!el || el.tagName !== 'INPUT' || el.type !== 'date' || el.dataset.waDate) return;
+                if (el.closest('#screen-ndms-portal, #npModalBg, #npDrawerBg')) return;
                 el.dataset.waDate = '1';
                 el.type = 'text';
                 el.readOnly = true;
