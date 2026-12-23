@@ -82,7 +82,7 @@
             </div>`;
         }).join('');
 
-        return `<div class="np-table-wrap"><table class="np-table"><thead><tr>${thead}</tr></thead><tbody>${tbody}</tbody></table></div>
+        return `<div class="np-table-wrap" tabindex="0" role="region" aria-label="Scrollable records table"><table class="np-table"><thead><tr>${thead}</tr></thead><tbody>${tbody}</tbody></table></div>
                 <div class="np-mcard-list">${cards}</div>`;
     }
 
@@ -1232,7 +1232,7 @@
 
     return {
         name: 'NdmsPortalScreens',
-        version: '1.0.0',
+        version: '1.0.1',
         SCREEN_DEFS,
         getScreen,
         adaptiveTable,
