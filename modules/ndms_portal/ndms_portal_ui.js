@@ -1,0 +1,211 @@
+/** Integrates Audit-it's shared three-mode input controls and portal transitions. */
+(function (root, factory) {
+    if (typeof module === 'object' && module.exports) module.exports = factory(require('./ndms_portal_search.js'));
+    else root.NdmsPortalUI = factory(root.NdmsPortalSearch);
+}(typeof self !== 'undefined' ? self : this, function (Search) {
+    'use strict';
+
+    const PORTAL = '#screen-ndms-portal, #npDrawerBg, #npModalBg';
+    const modes = { text: 'Keyboard', numeric: 'Keypad', floating: 'Custom Keypad' };
+    const nextMode = { text: 'floating', floating: 'numeric', numeric: 'text' };
+    const transitions = new WeakMap();
+    let initialized = false;
+    let positionQueued = false;
+
+    const CSS = `
+    .np-kb-wrap { display:flex; align-items:stretch; gap:4px; width:100%; min-width:0; flex:1 1 auto; }
+    .np-kb-wrap > input:not(.np-date-picker) { min-width:0; flex:1 1 0; width:0 !important; margin-bottom:0 !important; }
+    .np-kb-btn, .np-date-button { flex:0 0 32px; width:32px; min-width:0; border-radius:8px; display:inline-flex;
+        align-items:center; justify-content:center; border:1px solid var(--border); background:var(--surface);
+        color:var(--text-muted); padding:0; cursor:pointer; transition:background .18s, border-color .18s, color .18s; }
+    .np-kb-btn:hover, .np-date-button:hover { color:var(--accent); border-color:var(--accent); }
+    .np-kb-btn svg, .np-date-button svg { flex-shrink:0; width:14px; height:14px; }
+    .np-date-button { position:relative; }
+    .np-date-picker { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; min-width:0; padding:0; }
+    .np-date-picker::-webkit-calendar-picker-indicator { position:absolute; inset:0; width:100%; height:100%; cursor:pointer; }
+    .np-date-button:focus-within { outline:2px solid var(--accent); outline-offset:-2px; }
+    @media (max-height:350px) { body:has(#screen-ndms-portal.active) #floating-numpad { max-height:calc(100dvh - 16px); overflow-y:auto; } }
+    .np-filter-toggle::after, .np-sec-head::after { content:''; display:block; width:7px; height:7px; flex:0 0 7px;
+        border-right:2px solid currentColor; border-bottom:2px solid currentColor; color:var(--text-muted);
+        transform:rotate(-45deg); transition:transform .24s cubic-bezier(.22,.8,.22,1), color .2s; margin-inline:5px; }
+    details[open]:not(.np-collapsing) > :is(.np-filter-toggle,.np-sec-head)::after {
+        transform:rotate(45deg); color:var(--accent); }
+    .np-filter-toggle > span:first-child, .np-sec-head > span:first-child { flex:1; min-width:0; overflow-wrap:anywhere; }
+    .np-filter-toggle, .np-sec-head { transition:background .2s, color .2s; }
+    .np-filter-toggle:hover, .np-sec-head:hover { color:var(--accent); }
+    .np-wrap { animation:npPortalEnter .25s cubic-bezier(.22,.8,.22,1) both; }
+    #npResultsMount > *, .np-subpanel.active, .np-d-body > *, .np-modal-body > * { animation:npPortalEnter .22s ease-out both; }
+    @keyframes npPortalEnter { from { opacity:0; transform:translateY(5px); } to { opacity:1; transform:translateY(0); } }
+    :is(#screen-ndms-portal,#npDrawerBg,#npModalBg) :is(.np-nav-btn,.np-mode-btn,.np-icon-btn,.np-act-btn,.np-subtab,.np-link-chip,.np-d-close,.np-mcard[data-row-idx]) {
+        transition:background .18s ease,color .18s ease,border-color .18s ease,box-shadow .18s ease,opacity .18s ease; }
+    :is(.np-card,.np-topbar,.np-nav,.np-sec,.np-kv,.np-mcard) { transition:background-color .2s,border-color .2s,box-shadow .2s; }
+    .np-drawer-bg { transition:opacity .2s ease,visibility 0s linear .24s; }
+    .np-drawer-bg.open { transition-delay:0s; }
+    .np-modal-bg { display:flex; visibility:hidden; opacity:0; pointer-events:none;
+        transition:opacity .2s ease,visibility 0s linear .22s; }
+    .np-modal-bg.open { visibility:visible; opacity:1; pointer-events:auto; transition-delay:0s; }
+    .np-modal { transform:translateY(8px) scale(.99); transition:transform .22s cubic-bezier(.22,.8,.22,1); }
+    .np-modal-bg.open .np-modal { transform:none; }
+    @media (pointer:coarse) { .np-kb-btn,.np-date-button { flex-basis:36px; width:36px; min-height:40px; } }
+    @media (max-width:540px) { .np-field:has([data-portal-date]) { grid-column:1/-1; } }
+    @media (prefers-reduced-motion:reduce) {
+        :is(#screen-ndms-portal,#npDrawerBg,#npModalBg) * { animation:none !important; transition:none !important; }
+        .np-drawer-bg,.np-modal-bg { transition:none; }
+    }
+    `;
+
+    function activeInput() {
+        if (typeof _npTargetId === 'undefined' || !_npTargetId) return null;
+        const input = document.getElementById(_npTargetId);
+        return input?.closest(PORTAL) ? input : null;
+    }
+
+    function closeKeypad(container) {
+        const input = activeInput();
+        if (!input || (container && !container.contains(input))) return false;
+        window.closeFloatingNumpad?.(true);
+        return true;
+    }
+
+    function describeMode(input, button) {
+        const mode = input.dataset.kbMode || 'text';
+        const label = `${modes[mode]} — switch to ${modes[nextMode[mode]]}`;
+        button.title = label;
+        button.setAttribute('aria-label', label);
+    }
+
+    function addDatePicker(input, wrap) {
+        const initial = input.value;
+        input.type = 'text';
+        input.dataset.portalDate = 'true';
+        input.placeholder = 'YYYY-MM-DD';
+        input.value = initial;
+        input.maxLength = 10;
+        const button = document.createElement('span');
+        button.className = 'np-date-button';
+        button.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/></svg>';
+        const picker = document.createElement('input');
+        picker.type = 'date';
+        picker.className = 'np-date-picker';
+        picker.setAttribute('aria-label', `Choose date for ${input.labels?.[0]?.textContent || 'field'}`);
+        picker.value = Search.normalizeDate(initial) || '';
+        picker.addEventListener('change', () => {
+            input.value = picker.value;
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+        input.addEventListener('input', () => { picker.value = Search.normalizeDate(input.value) || ''; });
+        input.addEventListener('blur', () => {
+            const value = Search.normalizeDate(input.value);
+            if (value !== null && value !== input.value) {
+                input.value = value;
+                input.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+        });
+        button.appendChild(picker);
+        wrap.appendChild(button);
+    }
+
+    function mountInputs(container) {
+        if (!container || typeof window.applyKeyboardMode !== 'function') return;
+        container.querySelectorAll('input[id], textarea[id]').forEach(input => {
+            if (input.dataset.portalKeyboard || !['text', 'search', 'number', 'tel', 'email', 'url', 'password', 'date', 'textarea'].includes(input.type)) return;
+            input.dataset.portalKeyboard = 'true';
+            const date = input.type === 'date';
+            const initialMode = date ? 'numeric' : input.type === 'number' || input.type === 'tel' ? 'numeric' : 'text';
+            if (/^supa_[a-z0-9]+_(url|ch|key)$/.test(input.id)) input.dataset.kbStorageKey = 'np-supabase-' + input.id.split('_').pop();
+
+            const wrap = document.createElement('div');
+            wrap.className = 'np-kb-wrap';
+            input.before(wrap);
+            wrap.appendChild(input);
+            if (date) addDatePicker(input, wrap);
+
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'np-kb-btn';
+            button.dataset.portalKeyboardToggle = input.id;
+            wrap.appendChild(button);
+            window.applyKeyboardMode(input.id, button, window.getSavedKeyboardMode(input.id) || initialMode, false);
+            describeMode(input, button);
+            button.addEventListener('click', () => {
+                if (input.dataset.kbMode === 'floating') closeKeypad();
+                window.toggleKeyboardMode(input.id, button);
+                describeMode(input, button);
+            });
+        });
+    }
+
+    function normalizeDates(container) {
+        for (const input of container.querySelectorAll('[data-portal-date]')) {
+            const date = Search.normalizeDate(input.value);
+            if (date === null) {
+                input.setCustomValidity('Enter a valid date (YYYY-MM-DD).');
+                input.reportValidity();
+                input.addEventListener('input', () => input.setCustomValidity(''), { once: true });
+                return false;
+            }
+            input.value = date;
+        }
+        return true;
+    }
+
+    function animateDetails(event) {
+        const summary = event.target.closest('.np-filter-toggle, .np-sec-head');
+        if (!summary?.closest(PORTAL)) return;
+        const details = summary.parentElement;
+        const content = summary.nextElementSibling;
+        if (details.open) closeKeypad(content);
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        if (!content?.animate) return;
+        event.preventDefault();
+        const previous = transitions.get(details);
+        const opening = previous ? !previous.opening : !details.open;
+        const from = details.open ? content.getBoundingClientRect().height : 0;
+        previous?.animation.cancel();
+        details.open = true;
+        details.classList.toggle('np-collapsing', !opening);
+        const to = opening ? content.scrollHeight : 0;
+        const animation = content.animate([{ height: `${from}px`, overflow: 'hidden' }, { height: `${to}px`, overflow: 'hidden' }], {
+            duration: 220, easing: 'cubic-bezier(.22,.8,.22,1)', fill: 'both'
+        });
+        transitions.set(details, { opening, animation });
+        animation.onfinish = () => {
+            if (transitions.get(details)?.animation !== animation) return;
+            details.open = opening;
+            details.classList.remove('np-collapsing');
+            transitions.delete(details);
+            animation.cancel();
+        };
+    }
+
+    function queueKeypadPosition() {
+        if (positionQueued || !activeInput()) return;
+        positionQueued = true;
+        requestAnimationFrame(() => {
+            positionQueued = false;
+            const input = activeInput();
+            if (!input) return;
+            const rect = input.getBoundingClientRect();
+            if (!input.getClientRects().length || input.closest('[inert]') || rect.bottom <= 0 || rect.top >= innerHeight) {
+                closeKeypad();
+                return;
+            }
+            window.positionFloatingNumpad?.(input);
+        });
+    }
+
+    function init() {
+        if (initialized) return;
+        initialized = true;
+        const style = document.createElement('style');
+        style.id = 'ndms-portal-ui-styles';
+        style.textContent = CSS;
+        document.head.appendChild(style);
+        document.addEventListener('click', animateDetails);
+        document.addEventListener('scroll', queueKeypadPosition, true);
+        window.addEventListener('resize', queueKeypadPosition);
+        window.visualViewport?.addEventListener('resize', queueKeypadPosition);
+    }
+
+    return { name: 'NdmsPortalUI', version: '1.0.0', init, mountInputs, normalizeDates, closeKeypad, activeInput };
+}));
