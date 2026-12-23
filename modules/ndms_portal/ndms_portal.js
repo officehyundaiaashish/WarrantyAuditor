@@ -10,13 +10,13 @@
  */
 (function (root, factory) {
     if (typeof define === 'function' && define.amd) {
-        define(['./supabase_client.js', './ndms_codes.js', './ndms_portal_screens.js'], factory);
+        define(['./supabase_client.js', './ndms_codes.js', './ndms_portal_screens.js', './ndms_portal_search.js', './ndms_portal_ui.js'], factory);
     } else if (typeof module === 'object' && module.exports) {
-        module.exports = factory(require('./supabase_client.js'), require('./ndms_codes.js'), require('./ndms_portal_screens.js'));
+        module.exports = factory(require('./supabase_client.js'), require('./ndms_codes.js'), require('./ndms_portal_screens.js'), require('./ndms_portal_search.js'), require('./ndms_portal_ui.js'));
     } else {
-        root.NdmsPortalModule = factory(root.NdmsSupabaseClient, root.NdmsCodes, root.NdmsPortalScreens);
+        root.NdmsPortalModule = factory(root.NdmsSupabaseClient, root.NdmsCodes, root.NdmsPortalScreens, root.NdmsPortalSearch, root.NdmsPortalUI);
     }
-}(typeof self !== 'undefined' ? self : this, function (Supa, C, S) {
+}(typeof self !== 'undefined' ? self : this, function (Supa, C, S, Search, UI) {
     'use strict';
 
     const esc = C.esc;
@@ -488,6 +488,7 @@
 
     function openDrawerShell(title, subtitle, badgeHtml, actionsHtml, bodyHtml) {
         ensurePortals();
+        UI.closeKeypad(drawerOpen ? document.getElementById('npDBody') : document.getElementById('screen-ndms-portal'));
         document.getElementById('npDTitle').textContent = title || '';
         document.getElementById('npDSub').textContent = subtitle || '';
         document.getElementById('npDBadge').innerHTML = badgeHtml || '';
@@ -496,6 +497,7 @@
         else { actEl.innerHTML = ''; actEl.style.display = 'none'; }
         const bodyEl = document.getElementById('npDBody');
         bodyEl.innerHTML = bodyHtml || '';
+        UI.mountInputs(bodyEl);
         bodyEl.scrollTop = 0;
         const bg = document.getElementById('npDrawerBg');
         bg.classList.add('open');
@@ -511,6 +513,7 @@
     function closeDrawer() {
         if (modalOpen) closeModal();
         const bg = document.getElementById('npDrawerBg');
+        UI.closeKeypad(bg);
         if (bg) bg.classList.remove('open');
         const wasOpen = drawerOpen;
         drawerOpen = false;
@@ -530,6 +533,7 @@
 
     function openModal(title, bodyHtml, footButtons) {
         ensurePortals();
+        UI.closeKeypad();
         modalSequence++;
         if (settingsView) { settingsView.destroy(); settingsView = null; }
         if (!modalOpen) modalTrigger = document.activeElement;
@@ -548,13 +552,17 @@
             btn.className = 'np-icon-btn' + (b.kind === 'primary' ? ' primary' : '');
             if (b.kind === 'danger') { btn.style.color = '#dc2626'; btn.style.borderColor = 'rgba(239,68,68,0.4)'; }
             btn.textContent = b.label;
-            btn.onclick = b.onClick || closeModal;
+            btn.onclick = () => {
+                if (b.kind === 'primary' && !UI.normalizeDates(document.getElementById('npMBody'))) return;
+                (b.onClick || closeModal)();
+            };
             foot.appendChild(btn);
         });
         const bg = document.getElementById('npModalBg');
         bg.classList.add('open');
         modalOpen = true;
         syncOverlayState();
+        UI.mountInputs(document.getElementById('npMBody'));
         document.getElementById('npMBody').scrollTop = 0;
         bg.querySelector('.np-modal').scrollTop = 0;
         document.getElementById('npMClose').focus({ preventScroll: true });
@@ -564,6 +572,7 @@
         if (!modalOpen) return;
         modalSequence++;
         const mb = document.getElementById('npModalBg');
+        UI.closeKeypad(mb);
         if (mb) mb.classList.remove('open');
         modalOpen = false;
         if (settingsView) { settingsView.destroy(); settingsView = null; }
@@ -577,6 +586,7 @@
             { label: 'Close', onClick: closeModal }
         ]);
         settingsView = Supa.renderSettingsCard(document.getElementById('npSupaModalMount'), { bare: true });
+        UI.mountInputs(document.getElementById('npSupaModalMount'));
     }
 
     // ─── RENDERING ────────────────────────────────────────────────────────────
@@ -607,7 +617,7 @@
             return `<button type="button" class="np-mode-btn${m.key === cur ? ' active' : ''}" data-list-mode="${esc(m.key)}" aria-pressed="${m.key === cur}">${esc(m.label)}</button>`;
         }).join('')}</div>` : '';
 
-        const inputs = def.filters.map(ctrl => {
+        const inputs = Search.activeFilters(def, listModes[def.key]).map(ctrl => {
             if (ctrl.type === 'check') {
                 const checked = f[ctrl.name] === 'Y' || f[ctrl.name] === true;
                 return `<label class="np-check-label"><input type="checkbox" data-f="${esc(ctrl.name)}"${checked ? ' checked' : ''}><span>${esc(ctrl.label)}</span></label>`;
@@ -622,7 +632,7 @@
         return `<div class="np-card">
             ${modeBar}
             <details open>
-                <summary class="np-filter-toggle"><span>Search &amp; Filters — ${esc(def.label)}</span><span style="font-size:0.7rem;color:var(--text-muted,#64748b);">Toggle</span></summary>
+                <summary class="np-filter-toggle"><span>Search &amp; Filters — ${esc(def.label)}</span></summary>
                 <form id="npFilterForm" class="np-filter-form">
                     <div class="np-filter-grid">${inputs}</div>
                     <div class="np-filter-actions">
@@ -659,7 +669,7 @@
                 cardBadgeIdx: def.cardBadgeIdx,
                 rowAttr: (r, idx) => `data-row-idx="${idx}" tabindex="0"`
             });
-            const maxPage = Math.max(1, Math.ceil((res.total || res.rows.length) / 40));
+            const maxPage = Math.max(1, Math.ceil((res.total || res.rows.length) / Search.PAGE_SIZE));
             const pager = maxPage > 1 ? `<div class="np-pager">
                 <button type="button" class="np-icon-btn" id="npPrevPage"${res.page <= 1 ? ' disabled' : ''}>← Prev</button>
                 <span style="font-size:0.75rem;font-weight:700;color:var(--text-muted,#64748b);">Page ${res.page} / ${maxPage}</span>
@@ -673,6 +683,7 @@
     function render() {
         const host = document.getElementById('screen-ndms-portal');
         if (!host) return;
+        UI.closeKeypad(host);
         const def = S.getScreen(activeKey);
         const navHtml = S.SCREEN_DEFS.map(s => `<button type="button" class="np-nav-btn${s.key === activeKey ? ' active' : ''}" data-screen-tab="${esc(s.key)}" aria-pressed="${s.key === activeKey}">${esc(s.label)}</button>`).join('');
 
@@ -697,6 +708,7 @@
 
         paintStatusPill(Supa.getStatus());
         bindEvents(host, def);
+        UI.mountInputs(host);
     }
 
     function collectFiltersFromDom(host, def) {
@@ -726,12 +738,10 @@
         });
         host.querySelectorAll('[data-list-mode]').forEach(btn => {
             btn.onclick = () => {
+                if (listModes[def.key] === btn.getAttribute('data-list-mode')) return;
                 collectFiltersFromDom(host, def);
                 listModes[def.key] = btn.getAttribute('data-list-mode');
-                host.querySelectorAll('[data-list-mode]').forEach(b => {
-                    b.classList.toggle('active', b === btn);
-                    b.setAttribute('aria-pressed', String(b === btn));
-                });
+                render();
                 runSearch(def.key, 1);
             };
         });
@@ -741,7 +751,9 @@
         form?.addEventListener('change', () => collectFiltersFromDom(host, def));
         form?.addEventListener('submit', (e) => {
             e.preventDefault();
+            if (!UI.normalizeDates(form)) return;
             collectFiltersFromDom(host, def);
+            UI.closeKeypad(host);
             runSearch(def.key, 1);
         });
         host.querySelector('#npClearBtn')?.addEventListener('click', () => {
@@ -828,26 +840,13 @@
         // Each search owns its result object. A later query or Clear invalidates it.
         const res = { rows: [], total: 0, page: pageIndex || 1, loading: true, error: '', fetched: false, queryFilters: f };
         resultsState[screenKey] = res;
-        const reqPayload = Object.assign({}, f, { pageIndex: pageIndex || 1, pageSize: 40 });
-        let action = def.action;
-        if (def.listModes) {
-            const cur = listModes[screenKey] || def.listModes[0].key;
-            const mode = def.listModes.find(m => m.key === cur) || def.listModes[0];
-            action = mode.action;
-            if (cur === 'ytp') {
-                reqPayload.sRoFromDate = f.sClaimFromDate;
-                reqPayload.sRoToDate = f.sClaimToDate;
-                reqPayload.sRoNo = f.sClmRoNo;
-                reqPayload.sRoVinNo = f.sClmVinNo;
-                reqPayload.sRoClmType = f.sClmType;
-                reqPayload.sRoUsedFlag = f.sClmUsedFlag;
-            }
-        }
         renderResults(screenKey);
         try {
-            const out = await Supa.exec(action, reqPayload);
-            res.rows = (out && Array.isArray(out.data)) ? out.data : [];
-            res.total = (out && typeof out.total === 'number') ? out.total : res.rows.length;
+            const query = Search.prepare(def, listModes[screenKey], f, res.page);
+            res.queryFilters = query.values;
+            const out = await Search.verifiedPage(Supa.exec, query.action, query.payload, Supa.getStatus().dealerCode);
+            res.rows = out.rows;
+            res.total = out.total;
             res.fetched = true;
         } catch (err) {
             res.error = String((err && err.message) || err);
@@ -1028,6 +1027,7 @@
             window.closeDialog();
             return true;
         }
+        if (UI.closeKeypad()) return true;
         if (modalOpen) { closeModal(); return true; }
         if (drawerOpen) { closeDrawer(); return true; }
         return false;
@@ -1044,11 +1044,12 @@
     }
 
     function onScreenExit() {
+        UI.closeKeypad();
         closeDrawer();
     }
 
     function handleOverlayKeyboard(e) {
-        if (!isPortalActive() || (!drawerOpen && !modalOpen)) return;
+        if (!isPortalActive() || (!drawerOpen && !modalOpen && !UI.activeInput())) return;
         if (document.getElementById('app-dialog')?.classList.contains('active')) return;
         if (e.key === 'Escape') {
             e.preventDefault();
@@ -1056,13 +1057,15 @@
             handleBack();
             return;
         }
-        if (e.key !== 'Tab') return;
+        if (e.key !== 'Tab' || (!drawerOpen && !modalOpen)) return;
         const bg = document.getElementById(modalOpen ? 'npModalBg' : 'npDrawerBg');
         const focusable = Array.from(bg.querySelectorAll('button, input, select, textarea, summary, [tabindex="0"]'))
             .filter(el => !el.disabled && el.getClientRects().length > 0);
+        const keypad = UI.activeInput() ? document.getElementById('floating-numpad') : null;
+        if (keypad) focusable.push(...Array.from(keypad.querySelectorAll('button, input, summary')).filter(el => el.getClientRects().length > 0));
         const first = focusable[0], last = focusable[focusable.length - 1];
         if (!first) return;
-        if (!bg.contains(document.activeElement) || (e.shiftKey && document.activeElement === first) || (!e.shiftKey && document.activeElement === last)) {
+        if ((!bg.contains(document.activeElement) && !keypad?.contains(document.activeElement)) || (e.shiftKey && document.activeElement === first) || (!e.shiftKey && document.activeElement === last)) {
             e.preventDefault();
             (e.shiftKey ? last : first).focus();
         }
@@ -1076,6 +1079,7 @@
         host.addEventListener('click', handleDelegatedClick);
         document.addEventListener('keydown', handleOverlayKeyboard, true);
         injectStyles();
+        UI.init();
         ensurePortals();
         if (statusUnsub) statusUnsub();
         statusUnsub = Supa.onStatusChange(paintStatusPill);
@@ -1104,7 +1108,7 @@
 
     return {
         name: 'NdmsPortalModule',
-        version: '1.0.1',
+        version: '1.0.2',
         init,
         open,
         openScreen: jumpToScreen,
