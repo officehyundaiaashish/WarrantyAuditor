@@ -416,6 +416,60 @@
         .np-drawer, .np-modal { overflow-y: auto; overscroll-behavior: contain; }
         .np-d-body, .np-modal-body { flex: 0 0 auto; overflow: visible; }
     }
+    /* Shared NDMS visual system — theme-aware across every screen and overlay. */
+    #screen-ndms-portal.screen.active { background:var(--bg-base,#f8fafc); }
+    .np-topbar { border-radius:18px; gap:12px; padding:14px 16px; }
+    .np-title { font-size:1.1rem; letter-spacing:-.025em; }
+    .np-nav { grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; }
+    .np-nav-btn { min-height:36px; border-radius:10px; background:var(--bg-base,#f8fafc); }
+    .np-nav-btn.active { background:var(--accent,var(--primary,#2ab5a5)); color:#fff; }
+    .np-card { border-radius:16px; padding:14px; }
+    .np-filter-toggle { font-size:.89rem; padding:5px 0; }
+    .np-filter-form { padding-top:8px; }
+    .np-filter-grid { gap:12px; grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr)); }
+    .np-field label { font-size:.72rem; font-weight:750; margin-bottom:2px; }
+    .np-input { border-radius:10px; padding:9px 10px; transition:border-color .18s,box-shadow .18s,background .18s; }
+    .np-input:focus { border-color:var(--accent,#2ab5a5); box-shadow:0 0 0 2px color-mix(in srgb,var(--accent,#2ab5a5) 16%,transparent); }
+    .np-filter-actions { border-top:1px solid var(--border,#e2e8f0); padding-top:12px; }
+    .np-icon-btn,.np-act-btn { border-radius:10px; min-height:34px; transition:background .18s,border-color .18s,transform .12s; }
+    .np-icon-btn:active,.np-act-btn:active,.np-nav-btn:active,.np-subtab:active { transform:scale(.98); }
+    .np-mode-bar { border:1px solid var(--border,#e2e8f0); background:var(--bg-base,#f8fafc); padding:4px; border-radius:12px; }
+    .np-mode-btn { flex:1; border-radius:8px; border-color:transparent; background:transparent; }
+    .np-mode-btn.active { background:var(--surface,#fff); color:var(--accent,#0f766e); border-color:var(--border,#e2e8f0); box-shadow:0 1px 5px rgba(0,0,0,.06); }
+    .np-res-head { font-size:.76rem; gap:8px; padding-bottom:4px; }
+    .np-d-body { background:var(--bg-base,#f8fafc); }
+    .np-d-head { padding-top:calc(15px + env(safe-area-inset-top,0px)); padding-bottom:15px; }
+    .np-d-title { font-size:1.1rem; line-height:1.25; letter-spacing:-.02em; }
+    .np-d-actions { background:var(--surface,#fff); }
+    .np-sec { border-radius:14px; overflow:hidden; }
+    .np-sec-head { padding:12px 13px; font-size:.84rem; }
+    .np-sec-body { padding:12px; }
+    .np-kv { background:var(--surface,#fff); border-color:var(--border,#e2e8f0); }
+    .np-kv-k { font-size:.69rem; }
+    .np-kv-v { font-size:.8rem; }
+    .np-kpi { background:var(--surface,#fff); padding:11px; border-radius:12px; }
+    .np-kpi b { font-size:.96rem; font-variant-numeric:tabular-nums; }
+    .np-table th { background:var(--bg-base,#f8fafc); }
+    .np-table td { line-height:1.45; }
+    .np-empty-mini { border:1px dashed var(--border,#e2e8f0); border-radius:10px; }
+    .np-modal { border-radius:20px; }
+    .np-modal-body { background:var(--bg-base,#f8fafc); }
+    .np-modal-head,.np-modal-foot { background:var(--surface,#fff); }
+    @media (min-width:1100px) { .np-nav { grid-template-columns:repeat(8,minmax(0,1fr)); } }
+    @media (max-width:620px) {
+        .np-topbar { padding:11px; }
+        .np-nav { grid-template-columns:repeat(2,minmax(0,1fr)); }
+        .np-filter-grid { grid-template-columns:1fr; gap:9px; }
+        .np-modal .np-filter-grid { grid-template-columns:1fr; }
+        .np-filter-actions .np-icon-btn { flex:1 1 auto; }
+        .np-d-head { padding-top:calc(12px + env(safe-area-inset-top,0px)); }
+        .np-sec-body { padding:9px; }
+    }
+    html[data-compact="3"] .np-sec-head, html[data-compact="4"] .np-sec-head { padding:8px 10px; }
+    html[data-compact="3"] .np-sec-body, html[data-compact="4"] .np-sec-body { padding:8px; }
+    html[data-compact="4"] .np-kpi { padding:6px 8px; }
+    html[data-compact="4"] .np-kv-v { font-size:.74rem; }
+    html[data-compact="3"] .np-filter-grid, html[data-compact="4"] .np-filter-grid { gap:6px; }
     @media (prefers-reduced-motion: reduce) {
         .np-drawer-bg, .np-drawer, .np-sec-head::after, .np-filter-toggle::after, .np-subtab, .np-table td { transition: none; }
         .np-subpanel.active { animation: none; }
@@ -505,6 +559,7 @@
 
     function openDrawerShell(title, subtitle, badgeHtml, actionsHtml, bodyHtml) {
         ensurePortals();
+        UI.closePopup();
         UI.closeKeypad(drawerOpen ? document.getElementById('npDBody') : document.getElementById('screen-ndms-portal'));
         document.getElementById('npDTitle').textContent = title || '';
         document.getElementById('npDSub').textContent = subtitle || '';
@@ -530,6 +585,7 @@
     function closeDrawer() {
         if (modalOpen) closeModal();
         const bg = document.getElementById('npDrawerBg');
+        UI.closePopup(bg);
         UI.closeKeypad(bg);
         if (bg) bg.classList.remove('open');
         const wasOpen = drawerOpen;
@@ -550,6 +606,7 @@
 
     function openModal(title, bodyHtml, footButtons) {
         ensurePortals();
+        UI.closePopup();
         UI.closeKeypad();
         modalSequence++;
         if (settingsView) { settingsView.destroy(); settingsView = null; }
@@ -589,6 +646,7 @@
         if (!modalOpen) return;
         modalSequence++;
         const mb = document.getElementById('npModalBg');
+        UI.closePopup(mb);
         UI.closeKeypad(mb);
         if (mb) mb.classList.remove('open');
         modalOpen = false;
@@ -650,7 +708,7 @@
             ${modeBar}
             <details open>
                 <summary class="np-filter-toggle"><span>Search &amp; Filters — ${esc(def.label)}</span></summary>
-                <form id="npFilterForm" class="np-filter-form">
+                <form id="npFilterForm" class="np-filter-form" autocomplete="off">
                     <div class="np-filter-grid">${inputs}</div>
                     <div class="np-filter-actions">
                         <button type="submit" class="np-icon-btn primary">Search NDMS</button>
@@ -699,6 +757,7 @@
     function render() {
         const host = document.getElementById('screen-ndms-portal');
         if (!host) return;
+        UI.closePopup(host);
         UI.closeKeypad(host);
         const def = S.getScreen(activeKey);
         const navHtml = S.SCREEN_DEFS.map(s => `<button type="button" class="np-nav-btn${s.key === activeKey ? ' active' : ''}" data-screen-tab="${esc(s.key)}" aria-pressed="${s.key === activeKey}">${esc(s.label)}</button>`).join('');
@@ -1043,6 +1102,7 @@
             window.closeDialog();
             return true;
         }
+        if (UI.closePopup(null, true)) return true;
         if (UI.closeKeypad()) return true;
         if (modalOpen) { closeModal(); return true; }
         if (drawerOpen) { closeDrawer(); return true; }
@@ -1060,12 +1120,17 @@
     }
 
     function onScreenExit() {
+        UI.closePopup();
         UI.closeKeypad();
         closeDrawer();
     }
 
     function handleOverlayKeyboard(e) {
-        if (!isPortalActive() || (!drawerOpen && !modalOpen && !UI.activeInput())) return;
+        if (!isPortalActive()) return;
+        if (!drawerOpen && !modalOpen && !UI.activeInput()) {
+            if (e.key === 'Escape' && UI.closePopup(null, true)) { e.preventDefault(); e.stopPropagation(); }
+            return;
+        }
         if (document.getElementById('app-dialog')?.classList.contains('active')) return;
         if (e.key === 'Escape') {
             e.preventDefault();
