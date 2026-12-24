@@ -13,14 +13,15 @@
     let positionQueued = false;
 
     const CSS = `
-    .np-kb-wrap { display:flex; align-items:stretch; gap:4px; width:100%; min-width:0; flex:1 1 auto; }
-    .np-kb-wrap > input:not(.np-date-picker) { min-width:0; flex:1 1 0; width:0 !important; margin-bottom:0 !important; }
-    .np-kb-btn, .np-date-button { flex:0 0 32px; width:32px; min-width:0; border-radius:8px; display:inline-flex;
+    .np-kb-wrap { position:relative; display:flex; align-items:stretch; width:100%; min-width:0; flex:1 1 auto; --np-key-size:22px; --np-key-inset:4px; }
+    .np-kb-wrap > :is(input,textarea):not(.np-date-picker) { min-width:0; flex:1 1 0; width:100% !important; box-sizing:border-box; margin-bottom:0 !important; padding-inline-end:calc(var(--np-key-size) + 2 * var(--np-key-inset)) !important; }
+    .np-kb-wrap:has(> .np-date-button) > input:not(.np-date-picker) { padding-inline-end:calc(2 * var(--np-key-size) + 3 * var(--np-key-inset)) !important; }
+    .np-kb-btn, .np-date-button { position:absolute; inset-inline-end:var(--np-key-inset); top:50%; transform:translateY(-50%); width:var(--np-key-size); height:var(--np-key-size); min-width:0; min-height:0 !important; box-sizing:border-box; border-radius:6px; display:inline-flex;
         align-items:center; justify-content:center; border:1px solid var(--border); background:var(--surface);
         color:var(--text-muted); padding:0; cursor:pointer; transition:background .18s, border-color .18s, color .18s; }
     .np-kb-btn:hover, .np-date-button:hover { color:var(--accent); border-color:var(--accent); }
-    .np-kb-btn svg, .np-date-button svg { flex-shrink:0; width:14px; height:14px; }
-    .np-date-button { position:relative; }
+    .np-kb-btn svg, .np-date-button svg { flex-shrink:0; width:12px; height:12px; }
+    .np-date-button { inset-inline-end:calc(var(--np-key-size) + 2 * var(--np-key-inset)); }
     .np-date-picker { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; min-width:0; padding:0; }
     .np-date-picker::-webkit-calendar-picker-indicator { position:absolute; inset:0; width:100%; height:100%; cursor:pointer; }
     .np-date-button:focus-within { outline:2px solid var(--accent); outline-offset:-2px; }
@@ -47,7 +48,9 @@
     .np-modal-bg.open { visibility:visible; opacity:1; pointer-events:auto; transition-delay:0s; }
     .np-modal { transform:translateY(8px) scale(.99); transition:transform .22s cubic-bezier(.22,.8,.22,1); }
     .np-modal-bg.open .np-modal { transform:none; }
-    @media (pointer:coarse) { .np-kb-btn,.np-date-button { flex-basis:36px; width:36px; min-height:40px; } }
+    @media (pointer:coarse) { .np-kb-wrap { --np-key-size:28px; } }
+    html[data-compact="4"] .np-kb-wrap { --np-key-size:20px; }
+    @media (pointer:coarse) { html[data-compact="4"] .np-kb-wrap { --np-key-size:26px; } }
     @media (max-width:540px) { .np-field:has([data-portal-date]) { grid-column:1/-1; } }
     @media (prefers-reduced-motion:reduce) {
         :is(#screen-ndms-portal,#npDrawerBg,#npModalBg) * { animation:none !important; transition:none !important; }

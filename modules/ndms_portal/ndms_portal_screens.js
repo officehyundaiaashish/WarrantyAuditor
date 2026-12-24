@@ -55,35 +55,17 @@
         if (!Array.isArray(rows) || !rows.length) {
             return `<div class="np-empty-mini">${esc(o.emptyText || 'No records found.')}</div>`;
         }
-        const thead = columns.map(col => `<th class="${col.align === 'right' ? 'r' : ''}">${esc(col.label)}</th>`).join('');
+        const thead = '<th scope="col" class="np-row-no">#</th>' + columns.map(col => `<th scope="col" class="${col.align === 'right' ? 'r' : ''}">${esc(col.label)}</th>`).join('');
         const tbody = rows.map((row, idx) => {
             const attrs = o.rowAttr ? o.rowAttr(row, idx) : '';
             const tds = columns.map(col => {
                 const v = col.render ? col.render(row, idx) : esc(row[col.key] ?? '—');
                 return `<td class="${col.align === 'right' ? 'r' : ''}">${v}</td>`;
             }).join('');
-            return `<tr ${attrs}>${tds}</tr>`;
+            return `<tr ${attrs}><td class="np-row-no">${(o.rowOffset || 0) + idx + 1}</td>${tds}</tr>`;
         }).join('');
 
-        const cards = rows.map((row, idx) => {
-            const attrs = o.rowAttr ? o.rowAttr(row, idx) : '';
-            const titleCol = columns[o.cardTitleIdx || 0];
-            const badgeCol = o.cardBadgeIdx !== undefined ? columns[o.cardBadgeIdx] : null;
-            const titleHtml = titleCol ? (titleCol.render ? titleCol.render(row, idx) : esc(row[titleCol.key] ?? '—')) : '';
-            const badgeHtml = badgeCol ? (badgeCol.render ? badgeCol.render(row, idx) : esc(row[badgeCol.key] ?? '')) : '';
-            const meta = columns.filter((col, ci) => ci !== (o.cardTitleIdx || 0) && ci !== o.cardBadgeIdx && !col.hideOnCard)
-                .map(col => {
-                    const v = col.render ? col.render(row, idx) : esc(row[col.key] ?? '—');
-                    return `<div class="np-mcard-kv"><span>${esc(col.label)}</span><b>${v}</b></div>`;
-                }).join('');
-            return `<div class="np-mcard" ${attrs}>
-                <div class="np-mcard-top"><div class="np-mcard-title">${titleHtml}</div>${badgeHtml ? `<div class="np-mcard-badge">${badgeHtml}</div>` : ''}</div>
-                <div class="np-mcard-grid">${meta}</div>
-            </div>`;
-        }).join('');
-
-        return `<div class="np-table-wrap" tabindex="0" role="region" aria-label="Scrollable records table"><table class="np-table"><thead><tr>${thead}</tr></thead><tbody>${tbody}</tbody></table></div>
-                <div class="np-mcard-list">${cards}</div>`;
+        return `<div class="np-table-wrap" tabindex="0" role="region" aria-label="Scrollable records table"><table class="np-table"><thead><tr>${thead}</tr></thead><tbody>${tbody}</tbody></table></div>`;
     }
 
     function flagStrip(items) {

@@ -172,23 +172,31 @@
     }
     .np-link-chip:hover { background: var(--primary, #2ab5a5); color: #fff; }
 
-    /* Adaptive Table (Desktop) <-> Stacked Cards (Mobile) */
-    .np-table-wrap { width: 100%; min-width: 0; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--border, #e2e8f0); border-radius: 12px; }
-    .np-table { width: 100%; border-collapse: collapse; font-size: 0.76rem; min-width: 560px; }
+    /* Shared NDMS data tables — desktop and mobile */
+    .np-table-wrap { width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; overflow: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-inline: contain; border: 1px solid var(--border, #e2e8f0); border-radius: 12px; background: var(--surface, #fff); scrollbar-width: thin; scrollbar-color: var(--text-muted, #94a3b8) transparent; }
+    .np-table-wrap::-webkit-scrollbar { height: 6px; width: 6px; }
+    .np-table-wrap::-webkit-scrollbar-thumb { border-radius: 8px; background: var(--text-muted, #94a3b8); }
+    .np-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.76rem; min-width: 100%; font-variant-numeric: tabular-nums; }
     .np-table th {
         position: sticky; top: 0; z-index: 2; background: var(--bg-base, #f8fafc);
-        color: var(--text-muted, #64748b); font-size: 0.67rem; font-weight: 800; text-transform: uppercase;
-        letter-spacing: 0.35px; padding: 9px 10px; border-bottom: 1px solid var(--border, #e2e8f0);
+        background: color-mix(in srgb, var(--primary, #2ab5a5) 10%, var(--surface, #fff));
+        color: var(--text-main, #0f172a); font-size: 0.68rem; font-weight: 750;
+        letter-spacing: 0.2px; padding: 11px 12px; border-bottom: 2px solid var(--primary, #2ab5a5);
         text-align: left; white-space: nowrap;
     }
     .np-table td {
-        padding: 8px 10px; border-bottom: 1px solid var(--border, #e2e8f0);
+        padding: 10px 12px; border-bottom: 1px solid var(--border, #e2e8f0);
         color: var(--text-main, #0f172a); vertical-align: middle;
-        white-space: normal; overflow-wrap: anywhere; max-width: 240px;
+        white-space: normal; overflow-wrap: anywhere; min-width: 82px; max-width: 240px; line-height: 1.45;
     }
+    .np-table tbody tr:nth-child(even) td { background: var(--bg-base, #f8fafc); }
+    .np-table tbody tr:last-child td { border-bottom: 0; }
+    .np-table th.np-row-no, .np-table td.np-row-no { text-align: center; min-width: 32px; width: 32px; color: var(--text-muted, #64748b); white-space: nowrap; }
+    .np-table td:nth-child(2) { font-weight: 700; }
     .np-table th.r, .np-table td.r { text-align: right; white-space: nowrap; max-width: none; }
-    .np-table tbody tr[data-row-idx] { cursor: pointer; transition: background .12s; }
-    .np-table tbody tr[data-row-idx]:hover { background: rgba(42,181,165,0.06); }
+    .np-table tbody tr[data-row-idx] { cursor: pointer; }
+    .np-table tbody tr[data-row-idx] td { transition: background .18s ease; }
+    .np-table tbody tr[data-row-idx]:is(:hover,:focus-visible) td { background: color-mix(in srgb, var(--primary, #2ab5a5) 12%, var(--surface, #fff)); }
     .np-mcard-list { display: none; flex-direction: column; gap: 8px; }
     .np-mcard {
         background: var(--bg-base, #f8fafc); border: 1px solid var(--border, #e2e8f0);
@@ -337,8 +345,8 @@
         .np-nav-btn { flex: 1 1 calc(25% - 4px); padding: 6px 4px; font-size: 0.67rem; white-space: normal; line-height: 1.15; }
         .np-card { padding: 10px; border-radius: 13px; }
         .np-filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
-        .np-table-wrap { display: none; }
-        .np-mcard-list { display: flex; }
+        .np-table-wrap { display: block; }
+        .np-table th, .np-table td { padding: 8px 9px; }
         .np-drawer { width: 100%; max-width: 100%; height: 100%; }
         .np-d-head { padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 10px; }
         .np-d-actions { padding: 7px 12px; }
@@ -665,8 +673,7 @@
         } else {
             const head = `<div class="np-res-head"><span>Showing ${res.rows.length} of ${res.total} records (Page ${res.page})</span><span>Open any row for full NDMS details</span></div>`;
             const tbl = S.adaptiveTable(def.columns, res.rows, {
-                cardTitleIdx: 0,
-                cardBadgeIdx: def.cardBadgeIdx,
+                rowOffset: (res.page - 1) * Search.PAGE_SIZE,
                 rowAttr: (r, idx) => `data-row-idx="${idx}" tabindex="0"`
             });
             const maxPage = Math.max(1, Math.ceil((res.total || res.rows.length) / Search.PAGE_SIZE));
