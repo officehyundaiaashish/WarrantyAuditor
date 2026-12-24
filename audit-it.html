@@ -13439,7 +13439,7 @@ Upload the correct file.`);
                     el.style.webkitTextSecurity = 'disc';
                     el.style.textSecurity = 'disc';
                 }
-                if (el.tagName === 'INPUT' && t !== 'search' && !el.closest('#screen-ndms-portal, #npModalBg, #npDrawerBg')) {
+                if (el.tagName === 'INPUT' && t !== 'search') {
                     el.setAttribute('type', 'search');
                 }
                 el.setAttribute('autocomplete', 'off');
