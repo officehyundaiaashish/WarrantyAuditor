@@ -55,35 +55,29 @@
         if (!Array.isArray(rows) || !rows.length) {
             return `<div class="np-empty-mini">${esc(o.emptyText || 'No records found.')}</div>`;
         }
-        const thead = columns.map(col => `<th class="${col.align === 'right' ? 'r' : ''}">${esc(col.label)}</th>`).join('');
+        const visibleColumns = o.serial === false ? columns : [
+            { label: 'S. No.', align: 'right', serial: true, render: (_, idx) => esc(idx + 1) },
+            ...columns
+        ];
+        const cellClass = col => [
+            col.align === 'right' ? 'r' : '',
+            col.serial ? 'np-table-serial' : '',
+            /description|remark|message|name/i.test(col.label) ? 'np-table-text' : ''
+        ].filter(Boolean).join(' ');
+        const thead = visibleColumns.map(col => `<th scope="col" class="${cellClass(col)}">${esc(col.label)}</th>`).join('');
         const tbody = rows.map((row, idx) => {
             const attrs = o.rowAttr ? o.rowAttr(row, idx) : '';
-            const tds = columns.map(col => {
+            const tds = visibleColumns.map(col => {
                 const v = col.render ? col.render(row, idx) : esc(row[col.key] ?? '—');
-                return `<td class="${col.align === 'right' ? 'r' : ''}">${v}</td>`;
+                return `<td class="${cellClass(col)}">${v}</td>`;
             }).join('');
             return `<tr ${attrs}>${tds}</tr>`;
         }).join('');
+        return `<div class="np-table-frame"><div class="np-table-wrap" tabindex="0" role="region" aria-label="${esc(o.label || 'Scrollable records table')}"><table class="np-table"><thead><tr>${thead}</tr></thead><tbody>${tbody}</tbody></table></div></div>`;
+    }
 
-        const cards = rows.map((row, idx) => {
-            const attrs = o.rowAttr ? o.rowAttr(row, idx) : '';
-            const titleCol = columns[o.cardTitleIdx || 0];
-            const badgeCol = o.cardBadgeIdx !== undefined ? columns[o.cardBadgeIdx] : null;
-            const titleHtml = titleCol ? (titleCol.render ? titleCol.render(row, idx) : esc(row[titleCol.key] ?? '—')) : '';
-            const badgeHtml = badgeCol ? (badgeCol.render ? badgeCol.render(row, idx) : esc(row[badgeCol.key] ?? '')) : '';
-            const meta = columns.filter((col, ci) => ci !== (o.cardTitleIdx || 0) && ci !== o.cardBadgeIdx && !col.hideOnCard)
-                .map(col => {
-                    const v = col.render ? col.render(row, idx) : esc(row[col.key] ?? '—');
-                    return `<div class="np-mcard-kv"><span>${esc(col.label)}</span><b>${v}</b></div>`;
-                }).join('');
-            return `<div class="np-mcard" ${attrs}>
-                <div class="np-mcard-top"><div class="np-mcard-title">${titleHtml}</div>${badgeHtml ? `<div class="np-mcard-badge">${badgeHtml}</div>` : ''}</div>
-                <div class="np-mcard-grid">${meta}</div>
-            </div>`;
-        }).join('');
-
-        return `<div class="np-table-wrap" tabindex="0" role="region" aria-label="Scrollable records table"><table class="np-table"><thead><tr>${thead}</tr></thead><tbody>${tbody}</tbody></table></div>
-                <div class="np-mcard-list">${cards}</div>`;
+    function fieldGroup(title, pairs) {
+        return `<div class="np-field-group"><h5 class="np-field-group-title">${esc(title)}</h5>${kvGrid(pairs)}</div>`;
     }
 
     function flagStrip(items) {
@@ -165,7 +159,7 @@
             ['Leasing State / City', [C.codeLabel(C.STATES, v.leasCompState), v.leasCompCity].filter(Boolean).join(' / ')],
             ['Leasing Address', v.leasCompAdd],
             ['Leasing GST', v.leasGstNo, { mono: true }]
-        ]));
+        ]), { open: false });
 
         const tabs = [
             {
@@ -176,28 +170,32 @@
                     { key: 'dlrNo', label: 'Dealer', render: r => esc([r.dlrNo, r.dlrName].filter(Boolean).join(' ')) },
                     { key: 'hstType', label: 'Type' },
                     { key: 'milg', label: 'Mileage', align: 'right', render: r => esc(C.fmtNum(r.milg)) }
-                ], d.roHistory || [], { cardTitleIdx: 0, cardBadgeIdx: 3, emptyText: 'No R/O history.' })
+                ], d.roHistory || [], { label: 'Vehicle repair order history', emptyText: 'No R/O history.' })
             },
             {
-                key: 'extWty', label: 'Ext. Warranty',
-                html: d.extInfo ? kvGrid([
+                key: 'extWty', label: 'Extended Warranty',
+                html: d.extInfo ? fieldGroup('Warranty Coverage', [
                     ['Sale Date', C.fmtDate(d.extInfo.extbCrteDtime || d.extInfo.extStartDate)],
                     ['Start Date', C.fmtDate(d.extInfo.extStartDate)],
-                    ['End Date', C.fmtDate(d.extInfo.extFnshDate)],
+                    ['End Date', C.fmtDate(d.extInfo.extFnshDate)]
+                ]) + fieldGroup('Certificate & Scheme', [
                     ['Serial / Cert No', d.extInfo.extWrntyNo, { mono: true }],
                     ['Scheme', d.extInfo.extSchmNo],
                     ['Issue Dealer', d.extInfo.extDlrNo]
                 ]) : '<div class="np-empty-mini">No Extended Warranty record.</div>'
             },
             {
-                key: 'selling', label: 'Selling Info',
-                html: d.selingInfo ? kvGrid([
+                key: 'selling', label: 'Selling Details',
+                html: d.selingInfo ? fieldGroup('Booking & Order', [
+                    ['Booking No', d.selingInfo.selDlrBkngNo], ['Booking Date', C.fmtDate(d.selingInfo.selDlrBkngDate)],
+                    ['Order No', d.selingInfo.selOrdNo]
+                ]) + fieldGroup('Vehicle Receipt & Inspection', [
                     ['GRN No', d.selingInfo.selDlrGrnNo], ['GRN Date', C.fmtDate(d.selingInfo.selDlrGrnDate)],
                     ['PDI No', d.selingInfo.selDlrPdiNo], ['PDI Date', C.fmtDate(d.selingInfo.selDlrPdiDtime)],
+                    ['Colors', [d.selingInfo.selExtrlColrCode, d.selingInfo.selIntrlColrCode].filter(Boolean).join(' / ')]
+                ]) + fieldGroup('Invoice Details', [
                     ['Dealer Inv. No', d.selingInfo.selDlrInvcNo], ['Dealer Inv. Date', C.fmtDate(d.selingInfo.selDlrInvcDate)],
-                    ['Booking No', d.selingInfo.selDlrBkngNo], ['Booking Date', C.fmtDate(d.selingInfo.selDlrBkngDate)],
-                    ['Order No', d.selingInfo.selOrdNo], ['HMI Inv. No', d.selingInfo.selHmiInvcNo],
-                    ['HMI Inv. Date', C.fmtDate(d.selingInfo.selHmiInvcDate)], ['Colors', [d.selingInfo.selExtrlColrCode, d.selingInfo.selIntrlColrCode].filter(Boolean).join(' / ')]
+                    ['HMI Inv. No', d.selingInfo.selHmiInvcNo], ['HMI Inv. Date', C.fmtDate(d.selingInfo.selHmiInvcDate)]
                 ]) : '<div class="np-empty-mini">No Selling Info record.</div>'
             },
             {
@@ -316,7 +314,7 @@
             subtitle: [v.rgstnNo, v.modelName || v.modelCode, v.custName].filter(Boolean).join(' · '),
             badge: v.usedCarYn === 'Y' ? pill('Pre-Owned', 'warn') : pill('Hyundai', 'info'),
             actions,
-            bodyHtml: mainInfo + insInfo + section('All 15 Vehicle Tabs', subTabsShell('veh', tabs, 'roHist'))
+            bodyHtml: mainInfo + insInfo + section('Vehicle History & Coverage', subTabsShell('veh', tabs, 'roHist'))
         };
     }
 
@@ -488,7 +486,7 @@
             subtitle: [r.rgstnNo, r.vinNo, r.custName].filter(Boolean).join(' · '),
             badge: pill(C.codeLabel(C.RO_STATUSES, r.roStat), C.statusTone(r.roStat)),
             actions,
-            bodyHtml: amounts + core + section('Sub-Tabs (Campaigns, Labor, Parts, Demand & More)', subTabsShell('ro', infoTabs, 'labor'))
+            bodyHtml: amounts + core + section('Repair Details & Service Records', subTabsShell('ro', infoTabs, 'labor'))
         };
     }
 
@@ -563,7 +561,7 @@
             subtitle: [r.dlrNo, r.vinNo, r.rgstnNo].filter(Boolean).join(' · '),
             badge: pill(C.codeLabel(C.RO_STATUSES, r.roStat), C.statusTone(r.roStat)),
             actions,
-            bodyHtml: head + section('Labor / Part / Demand / Deferred', subTabsShell('roh', tabs, 'labor'))
+            bodyHtml: head + tabs.map(t => section(t.key === 'dmnd' ? 'Customer Demands' : t.key === 'parts' ? 'Parts' : t.label, t.html, { count: t.count, open: t.key !== 'dfed' })).join('')
         };
     }
 
@@ -755,7 +753,7 @@
             { key: 'clm', label: 'Claimed (Inc. Tax)', align: 'right' },
             { key: 'ded', label: 'Deduction %', align: 'right' },
             { key: 'ref', label: 'Ref / Approved', align: 'right' }
-        ], costRows, {});
+        ], costRows, { serial: false, label: 'PWA cost breakdown' });
 
         const detail = section('PWA Request Details', kvGrid([
             ['PWA No', p.pwaRqstNo, { mono: true }],

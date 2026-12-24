@@ -83,7 +83,7 @@
 
     /* 8-Screen Switcher (wraps cleanly — never clipped!) */
     .np-nav {
-        display: flex; flex-wrap: wrap; gap: 6px; padding: 8px;
+        display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 8px;
         background: var(--surface, #fff); border: 1px solid var(--border, #e2e8f0);
         border-radius: 14px; min-width: 0;
     }
@@ -172,37 +172,39 @@
     }
     .np-link-chip:hover { background: var(--primary, #2ab5a5); color: #fff; }
 
-    /* Adaptive Table (Desktop) <-> Stacked Cards (Mobile) */
-    .np-table-wrap { width: 100%; min-width: 0; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--border, #e2e8f0); border-radius: 12px; }
-    .np-table { width: 100%; border-collapse: collapse; font-size: 0.76rem; min-width: 560px; }
+    /* Record tables — the same column layout on mobile and desktop */
+    .np-table-frame {
+        min-width: 0; max-width: 100%; border: 1px solid var(--border, #e2e8f0);
+        border-radius: 13px; overflow: hidden; background: var(--surface, #fff);
+    }
+    .np-table-wrap {
+        width: 100%; min-width: 0; max-width: 100%; overflow-x: auto;
+        overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch;
+        scrollbar-width: thin; scrollbar-color: var(--primary, #2ab5a5) var(--bg-base, #f8fafc);
+    }
+    .np-table-wrap::-webkit-scrollbar { height: 7px; }
+    .np-table-wrap::-webkit-scrollbar-thumb { background: var(--primary, #2ab5a5); border-radius: 8px; }
+    .np-table { width: 100%; border-spacing: 0; border-collapse: separate; font-size: 0.8rem; table-layout: auto; }
     .np-table th {
-        position: sticky; top: 0; z-index: 2; background: var(--bg-base, #f8fafc);
-        color: var(--text-muted, #64748b); font-size: 0.67rem; font-weight: 800; text-transform: uppercase;
-        letter-spacing: 0.35px; padding: 9px 10px; border-bottom: 1px solid var(--border, #e2e8f0);
+        background: var(--bg-base, #f8fafc);
+        color: var(--text-muted, #64748b); font-size: 0.7rem; font-weight: 800;
+        letter-spacing: .15px; padding: 11px 12px; border-bottom: 2px solid var(--primary, #2ab5a5);
         text-align: left; white-space: nowrap;
     }
     .np-table td {
-        padding: 8px 10px; border-bottom: 1px solid var(--border, #e2e8f0);
+        padding: 10px 12px; border-bottom: 1px solid var(--border, #e2e8f0);
         color: var(--text-main, #0f172a); vertical-align: middle;
-        white-space: normal; overflow-wrap: anywhere; max-width: 240px;
+        white-space: nowrap; font-variant-numeric: tabular-nums;
+        transition: background .15s ease;
     }
-    .np-table th.r, .np-table td.r { text-align: right; white-space: nowrap; max-width: none; }
-    .np-table tbody tr[data-row-idx] { cursor: pointer; transition: background .12s; }
-    .np-table tbody tr[data-row-idx]:hover { background: rgba(42,181,165,0.06); }
-    .np-mcard-list { display: none; flex-direction: column; gap: 8px; }
-    .np-mcard {
-        background: var(--bg-base, #f8fafc); border: 1px solid var(--border, #e2e8f0);
-        border-radius: 12px; padding: 10px 11px; display: flex; flex-direction: column; gap: 7px; min-width: 0;
-    }
-    .np-mcard[data-row-idx] { cursor: pointer; }
-    .np-mcard[data-row-idx]:active { border-color: var(--primary, #2ab5a5); }
-    .np-mcard-top { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px; min-width: 0; }
-    .np-mcard-title { font-size: 0.84rem; font-weight: 800; color: var(--text-main, #0f172a); min-width: 0; overflow-wrap: anywhere; }
-    .np-mcard-badge { min-width: 0; max-width: 100%; }
-    .np-mcard-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 10px; min-width: 0; }
-    .np-mcard-kv { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
-    .np-mcard-kv span { font-size: 0.64rem; color: var(--text-muted, #64748b); font-weight: 600; }
-    .np-mcard-kv b { font-size: 0.74rem; color: var(--text-main, #0f172a); font-weight: 700; overflow-wrap: anywhere; }
+    .np-table tbody tr:nth-child(even) td { background: var(--bg-base, #f8fafc); }
+    .np-table tbody tr:last-child td { border-bottom: 0; }
+    .np-table td.np-table-text { min-width: 140px; max-width: 300px; white-space: normal; overflow-wrap: anywhere; line-height: 1.4; }
+    .np-table th.r, .np-table td.r { text-align: right; white-space: nowrap; }
+    .np-table th.np-table-serial, .np-table td.np-table-serial { width: 1%; color: var(--text-muted, #64748b); font-size: .73rem; }
+    .np-table tbody tr[data-row-idx] { cursor: pointer; }
+    .np-table tbody tr[data-row-idx]:is(:hover, :focus-visible) td { background: rgba(42,181,165,0.12); }
+    .np-table tbody tr[data-row-idx]:focus-visible { outline: 2px solid var(--primary, #2ab5a5); outline-offset: -2px; }
 
     .np-empty, .np-empty-mini {
         text-align: center; color: var(--text-muted, #64748b); padding: 24px 12px; font-size: 0.8rem;
@@ -279,12 +281,19 @@
         background: var(--bg-base, #f8fafc); border-radius: 11px; list-style: none; user-select: none;
     }
     .np-sec-head::-webkit-details-marker { display: none; }
+    .np-sec-head::after, .np-filter-toggle::after {
+        content: ''; width: 8px; height: 8px; flex: 0 0 8px; margin-left: auto; margin-right: 4px;
+        border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
+        transform: rotate(-45deg); transition: transform .2s ease;
+    }
+    details[open] > .np-sec-head::after, details[open] > .np-filter-toggle::after { transform: rotate(45deg); }
+    .np-sec-head > span:first-child { min-width: 0; overflow-wrap: anywhere; }
     .np-sec[open] .np-sec-head { border-bottom: 1px solid var(--border, #e2e8f0); border-radius: 11px 11px 0 0; }
     .np-sec-cnt { background: rgba(42,181,165,0.15); color: var(--primary, #0f766e); padding: 1px 7px; border-radius: 999px; font-size: 0.68rem; font-weight: 800; }
     .np-sec-body { padding: 11px 12px; min-width: 0; }
 
-    .np-kv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(175px, 100%), 1fr)); gap: 7px 10px; min-width: 0; }
-    .np-kv { display: flex; flex-direction: column; gap: 1px; padding: 6px 8px; border-radius: 8px; background: var(--bg-base, #f8fafc); border: 1px solid var(--border, #e2e8f0); min-width: 0; }
+    .np-kv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(175px, 100%), 1fr)); gap: 8px; min-width: 0; }
+    .np-kv { display: flex; flex-direction: column; gap: 4px; padding: 9px 10px; border-radius: 10px; background: var(--bg-base, #f8fafc); border: 1px solid var(--border, #e2e8f0); min-width: 0; }
     .np-kv.full { grid-column: 1 / -1; }
     .np-kv-k { font-size: 0.64rem; font-weight: 700; color: var(--text-muted, #64748b); }
     .np-kv-v { font-size: 0.75rem; font-weight: 600; color: var(--text-main, #0f172a); overflow-wrap: anywhere; }
@@ -294,16 +303,23 @@
     .np-flag { padding: 2px 8px; border-radius: 999px; font-size: 0.66rem; font-weight: 700; border: 1px solid var(--border, #cbd5e1); color: var(--text-muted, #94a3b8); }
     .np-flag.on { background: rgba(16,185,129,0.12); color: #059669; border-color: rgba(16,185,129,0.35); }
 
-    .np-subtabs { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 10px; }
+    .np-field-group { min-width: 0; margin-bottom: 14px; }
+    .np-field-group:last-child { margin-bottom: 0; }
+    .np-field-group-title { color: var(--text-main, #0f172a); font-size: .78rem; margin: 0 0 8px; font-weight: 800; }
+    .np-subtabs {
+        display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 12px; padding: 5px;
+        border: 1px solid var(--border, #e2e8f0); border-radius: 12px; background: var(--bg-base, #f8fafc);
+    }
     .np-subtab {
-        padding: 5px 9px; border-radius: 8px; border: 1px solid var(--border, #cbd5e1);
-        background: var(--bg-base, #f8fafc); color: var(--text-muted, #64748b);
+        padding: 7px 10px; border-radius: 8px; border: 1px solid transparent;
+        background: transparent; color: var(--text-muted, #64748b); transition: background .18s ease, color .18s ease;
         font-size: 0.7rem; font-weight: 700; cursor: pointer; max-width: 100%; overflow-wrap: anywhere;
     }
     .np-subtab.active { background: var(--primary, #2ab5a5); color: #fff; border-color: var(--primary, #2ab5a5); }
     .np-st-cnt { opacity: 0.85; font-size: 0.66rem; }
     .np-subpanel { display: none; min-width: 0; }
-    .np-subpanel.active { display: block; }
+    .np-subpanel.active { display: block; animation: npPanelIn .18s ease-out; }
+    @keyframes npPanelIn { from { opacity: .5; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
 
     /* Custom Modal (Settings / Edit Forms / Confirm) */
     .np-modal-bg {
@@ -337,8 +353,9 @@
         .np-nav-btn { flex: 1 1 calc(25% - 4px); padding: 6px 4px; font-size: 0.67rem; white-space: normal; line-height: 1.15; }
         .np-card { padding: 10px; border-radius: 13px; }
         .np-filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
-        .np-table-wrap { display: none; }
-        .np-mcard-list { display: flex; }
+        .np-table th, .np-table td { padding: 9px 10px; }
+        .np-table td.np-table-text { min-width: 130px; }
+        .np-sec-body { padding: 9px; }
         .np-drawer { width: 100%; max-width: 100%; height: 100%; }
         .np-d-head { padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 10px; }
         .np-d-actions { padding: 7px 12px; }
@@ -350,11 +367,13 @@
         .np-modal { border-radius: 14px; }
     }
     @media (max-width: 390px) {
-        .np-nav-btn { flex: 1 1 calc(33.33% - 4px); }
+        .np-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         .np-filter-grid { grid-template-columns: 1fr; }
-        .np-kv-grid { grid-template-columns: 1fr; }
-        .np-mcard-grid { grid-template-columns: 1fr; }
         .np-modal .np-filter-grid { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 340px) {
+        .np-kv-grid { grid-template-columns: 1fr; }
     }
 
     /* ─── ALL 4 AUDIT-IT UI DENSITIES (data-compact="1..4") — PC & MOBILE ─── */
@@ -366,7 +385,6 @@
     html[data-compact="2"] .np-nav-btn { padding: 6px 8px; }
     html[data-compact="2"] .np-input { padding: 6px 8px; }
     html[data-compact="2"] .np-kv { padding: 5px 7px; }
-    html[data-compact="2"] .np-mcard { padding: 8px 9px; gap: 5px; }
 
     html[data-compact="3"] .np-wrap { padding-inline: 7px; padding-top: 7px; }
     html[data-compact="3"] .np-wrap { gap: 7px; }
@@ -377,7 +395,6 @@
     html[data-compact="3"] .np-input { padding: 5px 7px; font-size: 0.75rem; }
     html[data-compact="3"] .np-table th, html[data-compact="3"] .np-table td { padding: 5px 7px; }
     html[data-compact="3"] .np-kv { padding: 4px 6px; }
-    html[data-compact="3"] .np-mcard { padding: 7px 8px; gap: 4px; }
 
     html[data-compact="4"] .np-wrap { padding-inline: 5px; padding-top: 5px; }
     html[data-compact="4"] .np-wrap { gap: 5px; padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
@@ -389,7 +406,6 @@
     html[data-compact="4"] .np-input { padding: 4px 6px; font-size: 0.72rem; border-radius: 7px; }
     html[data-compact="4"] .np-table th, html[data-compact="4"] .np-table td { padding: 4px 5px; font-size: 0.72rem; }
     html[data-compact="4"] .np-kv { padding: 3px 5px; border-radius: 6px; }
-    html[data-compact="4"] .np-mcard { padding: 6px 7px; border-radius: 9px; gap: 3px; }
     html[data-compact="4"] .np-d-head { padding: calc(8px + env(safe-area-inset-top, 0px)) 10px 8px; }
     html[data-compact="4"] .np-d-body { padding: 8px 10px calc(24px + env(safe-area-inset-bottom, 0px)); gap: 6px; }
     @media (pointer: coarse) {
@@ -401,7 +417,8 @@
         .np-d-body, .np-modal-body { flex: 0 0 auto; overflow: visible; }
     }
     @media (prefers-reduced-motion: reduce) {
-        .np-drawer-bg, .np-drawer { transition: none; }
+        .np-drawer-bg, .np-drawer, .np-sec-head::after, .np-filter-toggle::after, .np-subtab, .np-table td { transition: none; }
+        .np-subpanel.active { animation: none; }
     }
     `;
 
@@ -665,8 +682,7 @@
         } else {
             const head = `<div class="np-res-head"><span>Showing ${res.rows.length} of ${res.total} records (Page ${res.page})</span><span>Open any row for full NDMS details</span></div>`;
             const tbl = S.adaptiveTable(def.columns, res.rows, {
-                cardTitleIdx: 0,
-                cardBadgeIdx: def.cardBadgeIdx,
+                label: def.label + ' results',
                 rowAttr: (r, idx) => `data-row-idx="${idx}" tabindex="0"`
             });
             const maxPage = Math.max(1, Math.ceil((res.total || res.rows.length) / Search.PAGE_SIZE));
