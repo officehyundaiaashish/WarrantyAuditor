@@ -54,20 +54,26 @@
     .np-wrap > * { flex-shrink: 0; min-width: 0; }
     #npResultsMount { display: flex; flex-direction: column; gap: inherit; }
     .np-topbar {
-        display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+        display: grid; grid-template-columns: minmax(0,1fr) auto auto; align-items: center; gap: 8px;
         background: var(--surface, #fff); border: 1px solid var(--border, #e2e8f0);
         border-radius: 16px; padding: 11px 14px; box-shadow: var(--shadow, 0 2px 10px rgba(0,0,0,0.04));
         min-width: 0;
     }
-    .np-top-left { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1 1 auto; flex-wrap: wrap; }
     .np-title { margin: 0; font-size: 1.05rem; font-weight: 800; color: var(--text-main, #0f172a); overflow-wrap: anywhere; }
-    .np-top-right { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; min-width: 0; }
+    .np-top-right { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); align-items: stretch; gap: 5px; min-width: 0; }
+    #screen-ndms-portal .np-back-btn { width: auto; margin: 0; padding: 7px 12px; justify-self: end; white-space: nowrap; }
+    #screen-ndms-portal .np-top-right > :is(.np-status-pill,.np-icon-btn) { box-sizing: border-box; height: 34px; min-height:34px; min-width: 0; width: 100%; padding: 5px 9px; border-radius: 9px; justify-content: center; white-space: nowrap; font-size: 0.72rem; }
+    .np-toolbar-icon { width: 15px; height: 15px; flex-shrink: 0; }
+    #npSupaBtn .np-toolbar-icon { color: var(--primary,#2ab5a5); }
+    #npRefreshStatusBtn[aria-busy="true"] .np-toolbar-icon { animation: npSpin .9s linear infinite; }
     .np-status-pill {
         display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
         font-size: 0.72rem; font-weight: 800; overflow-wrap: anywhere; max-width: 100%; min-width: 0;
         border: 1px solid var(--border, #cbd5e1); background: var(--bg-base, #f8fafc); color: var(--text-muted, #64748b);
     }
     .np-status-pill::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
+    .np-status-copy { display:grid; min-width:0; line-height:1; gap:2px; }
+    .np-status-copy small { font-size:.59rem; font-weight:650; overflow:hidden; text-overflow:ellipsis; }
     .np-status-pill.ok { background: rgba(16,185,129,0.13); color: #059669; border-color: rgba(16,185,129,0.35); }
     .np-status-pill.warn { background: rgba(245,158,11,0.13); color: #b45309; border-color: rgba(245,158,11,0.35); }
     .np-status-pill.err { background: rgba(239,68,68,0.13); color: #dc2626; border-color: rgba(239,68,68,0.35); }
@@ -80,6 +86,11 @@
     .np-icon-btn:hover { border-color: var(--primary, #2ab5a5); color: var(--primary, #2ab5a5); }
     .np-icon-btn.primary { background: var(--primary, #2ab5a5); color: #fff; border-color: var(--primary, #2ab5a5); }
     .np-icon-btn.primary:hover { filter: brightness(0.95); color: #fff; }
+    .np-icon-btn.np-clear-btn, body:has(#screen-ndms-portal.active) #floating-numpad .np-clear {
+        color: #b76a70; background: rgba(180,83,91,.08); border-color: rgba(180,83,91,.25);
+    }
+    .np-icon-btn.np-clear-btn:hover { color: #b34c55; background: rgba(180,83,91,.14); border-color: rgba(180,83,91,.45); }
+    [data-theme="dark"] .np-icon-btn.np-clear-btn { color: #e1a2a8; }
 
     /* 8-Screen Switcher (wraps cleanly — never clipped!) */
     .np-nav {
@@ -98,6 +109,7 @@
         background: var(--primary, #2ab5a5); color: #fff; border-color: var(--primary, #2ab5a5);
         box-shadow: 0 2px 8px rgba(42,181,165,0.28);
     }
+    .np-nav-short { display:none; }
 
     /* Cards & Filters */
     .np-card {
@@ -115,7 +127,7 @@
     .np-filter-toggle {
         display: flex; align-items: center; justify-content: space-between; gap: 8px;
         font-size: 0.78rem; font-weight: 800; color: var(--text-main, #0f172a); cursor: pointer;
-        list-style: none; user-select: none; padding: 2px 0;
+        list-style: none; user-select: none; min-height: 34px; padding: 0 150px 0 2px;
     }
     .np-filter-toggle::-webkit-details-marker { display: none; }
     .np-filter-grid {
@@ -137,8 +149,13 @@
         min-width: 0; align-self: end;
     }
     .np-check-label input { width: 14px; height: 14px; accent-color: var(--primary, #2ab5a5); flex-shrink: 0; }
-    .np-filter-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 11px; }
-    .np-filter-actions .np-icon-btn { flex: 0 0 auto; }
+    .np-filter-form { position:relative; min-width:0; }
+    .np-filter-actions { position:absolute; inset-inline-end:0; top:0; display:flex; align-items:center; gap:5px; }
+    .np-filter-actions .np-icon-btn { flex:0 0 auto; width:64px; height:32px; padding:3px 5px; white-space:nowrap; }
+    .np-filter-actions .np-icon-btn.primary { width:75px; }
+    .np-filter-card .np-mode-bar { margin-bottom:7px; }
+    .np-extra-action { margin-top:7px; }
+    #npResultsMount { scroll-margin-top: 8px; }
 
     /* Banner / Status / Pager */
     .np-banner {
@@ -339,12 +356,16 @@
     /* ─── MOBILE LAYOUT (<= 768px) — ZERO HORIZONTAL OVERFLOW, ZERO CLIP ─── */
     @media (max-width: 768px) {
         .np-wrap { gap: 8px; padding: 8px 8px calc(32px + env(safe-area-inset-bottom, 0px)); }
-        .np-topbar { padding: 9px 10px; border-radius: 13px; gap: 7px; }
+        .np-topbar { grid-template-columns:minmax(0,1fr) auto; padding: 7px 8px; border-radius: 12px; gap: 5px; }
+        .np-top-right { grid-column:1/-1; grid-row:2; }
+        #screen-ndms-portal .np-back-btn { grid-column:2; grid-row:1; padding:5px 9px; }
         .np-title { font-size: 0.94rem; }
-        .np-nav { padding: 6px; gap: 4px; border-radius: 12px; }
-        .np-nav-btn { flex: 1 1 calc(25% - 4px); padding: 6px 4px; font-size: 0.67rem; white-space: normal; line-height: 1.15; }
+        .np-nav { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); padding:4px; gap:3px; border-radius:10px; }
+        .np-nav-btn { padding:4px 3px; font-size:0.68rem; white-space:normal; line-height:1.15; }
+        .np-nav-long { display:none; }
+        .np-nav-short { display:inline; }
         .np-card { padding: 10px; border-radius: 13px; }
-        .np-filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+        .np-filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 6px; margin-top:6px; }
         .np-table-wrap { display: block; }
         .np-table th, .np-table td { padding: 8px 9px; }
         .np-drawer { width: 100%; max-width: 100%; height: 100%; }
@@ -358,8 +379,6 @@
         .np-modal { border-radius: 14px; }
     }
     @media (max-width: 390px) {
-        .np-nav-btn { flex: 1 1 calc(33.33% - 4px); }
-        .np-filter-grid { grid-template-columns: 1fr; }
         .np-kv-grid { grid-template-columns: 1fr; }
         .np-mcard-grid { grid-template-columns: 1fr; }
         .np-modal .np-filter-grid { grid-template-columns: 1fr; }
@@ -403,6 +422,24 @@
     @media (pointer: coarse) {
         :is(#screen-ndms-portal, .np-drawer-bg, .np-modal-bg) :is(button, summary, .np-input, .np-check-label) { min-height: 40px; touch-action: manipulation; }
         .np-d-close { min-width: 40px; }
+    }
+    /* Compact mobile controls override the global density without changing desktop. */
+    @media (max-width:768px) {
+        #screen-ndms-portal .np-wrap { gap:5px; padding:5px 6px calc(24px + env(safe-area-inset-bottom,0px)); }
+        #screen-ndms-portal :is(.np-topbar,.np-card) { padding:7px; border-radius:10px; }
+        #screen-ndms-portal .np-nav { padding:3px; gap:3px; }
+        #screen-ndms-portal .np-nav-btn { min-height:29px; padding:4px 2px; font-size:.67rem; }
+        #screen-ndms-portal .np-top-right > :is(.np-status-pill,.np-icon-btn) { height:31px; min-height:31px; padding:3px 4px; font-size:.67rem; gap:3px; }
+        #screen-ndms-portal .np-back-btn { min-height:29px; }
+        #screen-ndms-portal .np-mode-btn { min-height:26px; padding:3px 7px; font-size:.66rem; }
+        #npFilterForm .np-field { gap:2px; }
+        #npFilterForm .np-field label { font-size:.65rem; line-height:1.1; }
+        #npFilterForm .np-input { height:30px; min-height:30px; padding:4px 6px; font-size:.73rem; border-radius:7px; }
+        #npFilterForm .np-check-label { min-height:29px; padding:4px 5px; font-size:.65rem; line-height:1.15; }
+        #npFilterForm .np-filter-toggle { min-height:30px; font-size:.75rem; }
+        #npFilterForm .np-filter-actions .np-icon-btn { height:29px; min-height:29px; font-size:.68rem; }
+        #screen-ndms-portal .np-res-head { margin-bottom:6px; font-size:.69rem; gap:3px; }
+        #screen-ndms-portal .np-empty { padding:13px 6px; }
     }
     @media (max-height: 480px) {
         .np-drawer, .np-modal { overflow-y: auto; overscroll-behavior: contain; }
@@ -505,6 +542,7 @@
         else { actEl.innerHTML = ''; actEl.style.display = 'none'; }
         const bodyEl = document.getElementById('npDBody');
         bodyEl.innerHTML = bodyHtml || '';
+        UI.restoreDetails(bodyEl, 'detail:' + (currentDetailCtx?.screenKey || activeKey));
         UI.mountInputs(bodyEl);
         bodyEl.scrollTop = 0;
         const bg = document.getElementById('npDrawerBg');
@@ -547,6 +585,7 @@
         if (!modalOpen) modalTrigger = document.activeElement;
         document.getElementById('npMTitle').textContent = title || '';
         document.getElementById('npMBody').innerHTML = bodyHtml || '';
+        UI.restoreDetails(document.getElementById('npMBody'), 'modal:' + title);
         document.querySelectorAll('#npMBody .np-field').forEach(field => {
             const label = field.querySelector('label');
             const input = field.querySelector('input, select');
@@ -601,21 +640,26 @@
     function paintStatusPill(st) {
         const el = document.getElementById('npStatusPill');
         if (!el) return;
+        let label, tone, description;
         if (!st.configured) {
-            if (st.transport === 'local') { el.textContent = 'Local Bridge'; el.className = 'np-status-pill ok'; }
-            else { el.textContent = 'Setup Supabase'; el.className = 'np-status-pill warn'; }
+            if (st.transport === 'local') { label = 'Local'; tone = 'ok'; description = 'Local Bridge'; }
+            else { label = 'Set up'; tone = 'warn'; description = 'Set up Supabase'; }
         } else if (!st.enabled) {
-            el.textContent = 'Paused'; el.className = 'np-status-pill warn';
+            label = 'Paused'; tone = 'warn';
         } else if (st.pcOnline && st.loggedIn) {
-            el.textContent = 'PC Online' + (st.dealerCode ? ' · ' + st.dealerCode : '');
-            el.className = 'np-status-pill ok';
+            label = 'Online'; tone = 'ok'; description = 'PC Online' + (st.dealerCode ? ' · ' + st.dealerCode : '');
         } else if (st.pcOnline) {
-            el.textContent = 'NDMS Logged Out'; el.className = 'np-status-pill warn';
+            label = 'Logged out'; tone = 'warn'; description = 'NDMS Logged Out';
         } else if (st.error) {
-            el.textContent = 'Bridge Error'; el.className = 'np-status-pill err';
+            label = 'Error'; tone = 'err'; description = 'Bridge Error';
         } else {
-            el.textContent = 'PC Offline'; el.className = 'np-status-pill warn';
+            label = 'Offline'; tone = 'err'; description = 'PC Offline';
         }
+        const dealer = label === 'Online' ? st.dealerCode : '';
+        el.innerHTML = dealer ? `<span class="np-status-copy"><span>${esc(label)}</span><small>${esc(dealer)}</small></span>` : esc(label);
+        el.className = 'np-status-pill ' + tone;
+        el.title = description || label;
+        el.setAttribute('aria-label', description || label);
     }
 
     function renderFiltersHtml(def) {
@@ -625,7 +669,7 @@
             return `<button type="button" class="np-mode-btn${m.key === cur ? ' active' : ''}" data-list-mode="${esc(m.key)}" aria-pressed="${m.key === cur}">${esc(m.label)}</button>`;
         }).join('')}</div>` : '';
 
-        const inputs = Search.activeFilters(def, listModes[def.key]).map(ctrl => {
+        const inputs = Search.orderedFilters(def, listModes[def.key]).map(ctrl => {
             if (ctrl.type === 'check') {
                 const checked = f[ctrl.name] === 'Y' || f[ctrl.name] === true;
                 return `<label class="np-check-label"><input type="checkbox" data-f="${esc(ctrl.name)}"${checked ? ' checked' : ''}><span>${esc(ctrl.label)}</span></label>`;
@@ -634,22 +678,24 @@
             if (ctrl.type === 'select') {
                 return `<div class="np-field"><label for="${esc(id)}">${esc(ctrl.label)}</label><select id="${esc(id)}" class="np-input" data-f="${esc(ctrl.name)}">${C.optionsHtml(ctrl.options, f[ctrl.name], ctrl.allLabel !== undefined ? ctrl.allLabel : 'All')}</select></div>`;
             }
-            return `<div class="np-field"><label for="${esc(id)}">${esc(ctrl.label)}</label><input id="${esc(id)}" type="${ctrl.type === 'date' ? 'date' : 'text'}" class="np-input" data-f="${esc(ctrl.name)}" value="${esc(f[ctrl.name] || '')}" placeholder="${esc(ctrl.placeholder || '')}"${ctrl.upper ? ' style="text-transform:uppercase;"' : ''}></div>`;
+            return `<div class="np-field"><label for="${esc(id)}">${esc(ctrl.label)}</label><input id="${esc(id)}" type="${ctrl.type === 'date' ? 'date' : 'text'}" class="np-input" data-f="${esc(ctrl.name)}" value="${esc(f[ctrl.name] || '')}" placeholder="${esc(Search.filterPlaceholder(ctrl))}"${ctrl.upper ? ' style="text-transform:uppercase;"' : ''}></div>`;
         }).join('');
 
-        return `<div class="np-card">
+        return `<div class="np-card np-filter-card">
             ${modeBar}
-            <details open>
-                <summary class="np-filter-toggle"><span>Search &amp; Filters — ${esc(def.label)}</span></summary>
-                <form id="npFilterForm" class="np-filter-form">
+            <form id="npFilterForm" class="np-filter-form">
+                <details data-np-collapse-key="filters"${window.matchMedia('(max-width:768px)').matches ? '' : ' open'}>
+                    <summary class="np-filter-toggle"><span>Filters</span></summary>
+                    <div class="np-filter-body">
                     <div class="np-filter-grid">${inputs}</div>
-                    <div class="np-filter-actions">
-                        <button type="submit" class="np-icon-btn primary">Search NDMS</button>
-                        <button type="button" class="np-icon-btn" id="npClearBtn">Clear</button>
-                        ${def.key === 'freight_claim' ? '<button type="button" class="np-icon-btn" data-remote-act="ui.freightEdit" data-remote-payload="{}">+ New Freight Claim</button>' : ''}
+                    ${def.key === 'freight_claim' ? '<button type="button" class="np-icon-btn np-extra-action" data-remote-act="ui.freightEdit" data-remote-payload="{}">+ New Freight Claim</button>' : ''}
                     </div>
-                </form>
-            </details>
+                </details>
+                <div class="np-filter-actions">
+                    <button type="submit" class="np-icon-btn primary">Search</button>
+                    <button type="button" class="np-icon-btn np-clear-btn" id="npClearBtn">Clear</button>
+                </div>
+            </form>
         </div>`;
     }
 
@@ -667,11 +713,11 @@
         if (res.loading) {
             body = `<div class="np-loading"><div class="np-spinner"></div><span>Querying NDMS in real time via Supabase...</span></div>`;
         } else if (!res.fetched) {
-            body = `<div class="np-empty">Set filters above and click <b>Search NDMS</b> to fetch live ${esc(def.label)} records.</div>`;
+            body = `<div class="np-empty">Choose filters and tap <b>Search</b>.</div>`;
         } else if (!res.rows.length) {
             body = `<div class="np-empty">No records matched your query.</div>`;
         } else {
-            const head = `<div class="np-res-head"><span>Showing ${res.rows.length} of ${res.total} records (Page ${res.page})</span><span>Open any row for full NDMS details</span></div>`;
+            const head = `<div class="np-res-head"><span>${res.rows.length} of ${res.total} records</span><span>Page ${res.page}</span></div>`;
             const tbl = S.adaptiveTable(def.columns, res.rows, {
                 rowOffset: (res.page - 1) * Search.PAGE_SIZE,
                 rowAttr: (r, idx) => `data-row-idx="${idx}" tabindex="0"`
@@ -692,21 +738,17 @@
         if (!host) return;
         UI.closeKeypad(host);
         const def = S.getScreen(activeKey);
-        const navHtml = S.SCREEN_DEFS.map(s => `<button type="button" class="np-nav-btn${s.key === activeKey ? ' active' : ''}" data-screen-tab="${esc(s.key)}" aria-pressed="${s.key === activeKey}">${esc(s.label)}</button>`).join('');
+        const navHtml = S.SCREEN_DEFS.map(s => `<button type="button" class="np-nav-btn${s.key === activeKey ? ' active' : ''}" data-screen-tab="${esc(s.key)}" aria-label="${esc(s.label)}" aria-pressed="${s.key === activeKey}"><span class="np-nav-long">${esc(s.label)}</span><span class="np-nav-short">${esc(s.short || s.label)}</span></button>`).join('');
 
         host.innerHTML = `<div class="np-wrap">
             <div class="np-topbar">
-                <div class="np-top-left">
-                    <button type="button" class="np-icon-btn" id="npBackBtn">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg> Back
-                    </button>
-                    <h3 class="np-title">NDMS Live Portal</h3>
-                </div>
+                <h3 class="np-title">NDMS Portal</h3>
                 <div class="np-top-right">
-                    <span class="np-status-pill" id="npStatusPill">Checking...</span>
-                    <button type="button" class="np-icon-btn" id="npRefreshStatusBtn" title="Refresh Connection">Refresh</button>
-                    <button type="button" class="np-icon-btn" id="npSupaBtn" title="Supabase Settings">Supabase</button>
+                    <span class="np-status-pill" id="npStatusPill" role="status">Checking</span>
+                    <button type="button" class="np-icon-btn" id="npRefreshStatusBtn" title="Refresh Connection" aria-busy="false"><svg class="np-toolbar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M6 8a7 7 0 0 1 12-2l2 2M4 16l2 2a7 7 0 0 0 12-2"/></svg>Refresh</button>
+                    <button type="button" class="np-icon-btn" id="npSupaBtn" title="Supabase Settings"><svg class="np-toolbar-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2 4 13h7l-1 9 10-12h-8l1-8Z"/></svg>Supabase</button>
                 </div>
+                <button type="button" class="btn np-back-btn" id="npBackBtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg> Back</button>
             </div>
             <div class="np-nav">${navHtml}</div>
             ${renderFiltersHtml(def)}
@@ -715,6 +757,7 @@
 
         paintStatusPill(Supa.getStatus());
         bindEvents(host, def);
+        UI.restoreDetails(host, 'screen:' + def.key);
         UI.mountInputs(host);
     }
 
@@ -730,9 +773,19 @@
 
     function bindEvents(host, def) {
         host.querySelector('#npBackBtn')?.addEventListener('click', () => window.showScreen('screen-menu'));
-        host.querySelector('#npRefreshStatusBtn')?.addEventListener('click', () => {
-            Supa.refreshStatus();
-            if (typeof window.showToast === 'function') window.showToast('Checking host PC status...', 'info', 1800);
+        host.querySelector('#npRefreshStatusBtn')?.addEventListener('click', async (event) => {
+            const button = event.currentTarget;
+            button.disabled = true;
+            button.setAttribute('aria-busy', 'true');
+            try {
+                await Supa.refreshStatus();
+                paintStatusPill(Supa.getStatus());
+            } catch (err) {
+                window.showToast?.('Connection refresh failed.', 'error', 2000);
+            } finally {
+                button.disabled = false;
+                button.setAttribute('aria-busy', 'false');
+            }
         });
         host.querySelector('#npSupaBtn')?.addEventListener('click', openSupabaseModal);
         host.querySelectorAll('[data-screen-tab]').forEach(btn => {
@@ -761,7 +814,7 @@
             if (!UI.normalizeDates(form)) return;
             collectFiltersFromDom(host, def);
             UI.closeKeypad(host);
-            runSearch(def.key, 1);
+            runSearch(def.key, 1, undefined, true);
         });
         host.querySelector('#npClearBtn')?.addEventListener('click', () => {
             filtersState[def.key] = def.defaultFilters();
@@ -841,7 +894,19 @@
         }
     }
 
-    async function runSearch(screenKey, pageIndex, queryFilters) {
+    function revealSearchResults(screenKey) {
+        if (!window.matchMedia('(max-width:768px)').matches) return;
+        requestAnimationFrame(() => {
+            if (activeKey !== screenKey || !isPortalActive() || drawerOpen || modalOpen) return;
+            const host = document.getElementById('screen-ndms-portal');
+            const results = document.getElementById('npResultsMount');
+            if (host && results && results.getBoundingClientRect().top > host.getBoundingClientRect().top + host.clientHeight * .4) {
+                results.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+            }
+        });
+    }
+
+    async function runSearch(screenKey, pageIndex, queryFilters, reveal = false) {
         const def = S.getScreen(screenKey);
         const f = { ...(queryFilters || ensureFilters(screenKey)) };
         // Each search owns its result object. A later query or Clear invalidates it.
@@ -859,7 +924,10 @@
             res.error = String((err && err.message) || err);
         } finally {
             res.loading = false;
-            if (resultsState[screenKey] === res) renderResults(screenKey);
+            if (resultsState[screenKey] === res) {
+                renderResults(screenKey);
+                if (reveal && res.fetched) revealSearchResults(screenKey);
+            }
         }
     }
 

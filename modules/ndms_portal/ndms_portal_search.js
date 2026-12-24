@@ -50,6 +50,30 @@
         });
     }
 
+    // Presentation order only; native request fields and validation stay unchanged.
+    function orderedFilters(def, mode) {
+        const fields = activeFilters(def, mode);
+        const rank = field => {
+            if (field.type === 'date') return 0;
+            if (field.type === 'text') {
+                if (/vin(?:no)?$/i.test(field.name)) return 2;
+                if (/r(?:e)?g(?:stn)?no$/i.test(field.name)) return 3;
+                if (/cust/i.test(field.name)) return 4;
+                if (/dlr/i.test(field.name)) return 5;
+                return 1;
+            }
+            return field.type === 'select' ? 6 : 7;
+        };
+        return [...fields].sort((a, b) => rank(a) - rank(b));
+    }
+
+    function filterPlaceholder(field) {
+        if (field.type === 'date') return 'YYYY-MM-DD';
+        if (/vin(?:no)?$/i.test(field.name)) return 'VIN';
+        if (/r(?:e)?g(?:stn)?no$/i.test(field.name)) return 'Reg. no.';
+        return field.label.replace(/\*/g, '').replace(/R\/O/g, 'RO').trim();
+    }
+
     function prepare(def, mode, filters, page) {
         const fields = activeFilters(def, mode);
         const values = {};
@@ -200,5 +224,5 @@
         return { rows: filtered.slice(offset, offset + PAGE_SIZE), total: filtered.length };
     }
 
-    return { name: 'NdmsPortalSearch', version: '1.0.0', PAGE_SIZE, normalizeDate, activeFilters, prepare, matches, verifiedPage };
+    return { name: 'NdmsPortalSearch', version: '1.0.0', PAGE_SIZE, normalizeDate, activeFilters, orderedFilters, filterPlaceholder, prepare, matches, verifiedPage };
 }));

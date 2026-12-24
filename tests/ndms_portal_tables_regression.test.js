@@ -107,3 +107,88 @@ assert.equal(datePicker.type, 'date');
 context.NdmsPortalUI.mountInputs(container);
 assert.equal(vin.wrap.children.length, 2);
 console.log('NDMS Portal table, row numbering, embedded keypad, date and anti-autofill regression checks passed.');
+
+// Verify screen-specific filter presentation without changing native request contracts.
+const C = require('../modules/ndms_portal/ndms_codes.js');
+const renderSource = portal.slice(portal.indexOf('    function renderFiltersHtml('), portal.indexOf('    function renderResultsHtml('));
+const renderContext = {
+    S, C, Search, esc: C.esc, listModes: {},
+    ensureFilters: key => S.getScreen(key).defaultFilters(),
+    window: { matchMedia: () => ({ matches: true }) }
+};
+vm.createContext(renderContext);
+vm.runInContext(renderSource, renderContext);
+for (const def of S.SCREEN_DEFS) {
+    for (const mode of def.listModes || [{ key: undefined }]) {
+        renderContext.listModes[def.key] = mode.key;
+        const fields = Search.orderedFilters(def, mode.key);
+        const native = Search.activeFilters(def, mode.key);
+        assert.deepEqual(fields.map(f => f.name).sort(), native.map(f => f.name).sort());
+        const types = { date: 0, text: 1, select: 2, check: 3 };
+        for (let i = 1; i < fields.length; i++) assert.ok(types[fields[i-1].type] <= types[fields[i].type]);
+        for (const field of fields.filter(f => f.type === 'text')) {
+            const placeholder = Search.filterPlaceholder(field);
+            assert.ok(placeholder.length <= 20);
+            assert.ok(!/e\.g\.|enter |full or/i.test(placeholder));
+        }
+        const html = renderContext.renderFiltersHtml(def);
+        assert.deepEqual([...html.matchAll(/data-f="([^"]+)"/g)].map(m => m[1]), fields.map(f => f.name));
+        assert.ok(html.includes('<details data-np-collapse-key="filters">'));
+        assert.ok(html.indexOf('</details>') < html.indexOf('type="submit"'));
+        assert.ok(html.includes('np-clear-btn'));
+        assert.ok(html.includes('type="button"'));
+    }
+}
+const vehicleFields = Search.orderedFilters(S.getScreen('vehicle_manage')).map(f => f.name);
+assert.deepEqual(vehicleFields.slice(0,4), ['sSaleStrtDate', 'sSaleFnshDate', 'sVinNo', 'sRgstnNo']);
+assert.equal(Search.orderedFilters(S.getScreen('repair_order_hist')).some(f => f.type === 'date'), false);
+assert.ok(portal.includes('#npFilterForm .np-input { height:30px'));
+assert.ok(portal.includes('grid-template-columns: repeat(3,minmax(0,1fr))'));
+assert.ok(portal.includes('class="btn np-back-btn"'));
+assert.ok(portal.includes('window.showScreen(\'screen-menu\')'));
+assert.ok(portal.includes('if (reveal && res.fetched) revealSearchResults(screenKey)'));
+
+// Persist user collapse decisions across rerenders, screens and a fresh UI instance.
+const docHandlers = {};
+context.document.head = { appendChild() {} };
+context.document.addEventListener = (type, callback) => { docHandlers[type] = callback; };
+context.addEventListener = () => {};
+context.matchMedia = () => ({ matches: true }); // Native reduced-motion toggle path
+context.NdmsPortalUI.init();
+function card(title, open = false) {
+    const summary = { textContent: title, querySelector: () => ({ textContent: title }), closest: () => true, matches: () => true };
+    const details = { tagName: 'DETAILS', dataset: {}, open, querySelector: () => summary };
+    summary.parentElement = details;
+    return { details, summary };
+}
+function restore(card, scope) {
+    context.NdmsPortalUI.restoreDetails({ querySelectorAll: () => [card.details] }, scope);
+}
+function toggleCard(card) {
+    docHandlers.click({ target: { closest: () => card.summary } });
+    card.details.open = !card.details.open; // Browser's native default action.
+}
+let first = card('Filters');
+restore(first, 'screen:vehicle_manage');
+toggleCard(first);
+assert.equal(first.details.open, true);
+let replaced = card('Filters');
+restore(replaced, 'screen:vehicle_manage');
+assert.equal(replaced.details.open, true);
+let other = card('Filters');
+restore(other, 'screen:repair_order');
+assert.equal(other.details.open, false);
+let detail = card('Labor / Part', true);
+restore(detail, 'detail:repair_order_hist');
+toggleCard(detail);
+let reopened = card('Labor / Part', true);
+restore(reopened, 'detail:repair_order_hist');
+assert.equal(reopened.details.open, false);
+vm.runInContext(ui, context); // Simulate a reload: only persisted localStorage survives.
+let refreshed = card('Filters');
+restore(refreshed, 'screen:vehicle_manage');
+assert.equal(refreshed.details.open, true);
+let refreshedDetail = card('Labor / Part', true);
+restore(refreshedDetail, 'detail:repair_order_hist');
+assert.equal(refreshedDetail.details.open, false);
+console.log('NDMS compact mobile filters, ordering, accessible actions, header and persistent user collapse choices passed.');

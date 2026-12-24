@@ -9,6 +9,7 @@
     const modes = { text: 'Keyboard', numeric: 'Keypad', floating: 'Custom Keypad' };
     const nextMode = { text: 'floating', floating: 'numeric', numeric: 'text' };
     const transitions = new WeakMap();
+    const detailsChoices = new Map();
     let initialized = false;
     let positionQueued = false;
 
@@ -51,7 +52,12 @@
     @media (pointer:coarse) { .np-kb-wrap { --np-key-size:28px; } }
     html[data-compact="4"] .np-kb-wrap { --np-key-size:20px; }
     @media (pointer:coarse) { html[data-compact="4"] .np-kb-wrap { --np-key-size:26px; } }
-    @media (max-width:540px) { .np-field:has([data-portal-date]) { grid-column:1/-1; } }
+    @media (max-width:768px) {
+        #npFilterForm .np-kb-wrap { --np-key-size:24px; --np-key-inset:3px; }
+        #npFilterForm .np-kb-wrap:has(> .np-date-button) { --np-key-inset:2px; }
+        #npFilterForm [data-portal-date] { font-variant-numeric:tabular-nums; }
+        .np-modal .np-field:has([data-portal-date]) { grid-column:1/-1; }
+    }
     @media (prefers-reduced-motion:reduce) {
         :is(#screen-ndms-portal,#npDrawerBg,#npModalBg) * { animation:none !important; transition:none !important; }
         .np-drawer-bg,.np-modal-bg { transition:none; }
@@ -116,7 +122,11 @@
             input.dataset.portalKeyboard = 'true';
             const date = input.type === 'date';
             const initialMode = date ? 'numeric' : input.type === 'number' || input.type === 'tel' ? 'numeric' : 'text';
-            if (/^supa_[a-z0-9]+_(url|ch|key)$/.test(input.id)) input.dataset.kbStorageKey = 'np-supabase-' + input.id.split('_').pop();
+            if (/^supa_[a-z0-9]+_(url|ch|key)$/.test(input.id)) {
+                const key = input.id.split('_').pop();
+                input.dataset.kbStorageKey = 'np-supabase-' + key;
+                input.placeholder = { url: 'Project URL', ch: 'Channel ID', key: 'Publishable key' }[key];
+            }
 
             const wrap = document.createElement('div');
             wrap.className = 'np-kb-wrap';
@@ -143,6 +153,8 @@
         for (const input of container.querySelectorAll('[data-portal-date]')) {
             const date = Search.normalizeDate(input.value);
             if (date === null) {
+                const details = input.closest('details');
+                if (details?.tagName === 'DETAILS' && !details.open) details.open = true;
                 input.setCustomValidity('Enter a valid date (YYYY-MM-DD).');
                 input.reportValidity();
                 input.addEventListener('input', () => input.setCustomValidity(''), { once: true });
@@ -153,17 +165,49 @@
         return true;
     }
 
+    function restoreDetails(container, scope) {
+        if (!container) return;
+        const counts = new Map();
+        for (const details of container.querySelectorAll('details')) {
+            const summary = details.querySelector('summary');
+            if (!summary) continue;
+            const title = details.dataset.npCollapseKey || summary.querySelector('span')?.textContent?.trim() || summary.textContent.trim();
+            const index = (counts.get(title) || 0) + 1;
+            counts.set(title, index);
+            const key = 'ndms_portal_collapse_' + scope + ':' + title + ':' + index;
+            details.dataset.npChoiceKey = key;
+            let choice = detailsChoices.get(key);
+            if (choice === undefined) {
+                try {
+                    const stored = localStorage.getItem(key);
+                    if (stored === 'open' || stored === 'closed') choice = stored === 'open';
+                } catch (_) {}
+            }
+            if (choice !== undefined) details.open = choice;
+        }
+    }
+
+    function rememberDetails(details, opening) {
+        const key = details.dataset.npChoiceKey;
+        if (!key) return;
+        detailsChoices.set(key, opening);
+        try { localStorage.setItem(key, opening ? 'open' : 'closed'); } catch (_) {}
+    }
+
     function animateDetails(event) {
-        const summary = event.target.closest('.np-filter-toggle, .np-sec-head');
+        const summary = event.target.closest('summary');
         if (!summary?.closest(PORTAL)) return;
         const details = summary.parentElement;
+        if (details.tagName !== 'DETAILS') return;
         const content = summary.nextElementSibling;
-        if (details.open) closeKeypad(content);
+        const previous = transitions.get(details);
+        const opening = previous ? !previous.opening : !details.open;
+        rememberDetails(details, opening);
+        if (!opening) closeKeypad(content);
+        if (!summary.matches('.np-filter-toggle, .np-sec-head')) return;
         if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
         if (!content?.animate) return;
         event.preventDefault();
-        const previous = transitions.get(details);
-        const opening = previous ? !previous.opening : !details.open;
         const from = details.open ? content.getBoundingClientRect().height : 0;
         previous?.animation.cancel();
         details.open = true;
@@ -211,5 +255,5 @@
         window.visualViewport?.addEventListener('resize', queueKeypadPosition);
     }
 
-    return { name: 'NdmsPortalUI', version: '1.0.0', init, mountInputs, normalizeDates, closeKeypad, activeInput };
+    return { name: 'NdmsPortalUI', version: '1.0.0', init, mountInputs, normalizeDates, restoreDetails, closeKeypad, activeInput };
 }));
