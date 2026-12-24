@@ -125,9 +125,9 @@
     }
     .np-mode-btn.active { background: rgba(42,181,165,0.14); color: var(--primary, #0f766e); border-color: var(--primary, #2ab5a5); }
     .np-filter-toggle {
-        display: flex; align-items: center; justify-content: space-between; gap: 8px;
+        display: flex; align-items: center; justify-content: flex-start; gap: 7px;
         font-size: 0.78rem; font-weight: 800; color: var(--text-main, #0f172a); cursor: pointer;
-        list-style: none; user-select: none; min-height: 34px; padding: 0 150px 0 2px;
+        list-style: none; user-select: none; min-height: 34px; width:calc(100% - 150px); padding: 0 2px;
     }
     .np-filter-toggle::-webkit-details-marker { display: none; }
     .np-filter-grid {
@@ -559,6 +559,7 @@
     function closeDrawer() {
         if (modalOpen) closeModal();
         const bg = document.getElementById('npDrawerBg');
+        UI.closeDropdown(bg, false);
         UI.closeKeypad(bg);
         if (bg) bg.classList.remove('open');
         const wasOpen = drawerOpen;
@@ -579,6 +580,7 @@
 
     function openModal(title, bodyHtml, footButtons) {
         ensurePortals();
+        UI.closeDropdown(undefined, false);
         UI.closeKeypad();
         modalSequence++;
         if (settingsView) { settingsView.destroy(); settingsView = null; }
@@ -619,6 +621,7 @@
         if (!modalOpen) return;
         modalSequence++;
         const mb = document.getElementById('npModalBg');
+        UI.closeDropdown(mb, false);
         UI.closeKeypad(mb);
         if (mb) mb.classList.remove('open');
         modalOpen = false;
@@ -684,7 +687,7 @@
         return `<div class="np-card np-filter-card">
             ${modeBar}
             <form id="npFilterForm" class="np-filter-form">
-                <details data-np-collapse-key="filters"${window.matchMedia('(max-width:768px)').matches ? '' : ' open'}>
+                <details data-np-collapse-key="filters" open>
                     <summary class="np-filter-toggle"><span>Filters</span></summary>
                     <div class="np-filter-body">
                     <div class="np-filter-grid">${inputs}</div>
@@ -736,6 +739,7 @@
     function render() {
         const host = document.getElementById('screen-ndms-portal');
         if (!host) return;
+        UI.closeDropdown(host, false);
         UI.closeKeypad(host);
         const def = S.getScreen(activeKey);
         const navHtml = S.SCREEN_DEFS.map(s => `<button type="button" class="np-nav-btn${s.key === activeKey ? ' active' : ''}" data-screen-tab="${esc(s.key)}" aria-label="${esc(s.label)}" aria-pressed="${s.key === activeKey}"><span class="np-nav-long">${esc(s.label)}</span><span class="np-nav-short">${esc(s.short || s.label)}</span></button>`).join('');
@@ -1102,6 +1106,7 @@
             window.closeDialog();
             return true;
         }
+        if (UI.closeDropdown()) return true;
         if (UI.closeKeypad()) return true;
         if (modalOpen) { closeModal(); return true; }
         if (drawerOpen) { closeDrawer(); return true; }
@@ -1119,12 +1124,13 @@
     }
 
     function onScreenExit() {
+        UI.closeDropdown();
         UI.closeKeypad();
         closeDrawer();
     }
 
     function handleOverlayKeyboard(e) {
-        if (!isPortalActive() || (!drawerOpen && !modalOpen && !UI.activeInput())) return;
+        if (!isPortalActive() || (!drawerOpen && !modalOpen && !UI.activeInput() && !UI.activeDropdown())) return;
         if (document.getElementById('app-dialog')?.classList.contains('active')) return;
         if (e.key === 'Escape') {
             e.preventDefault();

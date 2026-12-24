@@ -90,10 +90,33 @@
         return `<button type="button" class="np-act-btn ${esc(kind || '')}" data-remote-act="${esc(actName)}" data-remote-payload='${esc(JSON.stringify(payload || {}))}'>${esc(label)}</button>`;
     }
 
+    // Display the purchased plan text supplied by NDMS; never infer it from a scheme code.
+    function planDescription(record, keys = []) {
+        if (!record) return 'Not available in NDMS record';
+        for (const key of [...keys, 'schmDesc', 'schmDsctn', 'schemeDesc', 'schemeDescription',
+            'planDesc', 'planDescription', 'planName', 'productName', 'description']) {
+            const value = record[key];
+            if (typeof value === 'string' && value.trim() && value.trim() !== '-') return value.trim();
+        }
+        return 'Not available in NDMS record';
+    }
+
+    function planRows(...sources) {
+        for (const source of sources) {
+            if (Array.isArray(source) && source.length) return source;
+            if (source && typeof source === 'object' && !Array.isArray(source) && Object.keys(source).length) return [source];
+        }
+        return [];
+    }
+
     // ─── 1. VEHICLE MANAGEMENT ────────────────────────────────────────────────
     function renderVehicleDetail(d) {
         const v = d.vehicleInfo || {};
         const vin = v.vinNo || '';
+        const usedWarranty = planRows(d.usedCarWarranty, d.usedCarWty);
+        const bodyCare = planRows(d.bodyshopList, d.bodyCare);
+        const bluelinkPlans = planRows(d.bluelinkInfo);
+        const hmilAmcPlans = planRows(d.amcList);
         const actions = [
             vin ? jumpBtn('RO History', 'repair_order_hist', { sVinNo: vin, autoSearch: true }) : '',
             vin ? jumpBtn('Repair Orders', 'repair_order', { sVinNo: vin, autoSearch: true }) : '',
@@ -163,6 +186,7 @@
             {
                 key: 'extWty', label: 'Ext. Warranty',
                 html: d.extInfo ? kvGrid([
+                    ['Purchased Plan', planDescription(d.extInfo, ['extSchmDesc', 'extSchmDsctn', 'extSchmName']), { full: true }],
                     ['Sale Date', C.fmtDate(d.extInfo.extbCrteDtime || d.extInfo.extStartDate)],
                     ['Start Date', C.fmtDate(d.extInfo.extStartDate)],
                     ['End Date', C.fmtDate(d.extInfo.extFnshDate)],
@@ -192,19 +216,20 @@
                 ], d.usedCarInfo || [], { emptyText: 'No Used Car sale records.' })
             },
             {
-                key: 'ucWty', label: 'UC Warranty', count: (d.usedCarWarranty || []).length,
+                key: 'ucWty', label: 'UC Warranty', count: usedWarranty.length,
                 html: adaptiveTable([
                     { key: 'schmNo', label: 'Scheme' }, { key: 'wrntyNo', label: 'Serial No' },
                     { key: 'applStrtMilg', label: 'KM From', align: 'right', render: r => esc(C.fmtNum(r.applStrtMilg)) },
                     { key: 'applFnshMilg', label: 'KM To', align: 'right', render: r => esc(C.fmtNum(r.applFnshMilg)) },
                     { key: 'applStrtDate', label: 'From', render: r => esc(C.fmtDate(r.applStrtDate)) },
                     { key: 'applFnshDate', label: 'To', render: r => esc(C.fmtDate(r.applFnshDate)) },
-                    { key: 'schmDesc', label: 'Description' }
-                ], d.usedCarWarranty || [], { emptyText: 'No Used Car Warranty records.' })
+                    { key: 'schmDesc', label: 'Purchased Plan', render: r => esc(planDescription(r, ['schmDesc', 'schmDsctn'])) }
+                ], usedWarranty, { emptyText: 'No Used Car Warranty records.' })
             },
             {
                 key: 'tma', label: 'TMA / SOT',
                 html: d.tmaInfo ? kvGrid([
+                    ['Purchased Plan', planDescription(d.tmaInfo, ['tmaSchmDsctn', 'tmaSchmDesc', 'tmaSchmName']), { full: true }],
                     ['TMA From', C.fmtDate(d.tmaInfo.tmaFromDate)], ['TMA To', C.fmtDate(d.tmaInfo.tmaToDate)],
                     ['Serial No', d.tmaInfo.tmaWrntyNo], ['Scheme No', d.tmaInfo.tmaSchmNo], ['Issue Dealer', d.tmaInfo.tmaDlrNo]
                 ]) : '<div class="np-empty-mini">No TMA / SOT record.</div>'
@@ -213,7 +238,7 @@
                 key: 'rsa', label: 'Retail RSA',
                 html: d.rsaInfo ? kvGrid([
                     ['Certificate No', d.rsaInfo.rsaCertiNo, { mono: true }],
-                    ['Product', d.rsaInfo.rsaProductName],
+                    ['Purchased Plan', planDescription(d.rsaInfo, ['rsaProductDesc', 'rsaProductName', 'rsaSchmDsctn']), { full: true }],
                     ['Selling Dealer', [d.rsaInfo.rsaSaleDlrNo, d.rsaInfo.rsaSaleDlrName].filter(Boolean).join(' · ')],
                     ['Policy Sale Date', C.fmtDate(d.rsaInfo.rsaPolicySaleDate)],
                     ['Start Date', C.fmtDate(d.rsaInfo.rsaPolicyStartDate)],
@@ -223,6 +248,7 @@
             {
                 key: 'has', label: 'Hyundai Assurance',
                 html: d.hasInfo ? kvGrid([
+                    ['Purchased Plan', planDescription(d.hasInfo, ['hasPlanDesc', 'hasProductName', 'hasSchmDsctn', 'hasSchmDesc']), { full: true }],
                     ['Selling Dealer', d.hasInfo.hasSaleDlrNo], ['Add-on Cover', d.hasInfo.hasAddOn],
                     ['Start Date', C.fmtDate(d.hasInfo.hasPolicyStartDate)], ['End Date', C.fmtDate(d.hasInfo.hasPolicyEndDate)],
                     ['64VB Status', d.hasInfo.hasVbStatus], ['Current Status', d.hasInfo.hasCurrStatus],
@@ -242,6 +268,7 @@
             {
                 key: 'amcInfo', label: 'Anytime AMC',
                 html: d.amcInfo ? kvGrid([
+                    ['Purchased Plan', planDescription(d.amcInfo, ['amcSchmDsctn', 'amcSchmDesc', 'amcPlanName', 'amcDesc']), { full: true }],
                     ['AMC No', d.amcInfo.amcNo], ['VIN', d.amcInfo.amcVinNo], ['Dealer', d.amcInfo.amcDlrNo],
                     ['Start Date', C.fmtDate(d.amcInfo.amcFromDate)], ['End Date', C.fmtDate(d.amcInfo.amcToDate)],
                     ['Start KMS', C.fmtNum(d.amcInfo.amcStartKms)], ['End KMS', C.fmtNum(d.amcInfo.amcEndKms)],
@@ -258,38 +285,39 @@
             {
                 key: 'sotSuper', label: 'SOT Super',
                 html: d.sotInfo ? kvGrid([
+                    ['Purchased Plan', planDescription(d.sotInfo, ['sotSchmDsctn', 'sotSchmDesc', 'sotSchmName']), { full: true }],
                     ['From', C.fmtDate(d.sotInfo.sotFromDate)], ['To', C.fmtDate(d.sotInfo.sotToDate)],
                     ['Serial No', d.sotInfo.sotWrntyNo], ['Scheme No', d.sotInfo.sotSchmNo], ['Issue Dealer', d.sotInfo.sotDlrNo]
                 ]) : '<div class="np-empty-mini">No SOT Super record.</div>'
             },
             {
-                key: 'bodycare', label: 'SOT BodyCare', count: (d.bodyshopList || []).length,
+                key: 'bodycare', label: 'SOT BodyCare', count: bodyCare.length,
                 html: adaptiveTable([
                     { key: 'bsWrntyNo', label: 'Cert No' }, { key: 'bsDlrNo', label: 'Dealer' }, { key: 'bsDlrName', label: 'Dealer Name' },
                     { key: 'bsFromDate', label: 'Start', render: r => esc(C.fmtDate(r.bsFromDate)) },
                     { key: 'bsToDate', label: 'End', render: r => esc(C.fmtDate(r.bsToDate)) },
-                    { key: 'bsSchmNo', label: 'Scheme' }, { key: 'bsSchmDsctn', label: 'Description' }
-                ], d.bodyshopList || [], { emptyText: 'No SOT BodyCare records.' })
+                    { key: 'bsSchmNo', label: 'Scheme' }, { key: 'bsSchmDsctn', label: 'Purchased Plan', render: r => esc(planDescription(r, ['bsSchmDsctn', 'bsSchmDesc'])) }
+                ], bodyCare, { emptyText: 'No SOT BodyCare records.' })
             },
             {
-                key: 'bluelink', label: 'Bluelink', count: (d.bluelinkInfo || []).length,
+                key: 'bluelink', label: 'Bluelink', count: bluelinkPlans.length,
                 html: adaptiveTable([
                     { key: 'blkRegDate', label: 'Reg. Date', render: r => esc(C.fmtDate(r.blkRegDate)) },
                     { key: 'blccsvinApplExpireDate', label: 'Plan Expiry', render: r => esc(C.fmtDate(r.blccsvinApplExpireDate)) },
                     { key: 'ccsStatus', label: 'Status' }, { key: 'blschmSchmNo', label: 'Scheme' },
-                    { key: 'blccsvinSchmDsctn', label: 'Description' }, { key: 'wrntyNo', label: 'Cert No' }
-                ], d.bluelinkInfo || [], { emptyText: 'No Bluelink records.' })
+                    { key: 'blccsvinSchmDsctn', label: 'Purchased Plan', render: r => esc(planDescription(r, ['blccsvinSchmDsctn', 'blschmSchmDsctn'])) }, { key: 'wrntyNo', label: 'Cert No' }
+                ], bluelinkPlans, { emptyText: 'No Bluelink records.' })
             },
             {
-                key: 'hmilAmc', label: 'HMIL Anytime AMC', count: (d.amcList || []).length,
+                key: 'hmilAmc', label: 'HMIL Anytime AMC', count: hmilAmcPlans.length,
                 html: adaptiveTable([
                     { key: 'bsWrntyNo', label: 'Cert No' }, { key: 'bsDlrNo', label: 'Dealer' }, { key: 'bsDlrName', label: 'Dealer Name' },
                     { key: 'bsFromDate', label: 'Start', render: r => esc(C.fmtDate(r.bsFromDate)) },
                     { key: 'bsToDate', label: 'End', render: r => esc(C.fmtDate(r.bsToDate)) },
-                    { key: 'bsSchmNo', label: 'Scheme' }, { key: 'bsSchmDsctn', label: 'Description' },
+                    { key: 'bsSchmNo', label: 'Scheme' }, { key: 'bsSchmDsctn', label: 'Purchased Plan', render: r => esc(planDescription(r, ['bsSchmDsctn', 'bsSchmDesc', 'amcDesc'])) },
                     { key: 'applStrMileage', label: 'Start KM', align: 'right', render: r => esc(C.fmtNum(r.applStrMileage)) },
                     { key: 'applFnshMileage', label: 'End KM', align: 'right', render: r => esc(C.fmtNum(r.applFnshMileage)) }
-                ], d.amcList || [], { emptyText: 'No HMIL Anytime AMC records.' })
+                ], hmilAmcPlans, { emptyText: 'No HMIL Anytime AMC records.' })
             }
         ];
 

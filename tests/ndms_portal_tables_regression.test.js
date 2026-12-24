@@ -68,7 +68,7 @@ const document = {
     readyState: 'complete', documentElement: {},
     createElement: tag => element(tag),
     getElementById: id => elements.get(id),
-    querySelectorAll: () => [vin, amount, date, date.wrap.children[1].children[0]]
+    querySelectorAll: selector => selector === '.np-custom-select.open' ? [] : [vin, amount, date, date.wrap.children[1].children[0]]
 };
 const context = {
     document, NdmsPortalSearch: Search,
@@ -133,7 +133,7 @@ for (const def of S.SCREEN_DEFS) {
         }
         const html = renderContext.renderFiltersHtml(def);
         assert.deepEqual([...html.matchAll(/data-f="([^"]+)"/g)].map(m => m[1]), fields.map(f => f.name));
-        assert.ok(html.includes('<details data-np-collapse-key="filters">'));
+        assert.ok(html.includes('<details data-np-collapse-key="filters" open>'));
         assert.ok(html.indexOf('</details>') < html.indexOf('type="submit"'));
         assert.ok(html.includes('np-clear-btn'));
         assert.ok(html.includes('type="button"'));
@@ -168,16 +168,17 @@ function toggleCard(card) {
     docHandlers.click({ target: { closest: () => card.summary } });
     card.details.open = !card.details.open; // Browser's native default action.
 }
-let first = card('Filters');
+let first = card('Filters', true);
 restore(first, 'screen:vehicle_manage');
-toggleCard(first);
 assert.equal(first.details.open, true);
-let replaced = card('Filters');
+toggleCard(first);
+assert.equal(first.details.open, false);
+let replaced = card('Filters', true);
 restore(replaced, 'screen:vehicle_manage');
-assert.equal(replaced.details.open, true);
-let other = card('Filters');
+assert.equal(replaced.details.open, false);
+let other = card('Filters', true);
 restore(other, 'screen:repair_order');
-assert.equal(other.details.open, false);
+assert.equal(other.details.open, true);
 let detail = card('Labor / Part', true);
 restore(detail, 'detail:repair_order_hist');
 toggleCard(detail);
@@ -185,10 +186,140 @@ let reopened = card('Labor / Part', true);
 restore(reopened, 'detail:repair_order_hist');
 assert.equal(reopened.details.open, false);
 vm.runInContext(ui, context); // Simulate a reload: only persisted localStorage survives.
-let refreshed = card('Filters');
+let refreshed = card('Filters', true);
 restore(refreshed, 'screen:vehicle_manage');
-assert.equal(refreshed.details.open, true);
+assert.equal(refreshed.details.open, false);
 let refreshedDetail = card('Labor / Part', true);
 restore(refreshedDetail, 'detail:repair_order_hist');
 assert.equal(refreshedDetail.details.open, false);
 console.log('NDMS compact mobile filters, ordering, accessible actions, header and persistent user collapse choices passed.');
+
+assert.ok(portal.includes('width:calc(100% - 150px)'));
+assert.ok(ui.includes('.np-filter-toggle::before, .np-sec-head::after'));
+assert.ok(ui.includes('.np-filter-toggle::after { content:none; }'));
+
+const purchased = S.getScreen('vehicle_manage').renderDetail({
+    vehicleInfo: { vinNo: 'TEST-VIN' },
+    extInfo: { extSchmNo: 'EW-1', extSchmDesc: '5 years / 100000 km' },
+    tmaInfo: { tmaSchmNo: 'T1', tmaSchmDsctn: 'SOT Premium' },
+    sotInfo: { sotSchmNo: 'S1', sotSchmDsctn: 'SOT Super & Care' },
+    rsaInfo: { rsaProductName: 'Roadside assistance plan' },
+    hasInfo: { hasPlanDesc: 'Assurance plan', hasAddOn: 'Yes' },
+    amcInfo: { amcSchmDsctn: 'AMC 4 services' },
+    bodyCare: { bsSchmDsctn: 'BodyCare package' },
+    usedCarWty: { schmDesc: 'Used-car warranty' },
+    bluelinkInfo: { blccsvinSchmDsctn: 'Bluelink plan' },
+    amcList: [{ bsSchmDsctn: 'HMIL AMC package' }]
+}).bodyHtml;
+for (const description of ['5 years / 100000 km', 'SOT Premium', 'SOT Super &amp; Care',
+    'Roadside assistance plan', 'Assurance plan', 'AMC 4 services', 'BodyCare package',
+    'Used-car warranty', 'Bluelink plan', 'HMIL AMC package']) assert.ok(purchased.includes(description), description);
+const missingPlan = S.getScreen('vehicle_manage').renderDetail({ extInfo: { extSchmNo: 'EW-UNKNOWN' } }).bodyHtml;
+assert.ok(missingPlan.includes('Not available in NDMS record'));
+assert.ok(missingPlan.includes('EW-UNKNOWN'));
+
+// Exercise the actual Warranty Auditor dropdown engine with a minimal DOM harness.
+const roots = [];
+const observers = [];
+let sharedClick;
+function dropdownNode(tag) {
+    const attributes = new Map(), handlers = new Map(), classes = new Set();
+    const node = {
+        tagName: tag.toUpperCase(), id: '', type: '', dataset: {}, style: {}, children: [], textContent: '', disabled: false,
+        get className() { return [...classes].join(' '); },
+        set className(value) { classes.clear(); value.split(/\s+/).filter(Boolean).forEach(c => classes.add(c)); },
+        classList: {
+            contains: c => classes.has(c), add: c => classes.add(c), remove: c => classes.delete(c),
+            toggle(c, force) { const on = force === undefined ? !classes.has(c) : force; if (on) classes.add(c); else classes.delete(c); return on; }
+        },
+        get innerText() { return this.textContent; },
+        set innerHTML(value) { this.textContent = value.trim(); },
+        setAttribute(k,v) { attributes.set(k,String(v)); },
+        getAttribute(k) { return attributes.get(k) ?? null; },
+        appendChild(el) { this.children.push(el); el.parentElement = this; },
+        before(el) { roots.push(el); },
+        insertAdjacentHTML() {},
+        addEventListener(type,fn) { handlers.set(type,[...(handlers.get(type)||[]),fn]); },
+        dispatchEvent(event) { (handlers.get(event.type)||[]).forEach(fn=>fn(event)); },
+        click() {
+            const event = {type:'click', target:this, detail:1, stopPropagation(){ this.stopped=true; }};
+            this.dispatchEvent(event);
+            if (!event.stopped) sharedClick(event);
+            observers.forEach(cb=>cb());
+        },
+        focus() {}, blur() {},
+        matches(selector) {
+            if (selector === 'input[type="hidden"]') return node.tagName === 'INPUT' && node.type === 'hidden';
+            if (selector === 'select[id]') return node.tagName === 'SELECT' && Boolean(node.id);
+            if (selector === 'input[id], textarea[id]') return ['INPUT','TEXTAREA'].includes(node.tagName) && Boolean(node.id);
+            if (selector.startsWith('.')) return selector.slice(1).split('.').every(c=>classes.has(c));
+            return false;
+        },
+        querySelectorAll(selector) {
+            return node.children.flatMap(child=>[...(child.matches(selector)?[child]:[]),...child.querySelectorAll(selector)]);
+        },
+        querySelector(selector) { return this.querySelectorAll(selector)[0] || null; },
+        closest(selector) {
+            if (selector.includes('#screen-ndms-portal')) return {getBoundingClientRect:()=>({top:0,bottom:700})};
+            return this.matches(selector)?this:this.parentElement?.closest(selector)||null;
+        },
+        getBoundingClientRect: () => ({ top: 200, bottom: 230 })
+    };
+    return node;
+}
+const mockSelect = dropdownNode('select');
+mockSelect.id = 'np-filter-sMakerType';
+mockSelect.dataset.f = 'sMakerType';
+mockSelect.value = 'H';
+const mockOptions = [{value:'',textContent:'All'}, {value:'H',textContent:'Hyundai'}, {value:'O',textContent:'Other'}];
+for (const option of mockOptions) Object.defineProperty(option, 'selected', { get:()=>mockSelect.value===option.value });
+mockSelect.options = mockOptions;
+Object.defineProperty(mockSelect,'selectedIndex',{get:()=>mockOptions.findIndex(o=>o.value===mockSelect.value)});
+const mockLabel = {textContent:'Maker Type',htmlFor:mockSelect.id};
+mockSelect.labels = [mockLabel];
+let changes = 0;
+mockSelect.addEventListener('change',()=>changes++);
+const dropContext = {
+    NdmsPortalSearch: Search,
+    document:{
+        createElement:dropdownNode, addEventListener(type,cb){if(type==='click')sharedClick=cb;},
+        activeElement:{blur(){}},
+        querySelectorAll:selector=>roots.flatMap(r=>[...(r.matches(selector)?[r]:[]),...r.querySelectorAll(selector)])
+    },
+    innerHeight:700,
+    Event:class{constructor(type){this.type=type;}},
+    MutationObserver:class{constructor(cb){observers.push(cb);}observe(){}},
+    setTimeout:()=>{}
+};
+dropContext.self=dropContext.window=dropContext;
+vm.createContext(dropContext);
+vm.runInContext(app.slice(app.indexOf('        // --- CUSTOM DROPDOWN ENGINE ---'),app.indexOf('        function setCustomSelectValue(')),dropContext);
+vm.runInContext(ui,dropContext);
+const selectContainer={querySelectorAll:sel=>sel==='select[id]'?[mockSelect]:[]};
+dropContext.NdmsPortalUI.mountDropdowns(selectContainer);
+const custom=roots[0];
+assert.ok(mockSelect.hidden);
+assert.equal(mockSelect.id,'np-filter-sMakerType');
+assert.equal(mockSelect.dataset.f,'sMakerType');
+assert.equal(custom.querySelector('input[type="hidden"]').value,'H');
+const trigger=custom.querySelector('.custom-select-trigger');
+assert.equal(mockLabel.htmlFor, trigger.id);
+trigger.click();
+assert.ok(custom.classList.contains('open'));
+assert.equal(trigger.getAttribute('aria-expanded'),'true');
+custom.querySelectorAll('.custom-option')[2].click();
+assert.equal(mockSelect.value,'O');
+assert.equal(changes,1);
+assert.ok(!custom.classList.contains('open'));
+assert.equal(trigger.getAttribute('aria-expanded'),'false');
+trigger.click();
+custom.querySelectorAll('.custom-option')[0].click();
+assert.equal(mockSelect.value,'');
+assert.equal(changes,2);
+assert.ok(!custom.classList.contains('has-value'));
+trigger.click();
+assert.ok(dropContext.NdmsPortalUI.closeDropdown());
+assert.ok(!custom.classList.contains('open'));
+dropContext.NdmsPortalUI.mountDropdowns(selectContainer);
+assert.equal(roots.length,1);
+console.log('NDMS arrow separation, initially expanded preferences, existing custom dropdown integration and purchased-plan descriptions passed.');

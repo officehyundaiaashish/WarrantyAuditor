@@ -27,12 +27,15 @@
     .np-date-picker::-webkit-calendar-picker-indicator { position:absolute; inset:0; width:100%; height:100%; cursor:pointer; }
     .np-date-button:focus-within { outline:2px solid var(--accent); outline-offset:-2px; }
     @media (max-height:350px) { body:has(#screen-ndms-portal.active) #floating-numpad { max-height:calc(100dvh - 16px); overflow-y:auto; } }
-    .np-filter-toggle::after, .np-sec-head::after { content:''; display:block; width:7px; height:7px; flex:0 0 7px;
+    .np-filter-toggle::before, .np-sec-head::after { content:''; display:block; width:7px; height:7px; flex:0 0 7px;
         border-right:2px solid currentColor; border-bottom:2px solid currentColor; color:var(--text-muted);
-        transform:rotate(-45deg); transition:transform .24s cubic-bezier(.22,.8,.22,1), color .2s; margin-inline:5px; }
-    details[open]:not(.np-collapsing) > :is(.np-filter-toggle,.np-sec-head)::after {
+        transform:rotate(-45deg); transition:transform .24s cubic-bezier(.22,.8,.22,1), color .2s; margin-inline:3px; }
+    details[open]:not(.np-collapsing) > .np-filter-toggle::before,
+    details[open]:not(.np-collapsing) > .np-sec-head::after {
         transform:rotate(45deg); color:var(--accent); }
-    .np-filter-toggle > span:first-child, .np-sec-head > span:first-child { flex:1; min-width:0; overflow-wrap:anywhere; }
+    .np-filter-toggle::after { content:none; }
+    .np-filter-toggle > span:first-child { flex:0 1 auto; min-width:0; overflow-wrap:anywhere; }
+    .np-sec-head > span:first-child { flex:1; min-width:0; overflow-wrap:anywhere; }
     .np-filter-toggle, .np-sec-head { transition:background .2s, color .2s; }
     .np-filter-toggle:hover, .np-sec-head:hover { color:var(--accent); }
     body:has(#screen-ndms-portal.active) #floating-numpad .np-opacity summary::after { transition:transform .22s ease; }
@@ -49,6 +52,18 @@
     .np-modal-bg.open { visibility:visible; opacity:1; pointer-events:auto; transition-delay:0s; }
     .np-modal { transform:translateY(8px) scale(.99); transition:transform .22s cubic-bezier(.22,.8,.22,1); }
     .np-modal-bg.open .np-modal { transform:none; }
+    /* Reuse the global custom-select engine and its option styling. Native select stays hidden as the form value. */
+    :is(#screen-ndms-portal,#npDrawerBg,#npModalBg) .np-custom-select { margin:0; min-width:0; width:100%; }
+    :is(#screen-ndms-portal,#npDrawerBg,#npModalBg) .np-custom-select.open { z-index:20; }
+    :is(#screen-ndms-portal,#npDrawerBg,#npModalBg) .np-custom-select .custom-select-trigger {
+        width:100%; min-width:0; box-sizing:border-box; margin:0 !important; padding:6px 8px !important;
+        font:inherit; font-size:.78rem; min-height:32px; gap:4px; border-radius:8px !important; text-align:left;
+    }
+    .np-custom-select .custom-select-trigger > svg { width:13px; height:13px; flex-shrink:0; transition:transform .2s; }
+    .np-custom-select.open .custom-select-trigger > svg { transform:rotate(180deg); }
+    .np-custom-select .custom-options { min-width:100%; max-width:100%; overscroll-behavior:contain; }
+    .np-custom-select .custom-option { overflow-wrap:anywhere; white-space:normal; }
+    .np-custom-select .custom-option[aria-disabled="true"] { opacity:.5; cursor:default; }
     @media (pointer:coarse) { .np-kb-wrap { --np-key-size:28px; } }
     html[data-compact="4"] .np-kb-wrap { --np-key-size:20px; }
     @media (pointer:coarse) { html[data-compact="4"] .np-kb-wrap { --np-key-size:26px; } }
@@ -56,6 +71,7 @@
         #npFilterForm .np-kb-wrap { --np-key-size:24px; --np-key-inset:3px; }
         #npFilterForm .np-kb-wrap:has(> .np-date-button) { --np-key-inset:2px; }
         #npFilterForm [data-portal-date] { font-variant-numeric:tabular-nums; }
+        #screen-ndms-portal #npFilterForm .np-custom-select .custom-select-trigger { height:30px; min-height:30px; padding:4px 6px !important; border-radius:7px !important; font-size:.73rem; }
         .np-modal .np-field:has([data-portal-date]) { grid-column:1/-1; }
     }
     @media (prefers-reduced-motion:reduce) {
@@ -75,6 +91,128 @@
         if (!input || (container && !container.contains(input))) return false;
         window.closeFloatingNumpad?.(true);
         return true;
+    }
+
+    function activeDropdown(container) {
+        return Array.from(document.querySelectorAll('.np-custom-select.open')).find(wrapper =>
+            wrapper.closest(PORTAL) && (!container || container.contains(wrapper))) || null;
+    }
+
+    function closeDropdown(container, restoreFocus = true) {
+        const wrapper = activeDropdown(container);
+        if (!wrapper) return false;
+        wrapper.classList.remove('open');
+        const trigger = wrapper.querySelector('.custom-select-trigger');
+        if (trigger) {
+            trigger.setAttribute('aria-expanded', 'false');
+            if (restoreFocus) trigger.focus({ preventScroll: true });
+        }
+        return true;
+    }
+
+    function mountDropdowns(container) {
+        if (!container) return;
+        container.querySelectorAll('select[id]').forEach(select => {
+            if (select.tagName !== 'SELECT' || select.multiple || select.dataset.portalDropdown) return;
+            select.dataset.portalDropdown = 'true';
+            const label = select.labels?.[0];
+            const labelText = label?.textContent?.trim() || select.getAttribute('aria-label') || 'Select';
+            const wrapper = document.createElement('div');
+            wrapper.className = 'custom-select-wrapper np-custom-select';
+            const bridge = document.createElement('input');
+            bridge.type = 'hidden';
+            const trigger = document.createElement('button');
+            trigger.type = 'button';
+            trigger.id = select.id + '-trigger';
+            trigger.className = 'custom-select-trigger';
+            trigger.disabled = select.disabled;
+            trigger.setAttribute('aria-haspopup', 'listbox');
+            trigger.setAttribute('aria-expanded', 'false');
+            const display = document.createElement('span');
+            display.className = 'trigger-text';
+            trigger.appendChild(display);
+            trigger.insertAdjacentHTML('beforeend', '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>');
+            const options = document.createElement('div');
+            options.id = select.id + '-options';
+            options.className = 'custom-options';
+            options.setAttribute('role', 'listbox');
+            options.setAttribute('aria-label', labelText);
+            trigger.setAttribute('aria-controls', options.id);
+            if (label) label.htmlFor = trigger.id;
+
+            // Keep the original select and its ID/data-f so search and modal handlers
+            // continue reading and validating exactly the same values.
+            select.before(wrapper);
+            select.hidden = true;
+            select.style.display = 'none';
+            wrapper.appendChild(select);
+            wrapper.appendChild(bridge);
+            wrapper.appendChild(trigger);
+            wrapper.appendChild(options);
+            const entries = Array.from(select.options).map(option => {
+                const item = document.createElement('div');
+                item.className = 'custom-option';
+                item.setAttribute('data-value', option.value);
+                item.setAttribute('role', 'option');
+                if (option.disabled) item.setAttribute('aria-disabled', 'true');
+                const text = document.createElement('span');
+                text.className = 'opt-text';
+                text.textContent = option.textContent;
+                item.appendChild(text);
+                options.appendChild(item);
+                return { option, item };
+            });
+            function syncSelection() {
+                bridge.value = select.value;
+                const selected = select.options[select.selectedIndex];
+                const name = selected?.textContent?.trim() || labelText;
+                display.textContent = name;
+                trigger.setAttribute('aria-label', labelText + ': ' + name);
+                wrapper.classList.toggle('has-value', select.value !== '');
+                for (const { option, item } of entries) {
+                    item.classList.toggle('selected', option.selected);
+                    item.setAttribute('aria-selected', String(option.selected));
+                }
+            }
+            for (const { option, item } of entries) {
+                item.addEventListener('click', event => {
+                    if (option.disabled || select.disabled) { event.stopPropagation(); return; }
+                    const changed = select.value !== option.value;
+                    select.value = option.value;
+                    syncSelection();
+                    if (changed) {
+                        select.dispatchEvent(new Event('input', { bubbles: true }));
+                        select.dispatchEvent(new Event('change', { bubbles: true }));
+                    }
+                    // The existing global engine handles selection and closes the menu.
+                    if (event.detail === 0) setTimeout(() => trigger.focus({ preventScroll: true }), 0);
+                });
+            }
+            select.addEventListener('change', syncSelection);
+            trigger.addEventListener('keydown', event => {
+                if (!wrapper.classList.contains('open') && ['ArrowDown', 'ArrowUp'].includes(event.key)) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    trigger.click();
+                }
+            });
+            const observer = new MutationObserver(() => {
+                const open = wrapper.classList.contains('open');
+                trigger.setAttribute('aria-expanded', String(open));
+                if (!open) { syncSelection(); return; }
+                // Match the shared engine's upward/downward popup behavior to the
+                // portal's scroll container instead of counting space behind its footer.
+                const rect = trigger.getBoundingClientRect();
+                const bounds = wrapper.closest('.np-modal-body, .np-d-body, #screen-ndms-portal')?.getBoundingClientRect();
+                const above = rect.top - Math.max(0, bounds?.top || 0);
+                const below = Math.min(window.innerHeight, bounds?.bottom ?? window.innerHeight) - rect.bottom;
+                const up = below < 180 && above > below;
+                wrapper.classList.toggle('open-up', up);
+                options.style.maxHeight = Math.max(48, Math.min(260, (up ? above : below) - 10)) + 'px';
+            });
+            observer.observe(wrapper, { attributes: true, attributeFilter: ['class'] });
+            syncSelection();
+        });
     }
 
     function describeMode(input, button) {
@@ -116,7 +254,9 @@
     }
 
     function mountInputs(container) {
-        if (!container || typeof window.applyKeyboardMode !== 'function') return;
+        if (!container) return;
+        mountDropdowns(container);
+        if (typeof window.applyKeyboardMode !== 'function') return;
         container.querySelectorAll('input[id], textarea[id]').forEach(input => {
             if (input.dataset.portalKeyboard || !['text', 'search', 'number', 'tel', 'email', 'url', 'password', 'date', 'textarea'].includes(input.type)) return;
             input.dataset.portalKeyboard = 'true';
@@ -203,7 +343,10 @@
         const previous = transitions.get(details);
         const opening = previous ? !previous.opening : !details.open;
         rememberDetails(details, opening);
-        if (!opening) closeKeypad(content);
+        if (!opening) {
+            closeDropdown(content, false);
+            closeKeypad(content);
+        }
         if (!summary.matches('.np-filter-toggle, .np-sec-head')) return;
         if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
         if (!content?.animate) return;
@@ -255,5 +398,5 @@
         window.visualViewport?.addEventListener('resize', queueKeypadPosition);
     }
 
-    return { name: 'NdmsPortalUI', version: '1.0.0', init, mountInputs, normalizeDates, restoreDetails, closeKeypad, activeInput };
+    return { name: 'NdmsPortalUI', version: '1.0.0', init, mountInputs, mountDropdowns, normalizeDates, restoreDetails, closeKeypad, activeInput, activeDropdown, closeDropdown };
 }));
