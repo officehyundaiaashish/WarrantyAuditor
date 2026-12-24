@@ -257,8 +257,8 @@
             color-scheme: light;
 
             /* --- SHIMMER VISIBILITY (LIGHT THEME) --- */
-            --notif-shimmer-bg: linear-gradient(90deg, transparent 20%, rgba(255, 255, 255, 0.45) 50%, transparent 80%);
-            --notif-shimmer-crit-bg: linear-gradient(90deg, transparent 20%, rgba(255, 255, 255, 0.6) 50%, transparent 80%);
+            --notif-shimmer-bg: repeating-linear-gradient(90deg, transparent 0 510px, rgba(255, 255, 255, 0.45) 600px, transparent 690px 1200px);
+            --notif-shimmer-crit-bg: repeating-linear-gradient(90deg, transparent 0 510px, rgba(255, 255, 255, 0.6) 600px, transparent 690px 1200px);
         }
 
         [data-theme="dark"] {
@@ -280,8 +280,8 @@
             color-scheme: dark;
 
             /* --- SHIMMER VISIBILITY (DARK THEME) --- */
-            --notif-shimmer-bg: linear-gradient(90deg, transparent 20%, rgba(255, 255, 255, 0.05) 50%, transparent 80%);
-            --notif-shimmer-crit-bg: linear-gradient(90deg, transparent 20%, rgba(255, 255, 255, 0.07) 50%, transparent 80%);
+            --notif-shimmer-bg: repeating-linear-gradient(90deg, transparent 0 510px, rgba(255, 255, 255, 0.05) 600px, transparent 690px 1200px);
+            --notif-shimmer-crit-bg: repeating-linear-gradient(90deg, transparent 0 510px, rgba(255, 255, 255, 0.07) 600px, transparent 690px 1200px);
         }
 
         /* --- MODERN PREMIUM SCROLLBAR --- */
@@ -1640,11 +1640,11 @@
         /* Notification Banner */
         @keyframes shimmerLeft {
             0% {
-                background-position: -600px 0;
+                background-position: 0 0;
             }
 
             100% {
-                background-position: 600px 0;
+                background-position: 1200px 0;
             }
         }
 
@@ -1665,8 +1665,8 @@
             position: absolute;
             inset: 0;
             background: var(--notif-shimmer-bg);
-            background-size: 600px 100%;
-            animation: shimmerLeft 4s ease-in-out infinite;
+            background-size: 1200px 100%;
+            animation: shimmerLeft 7s linear infinite;
             pointer-events: none;
             border-radius: inherit;
             clip-path: inset(0 round 7px);
@@ -1675,11 +1675,11 @@
 
         .notif-shimmer.shimmer-critical::after {
             background: var(--notif-shimmer-crit-bg);
-            animation-duration: 2.5s;
+            animation-duration: 5.5s;
         }
 
         .notif-shimmer.shimmer-general::after {
-            animation-duration: 6s;
+            animation-duration: 9s;
         }
 
         .notification-banner>* {
