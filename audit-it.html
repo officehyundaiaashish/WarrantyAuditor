@@ -1665,23 +1665,25 @@
             position: absolute;
             inset: 0 auto 0 0;
             width: 200%;
-            background: var(--notif-shimmer-bg);
+            height: 100%;
+            background-image: var(--notif-shimmer-bg);
             background-size: 50% 100%;
-            animation: shimmerLeft 7s linear infinite;
+            background-repeat: repeat-x;
+            animation: shimmerLeft 12s linear infinite;
             pointer-events: none;
             border-radius: inherit;
-            clip-path: inset(0 round 7px);
             z-index: 0;
             will-change: transform;
+            backface-visibility: hidden;
         }
 
         .notif-shimmer.shimmer-critical::after {
-            background: var(--notif-shimmer-crit-bg);
-            animation-duration: 5.5s;
+            background-image: var(--notif-shimmer-crit-bg);
+            animation-duration: 10s;
         }
 
         .notif-shimmer.shimmer-general::after {
-            animation-duration: 9s;
+            animation-duration: 14s;
         }
 
         .notification-banner>* {
@@ -1707,6 +1709,8 @@
             box-sizing: border-box;
             cursor: pointer;
             animation: none;
+            overflow: hidden;
+            isolation: isolate;
             line-height: 1.45;
             box-shadow: 0 4px 14px -4px rgba(15, 23, 42, 0.06);
             backdrop-filter: blur(10px);
