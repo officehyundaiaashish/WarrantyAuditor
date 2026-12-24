@@ -2412,9 +2412,24 @@
         resultsState[screenKey] = res;
         renderResults(screenKey);
         try {
+            const status = await Supa.refreshStatus();
+            if (status.error) {
+                throw new Error('Connection to the NDMS bridge is unavailable. Please check your internet connection and Supabase service, then retry.');
+            }
+            if (status.transport === 'local' || (status.configured && status.enabled)) {
+                if (!status.pcOnline) {
+                    throw new Error('NDMS is offline. Please check that the host PC and NDMS Desk extension are running, then retry.');
+                }
+                if (!status.siteOpen) {
+                    throw new Error('NDMS portal is not open on the host PC. Open the NDMS portal and retry.');
+                }
+                if (!status.loggedIn) {
+                    throw new Error('NDMS is open but not logged in. Please sign in to NDMS on the host PC, then retry.');
+                }
+            }
             const query = Search.prepare(def, listModes[screenKey], f, res.page);
             res.queryFilters = query.values;
-            const out = await Search.verifiedPage(Supa.exec, query.action, query.payload, Supa.getStatus().dealerCode);
+            const out = await Search.verifiedPage(Supa.exec, query.action, query.payload, status.dealerCode);
             res.rows = out.rows;
             res.total = out.total;
             res.fetched = true;
