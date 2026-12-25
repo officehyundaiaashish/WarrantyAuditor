@@ -697,7 +697,7 @@
             if (roNo) {
                 btns.push(`<button type="button" class="np-sec-btn" data-ro-upload-img="${esc(slot)}" data-ro="${esc(roNo)}" data-dlr="${esc(dlrNo)}"${extraAttrs}${isOpen ? '' : ' disabled'} style="height:22px;padding:0 7px;font-size:10.5px;">Upload</button>`);
             }
-            return `<span style="display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap;"><span id="npImgLabel_${esc(slot)}" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:140px;">${nameTxt}</span><span style="display:inline-flex;gap:3px;flex-wrap:wrap;">${btns.join('')}</span></span>`;
+            return `<span style="display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap;"><span id="npImgLabel_${esc(slot)}" style="white-space:normal;overflow-wrap:anywhere;">${nameTxt}</span><span style="display:inline-flex;gap:3px;flex-wrap:wrap;">${btns.join('')}</span></span>`;
         };
         const singleOpt = (val, lbl) => `<option value="${esc(val)}" selected>${esc(lbl || val || 'Select')}</option>`;
         const roChk = (id, label, checked, editable = true) => {
@@ -1025,7 +1025,7 @@
             }
             btns.push(`<button type="button" class="np-sec-btn" data-scr-upload-img='${up}' style="height:22px;padding:0 7px;font-size:10.5px;">Upload</button>`);
         }
-        return `<div class="np-kv"><div class="np-kv-k">${esc(label)}</div><div class="np-kv-v"><span id="npFileRow_${esc(uploadMeta.slot || label.replace(/\W+/g, '_'))}" style="display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap;"><span class="np-file-lbl" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:160px;">${nameTxt}</span><span class="np-file-btns" style="display:inline-flex;gap:3px;flex-wrap:wrap;">${btns.join('')}</span></span></div></div>`;
+        return `<div class="np-kv"><div class="np-kv-k">${esc(label)}</div><div class="np-kv-v"><span id="npFileRow_${esc(uploadMeta.slot || label.replace(/\W+/g, '_'))}" style="display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap;"><span class="np-file-lbl" style="white-space:normal;overflow-wrap:anywhere;">${nameTxt}</span><span class="np-file-btns" style="display:inline-flex;gap:3px;flex-wrap:wrap;">${btns.join('')}</span></span></div></div>`;
     }
     function npEditInp(id, val, grp, type = 'text') {
         return `<input type="${type}" id="${esc(id)}" data-edit-grp="${esc(grp)}" class="np-input np-ro-inline-inp" data-orig="${esc(val)}" value="${esc(val)}" disabled>`;

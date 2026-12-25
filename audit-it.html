@@ -745,6 +745,42 @@
             animation: tabFadeIn 0.22s ease;
         }
 
+        /* iPhone-like spring open/close animations for Entry Maker (#audit-modal) */
+        @keyframes iosSheetIn {
+            from { opacity: 0; transform: translate3d(0, 32px, 0) scale(0.95); }
+            to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+        }
+        @keyframes iosSheetOut {
+            from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+            to { opacity: 0; transform: translate3d(0, 26px, 0) scale(0.96); }
+        }
+        @keyframes iosSideIn {
+            from { opacity: 0; transform: translate3d(28px, 0, 0) scale(0.985); }
+            to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+        }
+        @keyframes iosSideOut {
+            from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+            to { opacity: 0; transform: translate3d(24px, 0, 0) scale(0.985); }
+        }
+        #audit-modal.modal-backdrop.active > .modal-dialog {
+            animation: iosSheetIn 0.34s cubic-bezier(0.32, 0.72, 0, 1) both !important;
+        }
+        #audit-modal.modal-backdrop.active.is-closing > .modal-dialog {
+            animation: iosSheetOut 0.22s cubic-bezier(0.32, 0, 0.67, 0) forwards !important;
+        }
+        #audit-modal.side-panel.active > .modal-dialog {
+            animation: iosSideIn 0.32s cubic-bezier(0.32, 0.72, 0, 1) both !important;
+        }
+        #audit-modal.side-panel.is-closing > .modal-dialog {
+            animation: iosSideOut 0.2s cubic-bezier(0.32, 0, 0.67, 0) forwards !important;
+        }
+        /* Smooth month picker dropdown open/close */
+        .mp-wrapper.is-closing .mp-dropdown {
+            display: block !important;
+            pointer-events: none !important;
+            animation: uiPopOut 0.13s ease-in forwards !important;
+            transform-origin: top center;
+        }
         .backup-tab-panel.active {
             display: block;
         }
@@ -4846,18 +4882,27 @@
                 max-width: 100% !important;
                 box-sizing: border-box !important;
             }
+            #screen-workspace > .flex-between {
+                flex-wrap: nowrap !important;
+                align-items: center !important;
+                gap: 6px !important;
+            }
             #screen-workspace > .flex-between > h3,
             #workspace-title {
                 max-width: 100% !important;
                 flex: 1 1 auto !important;
-                font-size: 0.86rem !important;
+                font-size: 0.84rem !important;
                 min-width: 0 !important;
+                white-space: nowrap !important;
+                overflow: hidden !important;
+                text-overflow: ellipsis !important;
             }
             #screen-workspace > .flex-between > div {
-                flex-wrap: wrap !important;
+                flex: 0 0 auto !important;
+                flex-wrap: nowrap !important;
                 justify-content: flex-end !important;
                 gap: 4px !important;
-                max-width: 100% !important;
+                max-width: none !important;
             }
             .screen > .flex-between .ws-btn,
             .screen > .flex-between .btn,
@@ -5084,10 +5129,11 @@
             background: rgba(20, 184, 166, 0.06);
         }
         .filter-collapse-chevron {
+            transform: rotate(180deg);
             transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
         }
         .filter-collapse-bar.is-collapsed .filter-collapse-chevron {
-            transform: rotate(-180deg);
+            transform: rotate(0deg);
         }
         /* Fast, silky-smooth global open/close animations everywhere */
         @keyframes fadeIn {
@@ -5232,6 +5278,42 @@
         }
         .card {
             transition: box-shadow 0.2s ease, border-color 0.2s ease, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        /* iPhone-like spring open/close animations for Entry Maker (#audit-modal) */
+        @keyframes iosSheetIn {
+            from { opacity: 0; transform: translate3d(0, 32px, 0) scale(0.95); }
+            to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+        }
+        @keyframes iosSheetOut {
+            from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+            to { opacity: 0; transform: translate3d(0, 26px, 0) scale(0.96); }
+        }
+        @keyframes iosSideIn {
+            from { opacity: 0; transform: translate3d(28px, 0, 0) scale(0.985); }
+            to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+        }
+        @keyframes iosSideOut {
+            from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+            to { opacity: 0; transform: translate3d(24px, 0, 0) scale(0.985); }
+        }
+        #audit-modal.modal-backdrop.active > .modal-dialog {
+            animation: iosSheetIn 0.34s cubic-bezier(0.32, 0.72, 0, 1) both !important;
+        }
+        #audit-modal.modal-backdrop.active.is-closing > .modal-dialog {
+            animation: iosSheetOut 0.22s cubic-bezier(0.32, 0, 0.67, 0) forwards !important;
+        }
+        #audit-modal.side-panel.active > .modal-dialog {
+            animation: iosSideIn 0.32s cubic-bezier(0.32, 0.72, 0, 1) both !important;
+        }
+        #audit-modal.side-panel.is-closing > .modal-dialog {
+            animation: iosSideOut 0.2s cubic-bezier(0.32, 0, 0.67, 0) forwards !important;
+        }
+        /* Smooth month picker dropdown open/close */
+        .mp-wrapper.is-closing .mp-dropdown {
+            display: block !important;
+            pointer-events: none !important;
+            animation: uiPopOut 0.13s ease-in forwards !important;
+            transform-origin: top center;
         }
         .backup-tab-panel.active {
             animation: uiScreenIn 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
@@ -6449,8 +6531,6 @@
             style="margin-bottom: 12px; max-width: 720px; margin-left: auto; margin-right: auto; width: 100%;">
             <h3 style="margin:0;">Auditor Profiles</h3>
             <div style="display:flex; gap:8px; align-items:center;">
-                <button id="auditors-resume-audit-btn" class="btn primary" style="width:auto; margin:0; padding: 8px 14px; display:none;"
-                    onclick="resumeDraftAuditAfterAuditorCreate()">Return &amp; Close Audit</button>
                 <button class="btn" style="width:auto; margin:0; padding: 8px 16px;"
                     onclick="showScreen('screen-menu')"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6" /></svg> Back</button>
             </div>
@@ -8602,6 +8682,47 @@
             return representativeKeys;
         }
 
+        function formatShortMonthTitle(label) {
+            if (!label) return '';
+            const s = String(label).trim();
+            const mNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+            const fullMap = { january:0,february:1,march:2,april:3,may:4,june:5,july:6,august:7,september:8,october:9,november:10,december:11,jan:0,feb:1,mar:2,apr:3,jun:5,jul:6,aug:7,sep:8,sept:8,oct:9,nov:10,dec:11 };
+            // Matches "1 Jun 2026 to 30 Jun 2026" / "01-Jun-2026 - 30-Jun-2026"
+            let m = s.match(/(\d{1,2})[\s\-\/]([A-Za-z]+)[\s\-\/](\d{4})\s*(?:to|\-|–|—)\s*(\d{1,2})[\s\-\/]([A-Za-z]+)[\s\-\/](\d{4})/i);
+            if (m) {
+                const m1 = fullMap[m[2].toLowerCase()], y1 = m[3];
+                const m2 = fullMap[m[5].toLowerCase()], y2 = m[6];
+                if (m1 !== undefined && m2 !== undefined) {
+                    if (m1 === m2 && y1 === y2) return `${mNames[m1]} ${y1}`;
+                    if (y1 === y2) return `${mNames[m1]}–${mNames[m2]} ${y1}`;
+                    return `${mNames[m1]} ${y1}–${mNames[m2]} ${y2}`;
+                }
+            }
+            // Matches "2026-06-01 to 2026-06-30"
+            m = s.match(/(\d{4})[\-\/](\d{1,2})[\-\/]\d{1,2}\s*(?:to|\-|–|—)\s*(\d{4})[\-\/](\d{1,2})[\-\/]\d{1,2}/i);
+            if (m) {
+                const y1 = m[1], m1 = parseInt(m[2], 10) - 1;
+                const y2 = m[3], m2 = parseInt(m[4], 10) - 1;
+                if (m1 >= 0 && m1 < 12 && m2 >= 0 && m2 < 12) {
+                    if (m1 === m2 && y1 === y2) return `${mNames[m1]} ${y1}`;
+                    if (y1 === y2) return `${mNames[m1]}–${mNames[m2]} ${y1}`;
+                    return `${mNames[m1]} ${y1}–${mNames[m2]} ${y2}`;
+                }
+            }
+            // Matches "01/06/2026 to 30/06/2026"
+            m = s.match(/\d{1,2}[\-\/](\d{1,2})[\-\/](\d{4})\s*(?:to|\-|–|—)\s*\d{1,2}[\-\/](\d{1,2})[\-\/](\d{4})/i);
+            if (m) {
+                const m1 = parseInt(m[1], 10) - 1, y1 = m[2];
+                const m2 = parseInt(m[3], 10) - 1, y2 = m[4];
+                if (m1 >= 0 && m1 < 12 && m2 >= 0 && m2 < 12) {
+                    if (m1 === m2 && y1 === y2) return `${mNames[m1]} ${y1}`;
+                    if (y1 === y2) return `${mNames[m1]}–${mNames[m2]} ${y1}`;
+                    return `${mNames[m1]} ${y1}–${mNames[m2]} ${y2}`;
+                }
+            }
+            return s;
+        }
+
         function formatSessionLabel(key, opts = {}) {
             if (!key) return '';
             if (key === '__all__') return opts.masterText || 'All Months Combined';
@@ -9669,7 +9790,7 @@
                     currentAuditData = sessionToSave.audit_data;
                     await saveSessionToDB(sessionToSave);
                     showToast(`${filteredData.length} claims loaded (filtered).`, 'success', 3000);
-                    document.getElementById('workspace-title').innerText = periodString; showLoader(false); showScreen('screen-workspace'); updateStats(); renderTablePage();
+                    { const _wt = document.getElementById('workspace-title'); _wt.innerText = formatShortMonthTitle(periodString); _wt.title = periodString; } showLoader(false); showScreen('screen-workspace'); updateStats(); renderTablePage();
 
                 } catch (err) { showLoader(false); showAppAlert(err.message); }
             }; setTimeout(() => reader.readAsArrayBuffer(fileInput.files[0]), 50);
@@ -10011,12 +10132,7 @@
                     wrapperEl.remove();
                 }
             };
-            if (isSidePanel) {
-                modal.classList.remove('active');
-                finishClose();
-            } else {
-                _animateCloseOverlay(modal, 160, finishClose);
-            }
+            _animateCloseOverlay(modal, isSidePanel ? 200 : 220, finishClose);
         }
 
         function openAuditModal(filteredIndex) {
@@ -11071,7 +11187,7 @@ Upload the correct file.`);
                 }
             }
             _sessionSnapshot = JSON.parse(JSON.stringify(currentAuditData || {}));
-            document.getElementById('workspace-title').innerText = session.month; document.getElementById('search-claim').value = '';
+            { const _wt = document.getElementById('workspace-title'); _wt.innerText = formatShortMonthTitle(session.month); _wt.title = session.month || ''; } document.getElementById('search-claim').value = '';
             showLoader(false);
             if (currentData.length === 0) {
                 showScreen('screen-workspace'); updateStats(); renderTablePage();

@@ -2114,6 +2114,17 @@
             to { opacity: 1; }
         }
     }
+    /* Google-aesthetic rounded inputs, buttons & status pills */
+    :is(#screen-ndms-claims, #ncDrawerBg) :is(.nc-input, .nc-select, .nc-btn, .nc-btn.sm, .nc-chip, .nc-pill, .nc-claim-type, .nc-status-pill, .nc-search-box, .nc-search-bar, .nc-search-type-wrap .custom-select-trigger, .nc-back-btn) {
+        border-radius: 999px !important;
+    }
+    :is(#screen-ndms-claims, #ncDrawerBg) .nc-search-type-wrap .custom-select-trigger {
+        border-radius: 999px 0 0 999px !important;
+    }
+    :is(#screen-ndms-claims, #ncDrawerBg) :is(.nc-input, .nc-select) {
+        padding-left: 14px;
+        padding-right: 14px;
+    }
     `;
 
     // ─── RENDERING ────────────────────────────────────────────────────────

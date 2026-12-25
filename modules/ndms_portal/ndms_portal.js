@@ -78,7 +78,7 @@
     .np-status-pill::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
     .np-status-pill.ok::before { animation: npStatusPulse 2s ease-in-out infinite; }
     .np-status-copy { display:grid; min-width:0; line-height:1; gap:2px; }
-    .np-status-copy small { font-size:.59rem; font-weight:650; overflow:hidden; text-overflow:ellipsis; }
+    .np-status-copy small { font-size:.62rem; font-weight:650; white-space:normal; overflow-wrap:anywhere; }
     .np-status-pill.ok { background: rgba(16,185,129,0.13); color: #059669; border-color: rgba(16,185,129,0.35); }
     .np-status-pill.warn { background: rgba(245,158,11,0.13); color: #b45309; border-color: rgba(245,158,11,0.35); }
     .np-status-pill.err { background: rgba(239,68,68,0.13); color: #dc2626; border-color: rgba(239,68,68,0.35); }
@@ -309,24 +309,25 @@
         cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
         background: var(--bg-base, #f8fafc); border-radius: 11px; list-style: none; user-select: none;
     }
-    .np-sec-head-left { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
-    .np-sec-head-actions { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; margin-left: auto; }
+    .np-sec-head-left { display: inline-flex; align-items: center; gap: 6px; flex: 0 1 auto; white-space: nowrap; }
+    .np-sec-head-actions { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; margin-left: auto; max-width: 100%; }
     .np-sec-btn {
-        height: 26px; padding: 0 10px; border-radius: 7px;
+        height: 28px; padding: 0 12px; border-radius: 999px;
         border: 1px solid var(--border, #cbd5e1); background: var(--surface, #fff);
         color: var(--text-main, #0f172a); font-size: 0.71rem; font-weight: 700;
-        cursor: pointer; white-space: nowrap;
+        cursor: pointer; white-space: nowrap; transition: transform .14s ease, border-color .16s ease, color .16s ease, background .16s ease;
     }
     .np-sec-btn:hover { border-color: var(--primary, #2ab5a5); color: var(--primary, #0f766e); }
+    .np-sec-btn:active { transform: scale(0.96); }
     .np-sec-btn.primary { background: var(--primary, #2ab5a5); border-color: var(--primary, #2ab5a5); color: #fff; }
     .np-sec-btn.primary:hover { filter: brightness(1.06); color: #fff; }
-    .np-vin-combo { display: inline-flex; align-items: stretch; border-radius: 7px; overflow: hidden; border: 1px solid var(--border, #cbd5e1); background: var(--surface, #fff); }
+    .np-vin-combo { display: inline-flex; align-items: stretch; border-radius: 999px; overflow: hidden; border: 1px solid var(--border, #cbd5e1); background: var(--surface, #fff); max-width: 100%; }
     .np-vin-combo .np-veh-vin-input {
-        border: 0; border-radius: 0; height: 26px; width: 155px; max-width: 42vw; padding: 0 8px;
+        border: 0; border-radius: 0; height: 28px; width: 155px; max-width: 44vw; padding: 0 12px;
         font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
         font-size: 0.72rem; font-weight: 700; text-transform: uppercase; background: transparent;
     }
-    .np-vin-combo .np-sec-btn { border: 0; border-radius: 0; height: 26px; }
+    .np-vin-combo .np-sec-btn { border: 0; border-radius: 0 999px 999px 0; height: 28px; }
     .np-veh-inline-inp { font-family: Arial, verdana, AppleGothic, sans-serif; height: 26px; padding: 0 6px; font-size: 11.5px; font-weight: 500; color: var(--text-main, #303030); width: 100%; }
     .np-veh-inline-inp:disabled { background: transparent; border-color: transparent; padding-left: 0; color: var(--text-main, #0f172a); opacity: 1; cursor: default; appearance: none; -webkit-appearance: none; }
     .np-veh-inline-inp:not(:disabled) { background: var(--surface, #fff); border-color: var(--primary, #2ab5a5); box-shadow: 0 0 0 2px rgba(42,181,165,.15); }
@@ -524,6 +525,24 @@
     }
     @media (prefers-reduced-motion: reduce) {
         .np-drawer-bg, .np-drawer { transition: none; }
+    }
+    /* ─── GLOBAL ROUNDED UI & ZERO CLIPPING POLISH (NDMS PORTAL) ─── */
+    :is(#screen-ndms-portal, #npDrawerBg, #npModalBg) :is(input.np-input, select.np-input, .np-input, .np-act-btn, .np-nav-btn, .np-icon-btn, .np-subtab, .np-mode-btn, .np-sec-btn, .np-chip, .np-btn) {
+        border-radius: 999px !important;
+    }
+    :is(#screen-ndms-portal, #npDrawerBg, #npModalBg) textarea.np-input {
+        border-radius: 14px !important;
+    }
+    :is(#screen-ndms-portal, #npDrawerBg, #npModalBg) .np-sec-head-left > span:first-child {
+        white-space: nowrap;
+        word-break: normal;
+        overflow-wrap: normal;
+    }
+    :is(#screen-ndms-portal, #npDrawerBg, #npModalBg) :is(.np-kv-v, .np-kv-k, .np-file-lbl, .np-d-sub, .np-d-title) {
+        white-space: normal !important;
+        overflow: visible !important;
+        text-overflow: unset !important;
+        overflow-wrap: break-word !important;
     }
     `;
 
@@ -730,9 +749,7 @@
     }
 
     function openSupabaseModal() {
-        openModal('Supabase Remote Bridge Settings', '<div id="npSupaModalMount"></div>', [
-            { label: 'Close', onClick: closeModal }
-        ]);
+        openModal('Supabase Remote Bridge Settings', '<div id="npSupaModalMount"></div>', []);
         settingsView = Supa.renderSettingsCard(document.getElementById('npSupaModalMount'), { bare: true });
         UI.mountInputs(document.getElementById('npSupaModalMount'));
     }
