@@ -7686,6 +7686,23 @@
                 <tbody id="settings-codes-tbody"></tbody>
             </table>
         </div>
+        <div class="card" id="settings-bulk-mark-clean-card" style="margin-top:16px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
+                <div style="flex:1; min-width:200px;">
+                    <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
+                        <h4 style="margin:0; font-size:0.95rem; font-weight:700;">Bulk Mark Claims as Clean</h4>
+                        <span id="setting-bulk-mark-clean-status" style="font-size:0.68rem; font-weight:700; padding:2px 8px; border-radius:999px; border:1px solid rgba(148,163,184,0.30); background:rgba(148,163,184,0.14); color:var(--text-muted);">Disabled</span>
+                    </div>
+                    <p style="margin:0; font-size:0.8rem; color:var(--text-muted); line-height:1.45;">
+                        Show a quick button in the Audit Workspace to mark all Pending and Unclear claims in the active month as Clean. Disabled by default.
+                    </p>
+                </div>
+                <label style="flex-shrink:0; display:inline-flex; align-items:center; gap:8px; cursor:pointer;">
+                    <input type="checkbox" id="setting-bulk-mark-clean" onchange="setBulkMarkCleanEnabled(this.checked)" style="width:18px; height:18px; accent-color:var(--primary); cursor:pointer;">
+                    <span style="font-size:0.8rem; font-weight:600; color:var(--text-main);">Enable</span>
+                </label>
+            </div>
+        </div>
     </div>
 
     <!-- User Management Screen -->
@@ -8430,11 +8447,11 @@
             <span id="workspace-suspense-text"></span>
         </div>
 
-        <div id="ws-temp-bulk-clear-row" style="display:flex; justify-content:flex-end; align-items:center; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
-            <button type="button" id="btn-temp-mark-all-clear" class="btn" onclick="markAllNotClearedAsClear()"
+        <div id="ws-bulk-mark-clean-row" style="display:none; justify-content:flex-end; align-items:center; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
+            <button type="button" id="btn-bulk-mark-clean" class="btn" onclick="bulkMarkClaimsAsClean()"
                 style="padding:6px 12px; font-size:0.74rem; font-weight:600; border-radius:999px; background:rgba(16,185,129,0.12); color:var(--success); border:1px solid rgba(16,185,129,0.40); display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
                 <svg style="width:14px;height:14px;stroke:currentColor;stroke-width:2.3;fill:none;" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                Mark All Not Cleared → Clear <span style="font-size:0.65rem;opacity:0.8;font-weight:700;">(TEMP)</span>
+                Mark All Pending / Unclear as Clean
             </button>
         </div>
 
@@ -11912,8 +11929,46 @@
             );
         }
 
-        // TEMPORARY: Bulk mark all non-cleared (Pending + Unclear) claims in the active month as Clear
-        async function markAllNotClearedAsClear() {
+        const BULK_MARK_CLEAN_SETTING_KEY = 'auditor_bulk_mark_clean_enabled';
+
+        function isBulkMarkCleanEnabled() {
+            try { return localStorage.getItem(BULK_MARK_CLEAN_SETTING_KEY) === 'true'; } catch (_) { return false; }
+        }
+
+        function syncBulkMarkCleanUI() {
+            const enabled = isBulkMarkCleanEnabled();
+            const row = document.getElementById('ws-bulk-mark-clean-row');
+            if (row) row.style.display = enabled ? 'flex' : 'none';
+            const toggle = document.getElementById('setting-bulk-mark-clean');
+            if (toggle) toggle.checked = enabled;
+            const status = document.getElementById('setting-bulk-mark-clean-status');
+            if (status) {
+                status.textContent = enabled ? 'Enabled' : 'Disabled';
+                status.style.color = enabled ? 'var(--success)' : 'var(--text-muted)';
+                status.style.background = enabled ? 'rgba(16,185,129,0.12)' : 'rgba(148,163,184,0.14)';
+                status.style.borderColor = enabled ? 'rgba(16,185,129,0.35)' : 'rgba(148,163,184,0.30)';
+            }
+        }
+
+        function setBulkMarkCleanEnabled(enabled) {
+            try { localStorage.setItem(BULK_MARK_CLEAN_SETTING_KEY, enabled ? 'true' : 'false'); } catch (_) {}
+            syncBulkMarkCleanUI();
+            if (typeof showToast === 'function') {
+                showToast(
+                    enabled
+                        ? 'Bulk Mark Claims as Clean enabled in Workspace.'
+                        : 'Bulk Mark Claims as Clean disabled.',
+                    enabled ? 'success' : 'info',
+                    2600
+                );
+            }
+        }
+
+        // Bulk mark all Pending and Unclear claims in the active month as Clean (controlled from Settings, disabled by default)
+        async function bulkMarkClaimsAsClean() {
+            if (!isBulkMarkCleanEnabled()) {
+                return showAppAlert('Bulk Mark Claims as Clean is disabled. Enable it from Settings first.');
+            }
             if (!Array.isArray(currentData) || currentData.length === 0) {
                 return showAppAlert('No claims are loaded in the current month.');
             }
@@ -11937,12 +11992,12 @@
                 }
             });
             if (targets.length === 0) {
-                if (typeof showToast === 'function') showToast('All claims in this month are already marked Clear.', 'info', 3000);
-                else showAppAlert('All claims in this month are already marked Clear.');
+                if (typeof showToast === 'function') showToast('All claims in this month are already marked Clean.', 'info', 3000);
+                else showAppAlert('All claims in this month are already marked Clean.');
                 return;
             }
             showAppConfirm(
-                `Mark ${targets.length} non-cleared claim${targets.length > 1 ? 's' : ''} as Clear (${pendingCount} Pending, ${unclearCount} Unclear)?`,
+                `Mark ${targets.length} claim${targets.length > 1 ? 's' : ''} as Clean (${pendingCount} Pending, ${unclearCount} Unclear)?`,
                 async () => {
                     const nowIso = new Date().toISOString();
                     targets.forEach(claimNo => {
@@ -11962,7 +12017,7 @@
                     }
                     applyWorkspaceFilters(true);
                     if (typeof showToast === 'function') {
-                        showToast(`Marked ${targets.length} claim${targets.length > 1 ? 's' : ''} as Clear!`, 'success', 3500);
+                        showToast(`Marked ${targets.length} claim${targets.length > 1 ? 's' : ''} as Clean!`, 'success', 3500);
                     }
                 }
             );
@@ -13404,8 +13459,10 @@ Upload the correct file.`);
         // ═══════════════════════════════════════════════════════ââ€¢
         function openSettingsScreen() {
             renderSettingsCodes();
+            syncBulkMarkCleanUI();
             showScreen('screen-settings');
         }
+        syncBulkMarkCleanUI();
 
         function renderSettingsCodes() {
             const tbody = document.getElementById('settings-codes-tbody');
