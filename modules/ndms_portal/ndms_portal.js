@@ -189,11 +189,12 @@
     .np-badge.err { background: rgba(239,68,68,0.14); color: #dc2626; border: 1px solid rgba(239,68,68,0.32); }
     .np-badge.idle { background: rgba(100,116,139,0.12); color: var(--text-muted, #64748b); border: 1px solid var(--border, #cbd5e1); }
     .np-link-chip {
-        background: rgba(42,181,165,0.1); color: var(--primary, #0f766e); border: 1px solid rgba(42,181,165,0.3);
-        border-radius: 6px; padding: 1px 6px; font-size: inherit; font-weight: 700; cursor: pointer;
+        background: transparent; color: var(--primary, #1a73e8); border: 0;
+        border-radius: 0; padding: 0; font-size: inherit; font-weight: 700; cursor: pointer;
         font-family: inherit; max-width: 100%; overflow-wrap: anywhere; text-align: left;
+        text-decoration: none;
     }
-    .np-link-chip:hover { background: var(--primary, #2ab5a5); color: #fff; }
+    .np-link-chip:hover { text-decoration: underline; opacity: 0.85; }
 
     /* Shared NDMS data tables — desktop and mobile */
     .np-table-wrap { width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; overflow: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-inline: contain; border: 1px solid var(--border, #e2e8f0); border-radius: 12px; background: var(--surface, #fff); scrollbar-width: thin; scrollbar-color: var(--text-muted, #94a3b8) transparent; }
