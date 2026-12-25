@@ -406,7 +406,7 @@ function harness(savedMode) {
     for (const mode of [2,3,4]) assert.ok(css.includes('html[data-compact="' + mode + '"] #screen-ndms-claims .nc-wrap { padding-bottom: calc('));
     assert.match(css, /prefers-reduced-motion: reduce/);
     assert.match(css, /#ncDrawerBg \.nc-claim-kv-grid \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
-    assert.match(css, /#ncDrawerClose\.nc-close-btn \{\s*background: var\(--danger/);
+    assert.match(css, /#ncDrawerClose\.nc-close-btn \{\s*background: var\(--bg-base/);
     assert.match(css, /\.nc-claim-items-wrap \{\s*max-width: 100%; min-width: 0; overflow: hidden/);
     assert.match(css, /\.nc-table-scroll \{\s*max-width: 100%; min-width: 0; overflow-x: auto/);
     assert.match(css, /aria-expanded="false"\] \.nc-import-chevron/);

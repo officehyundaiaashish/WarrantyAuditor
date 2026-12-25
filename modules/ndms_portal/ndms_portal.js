@@ -270,10 +270,13 @@
     .np-d-title { margin: 0; font-size: 1rem; font-weight: 800; color: var(--text-main, #0f172a); overflow-wrap: anywhere; }
     .np-d-sub { font-size: 0.74rem; color: var(--text-muted, #64748b); margin-top: 2px; overflow-wrap: anywhere; }
     .np-d-close {
-        flex: 0 0 auto; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--border, #cbd5e1);
-        background: var(--bg-base, #f8fafc); color: var(--text-main, #0f172a); font-size: 1.15rem;
+        flex: 0 0 auto; width: 30px; height: 30px; border-radius: 50%; border: 1px solid transparent;
+        background: transparent; color: var(--text-muted, #64748b);
         cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+        transition: background .16s ease, color .16s ease, transform .12s ease;
     }
+    .np-d-close:hover { background: rgba(100,116,139,0.14); color: var(--text-main, #0f172a); }
+    .np-d-close:active { transform: scale(0.92); }
     .np-d-actions {
         flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 6px; padding: 9px 16px;
         border-bottom: 1px solid var(--border, #e2e8f0); background: var(--bg-base, #f8fafc);
@@ -601,7 +604,7 @@
                         <div class="np-d-title-row"><h4 class="np-d-title" id="npDTitle"></h4><span id="npDBadge"></span></div>
                         <div class="np-d-sub" id="npDSub"></div>
                     </div>
-                    <button type="button" class="np-d-close" id="npDClose" title="Close" aria-label="Close details">&times;</button>
+                    <button type="button" class="np-d-close" id="npDClose" title="Close" aria-label="Close details"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
                 </div>
                 <div class="np-d-actions" id="npDActions" style="display:none;"></div>
                 <div class="np-d-body" id="npDBody"></div>
@@ -628,7 +631,7 @@
             mb.className = 'np-modal-bg';
             mb.inert = true;
             mb.innerHTML = `<div class="np-modal" role="dialog" aria-modal="true" aria-labelledby="npMTitle">
-                <div class="np-modal-head"><h4 id="npMTitle"></h4><button type="button" class="np-d-close" id="npMClose" aria-label="Close dialog">&times;</button></div>
+                <div class="np-modal-head"><h4 id="npMTitle"></h4><button type="button" class="np-d-close" id="npMClose" aria-label="Close dialog"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
                 <div class="np-modal-body" id="npMBody"></div>
                 <div class="np-modal-foot" id="npMFoot"></div>
             </div>`;

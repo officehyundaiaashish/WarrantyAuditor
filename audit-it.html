@@ -4783,20 +4783,42 @@
             letter-spacing: 0.05em !important;
             opacity: 0.8 !important;
         }
-        /* Crisp, minimal modal close button — solid red background globally */
+        /* Sleek, minimal close buttons globally (no cartoonish solid red circles) */
         .modal-close-btn,
-        button[title="Close"],
-        button[title="Close / Cancel"],
-        button[aria-label="Close"],
-        button[aria-label="Close / Cancel"],
-        .np-close-btn,
-        .nc-close-btn {
-            background: var(--danger, #c95454) !important;
-            border-color: var(--danger, #c95454) !important;
-            color: #ffffff !important;
-            border-radius: 9999px !important;
+        .np-d-close,
+        .np-modal-close,
+        .notif-close-btn {
+            background: transparent !important;
+            border: 1px solid transparent !important;
+            color: var(--text-muted, #64748b) !important;
+            border-radius: 50% !important;
+            width: 30px !important;
+            height: 30px !important;
+            min-width: 30px !important;
+            min-height: 30px !important;
+            padding: 0 !important;
+            margin: 0 !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            flex-shrink: 0 !important;
             cursor: pointer !important;
-            transition: filter 0.15s ease, transform 0.12s ease !important;
+            box-shadow: none !important;
+            transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease, transform 0.12s ease !important;
+        }
+        .modal-close-btn:hover,
+        .np-d-close:hover,
+        .np-modal-close:hover,
+        .notif-close-btn:hover {
+            background: rgba(100, 116, 139, 0.14) !important;
+            border-color: rgba(100, 116, 139, 0.18) !important;
+            color: var(--text-main, #0f172a) !important;
+        }
+        .modal-close-btn:active,
+        .np-d-close:active,
+        .np-modal-close:active,
+        .notif-close-btn:active {
+            transform: scale(0.92) !important;
         }
         /* Fast, ultra-smooth open/close animations for modals, dialogs & overlays */
         .modal-backdrop {
@@ -4811,64 +4833,59 @@
             transform: scale(1) translateY(0) !important;
             opacity: 1 !important;
         }
-        /* All close buttons get a soft red background */
-        .modal-close-btn,
-        button[aria-label*="Close"],
-        button[title="Close"],
-        button[title="Close / Cancel"],
-        .np-modal-close {
-            background: rgba(239, 68, 68, 0.12) !important;
-            border: 1px solid rgba(239, 68, 68, 0.28) !important;
-            color: var(--danger, #c95454) !important;
-            border-radius: 50% !important;
-            transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.1s ease !important;
+        /* Subtle dull-red background for ALL Clear buttons across the entire app */
+        .btn-clear-marking,
+        .np-clear-btn,
+        .np-clear,
+        button[data-veh-act="clear"],
+        button[data-ro-act="clear"],
+        button[data-scr-clear],
+        button[data-wty-clear-prev-ro],
+        #ncSearchClear,
+        button[onclick*="Clear"] {
+            background: rgba(185, 78, 78, 0.13) !important;
+            border: 1px solid rgba(185, 78, 78, 0.28) !important;
+            color: #8c3838 !important;
+            transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.12s ease !important;
         }
-        .modal-close-btn:hover,
-        button[aria-label*="Close"]:hover,
-        button[title="Close"]:hover,
-        button[title="Close / Cancel"]:hover,
-        .np-modal-close:hover {
-            background: rgba(239, 68, 68, 0.22) !important;
-            border-color: rgba(239, 68, 68, 0.48) !important;
-            color: #dc2626 !important;
+        .btn-clear-marking:hover,
+        .np-clear-btn:hover,
+        .np-clear:hover,
+        button[data-veh-act="clear"]:hover,
+        button[data-ro-act="clear"]:hover,
+        button[data-scr-clear]:hover,
+        button[data-wty-clear-prev-ro]:hover,
+        #ncSearchClear:hover,
+        button[onclick*="Clear"]:hover {
+            background: rgba(185, 78, 78, 0.22) !important;
+            border-color: rgba(185, 78, 78, 0.42) !important;
+            color: #742b2b !important;
         }
-        .modal-close-btn:active,
-        button[aria-label*="Close"]:active,
-        button[title="Close"]:active,
-        button[title="Close / Cancel"]:active,
-        .np-modal-close:active {
-            transform: scale(0.92) !important;
+        [data-theme="dark"] .btn-clear-marking,
+        [data-theme="dark"] .np-clear-btn,
+        [data-theme="dark"] .np-clear,
+        [data-theme="dark"] button[data-veh-act="clear"],
+        [data-theme="dark"] button[data-ro-act="clear"],
+        [data-theme="dark"] button[data-scr-clear],
+        [data-theme="dark"] button[data-wty-clear-prev-ro],
+        [data-theme="dark"] #ncSearchClear,
+        [data-theme="dark"] button[onclick*="Clear"] {
+            background: rgba(200, 92, 92, 0.18) !important;
+            border-color: rgba(200, 92, 92, 0.34) !important;
+            color: #e4a6a6 !important;
         }
-        .modal-close-btn {
-            width: 30px !important;
-            height: 30px !important;
-            min-width: 30px !important;
-            min-height: 30px !important;
-            padding: 0 !important;
-            margin: 0 !important;
-            display: inline-flex !important;
-            align-items: center !important;
-            justify-content: center !important;
-            flex-shrink: 0 !important;
-        }
-        .modal-close-btn:hover,
-        button[title="Close"]:hover,
-        button[title="Close / Cancel"]:hover,
-        button[aria-label="Close"]:hover,
-        button[aria-label="Close / Cancel"]:hover,
-        .np-close-btn:hover,
-        .nc-close-btn:hover {
-            filter: brightness(0.9) !important;
-            color: #ffffff !important;
-        }
-        .modal-close-btn:active,
-        button[title="Close"]:active,
-        button[title="Close / Cancel"]:active,
-        button[aria-label="Close"]:active,
-        button[aria-label="Close / Cancel"]:active,
-        .np-close-btn:active,
-        .nc-close-btn:active {
-            transform: scale(0.92) !important;
+        [data-theme="dark"] .btn-clear-marking:hover,
+        [data-theme="dark"] .np-clear-btn:hover,
+        [data-theme="dark"] .np-clear:hover,
+        [data-theme="dark"] button[data-veh-act="clear"]:hover,
+        [data-theme="dark"] button[data-ro-act="clear"]:hover,
+        [data-theme="dark"] button[data-scr-clear]:hover,
+        [data-theme="dark"] button[data-wty-clear-prev-ro]:hover,
+        [data-theme="dark"] #ncSearchClear:hover,
+        [data-theme="dark"] button[onclick*="Clear"]:hover {
+            background: rgba(200, 92, 92, 0.28) !important;
+            border-color: rgba(200, 92, 92, 0.48) !important;
+            color: #f3c4c4 !important;
         }
         /* Responsive mobile adaptation — zero clipping for every updated element */
         @media (max-width: 640px) {
@@ -5631,7 +5648,7 @@
             <div class="modal-body" style="padding: 26px 24px; text-align: left;">
                 <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:14px;">
                     <h3 id="close-audit-title" style="margin:0; font-size:1.1rem; font-weight:800;">Close &amp; Finalize Audit</h3>
-                    <button type="button" onclick="closeCloseAuditModal()" style="background:none;border:none;font-size:1.25rem;cursor:pointer;color:var(--text-muted);padding:2px 6px;">&times;</button>
+                    <button type="button" class="modal-close-btn" onclick="closeCloseAuditModal()" aria-label="Close" title="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
                 </div>
                 <div id="close-audit-summary" style="background:var(--bg-base); border:1px solid var(--border); border-radius:12px; padding:12px 14px; font-size:0.84rem; line-height:1.55; white-space:pre-line; margin-bottom:14px;"></div>
 

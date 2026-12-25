@@ -1343,11 +1343,13 @@
         background: var(--danger, #ef4444); color: #ffffff; border-color: var(--danger, #ef4444);
     }
     #ncDrawerClose.nc-close-btn {
-        background: var(--danger, #ef4444); color: #fff; border-color: transparent;
-        justify-content: center; gap: 5px; transition: filter .18s ease, transform .18s ease;
+        background: var(--bg-base, #f1f5f9); color: var(--text-main, #0f172a);
+        border: 1px solid var(--border, #cbd5e1); border-radius: 999px;
+        height: 30px; padding: 0 12px; width: auto;
+        justify-content: center; gap: 5px; transition: background .16s ease, border-color .16s ease, transform .14s ease;
     }
-    #ncDrawerClose.nc-close-btn:hover { filter: brightness(.9); }
-    #ncDrawerClose.nc-close-btn:active { transform: scale(.96); }
+    #ncDrawerClose.nc-close-btn:hover { background: rgba(100,116,139,.14); border-color: rgba(100,116,139,.28); }
+    #ncDrawerClose.nc-close-btn:active { transform: scale(.95); }
 
     /* True tabular claim line items on every screen; only this wrapper may scroll horizontally. */
     .nc-claim-items-wrap {
