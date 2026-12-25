@@ -774,6 +774,44 @@
         #audit-modal.side-panel.is-closing > .modal-dialog {
             animation: iosSideOut 0.2s cubic-bezier(0.32, 0, 0.67, 0) forwards !important;
         }
+        /* Accent Color & Gradient Picker (inside #user-sheet) */
+        .accent-picker-section { padding: 6px 8px 8px; }
+        .accent-picker-head {
+            display: flex; align-items: center; justify-content: space-between;
+            font-size: 0.68rem; font-weight: 700; color: var(--text-muted); margin-bottom: 6px;
+        }
+        .accent-sub-lbl {
+            font-size: 0.61rem; font-weight: 700; color: var(--text-muted);
+            text-transform: uppercase; letter-spacing: 0.04em; margin: 5px 0 4px;
+        }
+        .accent-swatch-grid {
+            display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px;
+        }
+        .accent-swatch {
+            position: relative; width: 100%; aspect-ratio: 1 / 1; max-width: 34px; margin: 0 auto;
+            border-radius: 50%; border: 2px solid transparent; padding: 0; cursor: pointer;
+            transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s ease, border-color 0.16s ease;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+        }
+        .accent-swatch:hover { transform: scale(1.14); }
+        .accent-swatch:active { transform: scale(0.94); }
+        .accent-swatch.active {
+            border-color: var(--text-main);
+            box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--primary);
+        }
+        .accent-swatch.active::after {
+            content: ''; position: absolute; inset: 0; margin: auto; width: 11px; height: 11px;
+            background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E") center/contain no-repeat;
+        }
+        html[data-accent-mode="gradient"] .btn.primary,
+        html[data-accent-mode="gradient"] .ws-btn-primary,
+        html[data-accent-mode="gradient"] .nc-btn.primary,
+        html[data-accent-mode="gradient"] .np-sec-btn.primary,
+        html[data-accent-mode="gradient"] .density-seg-btn.active {
+            background: var(--accent-grad, var(--primary)) !important;
+            border-color: transparent !important;
+            color: #ffffff !important;
+        }
         /* Smooth month picker dropdown open/close */
         .mp-wrapper.is-closing .mp-dropdown {
             display: block !important;
@@ -5338,6 +5376,44 @@
         #audit-modal.side-panel.is-closing > .modal-dialog {
             animation: iosSideOut 0.2s cubic-bezier(0.32, 0, 0.67, 0) forwards !important;
         }
+        /* Accent Color & Gradient Picker (inside #user-sheet) */
+        .accent-picker-section { padding: 6px 8px 8px; }
+        .accent-picker-head {
+            display: flex; align-items: center; justify-content: space-between;
+            font-size: 0.68rem; font-weight: 700; color: var(--text-muted); margin-bottom: 6px;
+        }
+        .accent-sub-lbl {
+            font-size: 0.61rem; font-weight: 700; color: var(--text-muted);
+            text-transform: uppercase; letter-spacing: 0.04em; margin: 5px 0 4px;
+        }
+        .accent-swatch-grid {
+            display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px;
+        }
+        .accent-swatch {
+            position: relative; width: 100%; aspect-ratio: 1 / 1; max-width: 34px; margin: 0 auto;
+            border-radius: 50%; border: 2px solid transparent; padding: 0; cursor: pointer;
+            transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s ease, border-color 0.16s ease;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+        }
+        .accent-swatch:hover { transform: scale(1.14); }
+        .accent-swatch:active { transform: scale(0.94); }
+        .accent-swatch.active {
+            border-color: var(--text-main);
+            box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--primary);
+        }
+        .accent-swatch.active::after {
+            content: ''; position: absolute; inset: 0; margin: auto; width: 11px; height: 11px;
+            background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E") center/contain no-repeat;
+        }
+        html[data-accent-mode="gradient"] .btn.primary,
+        html[data-accent-mode="gradient"] .ws-btn-primary,
+        html[data-accent-mode="gradient"] .nc-btn.primary,
+        html[data-accent-mode="gradient"] .np-sec-btn.primary,
+        html[data-accent-mode="gradient"] .density-seg-btn.active {
+            background: var(--accent-grad, var(--primary)) !important;
+            border-color: transparent !important;
+            color: #ffffff !important;
+        }
         /* Smooth month picker dropdown open/close */
         .mp-wrapper.is-closing .mp-dropdown {
             display: block !important;
@@ -5815,6 +5891,17 @@
                 <button type="button" class="density-seg-btn" data-density="3" onclick="applyCompactLevel(3)">Dense</button>
                 <button type="button" class="density-seg-btn" data-density="4" onclick="applyCompactLevel(4)">Ultra</button>
             </div>
+        </div>
+        <div class="dp-divider"></div>
+        <div class="accent-picker-section" onclick="event.stopPropagation()">
+            <div class="accent-picker-head">
+                <span>Accent Color</span>
+                <span id="accent-name-label" style="color:var(--primary);font-weight:800;">Google Blue</span>
+            </div>
+            <div class="accent-sub-lbl">Solid (10)</div>
+            <div class="accent-swatch-grid" id="accent-solid-grid" role="group" aria-label="Solid Accent Colors"></div>
+            <div class="accent-sub-lbl">Gradient (10)</div>
+            <div class="accent-swatch-grid" id="accent-grad-grid" role="group" aria-label="Gradient Accent Colors"></div>
         </div>
         <div class="dp-divider"></div>
         <button class="dp-item" id="sheet-install-btn" style="display:none;" onclick="closeUserSheet();triggerDashboardPwaInstall();">
@@ -7670,11 +7757,69 @@
                 }
             });
         }
+        // --- 10 NON-CONFLICTING SOLID & 10 GRADIENT ACCENTS (LIGHT & DARK SAFE) ---
+        const ACCENT_PRESETS = [
+            { id: 'blue',   name: 'Google Blue',    light: '#1a73e8', lightHover: '#1557b0', dark: '#60a5fa', darkHover: '#93c5fd', grad: 'linear-gradient(135deg, #1a73e8 0%, #4285f4 100%)' },
+            { id: 'indigo', name: 'Royal Indigo',   light: '#4f46e5', lightHover: '#4338ca', dark: '#818cf8', darkHover: '#a5b4fc', grad: 'linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%)' },
+            { id: 'violet', name: 'Deep Violet',    light: '#7c3aed', lightHover: '#6d28d9', dark: '#a78bfa', darkHover: '#c4b5fd', grad: 'linear-gradient(135deg, #7c3aed 0%, #c026d3 100%)' },
+            { id: 'teal',   name: 'Ocean Teal',     light: '#0d9488', lightHover: '#0f766e', dark: '#2ab5a5', darkHover: '#4dcfc3', grad: 'linear-gradient(135deg, #0d9488 0%, #06b6d4 100%)' },
+            { id: 'cyan',   name: 'Cobalt Cyan',    light: '#0284c7', lightHover: '#0369a1', dark: '#38bdf8', darkHover: '#7dd3fc', grad: 'linear-gradient(135deg, #0284c7 0%, #2563eb 100%)' },
+            { id: 'plum',   name: 'Plum Berry',     light: '#a21caf', lightHover: '#86198f', dark: '#e879f9', darkHover: '#f0abfc', grad: 'linear-gradient(135deg, #a21caf 0%, #6366f1 100%)' },
+            { id: 'slate',  name: 'Graphite',       light: '#334155', lightHover: '#1e293b', dark: '#94a3b8', darkHover: '#cbd5e1', grad: 'linear-gradient(135deg, #334155 0%, #64748b 100%)' },
+            { id: 'fjord',  name: 'Nordic Blue',    light: '#2563eb', lightHover: '#1d4ed8', dark: '#3b82f6', darkHover: '#60a5fa', grad: 'linear-gradient(135deg, #1d4ed8 0%, #0891b2 100%)' },
+            { id: 'azure',  name: 'Steel Azure',    light: '#0369a1', lightHover: '#075985', dark: '#7dd3fc', darkHover: '#bae6fd', grad: 'linear-gradient(135deg, #0369a1 0%, #0d9488 100%)' },
+            { id: 'iris',   name: 'Royal Iris',     light: '#6d28d9', lightHover: '#5b21b6', dark: '#c084fc', darkHover: '#d8b4fe', grad: 'linear-gradient(135deg, #6d28d9 0%, #2563eb 100%)' }
+        ];
+        let savedAccentId = localStorage.getItem('auditor_accent_id') || 'blue';
+        let savedAccentMode = localStorage.getItem('auditor_accent_mode') || 'solid';
+
+        function applyAccent(id, mode, persist = false) {
+            const preset = ACCENT_PRESETS.find(p => p.id === id) || ACCENT_PRESETS[0];
+            const finalMode = mode === 'gradient' ? 'gradient' : 'solid';
+            savedAccentId = preset.id;
+            savedAccentMode = finalMode;
+            const isDark = (document.documentElement.getAttribute('data-theme') || document.body?.getAttribute('data-theme')) === 'dark';
+            const root = document.documentElement;
+            const primary = isDark ? preset.dark : preset.light;
+            const hover = isDark ? preset.darkHover : preset.lightHover;
+            root.style.setProperty('--primary', primary);
+            root.style.setProperty('--primary-hover', hover);
+            root.style.setProperty('--accent', primary);
+            root.style.setProperty('--accent-grad', preset.grad);
+            root.setAttribute('data-accent', preset.id);
+            root.setAttribute('data-accent-mode', finalMode);
+            if (persist) {
+                localStorage.setItem('auditor_accent_id', preset.id);
+                localStorage.setItem('auditor_accent_mode', finalMode);
+            }
+            const lbl = document.getElementById('accent-name-label');
+            if (lbl) lbl.textContent = preset.name + (finalMode === 'gradient' ? ' (Grad)' : '');
+            document.querySelectorAll('.accent-swatch').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.accentId === preset.id && btn.dataset.accentMode === finalMode);
+            });
+        }
+
+        function renderAccentSwatches() {
+            const solidGrid = document.getElementById('accent-solid-grid');
+            const gradGrid = document.getElementById('accent-grad-grid');
+            if (!solidGrid || !gradGrid) return;
+            const isDark = (document.documentElement.getAttribute('data-theme') || document.body?.getAttribute('data-theme')) === 'dark';
+            solidGrid.innerHTML = ACCENT_PRESETS.map(p =>
+                `<button type="button" class="accent-swatch" data-accent-id="${p.id}" data-accent-mode="solid" title="${p.name} (Solid)" aria-label="${p.name} Solid" style="background:${isDark ? p.dark : p.light};" onclick="applyAccent('${p.id}','solid',true)"></button>`
+            ).join('');
+            gradGrid.innerHTML = ACCENT_PRESETS.map(p =>
+                `<button type="button" class="accent-swatch" data-accent-id="${p.id}" data-accent-mode="gradient" title="${p.name} (Gradient)" aria-label="${p.name} Gradient" style="background:${p.grad};" onclick="applyAccent('${p.id}','gradient',true)"></button>`
+            ).join('');
+            applyAccent(savedAccentId, savedAccentMode, false);
+        }
+
         function toggleTheme() {
             savedTheme = savedTheme === 'dark' ? 'light' : 'dark';
             applyTheme(savedTheme);
             localStorage.setItem('auditor_theme', savedTheme);
+            renderAccentSwatches();
         }
+        renderAccentSwatches();
 
         // --- AMOUNT HELPERS ---
         function parseAmt(val) { const cleaned = String(val).replace(/[^\d.-]/g, ''); const v = parseFloat(cleaned); return isNaN(v) ? 0 : v; }
@@ -8467,6 +8612,8 @@
                 backupObj['_secConfig'] = localStorage.getItem('auditor_sec') || "{}";
                 backupObj['_autosync'] = localStorage.getItem('gist_autosync') || 'false';
                 backupObj['_theme'] = localStorage.getItem('auditor_theme') || 'light';
+                backupObj['_accentId'] = localStorage.getItem('auditor_accent_id') || 'blue';
+                backupObj['_accentMode'] = localStorage.getItem('auditor_accent_mode') || 'solid';
                 backupObj['_customCodes'] = localStorage.getItem('auditor_custom_codes') || '{}';
                 // GitHub Gist connection (token encrypted — safe to back up)
                 backupObj['_gistTokenEnc'] = localStorage.getItem('gist_token_enc') || '';
@@ -8520,6 +8667,8 @@
                             if (key === '_secConfig') { localStorage.setItem('auditor_sec', data[key]); }
                             else if (key === '_autosync') { localStorage.setItem('gist_autosync', data[key]); }
                             else if (key === '_theme') { localStorage.setItem('auditor_theme', data[key]); applyTheme(data[key]); }
+                            else if (key === '_accentId') { if (data[key]) { localStorage.setItem('auditor_accent_id', data[key]); savedAccentId = data[key]; } }
+                            else if (key === '_accentMode') { if (data[key]) { localStorage.setItem('auditor_accent_mode', data[key]); savedAccentMode = data[key]; } }
                             else if (key === '_customCodes') { localStorage.setItem('auditor_custom_codes', data[key]); }
                             else if (key === '_gistTokenEnc') { if (data[key]) localStorage.setItem('gist_token_enc', data[key]); }
                             else if (key === '_gistId') { if (data[key]) localStorage.setItem('gist_id', data[key]); }
@@ -12122,7 +12271,7 @@ Upload the correct file.`);
                 const tok = await getDecryptedToken();
                 if (!tok) { return; }
                 let bk = {}; const ks = await localforage.keys(); for (let k of ks) bk[k] = await localforage.getItem(k);
-                bk['_secConfig'] = localStorage.getItem('auditor_sec') || '{}'; bk['_autosync'] = localStorage.getItem('gist_autosync') || 'false'; bk['_theme'] = localStorage.getItem('auditor_theme') || 'light'; bk['_customCodes'] = localStorage.getItem('auditor_custom_codes') || '{}'; bk['_supabaseConfig'] = localStorage.getItem('supabase_config_v1') || '';
+                bk['_secConfig'] = localStorage.getItem('auditor_sec') || '{}'; bk['_autosync'] = localStorage.getItem('gist_autosync') || 'false'; bk['_theme'] = localStorage.getItem('auditor_theme') || 'light'; bk['_accentId'] = localStorage.getItem('auditor_accent_id') || 'blue'; bk['_accentMode'] = localStorage.getItem('auditor_accent_mode') || 'solid'; bk['_customCodes'] = localStorage.getItem('auditor_custom_codes') || '{}'; bk['_supabaseConfig'] = localStorage.getItem('supabase_config_v1') || '';
                 const gid = localStorage.getItem('gist_id'), ds = new Date().toLocaleString();
                 const localAuditCount = ks.filter(k => k.startsWith('audit_')).length;
                 const localMrsCount = Array.isArray(bk['mrs_ledger']) ? bk['mrs_ledger'].length : 0;
@@ -12280,7 +12429,7 @@ Upload the correct file.`);
                     if (!ct) throw new Error("Backup file not found.");
                     showAppConfirm("Restore from GitHub?\n\nThis will OVERWRITE all local data.", async () => {
                         const data = JSON.parse(ct); await localforage.clear();
-                        for (let k in data) { if (k === '_secConfig') localStorage.setItem('auditor_sec', data[k]); else if (k === '_autosync') localStorage.setItem('gist_autosync', data[k]); else if (k === '_theme') { localStorage.setItem('auditor_theme', data[k]); applyTheme(data[k]); } else if (k === '_customCodes') { localStorage.setItem('auditor_custom_codes', data[k]); } else if (k === '_supabaseConfig') { if (data[k]) localStorage.setItem('supabase_config_v1', typeof data[k] === 'string' ? data[k] : JSON.stringify(data[k])); } else await localforage.setItem(k, data[k]); }
+                        for (let k in data) { if (k === '_secConfig') localStorage.setItem('auditor_sec', data[k]); else if (k === '_autosync') localStorage.setItem('gist_autosync', data[k]); else if (k === '_theme') { localStorage.setItem('auditor_theme', data[k]); applyTheme(data[k]); } else if (k === '_accentId') { if (data[k]) localStorage.setItem('auditor_accent_id', data[k]); } else if (k === '_accentMode') { if (data[k]) localStorage.setItem('auditor_accent_mode', data[k]); } else if (k === '_customCodes') { localStorage.setItem('auditor_custom_codes', data[k]); } else if (k === '_supabaseConfig') { if (data[k]) localStorage.setItem('supabase_config_v1', typeof data[k] === 'string' ? data[k] : JSON.stringify(data[k])); } else await localforage.setItem(k, data[k]); }
                         localStorage.setItem('gist_id', gid);
                         if (btn) { btn.classList.remove('loading'); btn.classList.add('done'); }
                         showToast('Restore Successful! Reloading...', 'success', 3000);
@@ -12367,6 +12516,8 @@ Upload the correct file.`);
                 bk['_secConfig'] = localStorage.getItem('auditor_sec') || '{}';
                 bk['_autosync'] = localStorage.getItem('gist_autosync') || 'false';
                 bk['_theme'] = localStorage.getItem('auditor_theme') || 'light';
+                bk['_accentId'] = localStorage.getItem('auditor_accent_id') || 'blue';
+                bk['_accentMode'] = localStorage.getItem('auditor_accent_mode') || 'solid';
                 bk['_customCodes'] = localStorage.getItem('auditor_custom_codes') || '{}';
                 bk['_supabaseConfig'] = localStorage.getItem('supabase_config_v1') || '';
                 const gid = localStorage.getItem('gist_id'), ds = new Date().toLocaleString();
@@ -12405,7 +12556,7 @@ Upload the correct file.`);
                     const j = await r.json(), ct = j.files['auditor_backup.json']?.content;
                     if (!ct) throw new Error("Backup file not found in Gist.");
                     const data = JSON.parse(ct); await localforage.clear();
-                    for (let k in data) { if (k === '_secConfig') localStorage.setItem('auditor_sec', data[k]); else if (k === '_autosync') localStorage.setItem('gist_autosync', data[k]); else if (k === '_theme') { localStorage.setItem('auditor_theme', data[k]); applyTheme(data[k]); } else if (k === '_customCodes') { localStorage.setItem('auditor_custom_codes', data[k]); } else if (k === '_supabaseConfig') { if (data[k]) localStorage.setItem('supabase_config_v1', typeof data[k] === 'string' ? data[k] : JSON.stringify(data[k])); } else if (k === 'freight_claims_ledger') { await saveFreightLedgerFromRestore(data[k]); } else await localforage.setItem(k, data[k]); }
+                    for (let k in data) { if (k === '_secConfig') localStorage.setItem('auditor_sec', data[k]); else if (k === '_autosync') localStorage.setItem('gist_autosync', data[k]); else if (k === '_theme') { localStorage.setItem('auditor_theme', data[k]); applyTheme(data[k]); } else if (k === '_accentId') { if (data[k]) localStorage.setItem('auditor_accent_id', data[k]); } else if (k === '_accentMode') { if (data[k]) localStorage.setItem('auditor_accent_mode', data[k]); } else if (k === '_customCodes') { localStorage.setItem('auditor_custom_codes', data[k]); } else if (k === '_supabaseConfig') { if (data[k]) localStorage.setItem('supabase_config_v1', typeof data[k] === 'string' ? data[k] : JSON.stringify(data[k])); } else if (k === 'freight_claims_ledger') { await saveFreightLedgerFromRestore(data[k]); } else await localforage.setItem(k, data[k]); }
                     localStorage.setItem('gist_id', gid);
                     showLoader(false); showAppAlert("Restore Successful! App will reload."); setTimeout(() => window.location.reload(), 2000);
                 } catch (e) { showLoader(false); showAppAlert("Restore Failed: " + e.message); }
@@ -13132,6 +13283,8 @@ Upload the correct file.`);
                 bk['_secConfig'] = localStorage.getItem('auditor_sec') || '{}';
                 bk['_autosync'] = localStorage.getItem('gist_autosync') || 'false';
                 bk['_theme'] = localStorage.getItem('auditor_theme') || 'light';
+                bk['_accentId'] = localStorage.getItem('auditor_accent_id') || 'blue';
+                bk['_accentMode'] = localStorage.getItem('auditor_accent_mode') || 'solid';
                 bk['_customCodes'] = localStorage.getItem('auditor_custom_codes') || '{}';
                 bk['_supabaseConfig'] = localStorage.getItem('supabase_config_v1') || '';
                 bk['_savedAt'] = new Date().toISOString();
@@ -13367,6 +13520,10 @@ Upload the correct file.`);
                         } else if (k === '_theme') {
                             localStorage.setItem('auditor_theme', data[k]);
                             applyTheme(data[k]);
+                        } else if (k === '_accentId') {
+                            if (data[k]) { localStorage.setItem('auditor_accent_id', data[k]); savedAccentId = data[k]; }
+                        } else if (k === '_accentMode') {
+                            if (data[k]) { localStorage.setItem('auditor_accent_mode', data[k]); savedAccentMode = data[k]; }
                         } else if (k === '_customCodes') {
                             localStorage.setItem('auditor_custom_codes', typeof data[k] === 'string' ? data[k] : JSON.stringify(data[k]));
                         } else if (k === '_autosync') {
