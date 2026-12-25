@@ -14595,9 +14595,8 @@ Upload the correct file.`);
             const fullJson = JSON.stringify(bk);
             JSON.parse(fullJson); // integrity check before upload
             const manifest = _buildBackupManifest(bk);
-            const batchId = Date.now();
-            const randSuffix = Math.random().toString(36).slice(2, 6);
-            const versionId = `v_${batchId}_${randSuffix}`;
+            let batchId = Date.now();
+            const versionId = `v_${batchId}`;
             const backupId = bk._backupId || _generateBackupId(batchId);
             const deviceId = bk._deviceId || getOrCreateBackupDeviceId();
             const deviceName = bk._deviceName || getBackupDeviceName();
