@@ -12382,7 +12382,7 @@ Upload the correct file.`);
                 <td style="font-size:0.8rem;">
                     ${auditNum ? `<span style="font-family:monospace;font-weight:800;color:var(--success);background:rgba(16,185,129,0.1);padding:3px 10px;border-radius:999px;border:1px solid rgba(16,185,129,0.3);">${auditNum}</span>${cancelBadge}` : '<span style="color:var(--text-muted);font-size:0.72rem;">Not generated</span>'}
                 </td>
-                <td><span class="badge ${isClosedDisplay ? 'status-clear' : 'status-unclear'}">${isClosedDisplay ? 'Cls' : 'Drf'}</span></td>
+                <td>${isFrozen ? `<span class="badge" style="background:color-mix(in srgb, var(--primary) 14%, transparent);color:var(--primary);border:1px solid color-mix(in srgb, var(--primary) 35%, transparent);border-radius:999px;">Frz</span>` : `<span class="badge ${isClosedDisplay ? 'status-clear' : 'status-unclear'}">${isClosedDisplay ? 'Cls' : 'Drf'}</span>`}</td>
                 <td><div style="display:flex; gap:5px; flex-wrap:wrap;">${actionBtns}</div></td>
                 `;
                 frag.appendChild(tr);
@@ -12432,7 +12432,7 @@ Upload the correct file.`);
                                     <div class="archive-card-date">${displaySavedDate}</div>
                                     ${meta.audit_remark ? `<div class="archive-card-remark">"${meta.audit_remark}"</div>` : ''}
                                 </div>
-                                <span class="badge ${isClosedDisplay ? 'status-clear' : 'status-unclear'}" style="flex-shrink:0;">${isClosedDisplay ? 'Closed' : 'Draft'}</span>
+                                ${isFrozen ? `<span class="badge" style="flex-shrink:0;background:color-mix(in srgb, var(--primary) 14%, transparent);color:var(--primary);border:1px solid color-mix(in srgb, var(--primary) 35%, transparent);border-radius:999px;">Frozen</span>` : `<span class="badge ${isClosedDisplay ? 'status-clear' : 'status-unclear'}" style="flex-shrink:0;">${isClosedDisplay ? 'Closed' : 'Draft'}</span>`}
                             </div>
                             <div class="archive-card-meta">
                                 <span style="font-size:0.72rem;color:var(--text-muted);font-weight:600;">Audit No:</span>
