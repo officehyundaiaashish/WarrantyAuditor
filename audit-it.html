@@ -12353,7 +12353,7 @@ Upload the correct file.`);
                     <button class="btn danger archive-btn" style="padding:5px 10px; width:auto; margin:0; font-size:0.75rem;" onclick="deleteSession('${key}', ${meta.finalized})">Del</button>`;
                     } else {
                         actionBtns = `
-                        <span style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:6px;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.4);color:var(--success);font-size:0.7rem;font-weight:700;">
+                        <span style="display:inline-flex;align-items:center;gap:4px;padding:4px 11px;border-radius:999px;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.4);color:var(--success);font-size:0.7rem;font-weight:700;">
                             <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> Frozen
                         </span>
                         <button class="btn danger archive-btn" style="padding:5px 10px; width:auto; margin:0; font-size:0.75rem;" onclick="cancelAuditNumber('${key}')">
@@ -12380,7 +12380,7 @@ Upload the correct file.`);
                     ${meta.audit_remark ? `<br><span style="font-size:0.7rem; color:var(--accent); font-weight:600; font-style:italic;">"${meta.audit_remark}"</span>` : ''}
                 </td>
                 <td style="font-size:0.8rem;">
-                    ${auditNum ? `<span style="font-family:monospace;font-weight:800;color:var(--success);background:rgba(16,185,129,0.1);padding:3px 8px;border-radius:6px;border:1px solid rgba(16,185,129,0.3);">${auditNum}</span>${cancelBadge}` : '<span style="color:var(--text-muted);font-size:0.72rem;">Not generated</span>'}
+                    ${auditNum ? `<span style="font-family:monospace;font-weight:800;color:var(--success);background:rgba(16,185,129,0.1);padding:3px 10px;border-radius:999px;border:1px solid rgba(16,185,129,0.3);">${auditNum}</span>${cancelBadge}` : '<span style="color:var(--text-muted);font-size:0.72rem;">Not generated</span>'}
                 </td>
                 <td><span class="badge ${isClosedDisplay ? 'status-clear' : 'status-unclear'}">${isClosedDisplay ? 'Cls' : 'Drf'}</span></td>
                 <td><div style="display:flex; gap:5px; flex-wrap:wrap;">${actionBtns}</div></td>
@@ -12411,7 +12411,7 @@ Upload the correct file.`);
                                 <button class="btn danger archive-btn" onclick="deleteSession('${key}', ${meta.finalized})">Delete</button>`;
                             } else {
                                 cardActions = `
-                                <span style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:6px;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.4);color:var(--success);font-size:0.75rem;font-weight:700;"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> Frozen</span>
+                                <span style="display:inline-flex;align-items:center;gap:4px;padding:4px 11px;border-radius:999px;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.4);color:var(--success);font-size:0.75rem;font-weight:700;"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> Frozen</span>
                                 <button class="btn danger archive-btn" onclick="cancelAuditNumber('${key}')">Cancel No.</button>`;
                             }
                         } else {
@@ -12421,14 +12421,14 @@ Upload the correct file.`);
                         }
                         const cancelHtml = cancelCount > 0 ? `<span style="padding:2px 7px;border-radius:10px;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.3);color:var(--danger);font-size:0.68rem;font-weight:700;">${cancelCount}× cancelled</span>` : '';
                         const auditNumHtml = auditNum
-                            ? `<span style="font-family:monospace;font-weight:800;color:var(--success);background:rgba(16,185,129,0.1);padding:3px 8px;border-radius:6px;border:1px solid rgba(16,185,129,0.3);">${auditNum}</span>${cancelHtml}`
+                            ? `<span style="font-family:monospace;font-weight:800;color:var(--success);background:rgba(16,185,129,0.1);padding:3px 10px;border-radius:999px;border:1px solid rgba(16,185,129,0.3);">${auditNum}</span>${cancelHtml}`
                             : `<span style="color:var(--text-muted);font-size:0.75rem;">Not generated</span>`;
                         const card = document.createElement('div');
                         card.className = 'archive-card';
                         card.innerHTML = `
                             <div class="archive-card-header">
                                 <div>
-                                    <div class="archive-card-period">${displayPeriod}${meta.revision_number ? ` <span style="font-size:0.75rem;font-weight:700;color:#6366f1;background:rgba(99,102,241,0.1);padding:1px 6px;border-radius:4px;">Audit ${meta.revision_number}</span>` : ''}</div>
+                                    <div class="archive-card-period">${displayPeriod}${meta.revision_number ? ` <span style="font-size:0.75rem;font-weight:700;color:#6366f1;background:rgba(99,102,241,0.1);padding:1px 8px;border-radius:999px;">Audit ${meta.revision_number}</span>` : ''}</div>
                                     <div class="archive-card-date">${displaySavedDate}</div>
                                     ${meta.audit_remark ? `<div class="archive-card-remark">"${meta.audit_remark}"</div>` : ''}
                                 </div>
