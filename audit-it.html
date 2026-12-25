@@ -7759,16 +7759,16 @@
         }
         // --- 10 NON-CONFLICTING SOLID & 10 GRADIENT ACCENTS (LIGHT & DARK SAFE) ---
         const ACCENT_PRESETS = [
-            { id: 'blue',   name: 'Google Blue',    light: '#1a73e8', lightHover: '#1557b0', dark: '#60a5fa', darkHover: '#93c5fd', grad: 'linear-gradient(135deg, #1a73e8 0%, #4285f4 100%)' },
-            { id: 'indigo', name: 'Royal Indigo',   light: '#4f46e5', lightHover: '#4338ca', dark: '#818cf8', darkHover: '#a5b4fc', grad: 'linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%)' },
-            { id: 'violet', name: 'Deep Violet',    light: '#7c3aed', lightHover: '#6d28d9', dark: '#a78bfa', darkHover: '#c4b5fd', grad: 'linear-gradient(135deg, #7c3aed 0%, #c026d3 100%)' },
-            { id: 'teal',   name: 'Ocean Teal',     light: '#0d9488', lightHover: '#0f766e', dark: '#2ab5a5', darkHover: '#4dcfc3', grad: 'linear-gradient(135deg, #0d9488 0%, #06b6d4 100%)' },
-            { id: 'cyan',   name: 'Cobalt Cyan',    light: '#0284c7', lightHover: '#0369a1', dark: '#38bdf8', darkHover: '#7dd3fc', grad: 'linear-gradient(135deg, #0284c7 0%, #2563eb 100%)' },
-            { id: 'plum',   name: 'Plum Berry',     light: '#a21caf', lightHover: '#86198f', dark: '#e879f9', darkHover: '#f0abfc', grad: 'linear-gradient(135deg, #a21caf 0%, #6366f1 100%)' },
-            { id: 'slate',  name: 'Graphite',       light: '#334155', lightHover: '#1e293b', dark: '#94a3b8', darkHover: '#cbd5e1', grad: 'linear-gradient(135deg, #334155 0%, #64748b 100%)' },
-            { id: 'fjord',  name: 'Nordic Blue',    light: '#2563eb', lightHover: '#1d4ed8', dark: '#3b82f6', darkHover: '#60a5fa', grad: 'linear-gradient(135deg, #1d4ed8 0%, #0891b2 100%)' },
-            { id: 'azure',  name: 'Steel Azure',    light: '#0369a1', lightHover: '#075985', dark: '#7dd3fc', darkHover: '#bae6fd', grad: 'linear-gradient(135deg, #0369a1 0%, #0d9488 100%)' },
-            { id: 'iris',   name: 'Royal Iris',     light: '#6d28d9', lightHover: '#5b21b6', dark: '#c084fc', darkHover: '#d8b4fe', grad: 'linear-gradient(135deg, #6d28d9 0%, #2563eb 100%)' }
+            { id: 'blue',    name: 'Google Blue',     light: '#1a73e8', lightHover: '#1557b0', dark: '#60a5fa', darkHover: '#93c5fd', grad: 'linear-gradient(135deg, #1a73e8 0%, #06b6d4 100%)' },
+            { id: 'purple',  name: 'Royal Purple',    light: '#7c3aed', lightHover: '#6d28d9', dark: '#a78bfa', darkHover: '#c4b5fd', grad: 'linear-gradient(135deg, #7c3aed 0%, #d946ef 100%)' },
+            { id: 'teal',    name: 'Ocean Teal',      light: '#0d9488', lightHover: '#0f766e', dark: '#2dd4bf', darkHover: '#5eead4', grad: 'linear-gradient(135deg, #0d9488 0%, #10b981 100%)' },
+            { id: 'coral',   name: 'Vibrant Coral',   light: '#e11d48', lightHover: '#be123c', dark: '#fb7185', darkHover: '#fda4af', grad: 'linear-gradient(135deg, #e11d48 0%, #f97316 100%)' },
+            { id: 'orange',  name: 'Sunset Orange',   light: '#ea580c', lightHover: '#c2410c', dark: '#fb923c', darkHover: '#fdba74', grad: 'linear-gradient(135deg, #ea580c 0%, #facc15 100%)' },
+            { id: 'gold',    name: 'Golden Amber',    light: '#b45309', lightHover: '#92400e', dark: '#fbbf24', darkHover: '#fcd34d', grad: 'linear-gradient(135deg, #d97706 0%, #84cc16 100%)' },
+            { id: 'green',   name: 'Forest Green',    light: '#15803d', lightHover: '#166534', dark: '#4ade80', darkHover: '#86efac', grad: 'linear-gradient(135deg, #15803d 0%, #0d9488 100%)' },
+            { id: 'magenta', name: 'Hot Magenta',     light: '#c026d3', lightHover: '#a21caf', dark: '#e879f9', darkHover: '#f0abfc', grad: 'linear-gradient(135deg, #c026d3 0%, #ec4899 100%)' },
+            { id: 'indigo',  name: 'Deep Indigo',     light: '#4338ca', lightHover: '#3730a3', dark: '#818cf8', darkHover: '#a5b4fc', grad: 'linear-gradient(135deg, #4338ca 0%, #0284c7 100%)' },
+            { id: 'slate',   name: 'Slate Graphite',  light: '#334155', lightHover: '#1e293b', dark: '#94a3b8', darkHover: '#cbd5e1', grad: 'linear-gradient(135deg, #334155 0%, #64748b 100%)' }
         ];
         let savedAccentId = localStorage.getItem('auditor_accent_id') || 'blue';
         let savedAccentMode = localStorage.getItem('auditor_accent_mode') || 'solid';
