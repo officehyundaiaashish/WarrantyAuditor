@@ -362,6 +362,31 @@
             box-shadow: var(--shadow);
         }
 
+        /* Header respects UI Density levels (Normal / Compact / Dense / Ultra) & Accent/Gradient mode */
+        html[data-compact="1"] .app-header { min-height: 58px; padding: 8px 20px !important; }
+        html[data-compact="1"] .app-title-icon { height: 42px !important; }
+        html[data-compact="2"] .app-header { min-height: 52px; padding: 6px 16px !important; }
+        html[data-compact="2"] .app-title-icon { height: 36px !important; }
+        html[data-compact="3"] .app-header { min-height: 46px; padding: 5px 12px !important; }
+        html[data-compact="3"] .app-title-icon { height: 32px !important; }
+        html[data-compact="3"] .header-action-btn, html[data-compact="3"] .theme-toggle { height: 31px !important; }
+        html[data-compact="3"] .theme-toggle { width: 31px !important; }
+        html[data-compact="4"] .app-header { min-height: 40px; padding: 4px 10px !important; }
+        html[data-compact="4"] .app-title-icon { height: 28px !important; }
+        html[data-compact="4"] .header-action-btn, html[data-compact="4"] .theme-toggle { height: 28px !important; font-size: 0.66rem !important; }
+        html[data-compact="4"] .theme-toggle { width: 28px !important; }
+        html[data-accent-mode="gradient"] .app-header::after {
+            background: var(--accent-grad, var(--primary)) !important;
+            opacity: 0.72;
+        }
+        html[data-accent-mode="gradient"] .app-title-text {
+            background: var(--accent-grad, linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%)) !important;
+            -webkit-background-clip: text !important;
+            -webkit-text-fill-color: transparent !important;
+        }
+        .custom-option:hover {
+            background: color-mix(in srgb, var(--primary) 10%, transparent) !important;
+        }
         /* Modern sleek frosted app header (accent-aware, Google/Apple polish) */
         .app-header {
             display: flex;
