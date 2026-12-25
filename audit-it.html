@@ -774,34 +774,50 @@
         #audit-modal.side-panel.is-closing > .modal-dialog {
             animation: iosSideOut 0.2s cubic-bezier(0.32, 0, 0.67, 0) forwards !important;
         }
-        /* Accent Color & Gradient Picker (inside #user-sheet) */
-        .accent-picker-section { padding: 6px 8px 8px; }
+        /* Accent Color & Gradient Picker (inside #user-sheet) — ultra-compact modern pill UI */
+        .accent-picker-section { padding: 5px 8px 6px; }
         .accent-picker-head {
-            display: flex; align-items: center; justify-content: space-between;
-            font-size: 0.68rem; font-weight: 700; color: var(--text-muted); margin-bottom: 6px;
+            display: flex; align-items: center; justify-content: space-between; gap: 6px;
+            font-size: 0.67rem; font-weight: 700; color: var(--text-muted); margin-bottom: 5px;
         }
-        .accent-sub-lbl {
-            font-size: 0.61rem; font-weight: 700; color: var(--text-muted);
-            text-transform: uppercase; letter-spacing: 0.04em; margin: 5px 0 4px;
+        .accent-mode-toggle {
+            display: inline-flex; padding: 2px; border-radius: 999px;
+            background: var(--bg-base); border: 1px solid var(--border); gap: 2px;
+        }
+        .accent-mode-btn {
+            border: 0; background: transparent; color: var(--text-muted);
+            font-size: 0.61rem; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+            cursor: pointer; transition: background 0.16s ease, color 0.16s ease;
+        }
+        .accent-mode-btn.active {
+            background: var(--surface); color: var(--primary);
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
         }
         .accent-swatch-grid {
             display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px;
+            padding: 6px; border-radius: 12px;
+            background: var(--bg-base); border: 1px solid var(--border);
         }
         .accent-swatch {
-            position: relative; width: 100%; aspect-ratio: 1 / 1; max-width: 34px; margin: 0 auto;
-            border-radius: 50%; border: 2px solid transparent; padding: 0; cursor: pointer;
+            position: relative; width: 26px; height: 26px; margin: 0 auto;
+            border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.7); padding: 0; cursor: pointer;
             transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s ease, border-color 0.16s ease;
-            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
         }
-        .accent-swatch:hover { transform: scale(1.14); }
-        .accent-swatch:active { transform: scale(0.94); }
+        [data-theme="dark"] .accent-swatch { border-color: rgba(255, 255, 255, 0.18); }
+        .accent-swatch:hover { transform: scale(1.16); }
+        .accent-swatch:active { transform: scale(0.92); }
         .accent-swatch.active {
-            border-color: var(--text-main);
-            box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--primary);
+            border-color: var(--surface);
+            box-shadow: 0 0 0 2px var(--primary), 0 2px 6px rgba(0, 0, 0, 0.2);
         }
         .accent-swatch.active::after {
-            content: ''; position: absolute; inset: 0; margin: auto; width: 11px; height: 11px;
+            content: ''; position: absolute; inset: 0; margin: auto; width: 10px; height: 10px;
             background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E") center/contain no-repeat;
+        }
+        .accent-active-name {
+            text-align: right; font-size: 0.61rem; font-weight: 700;
+            color: var(--primary); margin-top: 3px;
         }
         html[data-accent-mode="gradient"] .btn.primary,
         html[data-accent-mode="gradient"] .ws-btn-primary,
@@ -3283,10 +3299,14 @@
             -webkit-backdrop-filter: blur(22px) saturate(180%);
             border: 1px solid var(--border);
             border-radius: 18px;
-            padding: 8px;
+            padding: 6px;
             box-shadow: 0 20px 44px -8px rgba(15, 23, 42, 0.2), 0 4px 14px -2px rgba(15, 23, 42, 0.08);
-            width: 256px;
-            overflow: hidden;
+            width: 260px;
+            max-height: calc(100dvh - 72px);
+            overflow-x: hidden;
+            overflow-y: auto;
+            overscroll-behavior: contain;
+            scrollbar-width: thin;
             transform-origin: top right;
             transform: scale(0.92) translateY(-8px);
             opacity: 0;
@@ -3385,12 +3405,12 @@
         .dp-item {
             display: flex;
             align-items: center;
-            gap: 11px;
+            gap: 9px;
             width: 100%;
-            padding: 9px 11px;
+            padding: 6px 9px;
             border: none;
             border-radius: 11px;
-            margin-bottom: 2px;
+            margin-bottom: 1px;
             background: transparent;
             cursor: pointer;
             text-align: left;
@@ -3399,17 +3419,17 @@
         }
 
         .dp-item:hover {
-            background: rgba(42, 181, 165, 0.09);
+            background: rgba(26, 115, 232, 0.08);
         }
 
         .dp-item:active {
-            background: rgba(42, 181, 165, 0.16);
+            background: rgba(26, 115, 232, 0.14);
             transform: scale(0.98);
         }
 
         .dp-icon {
-            width: 32px;
-            height: 32px;
+            width: 28px;
+            height: 28px;
             border-radius: 8px;
             display: flex;
             align-items: center;
@@ -3418,7 +3438,7 @@
         }
 
         .dp-label {
-            font-size: 0.83rem;
+            font-size: 0.79rem;
             font-weight: 700;
             color: var(--text-main);
         }
@@ -5376,34 +5396,50 @@
         #audit-modal.side-panel.is-closing > .modal-dialog {
             animation: iosSideOut 0.2s cubic-bezier(0.32, 0, 0.67, 0) forwards !important;
         }
-        /* Accent Color & Gradient Picker (inside #user-sheet) */
-        .accent-picker-section { padding: 6px 8px 8px; }
+        /* Accent Color & Gradient Picker (inside #user-sheet) — ultra-compact modern pill UI */
+        .accent-picker-section { padding: 5px 8px 6px; }
         .accent-picker-head {
-            display: flex; align-items: center; justify-content: space-between;
-            font-size: 0.68rem; font-weight: 700; color: var(--text-muted); margin-bottom: 6px;
+            display: flex; align-items: center; justify-content: space-between; gap: 6px;
+            font-size: 0.67rem; font-weight: 700; color: var(--text-muted); margin-bottom: 5px;
         }
-        .accent-sub-lbl {
-            font-size: 0.61rem; font-weight: 700; color: var(--text-muted);
-            text-transform: uppercase; letter-spacing: 0.04em; margin: 5px 0 4px;
+        .accent-mode-toggle {
+            display: inline-flex; padding: 2px; border-radius: 999px;
+            background: var(--bg-base); border: 1px solid var(--border); gap: 2px;
+        }
+        .accent-mode-btn {
+            border: 0; background: transparent; color: var(--text-muted);
+            font-size: 0.61rem; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+            cursor: pointer; transition: background 0.16s ease, color 0.16s ease;
+        }
+        .accent-mode-btn.active {
+            background: var(--surface); color: var(--primary);
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
         }
         .accent-swatch-grid {
             display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px;
+            padding: 6px; border-radius: 12px;
+            background: var(--bg-base); border: 1px solid var(--border);
         }
         .accent-swatch {
-            position: relative; width: 100%; aspect-ratio: 1 / 1; max-width: 34px; margin: 0 auto;
-            border-radius: 50%; border: 2px solid transparent; padding: 0; cursor: pointer;
+            position: relative; width: 26px; height: 26px; margin: 0 auto;
+            border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.7); padding: 0; cursor: pointer;
             transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s ease, border-color 0.16s ease;
-            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
         }
-        .accent-swatch:hover { transform: scale(1.14); }
-        .accent-swatch:active { transform: scale(0.94); }
+        [data-theme="dark"] .accent-swatch { border-color: rgba(255, 255, 255, 0.18); }
+        .accent-swatch:hover { transform: scale(1.16); }
+        .accent-swatch:active { transform: scale(0.92); }
         .accent-swatch.active {
-            border-color: var(--text-main);
-            box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--primary);
+            border-color: var(--surface);
+            box-shadow: 0 0 0 2px var(--primary), 0 2px 6px rgba(0, 0, 0, 0.2);
         }
         .accent-swatch.active::after {
-            content: ''; position: absolute; inset: 0; margin: auto; width: 11px; height: 11px;
+            content: ''; position: absolute; inset: 0; margin: auto; width: 10px; height: 10px;
             background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E") center/contain no-repeat;
+        }
+        .accent-active-name {
+            text-align: right; font-size: 0.61rem; font-weight: 700;
+            color: var(--primary); margin-top: 3px;
         }
         html[data-accent-mode="gradient"] .btn.primary,
         html[data-accent-mode="gradient"] .ws-btn-primary,
@@ -5896,12 +5932,13 @@
         <div class="accent-picker-section" onclick="event.stopPropagation()">
             <div class="accent-picker-head">
                 <span>Accent Color</span>
-                <span id="accent-name-label" style="color:var(--primary);font-weight:800;">Google Blue</span>
+                <div class="accent-mode-toggle" role="tablist" aria-label="Accent style">
+                    <button type="button" class="accent-mode-btn active" id="accent-tab-solid" onclick="setAccentTab('solid')">Solid</button>
+                    <button type="button" class="accent-mode-btn" id="accent-tab-grad" onclick="setAccentTab('gradient')">Gradient</button>
+                </div>
             </div>
-            <div class="accent-sub-lbl">Solid (10)</div>
-            <div class="accent-swatch-grid" id="accent-solid-grid" role="group" aria-label="Solid Accent Colors"></div>
-            <div class="accent-sub-lbl">Gradient (10)</div>
-            <div class="accent-swatch-grid" id="accent-grad-grid" role="group" aria-label="Gradient Accent Colors"></div>
+            <div class="accent-swatch-grid" id="accent-active-grid" role="group" aria-label="Accent Colors"></div>
+            <div class="accent-active-name" id="accent-name-label">Google Blue</div>
         </div>
         <div class="dp-divider"></div>
         <button class="dp-item" id="sheet-install-btn" style="display:none;" onclick="closeUserSheet();triggerDashboardPwaInstall();">
@@ -7799,16 +7836,23 @@
             });
         }
 
+        let _accentViewTab = savedAccentMode === 'gradient' ? 'gradient' : 'solid';
+        function setAccentTab(mode) {
+            _accentViewTab = mode === 'gradient' ? 'gradient' : 'solid';
+            renderAccentSwatches();
+            applyAccent(savedAccentId, _accentViewTab, true);
+        }
         function renderAccentSwatches() {
-            const solidGrid = document.getElementById('accent-solid-grid');
-            const gradGrid = document.getElementById('accent-grad-grid');
-            if (!solidGrid || !gradGrid) return;
+            const grid = document.getElementById('accent-active-grid');
+            const tabSolid = document.getElementById('accent-tab-solid');
+            const tabGrad = document.getElementById('accent-tab-grad');
+            if (!grid) return;
+            const isGrad = _accentViewTab === 'gradient';
+            if (tabSolid) tabSolid.classList.toggle('active', !isGrad);
+            if (tabGrad) tabGrad.classList.toggle('active', isGrad);
             const isDark = (document.documentElement.getAttribute('data-theme') || document.body?.getAttribute('data-theme')) === 'dark';
-            solidGrid.innerHTML = ACCENT_PRESETS.map(p =>
-                `<button type="button" class="accent-swatch" data-accent-id="${p.id}" data-accent-mode="solid" title="${p.name} (Solid)" aria-label="${p.name} Solid" style="background:${isDark ? p.dark : p.light};" onclick="applyAccent('${p.id}','solid',true)"></button>`
-            ).join('');
-            gradGrid.innerHTML = ACCENT_PRESETS.map(p =>
-                `<button type="button" class="accent-swatch" data-accent-id="${p.id}" data-accent-mode="gradient" title="${p.name} (Gradient)" aria-label="${p.name} Gradient" style="background:${p.grad};" onclick="applyAccent('${p.id}','gradient',true)"></button>`
+            grid.innerHTML = ACCENT_PRESETS.map(p =>
+                `<button type="button" class="accent-swatch" data-accent-id="${p.id}" data-accent-mode="${isGrad ? 'gradient' : 'solid'}" title="${p.name}${isGrad ? ' (Gradient)' : ''}" aria-label="${p.name}" style="background:${isGrad ? p.grad : (isDark ? p.dark : p.light)};" onclick="applyAccent('${p.id}','${isGrad ? 'gradient' : 'solid'}',true)"></button>`
             ).join('');
             applyAccent(savedAccentId, savedAccentMode, false);
         }
