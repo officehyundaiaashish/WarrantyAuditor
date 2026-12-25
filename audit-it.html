@@ -375,16 +375,6 @@
         html[data-compact="4"] .app-title-icon { height: 32px !important; }
         html[data-compact="4"] .header-action-btn, html[data-compact="4"] .theme-toggle { height: 29px !important; font-size: 0.67rem !important; }
         html[data-compact="4"] .theme-toggle { width: 29px !important; }
-        html[data-accent-mode="gradient"] .app-header::after {
-            background: var(--accent-grad, var(--primary)) !important;
-            opacity: 0.85;
-            height: 2.5px;
-        }
-        html[data-accent-mode="gradient"] .app-title-text {
-            background: var(--accent-grad, linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%)) !important;
-            -webkit-background-clip: text !important;
-            -webkit-text-fill-color: transparent !important;
-        }
         .custom-option:hover {
             background: color-mix(in srgb, var(--primary) 10%, transparent) !important;
         }
@@ -412,18 +402,6 @@
                 inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
             transition: background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
         }
-        .app-header::after {
-            content: '';
-            position: absolute;
-            left: 18px;
-            right: 18px;
-            bottom: 0;
-            height: 2px;
-            border-radius: 999px;
-            background: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--primary) 65%, transparent) 50%, transparent 100%);
-            pointer-events: none;
-        }
-
         [data-theme="dark"] .app-header {
             background: linear-gradient(135deg, rgba(21, 30, 50, 0.94) 0%, color-mix(in srgb, var(--primary) 8%, rgba(15, 23, 42, 0.92)) 100%) !important;
             border: 1px solid rgba(255, 255, 255, 0.10) !important;
