@@ -777,8 +777,10 @@
         /* Smooth month picker dropdown open/close */
         .mp-wrapper.is-closing .mp-dropdown {
             display: block !important;
+            opacity: 1 !important;
+            visibility: visible !important;
             pointer-events: none !important;
-            animation: uiPopOut 0.13s ease-in forwards !important;
+            animation: uiPopOut 0.16s cubic-bezier(0.4, 0, 1, 1) forwards !important;
             transform-origin: top center;
         }
         .backup-tab-panel.active {
@@ -5331,8 +5333,10 @@
         /* Smooth month picker dropdown open/close */
         .mp-wrapper.is-closing .mp-dropdown {
             display: block !important;
+            opacity: 1 !important;
+            visibility: visible !important;
             pointer-events: none !important;
-            animation: uiPopOut 0.13s ease-in forwards !important;
+            animation: uiPopOut 0.16s cubic-bezier(0.4, 0, 1, 1) forwards !important;
             transform-origin: top center;
         }
         .backup-tab-panel.active {
@@ -8626,7 +8630,7 @@
         function dismissNotif(e, id, key) {
             e.stopPropagation(); // don't trigger parent onclick
             const el = document.getElementById(id);
-            if (el) { el.style.opacity = '0'; el.style.transition = 'opacity 0.25s'; setTimeout(() => { el.style.display = 'none'; el.style.opacity = ''; el.style.transition = ''; }, 260); }
+            if (el) { el.style.transition = 'opacity 0.22s ease, transform 0.22s ease'; el.style.opacity = '0'; el.style.transform = 'translateY(-6px)'; setTimeout(() => { el.style.display = 'none'; el.style.opacity = ''; el.style.transform = ''; el.style.transition = ''; }, 230); }
             sessionStorage.setItem(key + '_dismissed', '1');
         }
 
@@ -12505,14 +12509,24 @@ Upload the correct file.`);
             });
         }
 
+        function _closeMonthPicker(w) {
+            if (!w || !w.classList.contains('open')) return;
+            w.classList.remove('open');
+            if (w._mpCloseTimer) clearTimeout(w._mpCloseTimer);
+            w.classList.add('is-closing');
+            w._mpCloseTimer = setTimeout(() => { w._mpCloseTimer = null; w.classList.remove('is-closing'); }, 160);
+        }
+
         function toggleMonthPicker(wrapperId) {
             const wrapper = document.getElementById(wrapperId);
             const isOpen = wrapper.classList.contains('open');
 
-            // Close all pickers
-            document.querySelectorAll('.mp-wrapper.open').forEach(w => w.classList.remove('open'));
+            // Close all pickers smoothly
+            document.querySelectorAll('.mp-wrapper.open').forEach(w => _closeMonthPicker(w));
 
             if (!isOpen) {
+                if (wrapper._mpCloseTimer) { clearTimeout(wrapper._mpCloseTimer); wrapper._mpCloseTimer = null; }
+                wrapper.classList.remove('is-closing');
                 _mpInit(wrapperId);
                 renderMonthGrid(wrapperId);
                 wrapper.classList.add('open');
@@ -12557,7 +12571,7 @@ Upload the correct file.`);
 
             // Close picker with slight delay for selection animation
             setTimeout(() => {
-                wrapper.classList.remove('open');
+                _closeMonthPicker(wrapper);
             }, 180);
 
             // Re-render to show selection
@@ -12578,7 +12592,7 @@ Upload the correct file.`);
         // Close picker on outside click
         document.addEventListener('click', function (e) {
             if (!e.target.closest('.mp-wrapper')) {
-                document.querySelectorAll('.mp-wrapper.open').forEach(w => w.classList.remove('open'));
+                document.querySelectorAll('.mp-wrapper.open').forEach(w => _closeMonthPicker(w));
             }
         });
 
