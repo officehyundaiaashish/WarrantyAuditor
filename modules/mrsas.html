@@ -15,20 +15,20 @@
            §1 — VARIABLES (mirrors main.html exactly)
            ══════════════════════════════════════════ */
         :root {
-            --bg-base: #eef2f6;
+            --bg-base: #f1f5f9;
             --surface: #ffffff;
             --text-main: #0f172a;
-            --text-muted: #475569;
-            --border: rgba(15, 23, 42, 0.08);
-            --primary: #2ab5a5;
-            --primary-hover: #1e9587;
+            --text-muted: #64748b;
+            --border: rgba(15, 23, 42, 0.10);
+            --primary: #0d9488;
+            --primary-hover: #0f766e;
             --primary-text: #ffffff;
             --danger: #ef4444;
             --success: #10b981;
             --warning: #f59e0b;
-            --accent: #4dcfc3;
+            --accent: #14b8a6;
             --radius: 16px;
-            --shadow: 0 2px 10px -2px rgba(15, 23, 42, 0.04), 0 8px 24px -4px rgba(15, 23, 42, 0.05);
+            --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 6px 18px -4px rgba(15, 23, 42, 0.08);
             --modal-overlay: rgba(15, 23, 42, 0.45);
             color-scheme: light;
             --surface-rgb: 255, 255, 255;
@@ -78,8 +78,8 @@
         }
 
         ::-webkit-scrollbar {
-            width: 8px;
-            height: 8px;
+            width: 7px;
+            height: 7px;
         }
 
         ::-webkit-scrollbar-track {
@@ -87,20 +87,20 @@
         }
 
         ::-webkit-scrollbar-thumb {
-            background: var(--primary);
+            background: rgba(148, 163, 184, 0.45);
             border-radius: 20px;
-            border: 2.5px solid var(--bg-base);
+            border: 2px solid transparent;
+            background-clip: content-box;
         }
 
         ::-webkit-scrollbar-thumb:hover {
-            background: var(--primary-hover);
+            background: rgba(100, 116, 139, 0.65);
+            background-clip: content-box;
         }
 
-        @supports (scrollbar-width: thin) {
-            * {
-                scrollbar-width: thin;
-                scrollbar-color: var(--primary) transparent;
-            }
+        ::-webkit-scrollbar:horizontal {
+            height: 0 !important;
+            display: none !important;
         }
 
         /* ══════════════════════════════════════════
@@ -2028,6 +2028,119 @@
             -webkit-appearance: none;
             appearance: none;
             display: none;
+        }
+        /* ══════════════════════════════════════════
+           § Unified Audit-it Common Fixes & Simplification
+           ══════════════════════════════════════════ */
+        html, body {
+            overflow-x: hidden !important;
+        }
+        .page-header {
+            padding: 10px 16px !important;
+            min-height: 48px !important;
+            background: rgba(232, 236, 241, 0.94) !important;
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            gap: 8px;
+        }
+        [data-theme="dark"] .page-header {
+            background: rgba(21, 30, 50, 0.92) !important;
+        }
+        /* Google Material 3 pill-rounded buttons & inputs */
+        button:not([onclick*="toggleKeyboardMode"]):not(.close-btn),
+        .btn,
+        .action-btn,
+        .tab-btn,
+        .filter-btn,
+        .chip {
+            border-radius: 9999px !important;
+        }
+        .input:not(textarea),
+        input[type="text"],
+        input[type="search"],
+        input[type="number"],
+        input[type="password"],
+        input[type="date"],
+        select {
+            border-radius: 9999px !important;
+        }
+        textarea {
+            border-radius: 16px !important;
+        }
+        /* Circular numpad / keyboard toggle buttons */
+        [onclick*="toggleKeyboardMode"] {
+            width: 28px !important;
+            height: 28px !important;
+            border-radius: 50% !important;
+            aspect-ratio: 1 / 1 !important;
+            padding: 0 !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+        }
+        /* Full-height cards & tables with smooth horizontal scrolling */
+        .card, .table-card, .ledger-card {
+            height: auto !important;
+            max-height: none !important;
+            overflow: visible !important;
+        }
+        .table-wrap, .table-container, .table-scroll {
+            height: auto !important;
+            max-height: none !important;
+            overflow-y: visible !important;
+            overflow-x: auto !important;
+            -webkit-overflow-scrolling: touch !important;
+            scrollbar-width: none !important;
+        }
+        @media (hover: hover) and (pointer: fine) {
+            .table-wrap:hover::-webkit-scrollbar:horizontal,
+            .table-container:hover::-webkit-scrollbar:horizontal,
+            .table-scroll:hover::-webkit-scrollbar:horizontal {
+                height: 6px !important;
+                display: block !important;
+            }
+            .table-wrap:hover::-webkit-scrollbar-thumb,
+            .table-container:hover::-webkit-scrollbar-thumb,
+            .table-scroll:hover::-webkit-scrollbar-thumb {
+                background: rgba(148, 163, 184, 0.5) !important;
+                border-radius: 999px !important;
+            }
+        }
+        /* Crisp readable table headers & non-clipping rounded status pills */
+        table th {
+            font-size: 0.74rem !important;
+            font-weight: 700 !important;
+            padding: 7px 10px !important;
+            white-space: nowrap !important;
+        }
+        table td {
+            padding: 5px 10px !important;
+            font-size: 0.76rem;
+        }
+        .badge, .status-pill, .pill {
+            border-radius: 9999px !important;
+            white-space: nowrap !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+        }
+        /* Mobile responsive safety — zero clipping */
+        @media (max-width: 640px) {
+            .page-header {
+                padding: 8px 12px !important;
+                flex-wrap: wrap !important;
+            }
+            .page-header h1, .page-header h2, .page-header h3 {
+                font-size: 0.92rem !important;
+            }
+            table th {
+                font-size: 0.68rem !important;
+                padding: 5px 7px !important;
+            }
+            table td {
+                font-size: 0.7rem;
+                padding: 4px 7px !important;
+            }
         }
     </style>
 </head>

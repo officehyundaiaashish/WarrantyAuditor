@@ -96,10 +96,6 @@
         #screen-ndms-portal #npFilterForm .np-custom-select .custom-select-trigger { height:30px; min-height:30px; padding:4px 6px !important; border-radius:7px !important; font-size:.73rem; }
         .np-modal .np-field:has([data-portal-date]) { grid-column:1/-1; }
     }
-    @media (prefers-reduced-motion:reduce) {
-        :is(#screen-ndms-portal,#npDrawerBg,#npModalBg) * { animation:none !important; transition:none !important; }
-        .np-drawer-bg,.np-modal-bg { transition:none; }
-    }
     `;
 
     function activeInput() {

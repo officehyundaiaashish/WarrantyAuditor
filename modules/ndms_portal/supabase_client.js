@@ -174,6 +174,9 @@ exception when duplicate_object then null; end $$;`;
                 enabled: obj.enabled !== false && obj.enabled !== 'false'
             };
             localStorage.setItem(STORAGE_KEY, JSON.stringify(clean));
+            if (clean.url && clean.anonKey && clean.enabled && typeof restartMonitoring === 'function') {
+                setTimeout(() => restartMonitoring(), 50);
+            }
             return true;
         } catch (_) {
             return false;
@@ -622,7 +625,7 @@ exception when duplicate_object then null; end $$;`;
         .supa-card { width:100%; box-sizing:border-box; }
         .supa-card * { box-sizing:border-box; }
         .supa-head { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:12px; }
-        .supa-head-title { display:flex; align-items:center; gap:8px; flex-wrap:wrap; min-width:0; }
+        .supa-head-title { display:flex; flex-direction:column; align-items:flex-start; gap:6px; min-width:0; }
         .supa-head-title h4 { margin:0; font-size:0.98rem; font-weight:800; color:var(--text-main,#0f172a); }
         .supa-pill { display:inline-flex; align-items:center; gap:5px; padding:3px 9px; border-radius:999px; font-size:0.7rem; font-weight:800; white-space:nowrap; }
         .supa-pill.ok { background:rgba(16,185,129,0.14); color:#059669; border:1px solid rgba(16,185,129,0.35); }
@@ -635,11 +638,19 @@ exception when duplicate_object then null; end $$;`;
         .supa-field.full { grid-column:1 / -1; }
         .supa-field label { font-size:0.72rem; font-weight:700; color:var(--text-muted,#64748b); }
         .supa-field .input { margin-bottom:0 !important; width:100%; min-width:0; }
-        .supa-key-row { display:flex; gap:6px; align-items:stretch; }
-        .supa-key-row .input { flex:1; min-width:0; }
-        .supa-eye-btn { padding:0 12px; border-radius:10px; border:1px solid var(--border,#cbd5e1); background:var(--bg-base,#f8fafc); color:var(--text-main,#0f172a); font-size:0.74rem; font-weight:700; cursor:pointer; white-space:nowrap; flex-shrink:0; }
+        .supa-key-row { display:flex; gap:6px; align-items:center; position:relative; }
+        .supa-key-row .input { flex:1; min-width:0; padding-right:42px !important; border-radius:9999px !important; }
+        .supa-eye-btn { position:absolute; right:6px; top:50%; transform:translateY(-50%); width:28px; height:28px; padding:0; border-radius:50% !important; border:1px solid var(--border,#cbd5e1); background:var(--bg-base,#f8fafc); color:var(--text-muted,#64748b); display:inline-flex; align-items:center; justify-content:center; cursor:pointer; flex-shrink:0; transition:color 0.15s ease, border-color 0.15s ease, background 0.15s ease; }
+        .supa-eye-btn:hover { color:var(--primary,#348f85); border-color:var(--primary,#348f85); background:rgba(52,143,133,0.08); }
+        .supa-field .input { border-radius:9999px !important; }
+        .supa-toggle-wrap { display:inline-flex; align-items:center; gap:8px; font-size:0.74rem; font-weight:700; color:var(--text-main,#1e293b); cursor:pointer; white-space:nowrap; user-select:none; }
+        .supa-toggle-wrap input { position:absolute; opacity:0; width:0; height:0; pointer-events:none; }
+        .supa-toggle-track { position:relative; width:36px; height:20px; border-radius:9999px; background:rgba(100,116,139,0.28); border:1px solid var(--border,#cbd5e1); transition:background 0.2s ease, border-color 0.2s ease; flex-shrink:0; }
+        .supa-toggle-track::after { content:''; position:absolute; top:2px; left:2px; width:14px; height:14px; border-radius:50%; background:#fff; box-shadow:0 1px 3px rgba(15,23,42,0.22); transition:transform 0.22s cubic-bezier(0.22,1,0.36,1); }
+        .supa-toggle-wrap input:checked + .supa-toggle-track { background:var(--primary,#348f85); border-color:var(--primary,#348f85); }
+        .supa-toggle-wrap input:checked + .supa-toggle-track::after { transform:translateX(16px); }
         .supa-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; align-items:center; }
-        .supa-actions .btn { width:auto !important; margin:0 !important; flex:1 1 auto; min-width:108px; justify-content:center; }
+        .supa-actions .btn { width:auto !important; margin:0 !important; flex:1 1 auto; min-width:108px; justify-content:center; border-radius:9999px !important; }
         .supa-feedback { margin-top:10px; font-size:0.75rem; line-height:1.4; padding:8px 10px; border-radius:10px; border:1px solid var(--border,#e2e8f0); background:var(--bg-base,#f8fafc); color:var(--text-muted,#64748b); overflow-wrap:anywhere; }
         .supa-feedback.ok { background:rgba(16,185,129,0.08); border-color:rgba(16,185,129,0.35); color:#047857; }
         .supa-feedback.err { background:rgba(239,68,68,0.08); border-color:rgba(239,68,68,0.35); color:#b91c1c; }
@@ -668,18 +679,20 @@ exception when duplicate_object then null; end $$;`;
             <div class="${options.bare ? '' : 'card '}supa-card">
                 <div class="supa-head">
                     <div class="supa-head-title">
-                        <span style="width:28px;height:28px;border-radius:8px;background:rgba(16,185,129,0.14);color:#059669;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">
-                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
-                        </span>
-                        <h4>Supabase Remote Bridge (NDMS)</h4>
                         <span class="supa-pill idle" id="${uid}_pill">Checking...</span>
+                        <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+                            <span style="width:28px;height:28px;border-radius:8px;background:rgba(16,185,129,0.14);color:#059669;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+                            </span>
+                            <h4>Supabase Remote Bridge (NDMS)</h4>
+                        </div>
                     </div>
-                    <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.74rem;font-weight:700;color:var(--text-main,#0f172a);cursor:pointer;white-space:nowrap;">
-                        <input type="checkbox" id="${uid}_enabled" ${cfg.enabled ? 'checked' : ''} style="width:15px;height:15px;accent-color:var(--primary,#2ab5a5);">
-                        Enabled
+                    <label class="supa-toggle-wrap" title="Enable or pause Supabase bridge">
+                        <input type="checkbox" id="${uid}_enabled" ${cfg.enabled ? 'checked' : ''}>
+                        <span class="supa-toggle-track"></span>
+                        <span>Enabled</span>
                     </label>
                 </div>
-                <p class="supa-desc">Configure once — stays saved on this device and is included in <b>Local, Firebase &amp; GitHub Backup &amp; Restore</b>. Must match the URL, Anon Key, and Channel ID saved in your <b>NDMS Desk</b> extension.</p>
                 <div class="supa-grid">
                     <div class="supa-field">
                         <label for="${uid}_url">Supabase Project URL</label>
@@ -693,14 +706,15 @@ exception when duplicate_object then null; end $$;`;
                         <label for="${uid}_key">Supabase Anon / Publishable Key</label>
                         <div class="supa-key-row">
                             <input type="text" id="${uid}_key" class="input" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="eyJhbGciOi... or sb_publishable_..." style="-webkit-text-security:disc;" value="${(cfg.anonKey || '').replace(/"/g, '&quot;')}">
-                            <button type="button" class="supa-eye-btn" id="${uid}_eye">Show</button>
+                            <button type="button" class="supa-eye-btn" id="${uid}_eye" title="Show key" aria-label="Show key">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                            </button>
                         </div>
                     </div>
                 </div>
                 <div class="supa-actions">
                     <button type="button" class="btn primary" id="${uid}_save">Save &amp; Connect</button>
                     <button type="button" class="btn" id="${uid}_test">Test Connection</button>
-                    <button type="button" class="btn" id="${uid}_sql">Copy SQL Setup</button>
                     <button type="button" class="btn danger" id="${uid}_clear">Disconnect</button>
                 </div>
                 <div class="supa-feedback" id="${uid}_msg">Ready.</div>
@@ -716,7 +730,6 @@ exception when duplicate_object then null; end $$;`;
         const msgEl = document.getElementById(uid + '_msg');
         const saveBtn = document.getElementById(uid + '_save');
         const testBtn = document.getElementById(uid + '_test');
-        const sqlBtn = document.getElementById(uid + '_sql');
         const clearBtn = document.getElementById(uid + '_clear');
 
         const setMsg = (txt, kind) => {
@@ -747,11 +760,15 @@ exception when duplicate_object then null; end $$;`;
 
         const unsub = onStatusChange(paintStatus);
 
+        const eyeShowSvg = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
+        const eyeHideSvg = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
         let hidden = true;
         eyeEl.onclick = () => {
             hidden = !hidden;
             keyEl.style.webkitTextSecurity = hidden ? 'disc' : 'none';
-            eyeEl.textContent = hidden ? 'Show' : 'Hide';
+            eyeEl.innerHTML = hidden ? eyeShowSvg : eyeHideSvg;
+            eyeEl.title = hidden ? 'Show key' : 'Hide key';
+            eyeEl.setAttribute('aria-label', hidden ? 'Show key' : 'Hide key');
         };
 
         saveBtn.onclick = async () => {
@@ -788,22 +805,6 @@ exception when duplicate_object then null; end $$;`;
             else setMsg(res.error, res.missingTable ? 'warn' : 'err');
         };
 
-        sqlBtn.onclick = async () => {
-            try {
-                await navigator.clipboard.writeText(SUPABASE_SETUP_SQL);
-                setMsg('SQL setup copied! Paste & run it once inside Supabase SQL Editor.', 'ok');
-                if (typeof window.showToast === 'function') window.showToast('SQL setup copied', 'success', 2200);
-            } catch (_) {
-                const ta = document.createElement('textarea');
-                ta.value = SUPABASE_SETUP_SQL;
-                document.body.appendChild(ta);
-                ta.select();
-                try { document.execCommand('copy'); setMsg('SQL setup copied to clipboard.', 'ok'); }
-                catch (__) { setMsg('Copy failed — please allow clipboard permission.', 'err'); }
-                ta.remove();
-            }
-        };
-
         clearBtn.onclick = () => {
             const doClear = () => {
                 clearConfig();
@@ -823,9 +824,27 @@ exception when duplicate_object then null; end $$;`;
         return { destroy: unsub };
     }
 
-    // Auto-start monitoring silently if already configured
-    if (typeof window !== 'undefined' && isConfigured()) {
-        setTimeout(() => restartMonitoring(), 600);
+    // Auto-connect immediately on launch and automatically reconnect on network/visibility changes
+    if (typeof window !== 'undefined') {
+        const autoConnectSupabase = () => {
+            if (isConfigured()) {
+                restartMonitoring();
+                refreshStatus();
+            }
+        };
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', () => setTimeout(autoConnectSupabase, 100), { once: true });
+        } else {
+            setTimeout(autoConnectSupabase, 100);
+        }
+        window.addEventListener('online', () => {
+            if (isConfigured()) autoConnectSupabase();
+        });
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible' && isConfigured() && wsState !== 'connected') {
+                autoConnectSupabase();
+            }
+        });
     }
 
     return {

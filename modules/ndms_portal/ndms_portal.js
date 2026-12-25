@@ -63,16 +63,20 @@
     .np-title { margin: 0; font-size: 1.05rem; font-weight: 800; color: var(--text-main, #0f172a); overflow-wrap: anywhere; }
     .np-top-right { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); align-items: stretch; gap: 5px; min-width: 0; }
     #screen-ndms-portal .np-back-btn { width: auto; margin: 0; padding: 7px 12px; justify-self: end; white-space: nowrap; }
-    #screen-ndms-portal .np-top-right > :is(.np-status-pill,.np-icon-btn) { box-sizing: border-box; height: 34px; min-height:34px; min-width: 0; width: 100%; padding: 5px 9px; border-radius: 9px; justify-content: center; white-space: nowrap; font-size: 0.72rem; }
-    .np-toolbar-icon { width: 15px; height: 15px; flex-shrink: 0; }
+    #screen-ndms-portal .np-top-right > :is(.np-status-pill,.np-icon-btn) { box-sizing: border-box; height: 34px; min-height:34px; min-width: 0; width: 100%; padding: 5px 12px; border-radius: 9999px; justify-content: center; white-space: nowrap; font-size: 0.72rem; }
+    .np-toolbar-icon { width: 15px; height: 15px; flex-shrink: 0; transform-origin: center; }
     #npSupaBtn .np-toolbar-icon { color: var(--primary,#2ab5a5); }
-    #npRefreshStatusBtn[aria-busy="true"] .np-toolbar-icon { animation: npSpin .9s linear infinite; }
+    #npRefreshStatusBtn:active .np-toolbar-icon { transform: scale(0.88); }
+    #npRefreshStatusBtn[aria-busy="true"] .np-toolbar-icon { animation: npSpin 0.75s linear infinite !important; }
+    @keyframes npStatusPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(16,185,129,0.45); } 50% { box-shadow: 0 0 0 4px rgba(16,185,129,0); } }
     .np-status-pill {
-        display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
+        display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 9999px;
         font-size: 0.72rem; font-weight: 800; overflow-wrap: anywhere; max-width: 100%; min-width: 0;
         border: 1px solid var(--border, #cbd5e1); background: var(--bg-base, #f8fafc); color: var(--text-muted, #64748b);
+        transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
     }
     .np-status-pill::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
+    .np-status-pill.ok::before { animation: npStatusPulse 2s ease-in-out infinite; }
     .np-status-copy { display:grid; min-width:0; line-height:1; gap:2px; }
     .np-status-copy small { font-size:.59rem; font-weight:650; overflow:hidden; text-overflow:ellipsis; }
     .np-status-pill.ok { background: rgba(16,185,129,0.13); color: #059669; border-color: rgba(16,185,129,0.35); }
@@ -80,7 +84,7 @@
     .np-status-pill.err { background: rgba(239,68,68,0.13); color: #dc2626; border-color: rgba(239,68,68,0.35); }
     .np-icon-btn {
         display: inline-flex; align-items: center; justify-content: center; gap: 5px;
-        padding: 6px 11px; border-radius: 10px; border: 1px solid var(--border, #cbd5e1);
+        padding: 6px 12px; border-radius: 9999px; border: 1px solid var(--border, #cbd5e1);
         background: var(--bg-base, #f8fafc); color: var(--text-main, #0f172a);
         font-size: 0.74rem; font-weight: 700; cursor: pointer; max-width: 100%; overflow-wrap: anywhere; transition: .15s ease;
     }
@@ -800,9 +804,7 @@
         const res = ensureResult(def.key);
         const st = Supa.getStatus();
         let banner = '';
-        if (!st.configured && st.transport !== 'local') {
-            banner = `<div class="np-banner"><span><b>Supabase is not configured yet.</b> Connect once to access NDMS remotely from any phone or PC.</span><button type="button" class="np-icon-btn primary" id="npBannerSupaBtn">Connect Supabase</button></div>`;
-        } else if (res.error) {
+        if (res.error) {
             banner = `<div class="np-banner err"><span>${esc(res.error)}</span><button type="button" class="np-icon-btn" id="npRetryBtn">Retry</button></div>`;
         }
 
@@ -840,16 +842,22 @@
         const def = S.getScreen(activeKey);
         const navHtml = S.SCREEN_DEFS.map(s => `<button type="button" class="np-nav-btn${s.key === activeKey ? ' active' : ''}" data-screen-tab="${esc(s.key)}" aria-label="${esc(s.label)}" aria-pressed="${s.key === activeKey}" title="${esc(s.label)}"><span class="np-nav-long">${esc(s.label)}</span><span class="np-nav-short">${esc(s.short || s.label)}</span></button>`).join('');
 
+        const stTop = Supa.getStatus();
+        const topSupaBanner = (!stTop.configured && stTop.transport !== 'local')
+            ? `<div class="np-banner" style="margin-top:8px;"><span><b>Supabase is not configured yet.</b> Connect once to access NDMS remotely from any phone or PC.</span><button type="button" class="np-icon-btn primary" id="npBannerSupaBtn">Connect Supabase</button></div>`
+            : '';
+
         host.innerHTML = `<div class="np-wrap">
             <div class="np-topbar">
                 <h3 class="np-title">NDMS Portal</h3>
                 <div class="np-top-right">
                     <span class="np-status-pill" id="npStatusPill" role="status">Checking</span>
-                    <button type="button" class="np-icon-btn" id="npRefreshStatusBtn" title="Refresh Connection" aria-busy="false"><svg class="np-toolbar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M6 8a7 7 0 0 1 12-2l2 2M4 16l2 2a7 7 0 0 0 12-2"/></svg>Refresh</button>
+                    <button type="button" class="np-icon-btn" id="npRefreshStatusBtn" title="Refresh Connection" aria-busy="false"><svg class="np-toolbar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>Refresh</button>
                     <button type="button" class="np-icon-btn" id="npSupaBtn" title="Supabase Settings"><svg class="np-toolbar-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2 4 13h7l-1 9 10-12h-8l1-8Z"/></svg>Supabase</button>
                 </div>
                 <button type="button" class="btn np-back-btn" id="npBackBtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg> Back</button>
             </div>
+            ${topSupaBanner}
             <div class="np-nav" role="tablist" aria-label="NDMS Screens">${navHtml}</div>
             ${renderFiltersHtml(def)}
             <div id="npResultsMount" aria-live="polite">${renderResultsHtml(def)}</div>
@@ -875,6 +883,7 @@
         host.querySelector('#npBackBtn')?.addEventListener('click', () => window.showScreen('screen-menu'));
         host.querySelector('#npRefreshStatusBtn')?.addEventListener('click', async (event) => {
             const button = event.currentTarget;
+            const startedAt = Date.now();
             button.disabled = true;
             button.setAttribute('aria-busy', 'true');
             try {
@@ -883,8 +892,12 @@
             } catch (err) {
                 window.showToast?.('Connection refresh failed.', 'error', 2000);
             } finally {
-                button.disabled = false;
-                button.setAttribute('aria-busy', 'false');
+                const elapsed = Date.now() - startedAt;
+                const remaining = Math.max(0, 600 - elapsed);
+                setTimeout(() => {
+                    button.disabled = false;
+                    button.setAttribute('aria-busy', 'false');
+                }, remaining);
             }
         });
         host.querySelector('#npSupaBtn')?.addEventListener('click', openSupabaseModal);

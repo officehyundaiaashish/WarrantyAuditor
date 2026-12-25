@@ -21,7 +21,7 @@
     'use strict';
 
     const STORE_KEY = 'ndms_wc_store_v1';
-    const PAGE_SIZE = 40;
+    const PAGE_SIZE = 50;
     const CHUNK_CHAR_LIMIT = 280000;
 
     // Complete Hyundai India (HMIL) Model-Wise Standard Warranty DB
