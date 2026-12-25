@@ -11312,18 +11312,30 @@
 
         // ◀◀ Audit Number Generation Helpers ◀◀
         function _generateAuditNumber() {
-            // Format: W00[YY][seq] e.g. W002500001
-            const year = new Date().getFullYear().toString().slice(-2);
-            // Count existing audit numbers for this year
-            let seq = 1;
-            for (const key of Object.keys(dbIndex)) {
-                const meta = dbIndex[key];
-                if (meta.audit_number) {
-                    const prefix = 'W00' + year;
-                    if (meta.audit_number.startsWith(prefix)) seq++;
+            // Format: W00[YY][seq] e.g. W0026001, W0027001
+            let yearFull = new Date().getFullYear();
+            // Prefer the active session's audit year when available (supports early 2027 audits)
+            if (typeof currentSessionKey === 'string' && currentSessionKey) {
+                const km = currentSessionKey.match(/(\d{4})-\d{2}-\d{2}/);
+                if (km) yearFull = parseInt(km[1], 10);
+                else if (dbIndex[currentSessionKey]?.month) {
+                    const ym = String(dbIndex[currentSessionKey].month).match(/\b(20\d{2})\b/);
+                    if (ym) yearFull = parseInt(ym[1], 10);
                 }
             }
-            return 'W00' + year + String(seq).padStart(3, '0');
+            const year = String(yearFull).slice(-2);
+            const prefix = 'W00' + year;
+            // Use max existing sequence + 1 so deleted/cancelled numbers never collide
+            let maxSeq = 0;
+            for (const key of Object.keys(dbIndex)) {
+                const meta = dbIndex[key];
+                const num = meta && meta.audit_number ? String(meta.audit_number).trim() : '';
+                if (num.startsWith(prefix)) {
+                    const tail = parseInt(num.slice(prefix.length), 10);
+                    if (Number.isFinite(tail) && tail > maxSeq) maxSeq = tail;
+                }
+            }
+            return prefix + String(maxSeq + 1).padStart(3, '0');
         }
 
         async function finalizeAuditFlow() {
