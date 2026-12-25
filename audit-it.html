@@ -10,10 +10,30 @@
         // Set Android status bar & root color-scheme immediately before first paint (no flash)
         (function () {
             const t = localStorage.getItem('auditor_theme') || 'light';
-            const color = t === 'dark' ? '#202124' : '#f0f4f9';
+            const isDark = t === 'dark';
+            const base = isDark ? '#202124' : '#f0f4f9';
+            const accentMap = {
+                blue: isDark ? '#60a5fa' : '#1a73e8',
+                purple: isDark ? '#a78bfa' : '#7c3aed',
+                teal: isDark ? '#2dd4bf' : '#0d9488',
+                coral: isDark ? '#fb7185' : '#e11d48',
+                orange: isDark ? '#fb923c' : '#ea580c',
+                gold: isDark ? '#fbbf24' : '#b45309',
+                green: isDark ? '#4ade80' : '#15803d',
+                magenta: isDark ? '#e879f9' : '#c026d3',
+                indigo: isDark ? '#818cf8' : '#4338ca',
+                slate: isDark ? '#94a3b8' : '#334155'
+            };
+            const acc = accentMap[localStorage.getItem('auditor_accent_id') || 'blue'] || accentMap.blue;
+            const mix = (b, a, r) => {
+                const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+                const bc = p(b), ac = p(a);
+                return '#' + bc.map((v, i) => Math.round(v * (1 - r) + ac[i] * r).toString(16).padStart(2, '0')).join('');
+            };
+            const color = mix(base, acc, isDark ? 0.09 : 0.10);
             const meta = document.getElementById('theme-color-meta');
             if (meta) meta.setAttribute('content', color);
-            document.documentElement.style.colorScheme = t === 'dark' ? 'dark' : 'light';
+            document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
             document.documentElement.style.backgroundColor = color;
         })();
     </script>
@@ -8887,9 +8907,45 @@
         // ═══════════════════════════════════════════════════════ââ€¢
         // JS § 1 — THEME & UI UTILITIES
         // ═══════════════════════════════════════════════════════ââ€¢
-        function _syncStatusBarColor(theme) {
+        function _mixHex(baseHex, accentHex, ratio) {
+            try {
+                const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+                const b = p(baseHex), a = p(accentHex);
+                return '#' + b.map((v, i) => Math.round(v * (1 - ratio) + a[i] * ratio).toString(16).padStart(2, '0')).join('');
+            } catch (_) {
+                return baseHex;
+            }
+        }
+        function _resolveAccentHex(isDark) {
+            const id = (() => {
+                try { return (typeof savedAccentId !== 'undefined' && savedAccentId) || localStorage.getItem('auditor_accent_id') || 'blue'; }
+                catch (_) { try { return localStorage.getItem('auditor_accent_id') || 'blue'; } catch (__) { return 'blue'; } }
+            })();
+            try {
+                if (typeof ACCENT_PRESETS !== 'undefined') {
+                    const preset = ACCENT_PRESETS.find(p => p.id === id) || ACCENT_PRESETS[0];
+                    if (preset) return isDark ? preset.dark : preset.light;
+                }
+            } catch (_) {}
+            const fallback = {
+                blue: isDark ? '#60a5fa' : '#1a73e8',
+                purple: isDark ? '#a78bfa' : '#7c3aed',
+                teal: isDark ? '#2dd4bf' : '#0d9488',
+                coral: isDark ? '#fb7185' : '#e11d48',
+                orange: isDark ? '#fb923c' : '#ea580c',
+                gold: isDark ? '#fbbf24' : '#b45309',
+                green: isDark ? '#4ade80' : '#15803d',
+                magenta: isDark ? '#e879f9' : '#c026d3',
+                indigo: isDark ? '#818cf8' : '#4338ca',
+                slate: isDark ? '#94a3b8' : '#334155'
+            };
+            return fallback[id] || fallback.blue;
+        }
+        function _syncStatusBarColor(theme, accentHex) {
             const isDark = theme === 'dark';
-            const color = isDark ? '#202124' : '#f0f4f9';
+            const base = isDark ? '#202124' : '#f0f4f9';
+            const acc = /^#[0-9a-f]{6}$/i.test(accentHex || '') ? accentHex : _resolveAccentHex(isDark);
+            const color = _mixHex(base, acc, isDark ? 0.09 : 0.10);
             // Update synchronously and re-insert meta node so Android Chrome / installed PWAs repaint status bar reliably
             let meta = document.getElementById('theme-color-meta') || document.querySelector('meta[name="theme-color"]');
             if (meta) {
@@ -8983,6 +9039,7 @@
             root.style.setProperty('--accent-grad', preset.grad);
             root.setAttribute('data-accent', preset.id);
             root.setAttribute('data-accent-mode', finalMode);
+            _syncStatusBarColor(isDark ? 'dark' : 'light', primary);
             if (persist) {
                 localStorage.setItem('auditor_accent_id', preset.id);
                 localStorage.setItem('auditor_accent_mode', finalMode);
