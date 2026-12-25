@@ -16858,8 +16858,9 @@ Upload the correct file.`);
                             if (history.state && history.state.root) history.pushState({ screen: 'screen-menu', guard: true }, '', window.location.href);
                             else history.replaceState({ screen: 'screen-menu', guard: true }, '', window.location.href);
                         } catch (e) {}
-                    } else if (activeId === 'screen-workspace' && typeof exitWorkspace === 'function') {
-                        exitWorkspace();
+                    } else if (activeId === 'screen-workspace' && typeof requestExitWorkspace === 'function') {
+                        try { history.pushState({ screen: 'screen-workspace' }, '', window.location.href); } catch (e) {}
+                        requestExitWorkspace();
                     } else {
                         if (screenStack.length > 1) screenStack.pop();
                         const target = screenStack[screenStack.length - 1] || 'screen-menu';
