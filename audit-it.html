@@ -12272,19 +12272,28 @@ Upload the correct file.`);
         }
 
         function _formatArchivePeriod(key, meta) {
-            const fmtDate = (iso) => {
-                if (!iso) return '';
-                const s = String(iso).trim();
-                const dt = /^\d{4}-\d{2}-\d{2}$/.test(s) ? new Date(s + 'T00:00:00') : new Date(s);
-                return isNaN(dt) ? s : dt.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
-            };
-            let displayPeriod = (meta && meta.month) ? meta.month : '';
+            const mNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
             const km = String(key || '').match(/^audit_(\d{4}-\d{2}-\d{2})_(\d{4}-\d{2}-\d{2})/);
             if (km) {
-                const f1 = fmtDate(km[1]), f2 = fmtDate(km[2]);
-                displayPeriod = f1 === f2 ? f1 : f1 + ' – ' + f2;
+                const d1 = new Date(km[1] + 'T00:00:00');
+                const d2 = new Date(km[2] + 'T00:00:00');
+                if (!isNaN(d1) && !isNaN(d2)) {
+                    // Handle legacy IST-shifted keys (e.g. 31 Jul – 30 Aug => Aug 2026)
+                    const nextDay = new Date(d1.getFullYear(), d1.getMonth(), d1.getDate() + 1);
+                    if (nextDay.getDate() === 1 && nextDay.getMonth() === d2.getMonth() && nextDay.getFullYear() === d2.getFullYear()) {
+                        return `${mNames[nextDay.getMonth()]} ${nextDay.getFullYear()}`;
+                    }
+                    if (d1.getMonth() === d2.getMonth() && d1.getFullYear() === d2.getFullYear()) {
+                        return `${mNames[d1.getMonth()]} ${d1.getFullYear()}`;
+                    }
+                    if (d1.getFullYear() === d2.getFullYear()) {
+                        return `${mNames[d1.getMonth()]}–${mNames[d2.getMonth()]} ${d1.getFullYear()}`;
+                    }
+                    return `${mNames[d1.getMonth()]} ${d1.getFullYear()}–${mNames[d2.getMonth()]} ${d2.getFullYear()}`;
+                }
             }
-            return displayPeriod;
+            const raw = (meta && meta.month) ? meta.month : '';
+            return (typeof formatShortMonthTitle === 'function') ? formatShortMonthTitle(raw) : raw;
         }
 
         function _formatArchiveSavedDate(raw) {
