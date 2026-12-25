@@ -10178,7 +10178,7 @@
         }
 
         function goHomeSafe() { const ws = document.getElementById('screen-workspace'); if (ws && ws.classList.contains('active') && typeof requestExitWorkspace === 'function') { requestExitWorkspace(); return; } showScreen('screen-menu'); }
-        function showScreen(id) { if (typeof closeFloatingNumpad === 'function') closeFloatingNumpad(); const _menuEl = document.getElementById('screen-menu'); if (id !== 'screen-menu' && _menuEl) _menuEl.classList.add('menu-entered'); document.querySelectorAll('.screen').forEach(s => s.classList.remove('active')); document.getElementById(id).classList.add('active'); if ((id === 'screen-faq' || id === 'screen-mrs-assigner') && typeof syncThemeToIframes === 'function') syncThemeToIframes(); if (id === 'screen-menu' && !window._notifsLoadedOnce) { window._notifsLoadedOnce = true; setTimeout(loadDashboardNotifications, 100); } if (id === 'screen-new-audit') { const today = new Date(); const y = today.getFullYear(); const m = today.getMonth(); const firstDay = new Date(y, m, 1).toISOString().split('T')[0]; const lastDay = new Date(y, m + 1, 0).toISOString().split('T')[0]; const fromEl = document.getElementById('audit-from'); const toEl = document.getElementById('audit-to'); if (!fromEl.value) { fromEl.value = firstDay; setTimeout(() => setMonthPickerValue('mp-from', y, m), 0); } if (!toEl.value) { toEl.value = lastDay; setTimeout(() => setMonthPickerValue('mp-to', y, m), 0); } } }
+        function showScreen(id) { if (typeof closeFloatingNumpad === 'function') closeFloatingNumpad(); const _menuEl = document.getElementById('screen-menu'); if (id !== 'screen-menu' && _menuEl) _menuEl.classList.add('menu-entered'); document.querySelectorAll('.screen').forEach(s => s.classList.remove('active')); document.getElementById(id).classList.add('active'); if ((id === 'screen-faq' || id === 'screen-mrs-assigner') && typeof syncThemeToIframes === 'function') syncThemeToIframes(); if (id === 'screen-menu' && !window._notifsLoadedOnce) { window._notifsLoadedOnce = true; setTimeout(loadDashboardNotifications, 100); } if (id === 'screen-new-audit') { const today = new Date(); const y = today.getFullYear(); const m = today.getMonth(); const _p2 = n => String(n).padStart(2, '0'); const firstDay = `${y}-${_p2(m + 1)}-01`; const lastDay = `${y}-${_p2(m + 1)}-${_p2(new Date(y, m + 1, 0).getDate())}`; const fromEl = document.getElementById('audit-from'); const toEl = document.getElementById('audit-to'); if (!fromEl.value) { fromEl.value = firstDay; setTimeout(() => setMonthPickerValue('mp-from', y, m), 0); } if (!toEl.value) { toEl.value = lastDay; setTimeout(() => setMonthPickerValue('mp-to', y, m), 0); } } }
 
 
         // ═══════════════════════════════════════════════════════ââ€¢
@@ -11113,8 +11113,12 @@
 
             showLoader(true);
 
-            // Date Month Year formatting (DD MMM YYYY)
-            const formatDateMonthYear = d => { const dt = new Date(d); return dt.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }); };
+            // Date Month Year formatting (DD MMM YYYY) — parse YYYY-MM-DD in local timezone to avoid UTC shift
+            const formatDateMonthYear = d => {
+                const m = String(d || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+                const dt = m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(d);
+                return dt.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+            };
             const fromStr = formatDateMonthYear(fromDate.value); const toStr = formatDateMonthYear(toDate.value);
             const periodString = fromStr === toStr ? fromStr : fromStr + ' – ' + toStr;
 
@@ -13921,8 +13925,9 @@ Upload the correct file.`);
             // Build YYYY-MM-DD value (first day of month)
             const mm = String(monthIdx + 1).padStart(2, '0');
             const firstDay = `${year}-${mm}-01`;
-            // Last day of month
-            const lastDay = new Date(year, monthIdx + 1, 0).toISOString().split('T')[0];
+            // Last day of month (local calendar date — avoid toISOString() UTC shift in IST)
+            const lastDayNum = new Date(year, monthIdx + 1, 0).getDate();
+            const lastDay = `${year}-${mm}-${String(lastDayNum).padStart(2, '0')}`;
 
             const wrapper = document.getElementById(wrapperId);
             const targetId = wrapper.getAttribute('data-target');
