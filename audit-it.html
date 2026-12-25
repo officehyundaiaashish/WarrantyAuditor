@@ -6849,6 +6849,39 @@
             box-sizing: border-box !important;
             overflow: visible !important;
         }
+
+        /* ── Clearly Visible Active Filter Card State ── */
+        .stat-card.active-filter,
+        .stat-card.claim-card.active-filter,
+        .ws-filter-btn.active-filter,
+        .dash-filter-btn.active-filter {
+            opacity: 1 !important;
+            background: color-mix(in srgb, var(--primary) 13%, var(--surface)) !important;
+            border-color: var(--primary) !important;
+            border-top-color: var(--primary) !important;
+            box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 40%, transparent), 0 4px 12px color-mix(in srgb, var(--primary) 16%, transparent) !important;
+            transform: translateY(-1px) !important;
+        }
+        [data-theme="dark"] .stat-card.active-filter,
+        [data-theme="dark"] .stat-card.claim-card.active-filter,
+        [data-theme="dark"] .ws-filter-btn.active-filter,
+        [data-theme="dark"] .dash-filter-btn.active-filter {
+            background: color-mix(in srgb, var(--primary) 20%, var(--surface)) !important;
+            border-color: var(--primary) !important;
+            border-top-color: var(--primary) !important;
+            box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 48%, transparent), 0 4px 14px rgba(0, 0, 0, 0.35) !important;
+        }
+        .stat-card.active-filter .stat-label,
+        .stat-card.claim-card.active-filter .stat-label,
+        .ws-filter-btn.active-filter .stat-label,
+        .dash-filter-btn.active-filter .stat-label {
+            color: var(--primary) !important;
+            font-weight: 800 !important;
+        }
+        .stat-card.active-filter .stat-value,
+        .stat-card.claim-card.active-filter .stat-value {
+            color: var(--primary) !important;
+        }
     </style>
 </head>
 
