@@ -464,6 +464,69 @@
             border-color: color-mix(in srgb, var(--primary) 20%, var(--border));
             color: var(--primary);
         }
+        /* Deep drifting accent orbs behind frosted glass header */
+        @keyframes headerOrbDriftA {
+            0%   { transform: translate3d(-12%, -35%, 0) scale(1); }
+            50%  { transform: translate3d(42%, 15%, 0) scale(1.18); }
+            100% { transform: translate3d(88%, -20%, 0) scale(0.95); }
+        }
+        @keyframes headerOrbDriftB {
+            0%   { transform: translate3d(75%, 25%, 0) scale(1.08); }
+            50%  { transform: translate3d(18%, -30%, 0) scale(0.92); }
+            100% { transform: translate3d(-15%, 18%, 0) scale(1.15); }
+        }
+        .app-header {
+            isolation: isolate;
+        }
+        .app-header > * {
+            position: relative;
+            z-index: 1;
+        }
+        .app-header::before,
+        .app-header::after {
+            content: '';
+            position: absolute;
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 0;
+            will-change: transform;
+        }
+        .app-header::before {
+            width: 240px;
+            height: 240px;
+            left: -40px;
+            top: -90px;
+            background: radial-gradient(circle, color-mix(in srgb, var(--primary) 34%, transparent) 0%, transparent 68%);
+            filter: blur(22px);
+            animation: headerOrbDriftA 14s ease-in-out infinite alternate;
+        }
+        .app-header::after {
+            width: 200px;
+            height: 200px;
+            right: -30px;
+            bottom: -95px;
+            background: radial-gradient(circle, color-mix(in srgb, var(--primary) 26%, #38bdf8 18%) 0%, transparent 70%);
+            filter: blur(24px);
+            animation: headerOrbDriftB 18s ease-in-out infinite alternate;
+        }
+        [data-theme="dark"] .app-header::before {
+            background: radial-gradient(circle, color-mix(in srgb, var(--primary) 42%, transparent) 0%, transparent 68%);
+            filter: blur(26px);
+        }
+        [data-theme="dark"] .app-header::after {
+            background: radial-gradient(circle, color-mix(in srgb, var(--primary) 34%, #06b6d4 20%) 0%, transparent 70%);
+            filter: blur(28px);
+        }
+        html[data-accent-mode="gradient"] .app-header::before {
+            background: var(--accent-grad, var(--primary));
+            opacity: 0.30;
+        }
+        html[data-accent-mode="gradient"] .app-header::after {
+            background: var(--accent-grad, var(--primary));
+            opacity: 0.24;
+        }
+        [data-theme="dark"][data-accent-mode="gradient"] .app-header::before { opacity: 0.36; }
+        [data-theme="dark"][data-accent-mode="gradient"] .app-header::after { opacity: 0.28; }
         .custom-option:hover {
             background: color-mix(in srgb, var(--primary) 10%, transparent) !important;
         }
@@ -1594,6 +1657,69 @@
             border-color: color-mix(in srgb, var(--primary) 20%, var(--border));
             color: var(--primary);
         }
+        /* Deep drifting accent orbs behind frosted glass header */
+        @keyframes headerOrbDriftA {
+            0%   { transform: translate3d(-12%, -35%, 0) scale(1); }
+            50%  { transform: translate3d(42%, 15%, 0) scale(1.18); }
+            100% { transform: translate3d(88%, -20%, 0) scale(0.95); }
+        }
+        @keyframes headerOrbDriftB {
+            0%   { transform: translate3d(75%, 25%, 0) scale(1.08); }
+            50%  { transform: translate3d(18%, -30%, 0) scale(0.92); }
+            100% { transform: translate3d(-15%, 18%, 0) scale(1.15); }
+        }
+        .app-header {
+            isolation: isolate;
+        }
+        .app-header > * {
+            position: relative;
+            z-index: 1;
+        }
+        .app-header::before,
+        .app-header::after {
+            content: '';
+            position: absolute;
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 0;
+            will-change: transform;
+        }
+        .app-header::before {
+            width: 240px;
+            height: 240px;
+            left: -40px;
+            top: -90px;
+            background: radial-gradient(circle, color-mix(in srgb, var(--primary) 34%, transparent) 0%, transparent 68%);
+            filter: blur(22px);
+            animation: headerOrbDriftA 14s ease-in-out infinite alternate;
+        }
+        .app-header::after {
+            width: 200px;
+            height: 200px;
+            right: -30px;
+            bottom: -95px;
+            background: radial-gradient(circle, color-mix(in srgb, var(--primary) 26%, #38bdf8 18%) 0%, transparent 70%);
+            filter: blur(24px);
+            animation: headerOrbDriftB 18s ease-in-out infinite alternate;
+        }
+        [data-theme="dark"] .app-header::before {
+            background: radial-gradient(circle, color-mix(in srgb, var(--primary) 42%, transparent) 0%, transparent 68%);
+            filter: blur(26px);
+        }
+        [data-theme="dark"] .app-header::after {
+            background: radial-gradient(circle, color-mix(in srgb, var(--primary) 34%, #06b6d4 20%) 0%, transparent 70%);
+            filter: blur(28px);
+        }
+        html[data-accent-mode="gradient"] .app-header::before {
+            background: var(--accent-grad, var(--primary));
+            opacity: 0.30;
+        }
+        html[data-accent-mode="gradient"] .app-header::after {
+            background: var(--accent-grad, var(--primary));
+            opacity: 0.24;
+        }
+        [data-theme="dark"][data-accent-mode="gradient"] .app-header::before { opacity: 0.36; }
+        [data-theme="dark"][data-accent-mode="gradient"] .app-header::after { opacity: 0.28; }
         .custom-option:hover {
             background-color: var(--bg-base);
             color: var(--accent);
@@ -5607,6 +5733,69 @@
             border-color: color-mix(in srgb, var(--primary) 20%, var(--border));
             color: var(--primary);
         }
+        /* Deep drifting accent orbs behind frosted glass header */
+        @keyframes headerOrbDriftA {
+            0%   { transform: translate3d(-12%, -35%, 0) scale(1); }
+            50%  { transform: translate3d(42%, 15%, 0) scale(1.18); }
+            100% { transform: translate3d(88%, -20%, 0) scale(0.95); }
+        }
+        @keyframes headerOrbDriftB {
+            0%   { transform: translate3d(75%, 25%, 0) scale(1.08); }
+            50%  { transform: translate3d(18%, -30%, 0) scale(0.92); }
+            100% { transform: translate3d(-15%, 18%, 0) scale(1.15); }
+        }
+        .app-header {
+            isolation: isolate;
+        }
+        .app-header > * {
+            position: relative;
+            z-index: 1;
+        }
+        .app-header::before,
+        .app-header::after {
+            content: '';
+            position: absolute;
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 0;
+            will-change: transform;
+        }
+        .app-header::before {
+            width: 240px;
+            height: 240px;
+            left: -40px;
+            top: -90px;
+            background: radial-gradient(circle, color-mix(in srgb, var(--primary) 34%, transparent) 0%, transparent 68%);
+            filter: blur(22px);
+            animation: headerOrbDriftA 14s ease-in-out infinite alternate;
+        }
+        .app-header::after {
+            width: 200px;
+            height: 200px;
+            right: -30px;
+            bottom: -95px;
+            background: radial-gradient(circle, color-mix(in srgb, var(--primary) 26%, #38bdf8 18%) 0%, transparent 70%);
+            filter: blur(24px);
+            animation: headerOrbDriftB 18s ease-in-out infinite alternate;
+        }
+        [data-theme="dark"] .app-header::before {
+            background: radial-gradient(circle, color-mix(in srgb, var(--primary) 42%, transparent) 0%, transparent 68%);
+            filter: blur(26px);
+        }
+        [data-theme="dark"] .app-header::after {
+            background: radial-gradient(circle, color-mix(in srgb, var(--primary) 34%, #06b6d4 20%) 0%, transparent 70%);
+            filter: blur(28px);
+        }
+        html[data-accent-mode="gradient"] .app-header::before {
+            background: var(--accent-grad, var(--primary));
+            opacity: 0.30;
+        }
+        html[data-accent-mode="gradient"] .app-header::after {
+            background: var(--accent-grad, var(--primary));
+            opacity: 0.24;
+        }
+        [data-theme="dark"][data-accent-mode="gradient"] .app-header::before { opacity: 0.36; }
+        [data-theme="dark"][data-accent-mode="gradient"] .app-header::after { opacity: 0.28; }
         .custom-option:hover {
             transform: translateX(3px);
         }
