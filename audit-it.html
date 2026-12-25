@@ -14244,12 +14244,24 @@ Upload the correct file.`);
             if (dashboardActive) {
                 const dashSearch = document.getElementById('dash-search');
                 const isTyping = document.activeElement === dashSearch;
-                if (e.key === 'ArrowLeft' && !isTyping) { e.preventDefault(); changeDashPage(-1); return; }
-                if (e.key === 'ArrowRight' && !isTyping) { e.preventDefault(); changeDashPage(1); return; }
+                const canDashPaginate = !openDropdown && !e.ctrlKey && !e.altKey && !e.metaKey && (!isTyping || !dashSearch || dashSearch.value === '');
+                if ((e.key === 'ArrowLeft' || e.key === 'PageUp') && canDashPaginate) { e.preventDefault(); changeDashPage(-1); return; }
+                if ((e.key === 'ArrowRight' || e.key === 'PageDown') && canDashPaginate) { e.preventDefault(); changeDashPage(1); return; }
                 if (!isTyping && e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) {
                     e.preventDefault(); dashSearch.focus(); dashSearch.value += e.key; handleDashSearch(); return;
                 }
                 if (!isTyping && e.key === 'Backspace') { e.preventDefault(); dashSearch.focus(); return; }
+            }
+
+            // --- Archive (Drafts & Previous Audits): arrow pagination ---
+            const archiveActive = document.getElementById('screen-archive')?.classList.contains('active');
+            if (archiveActive && !openDropdown && !e.ctrlKey && !e.altKey && !e.metaKey) {
+                const activeEl = document.activeElement;
+                const isEditable = activeEl && activeEl.matches && activeEl.matches('input, textarea, select, [contenteditable="true"]');
+                if (!isEditable || (activeEl.tagName === 'INPUT' && activeEl.value === '')) {
+                    if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); changeArchivePage(-1); return; }
+                    if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); changeArchivePage(1); return; }
+                }
             }
 
             // --- Menu grid arrow navigation (#27) ---
@@ -14273,9 +14285,10 @@ Upload the correct file.`);
             const searchInput = document.getElementById('search-claim');
             const isTypingInSearch = document.activeElement === searchInput;
 
-            // #11 — Arrow keys: paginate
-            if (e.key === 'ArrowLeft' && !isTypingInSearch) { e.preventDefault(); changePage(-1); return; }
-            if (e.key === 'ArrowRight' && !isTypingInSearch) { e.preventDefault(); changePage(1); return; }
+            // #11 — Arrow keys / PageUp / PageDown: paginate (also works when search box is focused & empty)
+            const canWsPaginate = !openDropdown && !e.ctrlKey && !e.altKey && !e.metaKey && (!isTypingInSearch || !searchInput || searchInput.value === '');
+            if ((e.key === 'ArrowLeft' || e.key === 'PageUp') && canWsPaginate) { e.preventDefault(); changePage(-1); return; }
+            if ((e.key === 'ArrowRight' || e.key === 'PageDown') && canWsPaginate) { e.preventDefault(); changePage(1); return; }
 
             const dialogCooldown = window._lastDialogClosedAt && (Date.now() - window._lastDialogClosedAt < 300);
 
