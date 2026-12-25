@@ -949,10 +949,9 @@
         /* Smooth month picker dropdown open/close */
         .mp-wrapper.is-closing .mp-dropdown {
             display: block !important;
-            opacity: 1 !important;
             visibility: visible !important;
             pointer-events: none !important;
-            animation: uiPopOut 0.16s cubic-bezier(0.4, 0, 1, 1) forwards !important;
+            animation: uiPopOut 0.15s cubic-bezier(0.4, 0, 1, 1) forwards !important;
             transform-origin: top center;
         }
         .backup-tab-panel.active {
@@ -5505,18 +5504,16 @@
         }
         .custom-select-wrapper.is-closing .custom-options {
             display: block !important;
-            opacity: 1 !important;
             visibility: visible !important;
             pointer-events: none !important;
-            animation: uiPopOut 0.18s cubic-bezier(0.4, 0, 1, 1) forwards !important;
+            animation: uiPopOut 0.16s cubic-bezier(0.4, 0, 1, 1) forwards !important;
             transform-origin: top center;
         }
         .custom-select-wrapper.open-up.is-closing .custom-options {
             display: block !important;
-            opacity: 1 !important;
             visibility: visible !important;
             pointer-events: none !important;
-            animation: uiPopOutUp 0.18s cubic-bezier(0.4, 0, 1, 1) forwards !important;
+            animation: uiPopOutUp 0.16s cubic-bezier(0.4, 0, 1, 1) forwards !important;
             transform-origin: bottom center;
         }
         .custom-option {
@@ -5741,10 +5738,9 @@
         /* Smooth month picker dropdown open/close */
         .mp-wrapper.is-closing .mp-dropdown {
             display: block !important;
-            opacity: 1 !important;
             visibility: visible !important;
             pointer-events: none !important;
-            animation: uiPopOut 0.16s cubic-bezier(0.4, 0, 1, 1) forwards !important;
+            animation: uiPopOut 0.15s cubic-bezier(0.4, 0, 1, 1) forwards !important;
             transform-origin: top center;
         }
         .backup-tab-panel.active {
@@ -8220,33 +8216,54 @@
             btn.id = 'wa-auto-clear-btn';
             btn.setAttribute('aria-label', 'Clear input');
             btn.title = 'Clear';
-            btn.style.cssText = 'position:fixed;display:none;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;border:1px solid rgba(185,78,78,0.28);background:rgba(185,78,78,0.13);color:#8c3838;cursor:pointer;padding:0;z-index:1000080;transition:opacity .15s ease,transform .15s ease,background .15s ease;';
-            btn.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+            btn.style.cssText = 'position:fixed;display:none;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;border:1px solid rgba(185,78,78,0.28);background:rgba(185,78,78,0.13);color:#8c3838;cursor:pointer;padding:0;z-index:1000080;transition:opacity .14s ease,transform .14s ease,background .14s ease;';
+            btn.innerHTML = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
             document.body.appendChild(btn);
             let activeEl = null;
+            let padEl = null;
+            function restorePad() {
+                if (!padEl) return;
+                if (padEl.dataset.waOrigPadEnd !== undefined) {
+                    if (padEl.dataset.waOrigPadEnd === '') padEl.style.removeProperty('padding-inline-end');
+                    else padEl.style.setProperty('padding-inline-end', padEl.dataset.waOrigPadEnd, padEl.dataset.waOrigPadEndPri || '');
+                    delete padEl.dataset.waOrigPadEnd;
+                    delete padEl.dataset.waOrigPadEndPri;
+                }
+                padEl = null;
+            }
             function isEligible(el) {
                 if (!el || el.tagName !== 'INPUT') return false;
                 if (el.disabled || el.readOnly) return false;
                 if (el.id === 'dialog-input' || el.id === 'ncSearch') return false;
+                // Skip tight NDMS Portal inputs that already house inline keypad/date buttons
+                if (el.closest('.np-kb-wrap')) return false;
                 const t = (el.type || 'text').toLowerCase();
                 return t === 'text' || t === 'search' || t === 'number' || t === 'tel' || t === 'email';
             }
-            function hide() { btn.style.display = 'none'; }
+            function hide() { btn.style.display = 'none'; restorePad(); }
             function position() {
                 if (!activeEl || !isEligible(activeEl) || !activeEl.value || !activeEl.isConnected) return hide();
                 const r = activeEl.getBoundingClientRect();
-                if (r.width < 68 || r.height < 20) return hide();
+                if (r.width < 92 || r.height < 22) return hide();
                 const isDark = (document.documentElement.getAttribute('data-theme') || document.body?.getAttribute('data-theme')) === 'dark';
                 btn.style.background = isDark ? 'rgba(200,92,92,0.22)' : 'rgba(185,78,78,0.13)';
                 btn.style.borderColor = isDark ? 'rgba(200,92,92,0.38)' : 'rgba(185,78,78,0.28)';
                 btn.style.color = isDark ? '#e4a6a6' : '#8c3838';
-                const pr = parseFloat(getComputedStyle(activeEl).paddingRight) || 0;
-                const hasSiblingBtn = activeEl.parentElement && activeEl.parentElement.querySelector('button[onclick*="toggleKeyboardMode"], .np-kb-btn, .np-date-button');
-                const rightOffset = hasSiblingBtn ? Math.max(38, pr + 4) : (pr >= 36 ? pr - 2 : 8);
-                const left = Math.round(r.right - rightOffset - 22);
+                const hasSiblingBtn = activeEl.parentElement && activeEl.parentElement.querySelector('button[onclick*="toggleKeyboardMode"]');
+                const rightGap = hasSiblingBtn ? 42 : 8;
+                const neededPad = rightGap + 24;
+                if (padEl !== activeEl) {
+                    restorePad();
+                    activeEl.dataset.waOrigPadEnd = activeEl.style.getPropertyValue('padding-inline-end') || '';
+                    activeEl.dataset.waOrigPadEndPri = activeEl.style.getPropertyPriority('padding-inline-end') || '';
+                    padEl = activeEl;
+                }
+                const curPad = parseFloat(getComputedStyle(activeEl).paddingInlineEnd || getComputedStyle(activeEl).paddingRight) || 0;
+                if (curPad < neededPad) activeEl.style.setProperty('padding-inline-end', neededPad + 'px', 'important');
+                const left = Math.round(r.right - rightGap - 20);
                 if (left < r.left + 8) return hide();
                 btn.style.left = left + 'px';
-                btn.style.top = Math.round(r.top + (r.height - 22) / 2) + 'px';
+                btn.style.top = Math.round(r.top + (r.height - 20) / 2) + 'px';
                 btn.style.display = 'inline-flex';
             }
             btn.addEventListener('mousedown', (e) => {
@@ -8260,7 +8277,7 @@
             });
             document.addEventListener('focusin', (e) => { activeEl = isEligible(e.target) ? e.target : null; position(); });
             document.addEventListener('input', (e) => { if (e.target === activeEl) position(); });
-            document.addEventListener('focusout', () => setTimeout(() => { if (document.activeElement !== activeEl) hide(); }, 120));
+            document.addEventListener('focusout', () => setTimeout(() => { if (document.activeElement !== activeEl) hide(); }, 100));
             window.addEventListener('scroll', position, true);
             window.addEventListener('resize', position);
         })();

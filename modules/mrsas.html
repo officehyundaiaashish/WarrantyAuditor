@@ -5335,20 +5335,38 @@
             btn.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
             document.body.appendChild(btn);
             let activeEl = null;
+            let padEl = null;
+            function restorePad() {
+                if (!padEl) return;
+                if (padEl.dataset.mrsOrigPadEnd !== undefined) {
+                    if (padEl.dataset.mrsOrigPadEnd === '') padEl.style.removeProperty('padding-inline-end');
+                    else padEl.style.setProperty('padding-inline-end', padEl.dataset.mrsOrigPadEnd, padEl.dataset.mrsOrigPadEndPri || '');
+                    delete padEl.dataset.mrsOrigPadEnd;
+                    delete padEl.dataset.mrsOrigPadEndPri;
+                }
+                padEl = null;
+            }
             function isEligible(el) {
                 if (!el || el.tagName !== 'INPUT') return false;
                 if (el.disabled || el.readOnly) return false;
                 const t = (el.type || 'text').toLowerCase();
                 return t === 'text' || t === 'search' || t === 'number' || t === 'tel' || t === 'email';
             }
-            function hide() { btn.style.display = 'none'; }
+            function hide() { btn.style.display = 'none'; restorePad(); }
             function position() {
                 if (!activeEl || !isEligible(activeEl) || !activeEl.value || !activeEl.isConnected) return hide();
                 const r = activeEl.getBoundingClientRect();
-                if (r.width < 60 || r.height < 20) return hide();
-                const pr = parseFloat(getComputedStyle(activeEl).paddingRight) || 0;
-                const rightOffset = pr >= 36 ? pr - 2 : 6;
-                btn.style.left = Math.round(r.right - rightOffset - 22) + 'px';
+                if (r.width < 92 || r.height < 22) return hide();
+                const neededPad = 32;
+                if (padEl !== activeEl) {
+                    restorePad();
+                    activeEl.dataset.mrsOrigPadEnd = activeEl.style.getPropertyValue('padding-inline-end') || '';
+                    activeEl.dataset.mrsOrigPadEndPri = activeEl.style.getPropertyPriority('padding-inline-end') || '';
+                    padEl = activeEl;
+                }
+                const curPad = parseFloat(getComputedStyle(activeEl).paddingInlineEnd || getComputedStyle(activeEl).paddingRight) || 0;
+                if (curPad < neededPad) activeEl.style.setProperty('padding-inline-end', neededPad + 'px', 'important');
+                btn.style.left = Math.round(r.right - 8 - 22) + 'px';
                 btn.style.top = Math.round(r.top + (r.height - 22) / 2) + 'px';
                 btn.style.display = 'inline-flex';
             }
