@@ -56,8 +56,31 @@
         if (!Array.isArray(rows) || !rows.length) {
             return `<div class="np-empty-mini">${esc(o.emptyText || 'No records found.')}</div>`;
         }
+        const dateKeys = ['clmDate', 'roDate', 'repmRoDate', 'saleDate', 'dlvryDate', 'invcDate', 'irnDate', 'rgstnDate', 'regDate', 'blkRegDate', 'ucSaleDate', 'applyStrtDate', 'bsFromDate', 'applStrtDate', 'validFromDate', 'errLogdate'];
+        const hasDate = !o.preserveOrder && rows.some(r => r && typeof r === 'object' && dateKeys.some(k => r[k]));
+        const parseTs = (val) => {
+            if (val == null || val === '') return 0;
+            const s = String(val).trim();
+            let m = s.match(/^(\d{4})(\d{2})(\d{2})(?:(\d{2})(\d{2})(\d{2}))?/);
+            if (m) return Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0));
+            m = s.match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})(?:[T\s](\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+            if (m) return Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0));
+            m = s.match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})(?:[T\s](\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+            if (m) return Date.UTC(+m[3], +m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0));
+            const t = Date.parse(s);
+            return Number.isFinite(t) ? t : 0;
+        };
+        const displayRows = hasDate ? rows.slice().sort((a, b) => {
+            for (const k of dateKeys) {
+                if ((a && a[k]) || (b && b[k])) {
+                    const ta = parseTs(a && a[k]), tb = parseTs(b && b[k]);
+                    if (ta !== tb) return tb - ta;
+                }
+            }
+            return 0;
+        }) : rows;
         const thead = '<th scope="col" class="np-row-no">#</th>' + columns.map(col => `<th scope="col" class="${col.align === 'right' ? 'r' : ''}">${esc(col.label)}</th>`).join('');
-        const tbody = rows.map((row, idx) => {
+        const tbody = displayRows.map((row, idx) => {
             const attrs = o.rowAttr ? o.rowAttr(row, idx) : '';
             const tds = columns.map(col => {
                 const v = col.render ? col.render(row, idx) : esc(row[col.key] ?? '—');

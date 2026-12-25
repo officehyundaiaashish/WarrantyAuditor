@@ -766,6 +766,44 @@
     }
 
     // ─── RENDERING ────────────────────────────────────────────────────────────
+    function parseNdmsDateTs(val) {
+        if (val == null || val === '') return 0;
+        const s = String(val).trim();
+        if (!s) return 0;
+        let m = s.match(/^(\d{4})(\d{2})(\d{2})(?:(\d{2})(\d{2})(\d{2}))?/);
+        if (m) return Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0));
+        m = s.match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})(?:[T\s](\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+        if (m) return Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0));
+        m = s.match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})(?:[T\s](\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+        if (m) return Date.UTC(+m[3], +m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0));
+        const t = Date.parse(s);
+        return Number.isFinite(t) ? t : 0;
+    }
+
+    const _NP_DATE_KEYS = [
+        'clmDate', 'roDate', 'repmRoDate', 'saleDate', 'dlvryDate', 'invcDate',
+        'irnDate', 'rgstnDate', 'regDate', 'blkRegDate', 'ucSaleDate',
+        'applyStrtDate', 'bsFromDate', 'applStrtDate', 'validFromDate', 'errLogdate'
+    ];
+
+    function sortRowsNewestFirst(rows) {
+        if (!Array.isArray(rows) || rows.length < 2) return Array.isArray(rows) ? rows : [];
+        return rows.slice().sort((a, b) => {
+            if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return 0;
+            let ta = 0, tb = 0;
+            for (const k of _NP_DATE_KEYS) {
+                if (a[k] || b[k]) {
+                    ta = parseNdmsDateTs(a[k]);
+                    tb = parseNdmsDateTs(b[k]);
+                    if (ta !== tb) return tb - ta;
+                }
+            }
+            const ka = String(a.clmNo || a.roNo || a.repmRoNo || '');
+            const kb = String(b.clmNo || b.roNo || b.repmRoNo || '');
+            return kb.localeCompare(ka, undefined, { numeric: true });
+        });
+    }
+
     function paintStatusPill(st) {
         const el = document.getElementById('npStatusPill');
         if (!el) return;
@@ -2471,7 +2509,7 @@
             const query = Search.prepare(def, listModes[screenKey], f, res.page);
             res.queryFilters = query.values;
             const out = await Search.verifiedPage(Supa.exec, query.action, query.payload, status.dealerCode);
-            res.rows = out.rows;
+            res.rows = sortRowsNewestFirst(out.rows);
             res.total = out.total;
             res.fetched = true;
         } catch (err) {
