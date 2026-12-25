@@ -350,7 +350,12 @@
     .np-flag { padding: 2px 8px; border-radius: 999px; font-size: 0.66rem; font-weight: 700; border: 1px solid var(--border, #cbd5e1); color: var(--text-muted, #94a3b8); }
     .np-flag.on { background: rgba(16,185,129,0.12); color: #059669; border-color: rgba(16,185,129,0.35); }
 
-    .np-subtabs { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 10px; }
+    .np-subtabs {
+        display: flex; flex-wrap: nowrap; align-items: center; gap: 4px;
+        margin-bottom: 8px; overflow-x: auto; -webkit-overflow-scrolling: touch;
+        scrollbar-width: none; padding: 2px 1px;
+    }
+    .np-subtabs::-webkit-scrollbar { display: none; }
     /* NDMS Desk Warranty Status & Scheme Strip */
     .np-wty-card { border-radius: 12px; padding: 12px 14px; border: 1px solid var(--border, #e2e8f0); background: var(--surface, #fff); margin-bottom: 10px; }
     .np-wty-card.ok { background: linear-gradient(135deg, rgba(16,185,129,.10), rgba(42,181,165,.05)); border-color: rgba(16,185,129,.35); }
@@ -402,12 +407,14 @@
     .np-wty-ev { color: #0f766e; font-weight: 700; }
     .np-wty-inline-pkgs { display: flex; flex-wrap: wrap; gap: 4px; padding-top: 2px; }
     .np-subtab {
-        padding: 5px 9px; border-radius: 8px; border: 1px solid var(--border, #cbd5e1);
+        flex: 0 0 auto; padding: 3px 9px; min-height: 24px; line-height: 1.2;
+        border-radius: 999px; border: 1px solid var(--border, #cbd5e1);
         background: var(--bg-base, #f8fafc); color: var(--text-muted, #64748b);
-        font-size: 0.7rem; font-weight: 700; cursor: pointer; max-width: 100%; overflow-wrap: anywhere;
+        font-size: 0.66rem; font-weight: 700; cursor: pointer; white-space: nowrap;
+        display: inline-flex; align-items: center; gap: 4px;
     }
     .np-subtab.active { background: var(--primary, #2ab5a5); color: #fff; border-color: var(--primary, #2ab5a5); }
-    .np-st-cnt { opacity: 0.85; font-size: 0.66rem; }
+    .np-st-cnt { opacity: 0.85; font-size: 0.62rem; }
     .np-subpanel { display: none; min-width: 0; }
     .np-subpanel.active { display: block; }
 
@@ -455,7 +462,7 @@
         .np-d-body { padding: 10px 12px calc(32px + env(safe-area-inset-bottom, 0px)); gap: 8px; }
         .np-kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
         .np-kv-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
-        .np-subtab { font-size: 0.66rem; padding: 4px 7px; }
+        .np-subtab { font-size: 0.63rem; padding: 3px 8px; min-height: 23px; }
         .np-modal-bg { padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
         .np-modal { border-radius: 14px; }
     }

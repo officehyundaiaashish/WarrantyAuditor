@@ -2036,16 +2036,54 @@
             overflow-x: hidden !important;
         }
         .page-header {
-            padding: 10px 16px !important;
-            min-height: 48px !important;
-            background: rgba(232, 236, 241, 0.94) !important;
-            backdrop-filter: blur(14px);
-            -webkit-backdrop-filter: blur(14px);
-            gap: 8px;
+            display: flex !important;
+            justify-content: space-between !important;
+            align-items: center !important;
+            flex-wrap: nowrap !important;
+            margin: 10px 16px 6px !important;
+            width: calc(100% - 32px) !important;
+            min-height: 60px !important;
+            padding: 9px 18px !important;
+            gap: 10px !important;
+            border: 1px solid color-mix(in srgb, var(--primary) 22%, var(--border)) !important;
+            border-radius: 20px !important;
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.96) 0%, color-mix(in srgb, var(--primary) 9%, rgba(255, 255, 255, 0.92)) 100%) !important;
+            backdrop-filter: blur(24px) saturate(190%);
+            -webkit-backdrop-filter: blur(24px) saturate(190%);
+            box-shadow:
+                0 10px 28px -12px rgba(15, 23, 42, 0.16),
+                0 2px 8px -2px rgba(15, 23, 42, 0.08),
+                inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
+            position: sticky !important;
+            top: 8px !important;
+            z-index: 100 !important;
+            transition: background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
         }
         [data-theme="dark"] .page-header {
-            background: rgba(21, 30, 50, 0.92) !important;
+            background: linear-gradient(135deg, rgba(21, 30, 50, 0.94) 0%, color-mix(in srgb, var(--primary) 16%, rgba(15, 23, 42, 0.90)) 100%) !important;
+            border-color: color-mix(in srgb, var(--primary) 28%, rgba(255, 255, 255, 0.08)) !important;
+            box-shadow:
+                0 14px 34px -10px rgba(0, 0, 0, 0.65),
+                0 2px 10px rgba(0, 0, 0, 0.35),
+                inset 0 1px 0 rgba(255, 255, 255, 0.10) !important;
         }
+        .page-header .header-left { min-width: 0; flex: 1 1 auto; }
+        .page-header .btn-main-menu {
+            flex-shrink: 0;
+            border-color: color-mix(in srgb, var(--primary) 22%, var(--border)) !important;
+            background: var(--surface) !important;
+            color: var(--text-main) !important;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+        }
+        .page-header .btn-main-menu svg { stroke: var(--primary) !important; }
+        .page-header .btn-main-menu:hover {
+            border-color: color-mix(in srgb, var(--primary) 48%, transparent) !important;
+            background: color-mix(in srgb, var(--primary) 8%, var(--surface)) !important;
+            color: var(--primary) !important;
+        }
+        html[data-compact="2"] .page-header { min-height: 54px !important; padding: 7px 15px !important; margin: 8px 12px 4px !important; width: calc(100% - 24px) !important; border-radius: 18px !important; }
+        html[data-compact="3"] .page-header { min-height: 48px !important; padding: 6px 12px !important; margin: 6px 10px 3px !important; width: calc(100% - 20px) !important; border-radius: 16px !important; }
+        html[data-compact="4"] .page-header { min-height: 42px !important; padding: 5px 10px !important; margin: 4px 8px 2px !important; width: calc(100% - 16px) !important; border-radius: 14px !important; }
         /* Google Material 3 pill-rounded buttons & inputs */
         button:not([onclick*="toggleKeyboardMode"]):not(.close-btn),
         .btn,
@@ -2124,14 +2162,30 @@
             align-items: center !important;
             justify-content: center !important;
         }
-        /* Mobile responsive safety — zero clipping */
+        /* Mobile responsive safety — zero clipping, keeps header floating & single-row */
         @media (max-width: 640px) {
             .page-header {
-                padding: 8px 12px !important;
-                flex-wrap: wrap !important;
+                margin: 8px 10px 4px !important;
+                width: calc(100% - 20px) !important;
+                min-height: 52px !important;
+                padding: 7px 12px !important;
+                border-radius: 18px !important;
+                flex-wrap: nowrap !important;
+            }
+            .page-header .header-title-text {
+                font-size: 0.94rem !important;
+                line-height: 1.2 !important;
+            }
+            .page-header .header-subtitle {
+                font-size: 0.64rem !important;
             }
             .page-header h1, .page-header h2, .page-header h3 {
                 font-size: 0.92rem !important;
+            }
+            .page-header .btn-main-menu {
+                height: 32px !important;
+                padding: 0 11px !important;
+                font-size: 0.72rem !important;
             }
             table th {
                 font-size: 0.68rem !important;
@@ -5247,7 +5301,72 @@
             if (!win) showToast('Allow popups to print/save PDF.', 'warn');
         }
 
-        window.addEventListener('message', function(e) { if (e && e.data && e.data.type === 'audit_it_theme') { if (e.data.theme === 'dark') document.body.setAttribute('data-theme', 'dark'); else document.body.removeAttribute('data-theme'); } });
+        window.addEventListener('message', function(e) {
+            if (!e || !e.data) return;
+            if (e.data.type === 'audit_it_theme') {
+                if (e.data.theme === 'dark') {
+                    document.documentElement.setAttribute('data-theme', 'dark');
+                    document.body.setAttribute('data-theme', 'dark');
+                } else {
+                    document.documentElement.removeAttribute('data-theme');
+                    document.body.removeAttribute('data-theme');
+                }
+            } else if (e.data.type === 'audit_it_compact') {
+                document.documentElement.setAttribute('data-compact', String(e.data.level || 1));
+            } else if (e.data.type === 'audit_it_accent') {
+                const root = document.documentElement;
+                if (e.data.primary) {
+                    root.style.setProperty('--primary', e.data.primary);
+                    root.style.setProperty('--accent', e.data.primary);
+                }
+                if (e.data.hover) root.style.setProperty('--primary-hover', e.data.hover);
+                if (e.data.grad) root.style.setProperty('--accent-grad', e.data.grad);
+                if (e.data.mode) root.setAttribute('data-accent-mode', e.data.mode);
+            }
+        });
+        /* Auto show/hide clear SVG button for text & search inputs */
+        (function initAutoClearInputs() {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.id = 'mrs-auto-clear-btn';
+            btn.setAttribute('aria-label', 'Clear input');
+            btn.title = 'Clear';
+            btn.style.cssText = 'position:fixed;display:none;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;border:1px solid rgba(185,78,78,0.28);background:rgba(185,78,78,0.13);color:#8c3838;cursor:pointer;padding:0;z-index:999999;transition:opacity .15s ease,transform .15s ease,background .15s ease;';
+            btn.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+            document.body.appendChild(btn);
+            let activeEl = null;
+            function isEligible(el) {
+                if (!el || el.tagName !== 'INPUT') return false;
+                if (el.disabled || el.readOnly) return false;
+                const t = (el.type || 'text').toLowerCase();
+                return t === 'text' || t === 'search' || t === 'number' || t === 'tel' || t === 'email';
+            }
+            function hide() { btn.style.display = 'none'; }
+            function position() {
+                if (!activeEl || !isEligible(activeEl) || !activeEl.value || !activeEl.isConnected) return hide();
+                const r = activeEl.getBoundingClientRect();
+                if (r.width < 60 || r.height < 20) return hide();
+                const pr = parseFloat(getComputedStyle(activeEl).paddingRight) || 0;
+                const rightOffset = pr >= 36 ? pr - 2 : 6;
+                btn.style.left = Math.round(r.right - rightOffset - 22) + 'px';
+                btn.style.top = Math.round(r.top + (r.height - 22) / 2) + 'px';
+                btn.style.display = 'inline-flex';
+            }
+            btn.addEventListener('mousedown', (e) => {
+                e.preventDefault();
+                if (!activeEl) return;
+                activeEl.value = '';
+                activeEl.dispatchEvent(new Event('input', { bubbles: true }));
+                activeEl.dispatchEvent(new Event('change', { bubbles: true }));
+                activeEl.focus();
+                hide();
+            });
+            document.addEventListener('focusin', (e) => { activeEl = isEligible(e.target) ? e.target : null; position(); });
+            document.addEventListener('input', (e) => { if (e.target === activeEl) position(); });
+            document.addEventListener('focusout', () => setTimeout(() => { if (document.activeElement !== activeEl) hide(); }, 120));
+            window.addEventListener('scroll', position, true);
+            window.addEventListener('resize', position);
+        })();
         function goBack() {
             if (window.parent && window.parent !== window) {
                 try {

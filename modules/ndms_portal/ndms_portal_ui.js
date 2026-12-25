@@ -32,10 +32,13 @@
     @media (max-height:350px) { body:has(#screen-ndms-portal.active) #floating-numpad { max-height:calc(100dvh - 16px); overflow-y:auto; } }
     .np-filter-toggle::before, .np-sec-head::after { content:''; display:block; width:7px; height:7px; flex:0 0 7px;
         border-right:2px solid currentColor; border-bottom:2px solid currentColor; color:var(--text-muted);
-        transform:rotate(-45deg); transition:transform .24s cubic-bezier(.22,.8,.22,1), color .2s; margin-inline:3px; }
+        transform:rotate(45deg); transition:transform .24s cubic-bezier(.22,.8,.22,1), color .2s; margin-inline:2px 4px; }
+    .np-sec-head::after { order:-1; }
+    .np-sec-head-left { order:0; }
+    .np-sec-head-actions { order:1; margin-left:auto; }
     details[open]:not(.np-collapsing) > .np-filter-toggle::before,
     details[open]:not(.np-collapsing) > .np-sec-head::after {
-        transform:rotate(45deg); color:var(--accent); }
+        transform:rotate(-135deg); color:var(--accent); }
     .np-filter-toggle::after { content:none; }
     .np-filter-toggle > span:first-child { flex:0 1 auto; min-width:0; overflow-wrap:break-word; }
     .np-sec-head > span:first-child { flex:0 1 auto; white-space:nowrap; word-break:normal; overflow-wrap:normal; }
