@@ -11305,17 +11305,17 @@
         let lastWindowScrollTop = 0;
 
         function saveWorkspaceScrollPos() {
-            const tableWrap = document.querySelector('.table-wrap');
+            const tableWrap = document.querySelector('#screen-workspace .table-wrap');
             lastWorkspaceScrollTop = tableWrap ? tableWrap.scrollTop : 0;
             lastWindowScrollTop = window.scrollY || document.documentElement.scrollTop;
         }
 
         function restoreWorkspaceScrollPos() {
-            setTimeout(() => {
-                const tableWrap = document.querySelector('.table-wrap');
-                if (tableWrap && lastWorkspaceScrollTop) tableWrap.scrollTop = lastWorkspaceScrollTop;
+            requestAnimationFrame(() => {
+                const tableWrap = document.querySelector('#screen-workspace .table-wrap');
+                if (tableWrap) tableWrap.scrollTop = lastWorkspaceScrollTop;
                 if (lastWindowScrollTop) window.scrollTo({ top: lastWindowScrollTop, behavior: 'instant' });
-            }, 10);
+            });
         }
 
         function applyWorkspaceFilters(preservePage = false) {
@@ -11842,8 +11842,8 @@
             const nextInput = document.getElementById('search-claim');
             if (nextInput) {
                 nextInput.value = '';
-                handleSearch();
-                nextInput.focus();
+                applyWorkspaceFilters(true);
+                nextInput.focus({ preventScroll: true });
             } else {
                 applyWorkspaceFilters(true);
             }
