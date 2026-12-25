@@ -153,8 +153,26 @@
                         return;
                     }
 
+                    const getDocWithRetry = async (ref, attempts = 3) => {
+                        let lastErr;
+                        for (let i = 0; i < attempts; i++) {
+                            try {
+                                return await getDoc(ref);
+                            } catch (err) {
+                                lastErr = err;
+                                const code = String((err && err.code) || '').toLowerCase();
+                                const msg = String((err && err.message) || '').toLowerCase();
+                                const isTransient = ['unavailable', 'deadline-exceeded', 'aborted', 'internal', 'resource-exhausted'].includes(code)
+                                    || /offline|network|fetch|timeout|unavailable/.test(msg);
+                                if (!isTransient || i === attempts - 1) throw err;
+                                await new Promise(r => setTimeout(r, 500 * (i + 1)));
+                            }
+                        }
+                        throw lastErr;
+                    };
+
                     const docRef = doc(db, 'users', expectedUid);
-                    const snap = await getDoc(docRef);
+                    const snap = await getDocWithRetry(docRef);
                     if (!snap.exists()) {
                         clearAllLocalSession();
                         await signOut(auth);
@@ -189,7 +207,7 @@
                     let sessValid = false;
                     let why = 'no_local_token';
                     if (tokenHash) {
-                        const sessSnap = await getDoc(doc(db, 'users', expectedUid, 'sessions', tokenHash));
+                        const sessSnap = await getDocWithRetry(doc(db, 'users', expectedUid, 'sessions', tokenHash));
                         if (sessSnap.exists()) {
                             const sData = sessSnap.data() || {};
                             if (sData.active !== false && (!sData.expiresAt || Date.now() <= Number(sData.expiresAt))) {
@@ -230,13 +248,27 @@
                         if (typeof updateSecurityUI === 'function') updateSecurityUI();
                     }
                 } catch (e) {
-                    console.warn("Session verification error:", e.message);
-                    // Only allow offline cached session if offline
-                    if (navigator.onLine && !window._isLoggingOut) {
+                    const errCode = String((e && e.code) || '').toLowerCase();
+                    const errMsg = String((e && e.message) || e || '');
+                    console.warn("Session verification error:", errCode, errMsg);
+                    // Only force logout on real auth/permission rejection when there is no valid local token.
+                    // Never aggressively wipe session on transient Firestore/network hiccups.
+                    const isHardAuthError = errCode === 'permission-denied' || errCode === 'unauthenticated';
+                    const hasLocalToken = !!(getSessionCookie('audit_session') || sessionStorage.getItem('audit_session_token'));
+                    if (isHardAuthError && navigator.onLine && !window._isLoggingOut) {
                         clearAllLocalSession();
                         await signOut(auth);
                         window.location.href = 'login.html?reason=verify_error';
                         return;
+                    }
+                    if (!hasLocalToken && navigator.onLine && !window._isLoggingOut) {
+                        clearAllLocalSession();
+                        await signOut(auth);
+                        window.location.href = 'login.html?reason=verify_error';
+                        return;
+                    }
+                    if (typeof showToast === 'function') {
+                        showToast('Connection unstable — keeping your active session.', 'warning', 3000);
                     }
                 } finally {
                     if (typeof initGdriveUI === 'function') setTimeout(initGdriveUI, 100);
