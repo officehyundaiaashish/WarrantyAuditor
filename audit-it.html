@@ -5,13 +5,16 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Audit-it</title>
-    <meta id="theme-color-meta" name="theme-color" content="#eef2f6">
+    <meta id="theme-color-meta" name="theme-color" content="#f0f4f9">
     <script>
-        // Page load pe turant sahi color set karo — flicker na ho
+        // Set Android status bar & root color-scheme immediately before first paint (no flash)
         (function () {
             const t = localStorage.getItem('auditor_theme') || 'light';
-            const color = t === 'dark' ? '#0b1120' : '#eef2f6';
-            document.getElementById('theme-color-meta').content = color;
+            const color = t === 'dark' ? '#202124' : '#f0f4f9';
+            const meta = document.getElementById('theme-color-meta');
+            if (meta) meta.setAttribute('content', color);
+            document.documentElement.style.colorScheme = t === 'dark' ? 'dark' : 'light';
+            document.documentElement.style.backgroundColor = color;
         })();
     </script>
     <script>
@@ -8827,15 +8830,37 @@
         // ═══════════════════════════════════════════════════════ââ€¢
         // JS § 1 — THEME & UI UTILITIES
         // ═══════════════════════════════════════════════════════ââ€¢
+        function _syncStatusBarColor(theme) {
+            const isDark = theme === 'dark';
+            const color = isDark ? '#202124' : '#f0f4f9';
+            // Update synchronously and re-insert meta node so Android Chrome / installed PWAs repaint status bar reliably
+            let meta = document.getElementById('theme-color-meta') || document.querySelector('meta[name="theme-color"]');
+            if (meta) {
+                if (meta.getAttribute('content') !== color) {
+                    meta.setAttribute('content', color);
+                    const fresh = meta.cloneNode(false);
+                    meta.parentNode.replaceChild(fresh, meta);
+                }
+            } else {
+                meta = document.createElement('meta');
+                meta.id = 'theme-color-meta';
+                meta.name = 'theme-color';
+                meta.content = color;
+                document.head.appendChild(meta);
+            }
+            const appleMeta = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
+            if (appleMeta) appleMeta.setAttribute('content', isDark ? 'black' : 'default');
+            document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
+            document.documentElement.style.backgroundColor = color;
+        }
         function applyTheme(theme) {
             document.documentElement.classList.add('theme-switching');
+            _syncStatusBarColor(theme);
             requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.remove('theme-switching')));
             requestAnimationFrame(() => {
                 if (theme === 'dark') document.body.setAttribute('data-theme', 'dark');
                 else document.body.removeAttribute('data-theme');
-                // Status bar color ko header ke saath match karo
-                const meta = document.getElementById('theme-color-meta');
-                if (meta) meta.setAttribute('content', theme === 'dark' ? '#0b1120' : '#eef2f6');
+                _syncStatusBarColor(theme);
 
                 // Sync with MRS Assigner Iframe
                 const mrsIfrm = document.getElementById('mrs-assigner-iframe');

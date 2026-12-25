@@ -1708,13 +1708,18 @@
                         const code = document.getElementById('npCmpnCode').value.trim();
                         const name = document.getElementById('npCmpnName').value.trim();
                         const picked = Object.assign({}, labrRow, {
+                            roNo: p.roNo || '',
+                            dlrNo: p.dlrNo || '',
                             labrCode: code,
                             labrOrgCode: code,
                             labrName: name,
                             issTypeCode: document.getElementById('npCmpnIss').value,
                             clmTypeCode: document.getElementById('npCmpnClm').value,
-                            labrQty: 1
+                            labrQty: 1,
+                            labrAmt: Number(labrRow.labrFlatAmt || labrRow.billLabrAmt || labrRow.labrAmt || 0) || 0,
+                            labrTotAmt: Number(labrRow.billLabrAmt || labrRow.labrFlatAmt || labrRow.labrTotAmt || 0) || 0
                         });
+                        delete picked.rnum; delete picked.regDt; delete picked.updtDt; delete picked.lastUpdtDt;
                         execWrite('ro.modify', { roNo: p.roNo, dlrNo: p.dlrNo, gridLabrData: { insertList: [picked], updateList: [], deleteList: [] } }, 'Added to RO Labor!', refreshRo);
                     } }
                 ]);
@@ -1794,12 +1799,20 @@
                         box.querySelectorAll('[data-pick-labr]').forEach(b => {
                             b.onclick = () => {
                                 const iss = document.getElementById('npPopLabrIssue')?.value || 'B';
-                                const picked = Object.assign({}, rows[Number(b.getAttribute('data-pick-labr'))], {
+                                const baseLabr = rows[Number(b.getAttribute('data-pick-labr'))] || {};
+                                const amt = Number(baseLabr.labrFlatAmt || baseLabr.billLabrAmt || baseLabr.labrAmt || 0) || 0;
+                                const tot = Number(baseLabr.billLabrAmt || baseLabr.labrFlatAmt || baseLabr.labrTotAmt || amt || 0) || 0;
+                                const picked = Object.assign({}, baseLabr, {
+                                    roNo: ctx.roNo || '',
+                                    dlrNo: ctx.dlrNo || '',
+                                    labrCode: baseLabr.labrCode || baseLabr.labrOrgCode || '',
+                                    labrOrgCode: baseLabr.labrOrgCode || baseLabr.labrCode || '',
                                     issTypeCode: iss,
                                     labrQty: 1,
-                                    labrAmt: rows[Number(b.getAttribute('data-pick-labr'))].labrFlatAmt || rows[Number(b.getAttribute('data-pick-labr'))].billLabrAmt || 0,
-                                    labrTotAmt: rows[Number(b.getAttribute('data-pick-labr'))].billLabrAmt || rows[Number(b.getAttribute('data-pick-labr'))].labrFlatAmt || 0
+                                    labrAmt: amt,
+                                    labrTotAmt: tot
                                 });
+                                delete picked.rnum; delete picked.regDt; delete picked.updtDt; delete picked.lastUpdtDt;
                                 execWrite('ro.modify', { roNo: ctx.roNo, dlrNo: ctx.dlrNo, gridLabrData: { insertList: [picked], updateList: [], deleteList: [] } }, 'Labor added on NDMS!', refreshRo);
                             };
                         });
