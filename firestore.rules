@@ -1,0 +1,649 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: /config/{configId}
+    // Document ID: configuration key (string)
+    // Fields:
+    //   - Admin-managed configuration key/value pairs (max 20 keys)
+    //
+    // Collection: /users/{userId}
+    // Document ID: uppercase dealerID (e.g., "DEALER1")
+    // Fields:
+    //   - dealerID: string (required on create, immutable, == userId, 1..50 chars)
+    //   - email: string (required on create, immutable, == userId.lower() + "@warrantyauditor.app", <= 100 chars)
+    //   - status: string (required, "active" | "blocked")
+    //   - role: string (optional, "master" | "user", Master Admin only)
+    //   - permissions: list<string> (required on create, 1..20 valid screen IDs, Master Admin only)
+    //   - createdAt: string (required on create, immutable ISO timestamp, <= 64 chars)
+    //   - failedAttempts: int (optional, 0..100; owner may only reset to 0)
+    //   - lastLogin: string (optional, ISO timestamp, <= 64 chars)
+    //   - totpVerifiedAt: string (optional, ISO timestamp, <= 64 chars)
+    //   - sessionIp: string (optional, IP or "unknown", <= 64 chars)
+    //   - totpSecret: string (optional, Base32 secret, <= 128 chars; owner may set once when unset)
+    //   - pendingTotpSecret: string (optional, Base32 secret, <= 128 chars)
+    //   - totpDisabled: bool (optional, Master Admin only)
+    //   - masterPinHash: string (optional, SHA-256 hex or "", <= 128 chars)
+    //   - appLock: bool (optional)
+    //   - protectArchive: bool (optional)
+    //   - passwordLastChanged: string (optional, ISO timestamp, <= 64 chars)
+    //   - avatar: int (optional, 1..20)
+    //   - nickname: string (optional, <= 50 chars)
+    //   - pendingPasswordReset: bool (optional)
+    //   - pendingNewPassword: string (optional, 6..128 chars)
+    //   - pendingPasswordRequestedAt: string (optional, ISO timestamp, <= 64 chars)
+    //   - pendingPasswordApproved: bool (optional, Master Admin only)
+    //   - sessionTokenHash: string (optional legacy field, <= 128 chars)
+    //   - sessionExpiresAt: int (optional legacy field, >= 0)
+    //
+    // Subcollection: /users/{userId}/auditors/{auditorId}
+    // Document ID: auditorId (string, 1..80 chars)
+    // Fields:
+    //   - auditorId: string (required, immutable, == auditorId, 1..80 chars)
+    //   - name: string (required, 1..80 chars)
+    //   - employeeCode: string (optional, 0..40 chars)
+    //   - designation: string (optional, 0..60 chars)
+    //   - phone: string (optional, 0..20 chars)
+    //   - dob: string (required, 1..20 chars)
+    //   - dealerCode: string (required, 1..40 chars)
+    //   - maritalStatus: string (optional, 0..30 chars)
+    //   - email: string (required, 3..128 chars)
+    //   - dealerID: string (required, immutable, == userId, 1..64 chars)
+    //   - editCount: int (required, >= 0; 0 on owner create, +1 per owner edit)
+    //   - frozen: bool (required; false on owner create and while editCount < 3, true when editCount >= 3 and after approved edit)
+    //   - editApproved: bool (required; false on owner create and after approved edit)
+    //   - editRequested: bool (optional; false on owner create, true when requesting edit)
+    //   - editRequestReason: string (optional, 0..200 chars)
+    //   - editRequestedAt: string (optional, 0..64 chars)
+    //   - createdAt: string (required, immutable, 1..64 chars)
+    //   - createdByUid: string (required, immutable, == request.auth.uid on create, 1..128 chars)
+    //   - updatedAt: string (optional, 0..64 chars)
+    //
+    // Subcollection: /users/{userId}/sessions/{sessionId}
+    // Document ID: SHA-256 hex hash of session token
+    // Fields:
+    //   - tokenHash: string (required, immutable, == sessionId, 1..128 chars)
+    //   - expiresAt: int (optional, > 0 epoch ms)
+    //   - active: bool (optional)
+    //   - ip: string (optional, <= 64 chars)
+    //   - createdAt: string (optional, immutable ISO timestamp, <= 64 chars)
+    //
+    // Subcollection: /users/{userId}/backups/{backupDoc}
+    // Document ID: version ID (e.g., "v_<epochMs>")
+    // Fields (v2 metadata):
+    //   - _savedAt: string (required, ISO timestamp, 1..64 chars)
+    //   - _createdAtMs: int (required, > 0)
+    //   - _totalChunks: int (required, 1..500)
+    //   - _totalSize: int (required, 1..500000000)
+    //   - _auditCount: int (required, >= 0)
+    //   - _mrsCount: int (required, >= 0)
+    //   - _backupId: string (optional, 1..64 chars)
+    //   - _deviceId: string (optional, 1..64 chars)
+    //   - _deviceName: string (optional, 0..80 chars)
+    //   - _isSafetyBackup: bool (optional)
+    //   - _totalAuditRows: int (optional, >= 0)
+    //   - _freightCount: int (optional, >= 0)
+    //   - _customCodesCount: int (optional, >= 0)
+    //   - _manifest: map (optional, keys().size() <= 20)
+    //   - _batchId: int (required, > 0)
+    //   - _version: int (required, == 2)
+    //
+    // Subcollection: /users/{userId}/backups/{backupDoc}/chunks/{chunkId}
+    // Document ID: "chunk_<idx>"
+    // Fields:
+    //   - idx: int (required, 0..500)
+    //   - data: string (required, 1..950000 chars)
+    //   - batch: int (required, > 0)
+    //
+    // Collection: /loginGuards/{userId}
+    // Document ID: uppercase dealerID
+    // Fields:
+    //   - failedAttempts: int (required, 0..10)
+    //   - lastFailedAt: timestamp (required, == request.time on write)
+    //   - lockedUntil: int (required, >= 0)
+    //
+    // Legacy Blocked Collections:
+    //   - /backups/{uid}
+    //   - /audits/{auditId}
+    //   - /settings/{settingId}
+    //   - /{path=**}/claims/{claimId}
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email != null;
+    }
+
+    function callerDealerId() {
+      return request.auth.token.email.split('@')[0].upper();
+    }
+
+    function callerDocPath() {
+      return /databases/$(database)/documents/users/$(callerDealerId());
+    }
+
+    function callerDoc() {
+      return get(callerDocPath()).data;
+    }
+
+    // Verify caller is signed in, has an existing user profile, and is not blocked.
+    // Intentionally does NOT check loginGuards to avoid Catch-22 deadlock on login/reset.
+    function isActiveCaller() {
+      return isSignedIn()
+        && exists(callerDocPath())
+        && callerDoc().get('status', 'active') != 'blocked';
+    }
+
+    function isOwner(userId) {
+      return isSignedIn()
+        && request.auth.token.email == userId.lower() + "@warrantyauditor.app"
+        && callerDealerId() == userId;
+    }
+
+    function hasScreenUsersPerm(userData) {
+      return ('permissions' in userData) && (
+        (userData.permissions is list && 'screen-users' in userData.permissions) ||
+        (userData.permissions is map && 'screen-users' in userData.permissions.values())
+      );
+    }
+
+    function isMasterAdmin() {
+      return isActiveCaller()
+        && (
+          callerDoc().get('role', '') == 'master'
+          || hasScreenUsersPerm(callerDoc())
+        );
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+        email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidOptionalString(field, minLen, maxLen) {
+      return !(field in request.resource.data) ||
+        (request.resource.data[field] is string &&
+         request.resource.data[field].size() >= minLen &&
+         request.resource.data[field].size() <= maxLen);
+    }
+
+    function isValidOptionalBool(field) {
+      return !(field in request.resource.data) ||
+        (request.resource.data[field] is bool);
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidConfig(data) {
+      return data.keys().size() > 0 && data.keys().size() <= 20;
+    }
+
+    function allowedScreenIds() {
+      return [
+        'screen-new-audit',
+        'screen-archive',
+        'screen-dashboard',
+        'screen-reports',
+        'screen-backup',
+        'screen-settings',
+        'screen-security',
+        'screen-users'
+      ];
+    }
+
+    function isValidPermissionsList(perms) {
+      return perms is list
+        && perms.size() >= 1
+        && perms.size() <= 20
+        && perms.hasOnly(allowedScreenIds());
+    }
+
+    function isValidPermissionsMap(perms) {
+      return perms is map
+        && perms.keys().size() >= 1
+        && perms.keys().size() <= 20
+        && perms.values().hasOnly(allowedScreenIds());
+    }
+
+    function isValidUser(data, userId) {
+      return hasOnlyAllowedFields([
+          'dealerID', 'email', 'status', 'role', 'permissions', 'createdAt',
+          'failedAttempts', 'lastLogin', 'totpVerifiedAt', 'sessionIp',
+          'totpSecret', 'pendingTotpSecret', 'totpDisabled',
+          'masterPinHash', 'appLock', 'protectArchive',
+          'passwordLastChanged', 'avatar', 'nickname',
+          'pendingPasswordReset', 'pendingNewPassword',
+          'pendingPasswordRequestedAt', 'pendingPasswordApproved',
+          'sessionTokenHash', 'sessionExpiresAt'
+        ])
+        && data.status is string
+        && data.status in ['active', 'blocked']
+        && (!('dealerID' in data) || (data.dealerID is string && data.dealerID == userId && data.dealerID.size() >= 1 && data.dealerID.size() <= 50))
+        && (!('email' in data) || (data.email is string && data.email == userId.lower() + "@warrantyauditor.app" && isValidEmail(data.email) && data.email.size() <= 100))
+        && (!('role' in data) || (data.role is string && data.role in ['master', 'user']))
+        && (!('permissions' in data) || isValidPermissionsList(data.permissions) || isValidPermissionsMap(data.permissions))
+        && isValidOptionalString('createdAt', 1, 64)
+        && (!('failedAttempts' in data) || (data.failedAttempts is int && data.failedAttempts >= 0 && data.failedAttempts <= 100))
+        && isValidOptionalString('lastLogin', 1, 64)
+        && isValidOptionalString('totpVerifiedAt', 1, 64)
+        && isValidOptionalString('sessionIp', 1, 64)
+        && isValidOptionalString('totpSecret', 1, 128)
+        && isValidOptionalString('pendingTotpSecret', 1, 128)
+        && (!('totpDisabled' in data) || data.totpDisabled is bool)
+        && isValidOptionalString('masterPinHash', 0, 128)
+        && (!('appLock' in data) || data.appLock is bool)
+        && (!('protectArchive' in data) || data.protectArchive is bool)
+        && isValidOptionalString('passwordLastChanged', 1, 64)
+        && (!('avatar' in data) || (data.avatar is int && data.avatar >= 1 && data.avatar <= 20))
+        && isValidOptionalString('nickname', 0, 50)
+        && (!('pendingPasswordReset' in data) || data.pendingPasswordReset is bool)
+        && isValidOptionalString('pendingNewPassword', 6, 128)
+        && isValidOptionalString('pendingPasswordRequestedAt', 1, 64)
+        && (!('pendingPasswordApproved' in data) || data.pendingPasswordApproved is bool)
+        && isValidOptionalString('sessionTokenHash', 1, 128)
+        && (!('sessionExpiresAt' in data) || (data.sessionExpiresAt is int && data.sessionExpiresAt >= 0));
+    }
+
+    function isValidOwnerUserUpdate() {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      return changed.hasOnly([
+          'failedAttempts', 'lastLogin', 'totpVerifiedAt', 'sessionIp',
+          'pendingTotpSecret', 'totpSecret', 'masterPinHash',
+          'appLock', 'protectArchive', 'passwordLastChanged',
+          'avatar', 'nickname'
+        ])
+        && (!changed.hasAny(['failedAttempts']) || request.resource.data.failedAttempts == 0)
+        && (!changed.hasAny(['totpSecret']) || !('totpSecret' in resource.data) || resource.data.totpSecret == null || resource.data.totpSecret == '');
+    }
+
+    function isValidForgotPasswordUpdate() {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      return request.auth == null
+        && resource.data.get('status', 'active') != 'blocked'
+        && resource.data.get('role', '') != 'master'
+        && !hasScreenUsersPerm(resource.data)
+        && resource.data.get('pendingPasswordReset', false) != true
+        && changed.hasOnly(['pendingPasswordReset', 'pendingNewPassword', 'pendingPasswordRequestedAt'])
+        && changed.hasAll(['pendingPasswordReset', 'pendingNewPassword', 'pendingPasswordRequestedAt'])
+        && request.resource.data.pendingPasswordReset == true
+        && request.resource.data.pendingNewPassword is string
+        && request.resource.data.pendingNewPassword.size() >= 6
+        && request.resource.data.pendingNewPassword.size() <= 128
+        && request.resource.data.pendingPasswordRequestedAt is string
+        && request.resource.data.pendingPasswordRequestedAt.size() > 0
+        && request.resource.data.pendingPasswordRequestedAt.size() <= 64;
+    }
+
+    function isValidAuditorSchema(data, userId, auditorId) {
+      let allowedKeys = [
+        'auditorId', 'name', 'employeeCode', 'designation', 'phone',
+        'dob', 'dealerCode', 'maritalStatus', 'email',
+        'dealerID', 'editCount', 'frozen', 'editApproved', 'editRequested',
+        'editRequestReason', 'editRequestedAt', 'createdAt',
+        'createdByUid', 'updatedAt'
+      ];
+      let requiredKeys = [
+        'auditorId', 'name', 'dob', 'dealerCode', 'email',
+        'dealerID', 'editCount', 'frozen',
+        'editApproved', 'createdAt', 'createdByUid'
+      ];
+      return hasOnlyAllowedFields(allowedKeys)
+        && hasRequiredFields(requiredKeys)
+        && data.auditorId is string && data.auditorId == auditorId
+        && data.auditorId.size() >= 1 && data.auditorId.size() <= 80
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.dob is string && data.dob.size() >= 1 && data.dob.size() <= 20
+        && data.dealerCode is string && data.dealerCode.size() >= 1 && data.dealerCode.size() <= 40
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 128
+        && data.dealerID is string && data.dealerID == userId
+        && data.dealerID.size() >= 1 && data.dealerID.size() <= 64
+        && data.editCount is int && data.editCount >= 0
+        && data.frozen is bool
+        && data.editApproved is bool
+        && data.createdAt is string && data.createdAt.size() >= 1 && data.createdAt.size() <= 64
+        && data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128
+        && isValidOptionalString('employeeCode', 0, 40)
+        && isValidOptionalString('designation', 0, 60)
+        && isValidOptionalString('phone', 0, 20)
+        && isValidOptionalString('maritalStatus', 0, 30)
+        && isValidOptionalBool('editRequested')
+        && isValidOptionalString('editRequestReason', 0, 200)
+        && isValidOptionalString('editRequestedAt', 0, 64)
+        && isValidOptionalString('updatedAt', 0, 64);
+    }
+
+    function isValidAuditorCreate(data, userId, auditorId) {
+      return isValidAuditorSchema(data, userId, auditorId)
+        && data.createdByUid == request.auth.uid
+        && (
+          isMasterAdmin()
+          || (
+            data.editCount == 0
+            && data.frozen == false
+            && data.editApproved == false
+            && ('editRequested' in data && data.editRequested == false)
+          )
+        );
+    }
+
+    function isValidAuditorOwnerFreeEdit(data) {
+      let freeEditKeys = [
+        'name', 'designation', 'phone', 'dob', 'dealerCode',
+        'maritalStatus', 'email', 'editCount', 'frozen', 'updatedAt'
+      ];
+      return resource.data.editCount is int
+        && resource.data.editCount < 3
+        && resource.data.frozen != true
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(freeEditKeys)
+        && data.editCount is int
+        && data.editCount == resource.data.editCount + 1
+        && data.frozen == (data.editCount >= 3);
+    }
+
+    function isValidAuditorOwnerEditRequest(data) {
+      let requestChangedKeys = [
+        'editRequested', 'editRequestReason', 'editRequestedAt', 'updatedAt'
+      ];
+      return resource.data.editCount is int
+        && resource.data.editCount >= 3
+        && resource.data.frozen == true
+        && resource.data.editApproved != true
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(requestChangedKeys)
+        && data.editRequested == true
+        && data.editRequestReason is string && data.editRequestReason.size() <= 200
+        && data.editRequestedAt is string && data.editRequestedAt.size() <= 64
+        && data.updatedAt is string && data.updatedAt.size() <= 64;
+    }
+
+    function isValidAuditorOwnerApprovedEdit(data) {
+      let approvedEditKeys = [
+        'name', 'designation', 'phone', 'dob', 'dealerCode',
+        'maritalStatus', 'email', 'editCount', 'updatedAt',
+        'frozen', 'editApproved', 'editRequested', 'editRequestReason', 'editRequestedAt'
+      ];
+      return resource.data.editApproved == true
+        && resource.data.editCount is int
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(approvedEditKeys)
+        && data.editCount is int
+        && data.editCount == resource.data.editCount + 1
+        && data.frozen == true
+        && data.editApproved == false
+        && data.editRequested == false;
+    }
+
+    function isValidAuditorUpdate(data, userId, auditorId) {
+      return isValidAuditorSchema(data, userId, auditorId)
+        && areImmutableFieldsUnchanged(['auditorId', 'dealerID', 'createdAt', 'createdByUid'])
+        && (
+          isMasterAdmin()
+          || (
+            isOwner(userId)
+            && (
+              isValidAuditorOwnerFreeEdit(data)
+              || isValidAuditorOwnerEditRequest(data)
+              || isValidAuditorOwnerApprovedEdit(data)
+            )
+          )
+        );
+    }
+
+    function isValidSession(data, sessionId) {
+      return hasOnlyAllowedFields(['tokenHash', 'expiresAt', 'active', 'ip', 'createdAt'])
+        && data.keys().hasAll(['tokenHash'])
+        && data.tokenHash is string
+        && data.tokenHash == sessionId
+        && data.tokenHash.size() >= 1
+        && data.tokenHash.size() <= 128
+        && (!('expiresAt' in data) || (data.expiresAt is int && data.expiresAt > 0))
+        && (!('active' in data) || data.active is bool)
+        && isValidOptionalString('ip', 1, 64)
+        && isValidOptionalString('createdAt', 1, 64);
+    }
+
+    function isValidBackupDoc(data) {
+      return hasOnlyAllowedFields([
+          '_savedAt', '_createdAtMs', '_totalChunks', '_totalSize',
+          '_auditCount', '_mrsCount', '_ndmsClaimsCount', '_rawSize',
+          '_compressed', '_batchId', '_version',
+          '_backupId', '_deviceId', '_deviceName', '_isSafetyBackup',
+          '_totalAuditRows', '_freightCount', '_customCodesCount', '_manifest'
+        ])
+        && hasRequiredFields([
+          '_savedAt', '_createdAtMs', '_totalChunks', '_totalSize',
+          '_auditCount', '_mrsCount', '_batchId', '_version'
+        ])
+        && data._savedAt is string
+        && data._savedAt.size() > 0
+        && data._savedAt.size() <= 64
+        && data._createdAtMs is int
+        && data._createdAtMs > 0
+        && data._totalChunks is int
+        && data._totalChunks >= 1
+        && data._totalChunks <= 500
+        && data._totalSize is int
+        && data._totalSize >= 1
+        && data._totalSize <= 500000000
+        && data._auditCount is int
+        && data._auditCount >= 0
+        && data._mrsCount is int
+        && data._mrsCount >= 0
+        && (!('_ndmsClaimsCount' in data) || (data._ndmsClaimsCount is int && data._ndmsClaimsCount >= 0))
+        && (!('_rawSize' in data) || (data._rawSize is int && data._rawSize >= 0 && data._rawSize <= 500000000))
+        && (!('_compressed' in data) || (data._compressed is string && data._compressed in ['', 'gzip-b64']))
+        && (!('_backupId' in data) || (data._backupId is string && data._backupId.size() >= 1 && data._backupId.size() <= 64))
+        && (!('_deviceId' in data) || (data._deviceId is string && data._deviceId.size() >= 1 && data._deviceId.size() <= 64))
+        && (!('_deviceName' in data) || (data._deviceName is string && data._deviceName.size() >= 0 && data._deviceName.size() <= 80))
+        && (!('_isSafetyBackup' in data) || data._isSafetyBackup is bool)
+        && (!('_totalAuditRows' in data) || (data._totalAuditRows is int && data._totalAuditRows >= 0))
+        && (!('_freightCount' in data) || (data._freightCount is int && data._freightCount >= 0))
+        && (!('_customCodesCount' in data) || (data._customCodesCount is int && data._customCodesCount >= 0))
+        && (!('_manifest' in data) || (data._manifest is map && data._manifest.keys().size() <= 20))
+        && data._batchId is int
+        && data._batchId > 0
+        && data._version == 2;
+    }
+
+    function isValidNdmsClaimsBackupDoc(data) {
+      return hasOnlyAllowedFields([
+          'isNdmsClaimsSync', '_createdAtMs', '_batchId', '_totalChunks',
+          'chunkCount', 'claimsCount', 'vehiclesCount', 'rosCount', 'updatedAt'
+        ])
+        && hasRequiredFields([
+          'isNdmsClaimsSync', '_createdAtMs', '_batchId', '_totalChunks',
+          'chunkCount', 'claimsCount', 'vehiclesCount', 'rosCount', 'updatedAt'
+        ])
+        && data.isNdmsClaimsSync == true
+        && data._createdAtMs is int && data._createdAtMs > 0
+        && data._batchId is int && data._batchId > 0
+        && data._totalChunks is int && data._totalChunks >= 1 && data._totalChunks <= 500
+        && data.chunkCount is int && data.chunkCount >= 1 && data.chunkCount <= 500
+        && data.claimsCount is int && data.claimsCount >= 0
+        && data.vehiclesCount is int && data.vehiclesCount >= 0
+        && data.rosCount is int && data.rosCount >= 0
+        && data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 64;
+    }
+
+    function isValidBackupChunk(data) {
+      return hasOnlyAllowedFields(['idx', 'data', 'batch'])
+        && hasRequiredFields(['idx', 'data', 'batch'])
+        && data.idx is int
+        && data.idx >= 0
+        && data.idx <= 500
+        && data.data is string
+        && data.data.size() >= 1
+        && data.data.size() <= 950000
+        && data.batch is int
+        && data.batch > 0;
+    }
+
+    function isValidLoginGuard(data) {
+      return hasOnlyAllowedFields(['failedAttempts', 'lastFailedAt', 'lockedUntil'])
+        && hasRequiredFields(['failedAttempts', 'lastFailedAt', 'lockedUntil'])
+        && data.failedAttempts is int
+        && data.failedAttempts >= 0
+        && data.failedAttempts <= 10
+        && data.lastFailedAt == request.time
+        && data.lockedUntil is int
+        && data.lockedUntil >= 0;
+    }
+
+    // ===============================================================
+    // Default Deny
+    // ===============================================================
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ===============================================================
+    // Config Collection (Master Admin only)
+    // ===============================================================
+
+    match /config/{configId} {
+      allow read: if isMasterAdmin();
+      allow create, update: if isMasterAdmin() && isValidConfig(request.resource.data);
+      allow delete: if isMasterAdmin();
+    }
+
+    // ===============================================================
+    // Users Collection & Subcollections
+    // ===============================================================
+
+    match /users/{userId} {
+      // Never expose PII/secrets via unauthenticated reads or non-admin collection listing.
+      // Allow authenticated owner to read own profile so login.html/audit-it.html can detect status == 'blocked'.
+      allow get: if isMasterAdmin() || isOwner(userId);
+      allow list: if isMasterAdmin();
+
+      allow create: if isMasterAdmin()
+        && hasRequiredFields(['dealerID', 'email', 'permissions', 'status', 'createdAt'])
+        && isValidUser(request.resource.data, userId);
+
+      allow update: if isValidUser(request.resource.data, userId)
+        && (!('dealerID' in resource.data) || request.resource.data.dealerID == resource.data.dealerID)
+        && (!('email' in resource.data) || request.resource.data.email == resource.data.email)
+        && (!('createdAt' in resource.data) || request.resource.data.createdAt == resource.data.createdAt)
+        && (
+          isMasterAdmin()
+          || (isActiveCaller() && isOwner(userId) && isValidOwnerUserUpdate())
+          || isValidForgotPasswordUpdate()
+        );
+
+      allow delete: if isMasterAdmin();
+
+      // Tamper-Proof Auditor Profiles
+      match /auditors/{auditorId} {
+        allow read: if isMasterAdmin() || (isActiveCaller() && isOwner(userId));
+        allow create: if (isMasterAdmin() || (isActiveCaller() && isOwner(userId)))
+          && isValidAuditorCreate(request.resource.data, userId, auditorId);
+        allow update: if (isMasterAdmin() || (isActiveCaller() && isOwner(userId)))
+          && isValidAuditorUpdate(request.resource.data, userId, auditorId);
+        allow delete: if isMasterAdmin();
+      }
+
+      // Active session tokens (stored as SHA-256 hex doc IDs)
+      match /sessions/{sessionId} {
+        allow get: if isMasterAdmin() || (isActiveCaller() && isOwner(userId));
+        allow list: if isMasterAdmin();
+
+        allow create: if isActiveCaller()
+          && request.auth.token.email == userId.lower() + "@warrantyauditor.app"
+          && callerDealerId() == userId
+          && isValidSession(request.resource.data, sessionId);
+
+        allow update: if isActiveCaller()
+          && request.auth.token.email == userId.lower() + "@warrantyauditor.app"
+          && callerDealerId() == userId
+          && isValidSession(request.resource.data, sessionId)
+          && request.resource.data.tokenHash == resource.data.tokenHash
+          && (!('createdAt' in resource.data) || request.resource.data.createdAt == resource.data.createdAt);
+
+        allow delete: if isMasterAdmin() || (isActiveCaller() && isOwner(userId));
+      }
+
+      // Versioned cloud backups & chunks (strictly owner-only)
+      match /backups/{backupDoc} {
+        allow read, delete: if isActiveCaller() && isOwner(userId);
+        allow create, update: if isActiveCaller()
+          && isOwner(userId)
+          && (
+            isValidBackupDoc(request.resource.data)
+            || (backupDoc == 'ndms_claims_latest' && isValidNdmsClaimsBackupDoc(request.resource.data))
+          );
+
+        match /chunks/{chunkId} {
+          allow read, delete: if isActiveCaller() && isOwner(userId);
+          allow create, update: if isActiveCaller()
+            && isOwner(userId)
+            && isValidBackupChunk(request.resource.data);
+        }
+      }
+    }
+
+    // ===============================================================
+    // Login Guards Collection (no Catch-22 deadlock on authenticated owner reset)
+    // ===============================================================
+
+    match /loginGuards/{userId} {
+      allow get: if isMasterAdmin() || (isActiveCaller() && isOwner(userId));
+      allow list: if isMasterAdmin();
+
+      allow create: if (isMasterAdmin() || (isActiveCaller() && isOwner(userId)))
+        && isValidLoginGuard(request.resource.data);
+
+      allow update: if (
+          isMasterAdmin()
+          || (isActiveCaller()
+              && isOwner(userId)
+              && request.resource.data.failedAttempts == 0
+              && request.resource.data.lockedUntil == 0)
+        )
+        && isValidLoginGuard(request.resource.data);
+
+      allow delete: if isMasterAdmin();
+    }
+
+    // ===============================================================
+    // Legacy Blocked Collections
+    // ===============================================================
+
+    match /backups/{uid} {
+      allow read, write: if false;
+    }
+
+    match /audits/{auditId} {
+      allow read, write: if false;
+    }
+
+    match /settings/{settingId} {
+      allow read, write: if false;
+    }
+
+    match /{path=**}/claims/{claimId} {
+      allow read, write: if false;
+    }
+  }
+}
