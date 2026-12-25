@@ -8419,6 +8419,14 @@
             <span id="workspace-suspense-text"></span>
         </div>
 
+        <div id="ws-temp-bulk-clear-row" style="display:flex; justify-content:flex-end; align-items:center; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
+            <button type="button" id="btn-temp-mark-all-clear" class="btn" onclick="markAllNotClearedAsClear()"
+                style="padding:6px 12px; font-size:0.74rem; font-weight:600; border-radius:999px; background:rgba(16,185,129,0.12); color:var(--success); border:1px solid rgba(16,185,129,0.40); display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
+                <svg style="width:14px;height:14px;stroke:currentColor;stroke-width:2.3;fill:none;" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                Mark All Not Cleared → Clear <span style="font-size:0.65rem;opacity:0.8;font-weight:700;">(TEMP)</span>
+            </button>
+        </div>
+
         <div class="search-with-field" id="ws-search-row">
             <div class="custom-select-wrapper has-value" id="wrap-ws-search-field">
                 <input type="hidden" id="ws-search-field" value="claim_no">
@@ -11906,6 +11914,62 @@
 
                     applyWorkspaceFilters(true);
                     if (typeof showToast === 'function') showToast(`Marking cleared for Claim ${claimNo}`, 'info', 3000);
+                }
+            );
+        }
+
+        // TEMPORARY: Bulk mark all non-cleared (Pending + Unclear) claims in the active month as Clear
+        async function markAllNotClearedAsClear() {
+            if (!Array.isArray(currentData) || currentData.length === 0) {
+                return showAppAlert('No claims are loaded in the current month.');
+            }
+            const cleanFinding = (typeof DISCREPANCY_TYPES === 'object' && DISCREPANCY_TYPES && DISCREPANCY_TYPES['0'])
+                ? DISCREPANCY_TYPES['0']
+                : 'Part is Clean (None Found)';
+            const targets = [];
+            let pendingCount = 0;
+            let unclearCount = 0;
+            const seen = new Set();
+            currentData.forEach(row => {
+                const claimNo = row && row[colMap.claim_no];
+                if (!claimNo || seen.has(claimNo)) return;
+                seen.add(claimNo);
+                const entry = currentAuditData[claimNo] || {};
+                const isClear = !!(entry.audited && isClaimClean(entry.findings));
+                if (!isClear) {
+                    targets.push(claimNo);
+                    if (!entry.audited) pendingCount++;
+                    else unclearCount++;
+                }
+            });
+            if (targets.length === 0) {
+                if (typeof showToast === 'function') showToast('All claims in this month are already marked Clear.', 'info', 3000);
+                else showAppAlert('All claims in this month are already marked Clear.');
+                return;
+            }
+            showAppConfirm(
+                `Mark ${targets.length} non-cleared claim${targets.length > 1 ? 's' : ''} as Clear (${pendingCount} Pending, ${unclearCount} Unclear)?`,
+                async () => {
+                    const nowIso = new Date().toISOString();
+                    targets.forEach(claimNo => {
+                        currentAuditData[claimNo] = {
+                            audited: true,
+                            timestamp: nowIso,
+                            discrepancy_code: '0',
+                            findings: [cleanFinding]
+                        };
+                    });
+                    updateStats();
+                    const session = await localforage.getItem(currentSessionKey);
+                    if (session) {
+                        session.audit_data = currentAuditData;
+                        session.last_saved = new Date().toLocaleString();
+                        await saveSessionToDB(session);
+                    }
+                    applyWorkspaceFilters(true);
+                    if (typeof showToast === 'function') {
+                        showToast(`Marked ${targets.length} claim${targets.length > 1 ? 's' : ''} as Clear!`, 'success', 3500);
+                    }
                 }
             );
         }
