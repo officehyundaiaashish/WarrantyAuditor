@@ -376,6 +376,39 @@
         html[data-compact="4"] .app-title-icon { height: 32px !important; }
         html[data-compact="4"] .header-action-btn, html[data-compact="4"] .theme-toggle { height: 29px !important; font-size: 0.67rem !important; }
         html[data-compact="4"] .theme-toggle { width: 29px !important; }
+        /* New Audit screen fills mobile viewport cleanly */
+        @media (max-width: 640px) {
+            #screen-new-audit.screen.active {
+                display: flex !important;
+                flex-direction: column !important;
+                min-height: 100% !important;
+                padding: 8px 10px calc(16px + env(safe-area-inset-bottom, 0px)) !important;
+                box-sizing: border-box !important;
+            }
+            #screen-new-audit > .card {
+                max-width: 100% !important;
+                width: 100% !important;
+                flex: 1 1 auto !important;
+                display: flex !important;
+                flex-direction: column !important;
+                margin: 0 !important;
+                padding: 16px 14px !important;
+                border-radius: 18px !important;
+                box-sizing: border-box !important;
+            }
+            #screen-new-audit > .card > .grid-2:last-child {
+                margin-top: auto !important;
+                padding-top: 16px !important;
+            }
+            #screen-new-audit .file-drop-zone,
+            #screen-new-audit label[for="audit-file"] {
+                min-height: 130px !important;
+                display: flex !important;
+                flex-direction: column !important;
+                align-items: center !important;
+                justify-content: center !important;
+            }
+        }
         /* Global vivid accent adoption across surfaces, icons, borders & active states */
         .app-header {
             border-color: color-mix(in srgb, var(--primary) 24%, var(--border)) !important;
@@ -1474,6 +1507,39 @@
         }
 
         /* Highlight for selected option */
+        /* New Audit screen fills mobile viewport cleanly */
+        @media (max-width: 640px) {
+            #screen-new-audit.screen.active {
+                display: flex !important;
+                flex-direction: column !important;
+                min-height: 100% !important;
+                padding: 8px 10px calc(16px + env(safe-area-inset-bottom, 0px)) !important;
+                box-sizing: border-box !important;
+            }
+            #screen-new-audit > .card {
+                max-width: 100% !important;
+                width: 100% !important;
+                flex: 1 1 auto !important;
+                display: flex !important;
+                flex-direction: column !important;
+                margin: 0 !important;
+                padding: 16px 14px !important;
+                border-radius: 18px !important;
+                box-sizing: border-box !important;
+            }
+            #screen-new-audit > .card > .grid-2:last-child {
+                margin-top: auto !important;
+                padding-top: 16px !important;
+            }
+            #screen-new-audit .file-drop-zone,
+            #screen-new-audit label[for="audit-file"] {
+                min-height: 130px !important;
+                display: flex !important;
+                flex-direction: column !important;
+                align-items: center !important;
+                justify-content: center !important;
+            }
+        }
         /* Global vivid accent adoption across surfaces, icons, borders & active states */
         .app-header {
             border-color: color-mix(in srgb, var(--primary) 24%, var(--border)) !important;
@@ -5455,6 +5521,39 @@
         }
         .custom-option {
             transition: background-color 0.14s ease, color 0.14s ease, transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        /* New Audit screen fills mobile viewport cleanly */
+        @media (max-width: 640px) {
+            #screen-new-audit.screen.active {
+                display: flex !important;
+                flex-direction: column !important;
+                min-height: 100% !important;
+                padding: 8px 10px calc(16px + env(safe-area-inset-bottom, 0px)) !important;
+                box-sizing: border-box !important;
+            }
+            #screen-new-audit > .card {
+                max-width: 100% !important;
+                width: 100% !important;
+                flex: 1 1 auto !important;
+                display: flex !important;
+                flex-direction: column !important;
+                margin: 0 !important;
+                padding: 16px 14px !important;
+                border-radius: 18px !important;
+                box-sizing: border-box !important;
+            }
+            #screen-new-audit > .card > .grid-2:last-child {
+                margin-top: auto !important;
+                padding-top: 16px !important;
+            }
+            #screen-new-audit .file-drop-zone,
+            #screen-new-audit label[for="audit-file"] {
+                min-height: 130px !important;
+                display: flex !important;
+                flex-direction: column !important;
+                align-items: center !important;
+                justify-content: center !important;
+            }
         }
         /* Global vivid accent adoption across surfaces, icons, borders & active states */
         .app-header {
