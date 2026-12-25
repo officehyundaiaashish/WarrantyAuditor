@@ -2116,6 +2116,48 @@
             to { opacity: 1; }
         }
     }
+    /* Top panel header card matching Audit-it screen headers (PC & mobile) */
+    #screen-ndms-claims .nc-wrap > .flex-between {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        flex-wrap: nowrap !important;
+        min-height: 48px;
+        padding: 8px 16px !important;
+        margin-bottom: 2px !important;
+        border-radius: 16px !important;
+        border: 1px solid color-mix(in srgb, var(--primary, #1a73e8) 20%, var(--border, #dadce0)) !important;
+        background: linear-gradient(135deg, var(--surface, #fff) 0%, color-mix(in srgb, var(--primary, #1a73e8) 5%, var(--surface, #fff)) 100%) !important;
+        box-shadow: var(--shadow, 0 1px 2px rgba(60, 64, 67, 0.08), 0 2px 8px rgba(60, 64, 67, 0.04)) !important;
+        gap: 10px !important;
+    }
+    #screen-ndms-claims .nc-wrap > .flex-between h3 {
+        margin: 0 !important;
+        font-size: 0.98rem !important;
+        font-weight: 700 !important;
+        letter-spacing: -0.02em !important;
+        color: var(--text-main, #1f1f1f) !important;
+    }
+    #screen-ndms-claims .nc-wrap > .flex-between #ncBtnBack {
+        height: 32px !important;
+        padding: 0 13px !important;
+        border-radius: 999px !important;
+        font-size: 0.74rem !important;
+        font-weight: 600 !important;
+        flex-shrink: 0 !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        gap: 4px !important;
+    }
+    @media (max-width: 640px) {
+        #screen-ndms-claims .nc-wrap > .flex-between {
+            min-height: 42px;
+            padding: 6px 12px !important;
+            border-radius: 14px !important;
+        }
+        #screen-ndms-claims .nc-wrap > .flex-between h3 { font-size: 0.9rem !important; }
+        #screen-ndms-claims .nc-wrap > .flex-between #ncBtnBack { height: 29px !important; padding: 0 10px !important; font-size: 0.7rem !important; }
+    }
     /* Google-aesthetic rounded inputs, buttons & status pills */
     :is(#screen-ndms-claims, #ncDrawerBg) :is(.nc-input, .nc-select, .nc-btn, .nc-btn.sm, .nc-chip, .nc-pill, .nc-claim-type, .nc-status-pill, .nc-search-box, .nc-search-bar, .nc-search-type-wrap .custom-select-trigger, .nc-back-btn) {
         border-radius: 999px !important;
