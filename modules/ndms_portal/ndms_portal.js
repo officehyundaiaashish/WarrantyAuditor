@@ -628,8 +628,8 @@
                     if (vin) openDetail('vehicle_manage', { vinNo: vin });
                 } else if (e.key === 'Enter' && e.target && e.target.id === 'npRoNoInput') {
                     e.preventDefault();
-                    const roNo = e.target.value.trim().toUpperCase();
-                    if (roNo) openDetail('repair_order', { roNo });
+                    const inqBtn = document.querySelector('[data-ro-act="inquire"]');
+                    if (inqBtn) inqBtn.click();
                 }
             });
         }
@@ -2195,8 +2195,30 @@
                 if (activeKey === sourceKey && result.fetched) runSearch(sourceKey, result.page, result.queryFilters);
             };
             if (act === 'inquire') {
-                if (!roNo) { window.showToast?.('Please enter an R/O number.', 'info', 2200); roInput?.focus(); return; }
-                openDetail('repair_order', { roNo });
+                if (!roNo) { window.showToast?.('Please enter an R/O No, VIN, or Reg. No.', 'info', 2200); roInput?.focus(); return; }
+                const isRoFormat = /^R\d/i.test(roNo);
+                if (isRoFormat) {
+                    openDetail('repair_order', { roNo });
+                } else {
+                    const isVinFormat = /^[A-Z0-9]{17}$/i.test(roNo);
+                    const qFilters = isVinFormat
+                        ? { sVinNo: roNo, sRgstnNo: '', sRoNo: '', sRoStrtDate: '', sRoFnshDate: '' }
+                        : { sRgstnNo: roNo, sVinNo: '', sRoNo: '', sRoStrtDate: '', sRoFnshDate: '' };
+                    (async () => {
+                        window.showToast?.(`Searching R/O by ${isVinFormat ? 'VIN' : 'Reg. No.'}: ${roNo}...`, 'info', 2200);
+                        try {
+                            const out = await Supa.exec('ro.list', qFilters);
+                            const rows = sortRowsNewestFirst((out && out.data) || []);
+                            if (rows.length > 0 && rows[0].roNo) {
+                                openDetail('repair_order', { roNo: rows[0].roNo });
+                            } else {
+                                openDetail('repair_order', { roNo });
+                            }
+                        } catch (err) {
+                            window.showToast?.(String((err && err.message) || err), 'error', 3500);
+                        }
+                    })();
+                }
             } else if (act === 'clear') {
                 if (roInput) { roInput.value = ''; roInput.focus(); }
             } else if (act === 'quickFill') {

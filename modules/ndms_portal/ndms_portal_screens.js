@@ -655,8 +655,8 @@
         const tableCard = (title, html, rightHtml = '') => `<div class="np-tab-card np-tab-table-card">${title ? `<div class="np-tab-card-head" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;"><span>${esc(title)}</span>${rightHtml ? `<span style="display:inline-flex;gap:5px;flex-wrap:wrap;">${rightHtml}</span>` : ''}</div>` : ''}<div class="np-tab-card-body">${html}</div></div>`;
 
         const roHeadRight = [
-            `<span class="np-vin-combo"><input type="text" id="npRoNoInput" class="np-input np-veh-vin-input" value="${esc(roNo)}" placeholder="R/O No" aria-label="R/O Number"><button type="button" class="np-sec-btn primary" data-ro-act="inquire" title="Inquire by R/O No">Inquire</button></span>`,
-            `<button type="button" class="np-sec-btn" data-ro-act="clear" title="Clear R/O input">Clear</button>`
+            `<span class="np-vin-combo"><input type="text" id="npRoNoInput" class="np-input np-veh-vin-input" value="${esc(roNo)}" placeholder="R/O, VIN or Reg No" aria-label="R/O Number, VIN or Registration Number"><button type="button" class="np-sec-btn primary" data-ro-act="inquire" title="Inquire by R/O No, VIN, or Reg. No.">Inquire</button></span>`,
+            `<button type="button" class="np-sec-btn" data-ro-act="clear" title="Clear input">Clear</button>`
         ].join('');
 
         const roToolbar = `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 10px;margin-bottom:10px;border-radius:10px;border:1px solid var(--border,#e2e8f0);background:var(--bg-base,#f8fafc);">
