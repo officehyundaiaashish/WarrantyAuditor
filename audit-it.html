@@ -238,27 +238,27 @@
 
         /* --- THEME VARIABLES & COLOR SCHEMES --- */
         :root {
-            /* Light Theme - Crisp Bright Slate & Vibrant Teal */
-            --bg-base: #f1f5f9;
+            /* Light Theme - Google Material 3 / Workspace Aesthetic */
+            --bg-base: #f0f4f9;
             --surface: #ffffff;
-            --text-main: #0f172a;
-            --text-muted: #64748b;
-            --border: rgba(15, 23, 42, 0.10);
-            --primary: #0d9488;
-            --primary-hover: #0f766e;
+            --text-main: #1f1f1f;
+            --text-muted: #5f6368;
+            --border: #dadce0;
+            --primary: #1a73e8;
+            --primary-hover: #1557b0;
             --primary-text: #ffffff;
-            --danger: #ef4444;
-            --success: #10b981;
-            --warning: #f59e0b;
-            --accent: #14b8a6;
+            --danger: #d93025;
+            --success: #1e8e3e;
+            --warning: #e37400;
+            --accent: #1a73e8;
             --radius: 16px;
-            --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 6px 18px -4px rgba(15, 23, 42, 0.08);
-            --modal-overlay: rgba(15, 23, 42, 0.45);
+            --shadow: 0 1px 2px rgba(60, 64, 67, 0.10), 0 4px 12px rgba(60, 64, 67, 0.08);
+            --modal-overlay: rgba(32, 33, 36, 0.48);
             color-scheme: light;
 
             /* --- SHIMMER VISIBILITY (LIGHT THEME) --- */
-            --notif-shimmer-bg: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.72) 50%, transparent 70%);
-            --notif-shimmer-crit-bg: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.85) 50%, transparent 70%);
+            --notif-shimmer-bg: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.78) 50%, transparent 70%);
+            --notif-shimmer-crit-bg: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.90) 50%, transparent 70%);
         }
 
         [data-theme="dark"] {
@@ -5281,6 +5281,12 @@
         }
         .menu-card:hover {
             transform: translateY(-3px) scale(1.012);
+            border-color: rgba(26, 115, 232, 0.35);
+            box-shadow: 0 4px 16px rgba(26, 115, 232, 0.12), 0 1px 3px rgba(60, 64, 67, 0.08);
+        }
+        [data-theme="dark"] .menu-card:hover {
+            border-color: rgba(42, 181, 165, 0.45);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
         }
         .menu-card:active {
             transform: translateY(0) scale(0.975);
