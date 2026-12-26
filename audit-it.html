@@ -423,10 +423,10 @@
         }
 
         /* Header respects UI Density levels (Normal / Compact / Dense / Ultra) & Accent/Gradient mode */
-        html[data-compact="1"] .app-header { min-height: 62px; padding: 9px 20px !important; margin: 10px 16px 4px !important; width: calc(100% - 32px) !important; border-radius: 20px !important; }
-        html[data-compact="1"] .app-title-icon { height: 48px !important; }
-        html[data-compact="2"] .app-header { min-height: 56px; padding: 7px 16px !important; margin: 8px 12px 4px !important; width: calc(100% - 24px) !important; border-radius: 18px !important; }
-        html[data-compact="2"] .app-title-icon { height: 42px !important; }
+        html[data-compact="1"] .app-header { min-height: 56px; padding: 8px 18px !important; margin: 10px 16px 4px !important; width: calc(100% - 32px) !important; border-radius: 18px !important; }
+        html[data-compact="1"] .app-title-icon { height: 40px !important; }
+        html[data-compact="2"] .app-header { min-height: 52px; padding: 6px 14px !important; margin: 8px 12px 4px !important; width: calc(100% - 24px) !important; border-radius: 16px !important; }
+        html[data-compact="2"] .app-title-icon { height: 36px !important; }
         html[data-compact="3"] .app-header { min-height: 50px; padding: 6px 12px !important; margin: 6px 10px 3px !important; width: calc(100% - 20px) !important; border-radius: 16px !important; }
         html[data-compact="3"] .app-title-icon { height: 36px !important; }
         html[data-compact="3"] .header-action-btn, html[data-compact="3"] .theme-toggle { height: 32px !important; }
@@ -5129,13 +5129,13 @@
         #screen-ndms-claims .nc-table tbody:has(td[colspan]):not(:has(tr:nth-child(2))) {
             height: 100%;
         }
+        /* Sticky-centered empty placeholder & in-table searching spinner */
         #screen-dashboard #dash-table tbody tr:only-child td[colspan],
         #screen-freight-claims .fc-table tbody tr:only-child td[colspan],
         #screen-sublet-claims .sc-table tbody tr:only-child td[colspan],
         #screen-ndms-claims .nc-table tbody tr:only-child td[colspan],
         .wa-table-empty-cell {
-            height: clamp(260px, 46dvh, 560px) !important;
-            width: 100% !important;
+            height: clamp(240px, 42dvh, 480px) !important;
             vertical-align: middle !important;
             text-align: center !important;
             color: var(--text-muted) !important;
@@ -5143,7 +5143,46 @@
             font-weight: 600 !important;
             padding: 24px 16px !important;
             white-space: normal !important;
+            position: sticky !important;
+            left: 0 !important;
+            box-sizing: border-box !important;
         }
+        @keyframes waTblSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        .wa-table-loading {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            color: var(--primary, #1a73e8);
+            font-weight: 700;
+            font-size: 0.86rem;
+        }
+        .wa-table-spinner {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            border: 2.5px solid color-mix(in srgb, var(--primary, #1a73e8) 22%, transparent);
+            border-top-color: var(--primary, #1a73e8);
+            animation: waTblSpin 0.7s linear infinite;
+            flex-shrink: 0;
+        }
+        /* Standardized UI Density scale (Normal = industry-standard modern app size) */
+        html[data-compact="1"] { font-size: 15px; }
+        html[data-compact="1"] .card { padding: 16px 18px; border-radius: 16px; }
+        html[data-compact="1"] .input,
+        html[data-compact="1"] .custom-select-trigger { min-height: 40px; }
+        html[data-compact="2"] { font-size: 14px; }
+        html[data-compact="2"] .card { padding: 13px 15px; border-radius: 14px; }
+        html[data-compact="2"] .input,
+        html[data-compact="2"] .custom-select-trigger { min-height: 36px; }
+        html[data-compact="3"] { font-size: 13px; }
+        html[data-compact="3"] .card { padding: 10px 12px; border-radius: 12px; }
+        html[data-compact="3"] .input,
+        html[data-compact="3"] .custom-select-trigger { min-height: 34px; }
+        html[data-compact="4"] { font-size: 12.5px; }
+        html[data-compact="4"] .card { padding: 8px 10px; border-radius: 10px; }
+        html[data-compact="4"] .input,
+        html[data-compact="4"] .custom-select-trigger { min-height: 32px; }
         @media (max-width: 1023px) {
             #screen-dashboard #dash-table,
             #screen-freight-claims .fc-table,
