@@ -119,7 +119,10 @@ assert.match(html, /fetchFreshAuditSession/, 'Opening an audit must pull fresh v
 });
 assert.match(html, /function formatFullMonthName/, 'Insights must show clean full month names instead of raw date ranges');
 assert.match(html, /toggleKeyboardMode\('archive-search-input'/, 'Archive search must include numpad toggle');
-assert.match(html, /function _defaultOneMonthRange/, 'Archive must default to a 1-month date range');
+assert.match(html, /function _defaultSixMonthRange/, 'Archive must default to a 6-month date range');
+assert.match(html, /function _getAuditDateBounds/, 'Archive date filter must parse both keys and month labels');
+assert.match(html, /window\._sessionRamCache/, 'Insights must use a session RAM cache');
+assert.match(html, /visibilitychange/, 'Session RAM cache must clear when app is minimized/hidden');
 const sc = fs.readFileSync(path.join(ROOT, 'modules/sublet_claims/sublet_claims.js'), 'utf8');
 assert.match(sc, /id="sc-date-from"/, 'Sublet Claims must have From/To date range');
 assert.match(sc, /id="sc-search-apply-btn"/, 'Sublet Claims must have Search button');
