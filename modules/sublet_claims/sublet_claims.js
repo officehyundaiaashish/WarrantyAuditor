@@ -29,9 +29,21 @@
     let initialized = false;
 
     function getDefaultMonthRange() {
+        let latestEnd = '';
+        try {
+            const idx = window.dbIndex || {};
+            Object.keys(idx).forEach(k => {
+                const km = String(k).match(/^audit_(\d{4}-\d{2}-\d{2})_(\d{4}-\d{2}-\d{2})/);
+                if (km && km[2] > latestEnd) latestEnd = km[2];
+            });
+        } catch (_) {}
+        const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        if (latestEnd) {
+            const parts = latestEnd.split('-').map(Number);
+            return { from: iso(new Date(parts[0], parts[1] - 1, 1)), to: iso(new Date(parts[0], parts[1], 0)) };
+        }
         const to = new Date();
         const from = new Date(to.getFullYear(), to.getMonth() - 1, to.getDate());
-        const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
         return { from: iso(from), to: iso(to) };
     }
 
@@ -120,10 +132,57 @@
     }
     .sc-toolbar-row {
         display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
+        flex-direction: column;
         gap: 10px;
+        width: 100%;
+        min-width: 0;
+        box-sizing: border-box;
+    }
+    .sc-filter-box {
+        background: var(--bg-base, #f8fafc);
+        border: 1px solid var(--border, #e2e8f0);
+        border-radius: 12px;
+        padding: 10px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        width: 100%;
+        min-width: 0;
+        box-sizing: border-box;
+    }
+    .sc-date-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        width: 100%;
+    }
+    .sc-date-field {
+        min-width: 0;
+    }
+    .sc-date-field label {
+        font-size: 0.66rem;
+        font-weight: 700;
+        color: var(--text-muted, #64748b);
+        display: block;
+        margin-bottom: 3px;
+    }
+    .sc-date-input {
+        width: 100%;
+        min-width: 0;
+        max-width: 100%;
+        height: 36px;
+        padding: 0 10px;
+        border-radius: 10px;
+        border: 1px solid var(--border, #e2e8f0);
+        background: var(--surface, #ffffff);
+        color: var(--text-main, #0f172a);
+        font-size: 0.8rem;
+        font-family: inherit;
+        box-sizing: border-box;
+        outline: none;
+    }
+    .sc-date-input:focus {
+        border-color: var(--primary, #1a73e8);
     }
     .sc-stats-row {
         display: flex;
@@ -145,43 +204,86 @@
         color: var(--text-main, #0f172a);
         font-weight: 800;
     }
-    .sc-search-group {
-        display: flex;
-        align-items: center;
+    .sc-search-row {
+        display: grid;
+        grid-template-columns: 165px minmax(0, 1fr) auto;
         gap: 8px;
-        flex: 1;
-        min-width: 280px;
-        max-width: 540px;
+        align-items: center;
+        width: 100%;
+        min-width: 0;
     }
     .sc-search-dropdown {
-        width: 165px !important;
+        width: 100% !important;
+        min-width: 0;
         margin-bottom: 0 !important;
-        flex-shrink: 0;
     }
     .sc-search-dropdown .custom-select-trigger {
-        padding: 8px 11px;
+        padding: 0 10px;
         font-size: 0.78rem;
         font-weight: 700;
         border-radius: 10px;
-        min-height: 36px;
+        height: 38px;
+        min-height: 38px;
+        box-sizing: border-box;
+        background: var(--surface, #ffffff);
     }
     .sc-search-dropdown .custom-options {
         min-width: 185px;
         z-index: 60;
     }
-    .sc-search-input {
+    .sc-search-input-wrap {
+        position: relative;
         width: 100%;
-        padding: 8px 12px;
+        min-width: 0;
+    }
+    .sc-search-input,
+    #screen-sublet-claims #sc-search {
+        width: 100%;
+        min-width: 0;
+        max-width: 100%;
+        height: 38px;
+        padding: 0 44px 0 38px !important;
         border-radius: 10px;
         border: 1px solid var(--border, #e2e8f0);
-        background: var(--bg-base, #f8fafc);
+        background: var(--surface, #ffffff);
         color: var(--text-main, #0f172a);
         font-size: 0.82rem;
         outline: none;
         margin-bottom: 0;
+        box-sizing: border-box;
     }
-    .sc-search-input:focus {
-        border-color: var(--primary, #2ab5a5);
+    .sc-search-input:focus,
+    #screen-sublet-claims #sc-search:focus {
+        border-color: var(--primary, #1a73e8);
+    }
+    .sc-filter-actions {
+        display: flex;
+        gap: 6px;
+        justify-content: flex-end;
+        align-items: center;
+    }
+    .sc-filter-actions .btn {
+        width: auto !important;
+        margin: 0 !important;
+        height: 36px;
+        padding: 0 14px;
+        font-size: 0.78rem;
+        border-radius: 10px;
+    }
+    @media (max-width: 760px) {
+        .sc-search-row {
+            grid-template-columns: minmax(0, min(40%, 145px)) minmax(0, 1fr);
+        }
+        .sc-filter-actions {
+            grid-column: 1 / -1;
+            justify-content: flex-end;
+        }
+        .sc-search-dropdown .trigger-text {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            min-width: 0;
+        }
     }
     .sc-table-wrap {
         width: 100%;
@@ -331,19 +433,18 @@
                 </div>
 
                 <div class="sc-toolbar-row">
-                    <div class="sc-stats-row" id="sc-stats-row"></div>
-                    <div class="sc-filter-box" style="width:100%; display:flex; flex-direction:column; gap:8px;">
-                        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; width:100%;">
-                            <div style="min-width:0;">
-                                <label style="font-size:0.65rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:2px;">From</label>
-                                <input type="date" id="sc-date-from" class="sc-search-input" style="width:100%; height:34px; box-sizing:border-box;">
+                    <div class="sc-filter-box">
+                        <div class="sc-date-grid">
+                            <div class="sc-date-field">
+                                <label for="sc-date-from">From</label>
+                                <input type="date" id="sc-date-from" class="sc-date-input">
                             </div>
-                            <div style="min-width:0;">
-                                <label style="font-size:0.65rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:2px;">To</label>
-                                <input type="date" id="sc-date-to" class="sc-search-input" style="width:100%; height:34px; box-sizing:border-box;">
+                            <div class="sc-date-field">
+                                <label for="sc-date-to">To</label>
+                                <input type="date" id="sc-date-to" class="sc-date-input">
                             </div>
                         </div>
-                        <div class="sc-search-group" style="width:100%; display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+                        <div class="sc-search-row">
                             <div class="custom-select-wrapper sc-search-dropdown has-value" id="sc-search-by-wrap">
                                 <input type="hidden" id="sc-search-by" value="claim">
                                 <div class="custom-select-trigger" title="Select field to search">
@@ -358,14 +459,14 @@
                                     <div class="custom-option" data-value="all"><span class="opt-text">All Fields</span></div>
                                 </div>
                             </div>
-                            <div style="position:relative; flex:1; min-width:170px;">
-                                <svg style="position:absolute; left:11px; top:50%; transform:translateY(-50%); width:17px; height:17px; stroke:var(--text-muted); stroke-width:2; fill:none; z-index:5; pointer-events:none;" viewBox="0 0 24 24">
+                            <div class="sc-search-input-wrap">
+                                <svg style="position:absolute; left:12px; top:50%; transform:translateY(-50%); width:16px; height:16px; stroke:var(--text-muted); stroke-width:2; fill:none; z-index:5; pointer-events:none;" viewBox="0 0 24 24">
                                     <circle cx="11" cy="11" r="8"></circle>
                                     <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                                 </svg>
-                                <input type="text" id="sc-search" inputmode="numeric" class="sc-search-input" style="width:100%; padding-left:36px; padding-right:42px; box-sizing:border-box;" placeholder="Search Claim No...">
+                                <input type="text" id="sc-search" inputmode="numeric" class="sc-search-input" placeholder="Search Claim No...">
                                 <button type="button" id="sc-kb-toggle" onclick="if(typeof toggleKeyboardMode==='function') toggleKeyboardMode('sc-search', this)"
-                                    style="position:absolute; right:6px; top:50%; transform:translateY(-50%); background:var(--bg-base); border:1px solid var(--border); border-radius:50%; width:26px; height:26px; display:flex; align-items:center; justify-content:center; cursor:pointer; color:var(--text-muted); transition:0.2s; padding:0;"
+                                    style="position:absolute; right:6px; top:50%; transform:translateY(-50%); background:var(--bg-base); border:1px solid var(--border); border-radius:50%; width:26px; height:26px; display:flex; align-items:center; justify-content:center; cursor:pointer; color:var(--text-muted); transition:0.2s; padding:0; z-index:5;"
                                     title="Numpad (tap for Textpad / Floating Numpad)">
                                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                         <rect x="2" y="3" width="20" height="14" rx="2" />
@@ -374,12 +475,13 @@
                                     </svg>
                                 </button>
                             </div>
-                        </div>
-                        <div style="display:flex; gap:6px; justify-content:flex-end;">
-                            <button type="button" class="sc-btn-sm" id="sc-clear-filters-btn">Clear</button>
-                            <button type="button" class="sc-btn-sm active" id="sc-search-apply-btn">Search</button>
+                            <div class="sc-filter-actions">
+                                <button type="button" class="btn" id="sc-clear-filters-btn">Clear</button>
+                                <button type="button" class="btn primary" id="sc-search-apply-btn">Search</button>
+                            </div>
                         </div>
                     </div>
+                    <div class="sc-stats-row" id="sc-stats-row"></div>
                 </div>
 
                 <div class="sc-table-wrap" id="sc-table-wrap"></div>
@@ -608,7 +710,7 @@
 
     function getFilteredRows() {
         return allSubletRows.filter(item => {
-            if (dateFrom || dateTo) {
+            if (!searchQuery && (dateFrom || dateTo)) {
                 const km = String(item.sessionKey || '').match(/^audit_(\d{4}-\d{2}-\d{2})_(\d{4}-\d{2}-\d{2})/);
                 if (km) {
                     if (dateFrom && km[2] < dateFrom) return false;
