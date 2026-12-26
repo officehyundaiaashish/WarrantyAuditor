@@ -226,6 +226,7 @@
         };
         const optStrings = [
             'year', 'root_key', 'audit_remark',
+            'audit_status', 'status_updated_at', 'reopened_at', 'closed_at', 'job_card_no',
             'auditor_id', 'auditor_name', 'auditor_dealer_code', 'auditor_designation',
             'auditor_phone', 'auditor_email', 'auditor_dob', 'auditor_marital_status',
             'audit_number'
@@ -564,7 +565,7 @@
         }
         const safePatch = Object.assign({}, metaPatch);
         // Double-guarantee immutable fields are never sent on update
-        ['auditId', 'dealerID', 'month', 'col_map', 'base_rows_json', 'base_rows_encoding', 'base_row_count', 'createdAt', 'createdByUid']
+        ['auditId', 'dealerID', 'month', 'col_map', 'base_rows_json', 'base_rows_encoding', 'base_row_count', 'createdAt', 'createdByUid', 'job_card_no']
             .forEach(k => delete safePatch[k]);
         if (!safePatch.audit_number && typeof window._fbDeleteField === 'function') {
             safePatch.audit_number = window._fbDeleteField();
@@ -789,6 +790,11 @@
                 filtered_data: rows,
                 audit_data: auditData,
                 audit_remark: remoteData.audit_remark || '',
+                audit_status: remoteData.audit_status || (remoteData.audit_number ? 'generated' : (remoteData.finalized ? 'closed' : 'open')),
+                status_updated_at: remoteData.status_updated_at || '',
+                reopened_at: remoteData.reopened_at || '',
+                closed_at: remoteData.closed_at || '',
+                job_card_no: remoteData.job_card_no || '',
                 auditor_id: remoteData.auditor_id || '',
                 auditor_name: remoteData.auditor_name || '',
                 auditor_dealer_code: remoteData.auditor_dealer_code || '',
@@ -813,6 +819,7 @@
             // Update mutable metadata only — NEVER touch existing base rows or markings here
             const mutableFields = [
                 'finalized', 'last_saved', 'audit_remark', 'year', 'root_key', 'revision_number',
+                'audit_status', 'status_updated_at', 'reopened_at', 'closed_at',
                 'auditor_id', 'auditor_name', 'auditor_dealer_code', 'auditor_designation',
                 'auditor_phone', 'auditor_email', 'auditor_dob', 'auditor_marital_status',
                 'audit_cancel_count', 'audit_cancel_history'
@@ -1312,6 +1319,11 @@
                 filtered_data: rows,
                 audit_data: auditData,
                 audit_remark: rd.audit_remark || '',
+                audit_status: rd.audit_status || (rd.audit_number ? 'generated' : (rd.finalized ? 'closed' : 'open')),
+                status_updated_at: rd.status_updated_at || '',
+                reopened_at: rd.reopened_at || '',
+                closed_at: rd.closed_at || '',
+                job_card_no: rd.job_card_no || '',
                 auditor_id: rd.auditor_id || '',
                 auditor_name: rd.auditor_name || '',
                 auditor_dealer_code: rd.auditor_dealer_code || '',
