@@ -407,7 +407,7 @@
         <div id="faq-body">
 
             <!-- ══ CATEGORY 1: Getting Started ══ -->
-            <div class="faq-category" data-cat="getting started login google firebase totp 2fa file format excel csv">
+            <div class="faq-category" data-cat="getting started login account totp 2fa file format excel csv">
                 <div class="faq-category-title">
                     <svg viewBox="0 0 24 24"><path d="M12 2L3 7v5c0 5.25 3.75 10.15 9 11.25C17.25 22.15 21 17.25 21 12V7L12 2z"/><path d="M9 12l2 2 4-4"/></svg>
                     Getting Started
@@ -419,7 +419,7 @@
                         <svg class="faq-chevron" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
                     </div>
                     <div class="faq-answer">
-                        <strong>Audit-it</strong> is a professional dealership tool for auditing warranty claims. It lets you import Excel/CSV claim files, audit each claim for discrepancies, tag parts as Clean, Unclear, or Pending, then export finalized PDF or Excel reports — all with AES-256 encryption and cloud backup.
+                        <strong>Audit-it</strong> is a dealership tool for auditing warranty claims. It lets you import Excel/CSV claim files, audit each claim for discrepancies, tag parts as Clean, Unclear, or Pending, then export finalized PDF or Excel reports — with device security and cloud backup.
                     </div>
                 </div>
 
@@ -448,13 +448,13 @@
                     </div>
                 </div>
 
-                <div class="faq-item" data-keywords="login google sign in firebase authentication">
+                <div class="faq-item" data-keywords="login sign in account verification">
                     <div class="faq-question" onclick="toggleFaq(this)">
                         <span class="faq-question-text">How do I log in?</span>
                         <svg class="faq-chevron" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
                     </div>
                     <div class="faq-answer">
-                        The app uses <strong>Google Sign-In via Firebase</strong>. Click <em>Sign in with Google</em> on the login screen and choose your authorised account. Your session is restored automatically — no need to sign in every time.
+                        Sign in with your authorised account on the login screen. Your session is remembered automatically so you don't need to sign in every time.
                         <ul>
                             <li>Only accounts registered by your admin can access the app.</li>
                             <li>If your account is blocked, contact your administrator.</li>
@@ -590,7 +590,7 @@
                             <li>The audit gets an <strong>Audit Number</strong> (e.g. WA-2025-001).</li>
                             <li>No further edits can be made to claim entries.</li>
                             <li>The audit appears in the <strong>Dashboard</strong> and <strong>Reports Export</strong>.</li>
-                            <li>Data is saved securely in local storage (AES-256 encrypted if security is on).</li>
+                            <li>Data is saved securely on your device and protected when security lock is turned on.</li>
                         </ul>
                     </div>
                 </div>
@@ -689,65 +689,48 @@
             </div>
 
             <!-- ══ CATEGORY 5: Backup & Restore ══ -->
-            <div class="faq-category" data-cat="backup restore local firebase github gist cloud sync auto">
+            <div class="faq-category" data-cat="backup restore local cloud sync auto save draft">
                 <div class="faq-category-title">
                     <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                     Backup &amp; Restore
                 </div>
 
-                <div class="faq-item" data-keywords="backup types local firebase github gist options difference">
+                <div class="faq-item" data-keywords="backup types local cloud options difference">
                     <div class="faq-question" onclick="toggleFaq(this)">
                         <span class="faq-question-text">What backup options are available?</span>
                         <svg class="faq-chevron" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
                     </div>
                     <div class="faq-answer">
-                        There are three backup methods under <strong>Backup &amp; Restore</strong>:
+                        Under <strong>Backup &amp; Restore</strong>, you can keep your records safe in two simple ways:
                         <ul>
-                            <li><span class="faq-tag">Local</span> — Download a full <strong>.json</strong> backup file to your device. Best for manual offline backup.</li>
-                            <li><span class="faq-tag">Firebase</span> — Sign in with Google to sync data to <strong>Firebase Firestore</strong> cloud. Ideal for multi-device access.</li>
-                            <li><span class="faq-tag">GitHub</span> — Connect via a <strong>Personal Access Token</strong> to sync to a private <strong>GitHub Gist</strong>. Can be set to auto-sync on every audit close.</li>
+                            <li><span class="faq-tag">Local Backup</span> — Download a full backup file to your device for offline safekeeping or manual restore.</li>
+                            <li><span class="faq-tag">Cloud Backup &amp; Sync</span> — Save versioned backups to the cloud so you can access your work across multiple devices.</li>
                         </ul>
                     </div>
                 </div>
 
-                <div class="faq-item" data-keywords="local backup download json how restore overwrite">
+                <div class="faq-item" data-keywords="local backup download restore overwrite">
                     <div class="faq-question" onclick="toggleFaq(this)">
                         <span class="faq-question-text">How do I do a local backup and restore?</span>
                         <svg class="faq-chevron" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
                     </div>
                     <div class="faq-answer">
-                        <strong>Backup:</strong> Go to <em>Backup &amp; Restore → Local tab</em> and tap <strong>Download Full Backup</strong>. A <code>.json</code> file is saved to your device.<br><br>
-                        <strong>Restore:</strong> On the same screen, tap <strong>Browse File</strong> and select your <code>.json</code> backup. <span class="faq-tag red">Warning: this overwrites all current data.</span>
+                        <strong>Backup:</strong> Go to <em>Backup &amp; Restore → Local</em> and tap <strong>Download Full Backup</strong> to save a backup file to your device.<br><br>
+                        <strong>Restore:</strong> On the same screen, choose your saved backup file to restore it. <span class="faq-tag red">Warning: restoring replaces current data on this device.</span>
                     </div>
                 </div>
 
-                <div class="faq-item" data-keywords="firebase google sign in cloud backup restore new device">
+                <div class="faq-item" data-keywords="cloud backup restore new device versions">
                     <div class="faq-question" onclick="toggleFaq(this)">
-                        <span class="faq-question-text">How do I back up to Firebase / use on a new device?</span>
+                        <span class="faq-question-text">How do I back up to the cloud or switch devices?</span>
                         <svg class="faq-chevron" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
                     </div>
                     <div class="faq-answer">
-                        Go to <em>Backup &amp; Restore → Firebase tab</em> and tap <strong>Sign in with Google</strong>. Once connected:
+                        Open <em>Backup &amp; Restore → Cloud</em> once signed in:
                         <ul>
-                            <li>Tap <strong>Backup to Firebase</strong> to save a new versioned backup (up to 5 versions are kept; the oldest is automatically removed when a 6th is created).</li>
-                            <li>On a new device, sign in and tap <strong>Restore Latest</strong>, or use <strong>Restore</strong> / <strong>Delete</strong> on any specific version in the list.</li>
+                            <li>Tap <strong>Backup</strong> to save a new versioned backup (recent versions are kept with date, time, and audit count).</li>
+                            <li>On a new device, sign in with the same authorised account and tap <strong>Restore Latest</strong>, or pick any saved version from the list.</li>
                         </ul>
-                        The cloud status card lists up to 5 saved versions with date, time, audit count, and size.
-                    </div>
-                </div>
-
-                <div class="faq-item" data-keywords="github gist token auto sync personal access token setup">
-                    <div class="faq-question" onclick="toggleFaq(this)">
-                        <span class="faq-question-text">How do I set up GitHub Gist backup and auto-sync?</span>
-                        <svg class="faq-chevron" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
-                    </div>
-                    <div class="faq-answer">
-                        Go to <em>Backup &amp; Restore → GitHub tab</em>. Paste your <strong>GitHub Personal Access Token</strong> (needs <code>gist</code> scope) and tap Connect. Once connected:
-                        <ul>
-                            <li>Use <strong>Backup to Gist</strong> / <strong>Restore from Gist</strong> manually.</li>
-                            <li>Enable <strong>Auto-Sync</strong> to automatically push to Gist every time you close/finalise an audit.</li>
-                        </ul>
-                        Your token is stored AES-256 encrypted locally — never sent to any server except GitHub.
                     </div>
                 </div>
 
@@ -757,13 +740,13 @@
                         <svg class="faq-chevron" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
                     </div>
                     <div class="faq-answer">
-                        The header has two shortcut icons (cloud upload and cloud download) for <strong>fast one-tap backup and restore</strong> using your connected cloud service (Firebase or GitHub Gist). You can also access them from the <strong>⋮ user menu</strong> → Backup to Cloud / Restore from Cloud.
+                        The header includes shortcut icons (cloud upload and download) for <strong>one-tap backup and restore</strong>. You can also access them from the <strong>⋮ user menu</strong>.
                     </div>
                 </div>
             </div>
 
             <!-- ══ CATEGORY 6: Security ══ -->
-            <div class="faq-category" data-cat="security password lock encryption master app archive AES">
+            <div class="faq-category" data-cat="security password lock protection master app archive pin">
                 <div class="faq-category-title">
                     <svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
                     Security
@@ -790,13 +773,13 @@
                     </div>
                 </div>
 
-                <div class="faq-item" data-keywords="AES 256 encryption data stored local where safe">
+                <div class="faq-item" data-keywords="data protected safe private security">
                     <div class="faq-question" onclick="toggleFaq(this)">
-                        <span class="faq-question-text">Is my audit data encrypted?</span>
+                        <span class="faq-question-text">Is my audit data protected?</span>
                         <svg class="faq-chevron" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
                     </div>
                     <div class="faq-answer">
-                        Yes. When security is active, all audit data stored locally is encrypted with <strong>AES-256</strong>. Data is stored in your browser's <strong>IndexedDB</strong> (via localforage) — it never leaves your device unless you explicitly use a cloud backup feature.
+                        Yes. Your audit records stay protected on your device and can be locked behind a Master Password and Archive Protection. Cloud sync only runs for your authorised account.
                     </div>
                 </div>
             </div>
@@ -814,8 +797,8 @@
                         <svg class="faq-chevron" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
                     </div>
                     <div class="faq-answer">
-                        Only an <strong>Admin</strong> can add users. Go to <strong>User Management</strong> (visible to admins only) and fill in the user's <strong>Name, Email, Dealer ID</strong>, set their <strong>Role</strong> (Admin/Viewer), and choose which screens they can access. Tap <strong>Add User</strong> to register them in Firestore.<br><br>
-                        The new user can then sign in with their Google account matching that email.
+                        Only an <strong>Admin</strong> can add users. Go to <strong>User Management</strong> (visible to admins only) and fill in the user's <strong>Name, Email, Dealer ID</strong>, set their <strong>Role</strong> (Admin/Viewer), and choose which screens they can access. Tap <strong>Add User</strong> to register them.<br><br>
+                        The new user can then sign in with their authorised account matching that email.
                     </div>
                 </div>
 
@@ -825,7 +808,7 @@
                         <svg class="faq-chevron" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
                     </div>
                     <div class="faq-answer">
-                        In <strong>User Management</strong>, find the user's card and tap <strong>Block</strong>. A blocked user will see an error when they try to log in and will be redirected immediately. Their data in Firestore is not deleted — you can unblock them at any time.
+                        In <strong>User Management</strong>, find the user's card and tap <strong>Block</strong>. A blocked user will see an error when they try to log in and will be redirected immediately. Their records are not deleted — you can unblock them at any time.
                     </div>
                 </div>
 
@@ -898,13 +881,13 @@
                         <svg class="faq-chevron" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
                     </div>
                     <div class="faq-answer">
-                        All data is stored in your browser's <strong>IndexedDB</strong>. It can be lost if you:
+                        Your data is saved in your browser on this device. It can be lost if you:
                         <ul>
                             <li>Cleared browser data / site data / cookies.</li>
                             <li>Used a different browser or private/incognito mode.</li>
                             <li>Switched devices without restoring a backup first.</li>
                         </ul>
-                        Always use <strong>Backup &amp; Restore</strong> regularly. If you had Firebase or GitHub Gist connected, try <strong>Restore from Cloud</strong> to recover your data.
+                        Always use <strong>Backup &amp; Restore</strong> regularly. If you use cloud backup, tap <strong>Restore from Cloud</strong> to recover your records.
                     </div>
                 </div>
 
@@ -948,7 +931,7 @@
                             <li>Make sure you're not using <strong>private/incognito mode</strong> (session storage is cleared on close).</li>
                             <li>If you're on a shared device and multiple people log in, each user has their own session.</li>
                         </ul>
-                        If the problem persists, try hard-refreshing the page (Ctrl+Shift+R).
+                        If the problem persists, try refreshing the page.
                     </div>
                 </div>
 
@@ -1127,66 +1110,59 @@
                 </div>
             </div>
 
-            <!-- Category: NDMS Portal, Cloud Sync & Tech Server -->
-            <div class="faq-category" data-cat="tech server ndms portal supabase relay bridge firestore cloud sync architecture offline draft tombstones">
+            <!-- Category: NDMS Portal, Offline Drafts & App Features -->
+            <div class="faq-category" data-cat="ndms portal lookup offline draft save modify auditors menu density rounded mobile keypad">
                 <div class="faq-category-title">
-                    <svg viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
-                    Tech Server, NDMS Portal &amp; Cloud Sync
+                    <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+                    NDMS Portal, Offline Drafts &amp; More
                 </div>
 
-                <div class="faq-item" data-keywords="cloud sync firestore manual save chunked ledger gzip compression">
+                <div class="faq-item" data-keywords="ndms portal live lookup date picker calendar dropdown filters">
                     <div class="faq-question" onclick="toggleFaq(this)">
-                        <span class="faq-question-text">How does the Cloud Sync server store and sync my data?</span>
+                        <span class="faq-question-text">What can I do in the NDMS Portal screen?</span>
                         <svg class="faq-chevron" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
                     </div>
                     <div class="faq-answer">
-                        Audit-it uses <strong>Google Firebase (Firestore)</strong> paired with local <strong>IndexedDB</strong> (<code>localforage</code>) so the app stays fast and works offline:
+                        <strong>NDMS Portal</strong> gives you quick lookup screens for claims, vehicles, repair order history, and warranty details right inside Audit-it. It uses the same custom rounded date picker calendar and dropdown filters as the rest of the app for a smooth, consistent experience on both desktop and mobile.
+                    </div>
+                </div>
+
+                <div class="faq-item" data-keywords="manual save modify no popup toast notification clean workflow">
+                    <div class="faq-question" onclick="toggleFaq(this)">
+                        <span class="faq-question-text">Do my changes save automatically while auditing?</span>
+                        <svg class="faq-chevron" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+                    </div>
+                    <div class="faq-answer">
+                        No. Both the <strong>Audit Workspace</strong> and <strong>Freight Claims</strong> use a safe manual save workflow so nothing gets overwritten accidentally:
                         <ul>
-                            <li><strong>Manual Save / Modify model:</strong> Changes in the Audit Workspace and Freight Claims stay local until you tap <strong>Save</strong> or <strong>Modify</strong>. No noisy background popups fire on every claim entry.</li>
-                            <li><strong>Audit entries:</strong> Stored per dealer under <code>users/{dealerId}/audits/{auditId}/entries</code> so only edited claims are written instead of replacing whole audits.</li>
-                            <li><strong>Chunked &amp; compressed ledgers:</strong> Large ledgers (<code>freight_claims</code>, <code>sublet_claims</code>, <code>mrs_ledger</code>, <code>custom_codes</code>) are gzip-compressed and split into versioned chunks for safe, reliable cloud storage.</li>
-                            <li><strong>Ownership &amp; delete safety:</strong> Local data is locked to the signed-in Dealer ID. PIN-verified deletions write <strong>tombstones</strong> so deleted audits never reappear on other devices.</li>
+                            <li>Your changes stay pending on screen with an updated count on the <strong>Save</strong> or <strong>Modify</strong> button — without annoying popups on every claim entry.</li>
+                            <li>Tap <strong>Save</strong> (in Workspace) or <strong>Modify</strong> (in Freight Claims) whenever you are ready to update your records.</li>
                         </ul>
                     </div>
                 </div>
 
-                <div class="faq-item" data-keywords="offline temporary draft device localforage restore internet">
+                <div class="faq-item" data-keywords="offline temporary draft device no internet restore">
                     <div class="faq-question" onclick="toggleFaq(this)">
                         <span class="faq-question-text">What happens if I lose internet while editing?</span>
                         <svg class="faq-chevron" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
                     </div>
                     <div class="faq-answer">
-                        If your internet drops while you have unsaved changes (in the Audit Workspace or Freight Claims), you can tap <strong>Save Temporary Draft on Device</strong>. Your pending edits are stored safely in <code>IndexedDB</code> on that device and automatically offered for <strong>Save / Modify</strong> when you come back online.
+                        If your internet disconnects while you have unsaved changes (in the Audit Workspace or Freight Claims), tap <strong>Save Temporary Draft on Device</strong>. Your work stays safely on your device and will be ready to save or modify once you are back online.
                     </div>
                 </div>
 
-                <div class="faq-item" data-keywords="ndms portal supabase relay channel url key tech server bridge">
-                    <div class="faq-question" onclick="toggleFaq(this)">
-                        <span class="faq-question-text">What is the NDMS Portal and Supabase Relay (Tech Server)?</span>
-                        <svg class="faq-chevron" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
-                    </div>
-                    <div class="faq-answer">
-                        <strong>NDMS Portal</strong> connects Warranty Auditor with live NDMS claim, vehicle, and warranty lookup screens using a <strong>Supabase Relay</strong> channel:
-                        <ul>
-                            <li>You configure the relay with your <strong>Project URL</strong>, <strong>Channel ID</strong>, and <strong>Publishable/Anon Key</strong> directly on your device.</li>
-                            <li>Credentials stay in local browser storage and are masked in the UI.</li>
-                            <li>Requests and synced claim payloads pass through your configured channel without exposing master server credentials.</li>
-                        </ul>
-                    </div>
-                </div>
-
-                <div class="faq-item" data-keywords="auditors management profiles ui density compact mode rounded pill scrollbar mobile keypad">
+                <div class="faq-item" data-keywords="auditors management profiles menu reorder density compact rounded pill scrollbar mobile keypad">
                     <div class="faq-question" onclick="toggleFaq(this)">
                         <span class="faq-question-text">What other screens and UI features are available?</span>
                         <svg class="faq-chevron" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
                     </div>
                     <div class="faq-answer">
                         <ul>
-                            <li><strong>Auditors Management:</strong> Manage auditor profiles, DOBs, and active status.</li>
-                            <li><strong>Menu Reorder:</strong> Customize the order of home menu tiles to fit your workflow.</li>
-                            <li><strong>4 UI Density Modes:</strong> Switch between Comfortable and Compact layouts (<code>data-compact</code> 1–4) while keeping Google pill-rounded buttons, inputs, and date pickers consistent.</li>
-                            <li><strong>Mobile-friendly scrolling:</strong> Scrollbars are automatically hidden on mobile screens for a cleaner app-like view while staying available on desktop.</li>
-                            <li><strong>Per-device Keypad Mode:</strong> Your choice of Keyboard / Numeric Keypad / Custom Floating Numpad is remembered per device in <code>localStorage</code>.</li>
+                            <li><strong>Auditors Management:</strong> Add and edit auditor profiles, dates of birth, and active status.</li>
+                            <li><strong>Menu Reorder:</strong> Arrange home menu tiles in the order that fits your workflow.</li>
+                            <li><strong>Display Density Modes:</strong> Switch between Comfortable and Compact views while keeping rounded pill buttons, inputs, and date pickers consistent.</li>
+                            <li><strong>Clean Mobile View:</strong> Scrollbars are hidden automatically on mobile screens for a cleaner app-like experience while staying visible on desktop.</li>
+                            <li><strong>Smart Keypad Toggle:</strong> Switch between standard Keyboard, Numeric Keypad, and Floating Numpad — your preference is remembered separately on each device.</li>
                         </ul>
                     </div>
                 </div>
