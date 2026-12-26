@@ -627,7 +627,7 @@ exception when duplicate_object then null; end $$;`;
         .supa-head { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:12px; }
         .supa-head-title { display:flex; flex-direction:column; align-items:flex-start; gap:6px; min-width:0; }
         .supa-head-title h4 { margin:0; font-size:0.98rem; font-weight:800; color:var(--text-main,#0f172a); }
-        .supa-pill { display:inline-flex; align-items:center; gap:5px; padding:3px 9px; border-radius:999px; font-size:0.7rem; font-weight:800; white-space:nowrap; }
+        .supa-pill { display:inline-flex; align-items:center; gap:5px; padding:3px 10px; border-radius:999px !important; font-size:0.7rem; font-weight:800; white-space:nowrap; }
         .supa-pill.ok { background:rgba(16,185,129,0.14); color:#059669; border:1px solid rgba(16,185,129,0.35); }
         .supa-pill.warn { background:rgba(245,158,11,0.14); color:#b45309; border:1px solid rgba(245,158,11,0.35); }
         .supa-pill.err { background:rgba(239,68,68,0.14); color:#dc2626; border:1px solid rgba(239,68,68,0.35); }
@@ -637,12 +637,11 @@ exception when duplicate_object then null; end $$;`;
         .supa-field { display:flex; flex-direction:column; gap:4px; min-width:0; }
         .supa-field.full { grid-column:1 / -1; }
         .supa-field label { font-size:0.72rem; font-weight:700; color:var(--text-muted,#64748b); }
-        .supa-field .input { margin-bottom:0 !important; width:100%; min-width:0; }
-        .supa-key-row { display:flex; gap:6px; align-items:center; position:relative; }
-        .supa-key-row .input { flex:1; min-width:0; padding-right:42px !important; border-radius:9999px !important; }
-        .supa-eye-btn { position:absolute; right:6px; top:50%; transform:translateY(-50%); width:28px; height:28px; padding:0; border-radius:50% !important; border:1px solid var(--border,#cbd5e1); background:var(--bg-base,#f8fafc); color:var(--text-muted,#64748b); display:inline-flex; align-items:center; justify-content:center; cursor:pointer; flex-shrink:0; transition:color 0.15s ease, border-color 0.15s ease, background 0.15s ease; }
+        .supa-field .input, .supa-field input { margin:0 !important; width:100%; min-width:0; border-radius:999px !important; padding-left:14px !important; }
+        .supa-key-row { display:flex; align-items:center; position:relative; width:100%; }
+        .supa-key-row .input, .supa-key-row input { flex:1; min-width:0; margin:0 !important; padding-left:14px !important; padding-right:40px !important; border-radius:999px !important; }
+        .supa-eye-btn { position:absolute; right:7px; top:50%; transform:translateY(-50%); width:24px; height:24px; margin:0 !important; padding:0 !important; border-radius:50% !important; border:1px solid var(--border,#cbd5e1); background:var(--bg-base,#f8fafc); color:var(--text-muted,#64748b); display:inline-flex; align-items:center; justify-content:center; cursor:pointer; flex-shrink:0; z-index:2; transition:color 0.15s ease, border-color 0.15s ease, background 0.15s ease; }
         .supa-eye-btn:hover { color:var(--primary,#348f85); border-color:var(--primary,#348f85); background:rgba(52,143,133,0.08); }
-        .supa-field .input { border-radius:9999px !important; }
         .supa-toggle-wrap { display:inline-flex; align-items:center; gap:8px; font-size:0.74rem; font-weight:700; color:var(--text-main,#1e293b); cursor:pointer; white-space:nowrap; user-select:none; }
         .supa-toggle-wrap input { position:absolute; opacity:0; width:0; height:0; pointer-events:none; }
         .supa-toggle-track { position:relative; width:36px; height:20px; border-radius:9999px; background:rgba(100,116,139,0.28); border:1px solid var(--border,#cbd5e1); transition:background 0.2s ease, border-color 0.2s ease; flex-shrink:0; }
@@ -651,7 +650,7 @@ exception when duplicate_object then null; end $$;`;
         .supa-toggle-wrap input:checked + .supa-toggle-track::after { transform:translateX(16px); }
         .supa-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; align-items:center; }
         .supa-actions .btn { width:auto !important; margin:0 !important; flex:1 1 auto; min-width:108px; justify-content:center; border-radius:9999px !important; }
-        .supa-feedback { margin-top:10px; font-size:0.75rem; line-height:1.4; padding:8px 10px; border-radius:10px; border:1px solid var(--border,#e2e8f0); background:var(--bg-base,#f8fafc); color:var(--text-muted,#64748b); overflow-wrap:anywhere; }
+        .supa-feedback { margin-top:10px; font-size:0.75rem; line-height:1.4; padding:8px 14px; border-radius:999px !important; border:1px solid var(--border,#e2e8f0); background:var(--bg-base,#f8fafc); color:var(--text-muted,#64748b); overflow-wrap:anywhere; }
         .supa-feedback.ok { background:rgba(16,185,129,0.08); border-color:rgba(16,185,129,0.35); color:#047857; }
         .supa-feedback.err { background:rgba(239,68,68,0.08); border-color:rgba(239,68,68,0.35); color:#b91c1c; }
         .supa-feedback.warn { background:rgba(245,158,11,0.08); border-color:rgba(245,158,11,0.35); color:#b45309; }
@@ -679,7 +678,6 @@ exception when duplicate_object then null; end $$;`;
             <div class="${options.bare ? '' : 'card '}supa-card">
                 <div class="supa-head">
                     <div class="supa-head-title">
-                        <span class="supa-pill idle" id="${uid}_pill">Checking...</span>
                         <div style="display:flex;align-items:center;gap:8px;min-width:0;">
                             <span style="width:28px;height:28px;border-radius:8px;background:rgba(16,185,129,0.14);color:#059669;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">
                                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
@@ -696,16 +694,16 @@ exception when duplicate_object then null; end $$;`;
                 <div class="supa-grid">
                     <div class="supa-field">
                         <label for="${uid}_url">Supabase Project URL</label>
-                        <input type="url" id="${uid}_url" class="input" autocomplete="off" spellcheck="false" placeholder="https://xxxx.supabase.co" value="${(cfg.url || '').replace(/"/g, '&quot;')}">
+                        <input type="url" id="${uid}_url" class="input" data-no-keypad="1" autocomplete="off" spellcheck="false" placeholder="https://xxxx.supabase.co" style="border-radius:999px !important;" value="${(cfg.url || '').replace(/"/g, '&quot;')}">
                     </div>
                     <div class="supa-field">
                         <label for="${uid}_ch">Bridge Channel ID</label>
-                        <input type="text" id="${uid}_ch" class="input" autocomplete="off" spellcheck="false" placeholder="e.g. N3235" value="${(cfg.channelId || 'default').replace(/"/g, '&quot;')}">
+                        <input type="text" id="${uid}_ch" class="input" data-no-keypad="1" autocomplete="off" spellcheck="false" placeholder="e.g. N3235" style="border-radius:999px !important;" value="${(cfg.channelId || 'default').replace(/"/g, '&quot;')}">
                     </div>
                     <div class="supa-field full">
                         <label for="${uid}_key">Supabase Anon / Publishable Key</label>
                         <div class="supa-key-row">
-                            <input type="text" id="${uid}_key" class="input" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="eyJhbGciOi... or sb_publishable_..." style="-webkit-text-security:disc;" value="${(cfg.anonKey || '').replace(/"/g, '&quot;')}">
+                            <input type="text" id="${uid}_key" class="input" data-no-keypad="1" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="eyJhbGciOi... or sb_publishable_..." style="-webkit-text-security:disc;border-radius:999px !important;padding-right:40px !important;" value="${(cfg.anonKey || '').replace(/"/g, '&quot;')}">
                             <button type="button" class="supa-eye-btn" id="${uid}_eye" title="Show key" aria-label="Show key">
                                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                             </button>
@@ -717,9 +715,26 @@ exception when duplicate_object then null; end $$;`;
                     <button type="button" class="btn" id="${uid}_test">Test Connection</button>
                     <button type="button" class="btn danger" id="${uid}_clear">Disconnect</button>
                 </div>
-                <div class="supa-feedback" id="${uid}_msg">Ready.</div>
+                <div class="supa-feedback" id="${uid}_msg" style="border-radius:999px !important;">Ready.</div>
             </div>
         `;
+        // Place status pill directly to the left of the modal Close button when inside #npModalBg
+        const oldHeadPill = document.getElementById('supaModalHeadPill');
+        if (oldHeadPill) oldHeadPill.remove();
+        const pillElHost = document.createElement('span');
+        pillElHost.className = 'supa-pill idle';
+        pillElHost.id = uid + '_pill';
+        pillElHost.textContent = 'Checking...';
+        pillElHost.style.marginLeft = 'auto';
+        const modalClose = container.closest && container.closest('#npModalBg') ? document.getElementById('npMClose') : null;
+        if (modalClose && modalClose.parentElement) {
+            pillElHost.setAttribute('data-supa-head-pill', '1');
+            modalClose.parentElement.querySelectorAll('[data-supa-head-pill]').forEach(el => el.remove());
+            modalClose.parentElement.insertBefore(pillElHost, modalClose);
+        } else {
+            const ht = container.querySelector('.supa-head-title');
+            if (ht) ht.appendChild(pillElHost);
+        }
 
         const urlEl = document.getElementById(uid + '_url');
         const chEl = document.getElementById(uid + '_ch');

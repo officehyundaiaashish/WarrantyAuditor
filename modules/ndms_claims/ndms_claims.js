@@ -1972,7 +1972,7 @@
     /* Existing website keypad control and conditional clear button fit inside the search field. */
     #screen-ndms-claims .nc-search-field {
         display: flex; align-items: stretch; width: 100%; min-width: 0;
-        border: 1.5px solid var(--border, #cbd5e1); border-radius: 10px;
+        border: 1.5px solid var(--border, #cbd5e1); border-radius: 999px !important;
         background: var(--bg-base, #f8fafc); overflow: visible;
         transition: border-color .15s ease, box-shadow .15s ease;
     }

@@ -5071,6 +5071,10 @@
         .screen > .flex-between .btn:not(.primary):not(.danger),
         .nc-wrap > .flex-between #ncBtnBack,
         .nc-btn-back,
+        .np-back-btn,
+        #npBackBtn,
+        #npBtnBack,
+        #screen-ndms-portal .np-topbar .np-icon-btn:first-child,
         .btn-main-menu,
         button[onclick*="showScreen('screen-menu')"] {
             background: rgba(100, 116, 139, 0.14) !important;
@@ -5082,6 +5086,10 @@
         .screen > .flex-between .btn:not(.primary):not(.danger):hover:not(:disabled),
         .nc-wrap > .flex-between #ncBtnBack:hover:not(:disabled),
         .nc-btn-back:hover:not(:disabled),
+        .np-back-btn:hover:not(:disabled),
+        #npBackBtn:hover:not(:disabled),
+        #npBtnBack:hover:not(:disabled),
+        #screen-ndms-portal .np-topbar .np-icon-btn:first-child:hover:not(:disabled),
         .btn-main-menu:hover:not(:disabled),
         button[onclick*="showScreen('screen-menu')"]:hover:not(:disabled) {
             background: rgba(100, 116, 139, 0.22) !important;
@@ -5091,6 +5099,10 @@
         [data-theme="dark"] .screen > .flex-between .btn:not(.primary):not(.danger),
         [data-theme="dark"] .nc-wrap > .flex-between #ncBtnBack,
         [data-theme="dark"] .nc-btn-back,
+        [data-theme="dark"] .np-back-btn,
+        [data-theme="dark"] #npBackBtn,
+        [data-theme="dark"] #npBtnBack,
+        [data-theme="dark"] #screen-ndms-portal .np-topbar .np-icon-btn:first-child,
         [data-theme="dark"] .btn-main-menu,
         [data-theme="dark"] button[onclick*="showScreen('screen-menu')"] {
             background: rgba(148, 163, 184, 0.16) !important;
@@ -5100,6 +5112,10 @@
         [data-theme="dark"] .screen > .flex-between .btn:not(.primary):not(.danger):hover:not(:disabled),
         [data-theme="dark"] .nc-wrap > .flex-between #ncBtnBack:hover:not(:disabled),
         [data-theme="dark"] .nc-btn-back:hover:not(:disabled),
+        [data-theme="dark"] .np-back-btn:hover:not(:disabled),
+        [data-theme="dark"] #npBackBtn:hover:not(:disabled),
+        [data-theme="dark"] #npBtnBack:hover:not(:disabled),
+        [data-theme="dark"] #screen-ndms-portal .np-topbar .np-icon-btn:first-child:hover:not(:disabled),
         [data-theme="dark"] .btn-main-menu:hover:not(:disabled),
         [data-theme="dark"] button[onclick*="showScreen('screen-menu')"]:hover:not(:disabled) {
             background: rgba(148, 163, 184, 0.24) !important;
@@ -8458,6 +8474,117 @@
     </div>
 
     <style id="pc-compact-screens">
+        /* Force rounded pill aesthetics on all Supabase modal fields & status feedback */
+        .supa-card input,
+        .supa-card .input,
+        .supa-field input,
+        .supa-field .input,
+        .supa-key-row input,
+        .supa-key-row .input,
+        .supa-feedback,
+        .supa-pill {
+            border-radius: 999px !important;
+        }
+        /* Hide auto keyboard/numpad toggle on ALL Supabase settings fields */
+        .supa-field button[title*="Keypad" i],
+        .supa-field button[title*="Numpad" i],
+        .supa-field button[title*="Keyboard" i],
+        .supa-field .wa-kb-toggle,
+        .supa-field button[onclick*="toggleKeyboardMode"] {
+            display: none !important;
+        }
+        /* Compact Custom Codes (#screen-settings) to fit entirely inside one viewport on both PC and mobile */
+        #screen-settings.active {
+            display: flex !important;
+            flex-direction: column !important;
+            gap: 8px !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            box-sizing: border-box !important;
+        }
+        #screen-settings > .flex-between {
+            margin-bottom: 0 !important;
+            padding: 6px 12px !important;
+            border-radius: 12px !important;
+        }
+        #screen-settings .card {
+            padding: 10px 12px !important;
+            margin-bottom: 0 !important;
+            border-radius: 12px !important;
+            box-sizing: border-box !important;
+            display: flex !important;
+            flex-direction: column !important;
+            gap: 8px !important;
+        }
+        #screen-settings .card > p {
+            margin: 0 !important;
+            font-size: 0.74rem !important;
+            color: var(--text-muted) !important;
+        }
+        #screen-settings .card .grid-2 {
+            gap: 8px !important;
+            margin: 0 !important;
+        }
+        #screen-settings .card .grid-2 > div {
+            margin-bottom: 0 !important;
+        }
+        #screen-settings #wrap-new-code-type {
+            margin-bottom: 0 !important;
+        }
+        #screen-settings .input,
+        #screen-settings select,
+        #screen-settings .custom-select-trigger {
+            height: 34px !important;
+            min-height: 34px !important;
+            font-size: 0.76rem !important;
+            padding: 0 10px !important;
+            margin-bottom: 0 !important;
+        }
+        #screen-settings .card > .btn.primary {
+            height: 34px !important;
+            margin: 0 !important;
+            padding: 0 14px !important;
+            font-size: 0.78rem !important;
+        }
+        #screen-settings .table-wrap {
+            flex: 1 1 auto !important;
+            width: 100% !important;
+            min-height: 360px !important;
+            max-height: 460px !important;
+            overflow-y: auto !important;
+            overflow-x: auto !important;
+            margin: 0 !important;
+            border-radius: 12px !important;
+        }
+        #screen-settings .table-wrap thead th {
+            position: sticky !important;
+            top: 0 !important;
+            z-index: 4 !important;
+            background: var(--bg-base, #f8fafc) !important;
+            box-shadow: 0 1px 0 var(--border) !important;
+        }
+        .table-wrap thead th,
+        #dash-table thead th,
+        #claims-table thead th {
+            position: sticky !important;
+            top: 0 !important;
+            z-index: 4 !important;
+            background: var(--bg-base, #f8fafc) !important;
+            box-shadow: 0 1px 0 var(--border) !important;
+        }
+        #screen-settings table th,
+        #screen-settings table td {
+            padding: 6px 8px !important;
+            font-size: 0.74rem !important;
+        }
+        @media (max-width: 760px) {
+            #screen-settings .table-wrap {
+                max-height: calc(100dvh - 340px) !important;
+            }
+            #screen-settings .card .grid-2 {
+                grid-template-columns: 1fr !important;
+            }
+        }
         @media (min-width: 761px) {
             /* Match Insights / Sublet Claims compact PC density across Settings (Custom Codes), Users, Auditors & Warranty Payment Ledger */
             #screen-settings.active,
@@ -18811,10 +18938,10 @@ Upload the correct file.`);
     <script src="modules/cloud_sync/cloud_sync.js?v=1.0.4"></script>
     <!-- NDMS Live Sync & Diff Merge Module -->
     <script src="modules/ndms_sync/ndms_sync.js"></script>
-    <script src="modules/ndms_claims/ndms_claims.js?v=6.13.22"></script>
+    <script src="modules/ndms_claims/ndms_claims.js?v=6.13.23"></script>
     <!-- NDMS Remote Portal & Supabase Bridge Modules -->
     <script src="modules/ndms_portal/ndms_codes.js?v=1.0.1"></script>
-    <script src="modules/ndms_portal/supabase_client.js?v=1.0.0"></script>
+    <script src="modules/ndms_portal/supabase_client.js?v=1.0.3"></script>
     <script src="modules/ndms_portal/ndms_portal_screens.js?v=1.0.30"></script>
     <script src="modules/ndms_portal/ndms_portal_search.js?v=1.0.1"></script>
     <script src="modules/ndms_portal/ndms_portal_ui.js?v=1.0.8"></script>
