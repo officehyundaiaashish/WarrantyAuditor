@@ -124,6 +124,8 @@
     }
     .sc-more-menu.open {
         display: flex;
+        transform-origin: top right;
+        animation: uiPopIn 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
     .sc-more-menu .sc-btn-sm {
         width: 100%;
@@ -559,10 +561,10 @@
 
                 <div class="sc-table-wrap" id="sc-table-wrap"></div>
 
-                <div class="sc-pagination" id="sc-pagination" style="display:none;">
-                    <button class="sc-btn-sm" id="sc-prev-btn">Prev</button>
-                    <span id="sc-page-indicator" style="font-size:0.78rem; color:var(--text-muted); font-weight:700;">Page 1 / 1</span>
-                    <button class="sc-btn-sm" id="sc-next-btn">Next</button>
+                <div class="sc-pagination" id="sc-pagination" style="display:flex;">
+                    <button class="sc-btn-sm" id="sc-prev-btn" disabled>Prev</button>
+                    <span id="sc-page-indicator" style="font-size:0.78rem; color:var(--text-muted); font-weight:700;">Page 1 / 1 · 50 / page</span>
+                    <button class="sc-btn-sm" id="sc-next-btn" disabled>Next</button>
                 </div>
             </div>
         `;
@@ -894,7 +896,12 @@
                     '<div class="sc-stat-pill">Audits: <b>—</b></div>'
                 ].join('');
             }
-            if (pagEl) pagEl.style.display = 'none';
+            if (pagEl) {
+                pagEl.style.display = 'flex';
+                if (pageInd) pageInd.textContent = 'Page 1 / 1 · 50 / page';
+                if (prevBtn) prevBtn.disabled = true;
+                if (nextBtn) nextBtn.disabled = true;
+            }
             if (tableWrap) {
                 tableWrap.innerHTML = `<table class="sc-table"><thead><tr><th>Claim No</th><th>R/O No</th><th>Audit Period</th><th>Sublet Amt</th><th>Total Amt</th><th>Status</th><th>Remark</th></tr></thead><tbody><tr><td colspan="7" style="text-align:center; padding:28px 14px; color:var(--text-muted); font-size:0.84rem;">Choose a date range above and tap <b>Search</b> to view sublet claims.</td></tr></tbody></table>`;
             }
@@ -923,7 +930,12 @@
 
         if (allSubletRows.length === 0) {
             tableWrap.innerHTML = `<table class="sc-table"><thead><tr><th>Claim No</th><th>R/O No</th><th>Audit Period</th><th>Sublet Amt</th><th>Total Amt</th><th>Status</th><th>Remark</th></tr></thead><tbody><tr><td colspan="7" style="text-align:center; padding:26px 14px; color:var(--danger, #ef4444); font-weight:700; font-size:0.84rem;">No Sublet claims found across your audits yet.</td></tr></tbody></table>`;
-            if (pagEl) pagEl.style.display = 'none';
+            if (pagEl) {
+                pagEl.style.display = 'flex';
+                if (pageInd) pageInd.textContent = 'Page 1 / 1 · 50 / page';
+                if (prevBtn) prevBtn.disabled = true;
+                if (nextBtn) nextBtn.disabled = true;
+            }
             return;
         }
         if (filtered.length === 0) {
@@ -931,7 +943,12 @@
                 ? `No Sublet claims match "${escapeHtml(searchQuery)}".`
                 : 'No Sublet claims found for the selected date range.';
             tableWrap.innerHTML = `<table class="sc-table"><thead><tr><th>Claim No</th><th>R/O No</th><th>Audit Period</th><th>Sublet Amt</th><th>Total Amt</th><th>Status</th><th>Remark</th></tr></thead><tbody><tr><td colspan="7" style="text-align:center; padding:26px 14px; color:var(--danger, #ef4444); font-weight:700; font-size:0.84rem;">${msg}</td></tr></tbody></table>`;
-            if (pagEl) pagEl.style.display = 'none';
+            if (pagEl) {
+                pagEl.style.display = 'flex';
+                if (pageInd) pageInd.textContent = 'Page 1 / 1 · 50 / page';
+                if (prevBtn) prevBtn.disabled = true;
+                if (nextBtn) nextBtn.disabled = true;
+            }
             return;
         }
 
@@ -1002,8 +1019,8 @@
         tableWrap.innerHTML = html;
 
         if (pagEl) {
-            pagEl.style.display = filtered.length > PAGE_SIZE ? 'flex' : 'none';
-            if (pageInd) pageInd.textContent = `Page ${currentPage} / ${maxPage} (${filtered.length} claims)`;
+            pagEl.style.display = 'flex';
+            if (pageInd) pageInd.textContent = `Page ${currentPage} / ${maxPage} (${filtered.length} claims · ${PAGE_SIZE}/page)`;
             if (prevBtn) prevBtn.disabled = currentPage <= 1;
             if (nextBtn) nextBtn.disabled = currentPage >= maxPage;
         }

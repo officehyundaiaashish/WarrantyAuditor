@@ -1403,9 +1403,10 @@
         }
     }
 
-    async function manualSyncNow() {
+    async function manualSyncNow(options) {
+        const silent = !!(options && options.silent);
         if (!isFbReady()) {
-            if (typeof window.showToast === 'function') {
+            if (!silent && typeof window.showToast === 'function') {
                 window.showToast('Sign in online to sync across devices.', 'warning', 3000);
             }
             return;
@@ -1416,7 +1417,7 @@
             await migrateLocalIfNeeded(dealerId);
             await flushQueue();
             updateStatusBadge('synced');
-            if (typeof window.showToast === 'function') {
+            if (!silent && typeof window.showToast === 'function') {
                 window.showToast('All devices are up to date!', 'success', 2200);
             }
         } catch (err) {

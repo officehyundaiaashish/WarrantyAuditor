@@ -2243,25 +2243,127 @@
             }
         }
     </style>
+    <style id="mrs-simple-overrides">
+    /* Simplified header matching all other screens (same Back button on PC & mobile) */
+    .page-header.mrs-simple-header {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        gap: 10px !important;
+        padding: 12px 16px !important;
+        margin: 8px 12px 6px !important;
+        width: calc(100% - 24px) !important;
+        min-height: 0 !important;
+        border-radius: 14px !important;
+        box-sizing: border-box !important;
+    }
+    .page-header.mrs-simple-header .header-title-text {
+        font-size: 1.05rem !important;
+        font-weight: 800 !important;
+        margin: 0 !important;
+        line-height: 1.2 !important;
+        display: flex !important;
+        align-items: center !important;
+        flex-wrap: wrap !important;
+        gap: 6px !important;
+    }
+    .page-header.mrs-simple-header .btn-main-menu {
+        display: inline-flex !important;
+        align-items: center !important;
+        gap: 5px !important;
+        padding: 7px 14px !important;
+        border-radius: 10px !important;
+        font-size: 0.82rem !important;
+        font-weight: 700 !important;
+        width: auto !important;
+        flex-shrink: 0 !important;
+    }
+    .page-header.mrs-simple-header .btn-main-menu .btn-label {
+        display: inline !important;
+    }
+    /* Collapsible adaptive Import Warranty Data card */
+    #importControlsCard .mrs-import-toggle {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        background: transparent;
+        border: none;
+        padding: 0;
+        cursor: pointer;
+        color: inherit;
+        text-align: left;
+    }
+    #importControlsCard .mrs-import-chevron {
+        width: 18px;
+        height: 18px;
+        color: var(--text-muted);
+        flex-shrink: 0;
+        transition: transform 0.2s ease;
+    }
+    #importControlsCard.open .mrs-import-chevron {
+        transform: rotate(180deg);
+    }
+    #importControlsCard .mrs-import-body {
+        display: none;
+        margin-top: 12px;
+        padding-top: 12px;
+        border-top: 1px solid var(--border);
+    }
+    #importControlsCard.open .mrs-import-body {
+        display: block;
+    }
+    #importControlsCard .tile-grid {
+        display: grid !important;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)) !important;
+        gap: 10px !important;
+    }
+    #importControlsCard .upload-tile {
+        min-width: 0 !important;
+        max-width: 100% !important;
+        box-sizing: border-box !important;
+    }
+    #importControlsCard .upload-tile p {
+        overflow-wrap: anywhere !important;
+        word-break: break-word !important;
+    }
+    /* Prevent any table from pushing viewport sideways */
+    html, body, .content-wrap, .premium-card {
+        max-width: 100% !important;
+        box-sizing: border-box !important;
+    }
+    .table-wrap, .mrs-table-wrap, [class*="table-wrap"] {
+        width: 100% !important;
+        max-width: 100% !important;
+        overflow-x: auto !important;
+        -webkit-overflow-scrolling: touch !important;
+        box-sizing: border-box !important;
+    }
+    @media (max-width: 600px) {
+        .page-header.mrs-simple-header {
+            padding: 10px 12px !important;
+            margin: 6px 8px 4px !important;
+            width: calc(100% - 16px) !important;
+        }
+        #importControlsCard .tile-grid {
+            grid-template-columns: 1fr !important;
+        }
+    }
+    </style>
 </head>
 
 <body>
-    <!-- PAGE HEADER — matches main.html -->
-    <header class="page-header">
+    <!-- Simplified PAGE HEADER — matches all other screens on PC & mobile -->
+    <header class="page-header mrs-simple-header">
         <div class="header-left">
-            <div>
-                <div class="header-title-text">Warranty Payment Ledger <span id="header-claims-badge" class="stat-badge"
-                        style="font-size:0.6rem;padding:2px 6px;margin-left:6px;vertical-align:middle;">0 Claims</span>
-                </div>
-                <div class="header-subtitle">Warranty Tracking · Audit-it</div>
+            <div class="header-title-text">Warranty Payment Ledger <span id="header-claims-badge" class="stat-badge"
+                    style="font-size:0.62rem;padding:2px 7px;vertical-align:middle;">0 Claims</span>
             </div>
         </div>
-        <!-- Feature #1: Main Menu button -->
-        <button class="btn-main-menu" id="btn-back-menu" onclick="goBack()">
-            <svg viewBox="0 0 24 24">
-                <line x1="3" y1="6" x2="21" y2="6" />
-                <line x1="3" y1="12" x2="21" y2="12" />
-                <line x1="3" y1="18" x2="21" y2="18" />
+        <button type="button" class="btn-main-menu" id="btn-back-menu" onclick="goBack()" aria-label="Back">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="15 18 9 12 15 6" />
             </svg>
             <span class="btn-label">Back</span>
         </button>
@@ -2270,25 +2372,30 @@
     <!-- MAIN CONTENT -->
     <div class="content-wrap" id="app-root">
 
-        <!-- Import Controls -->
-        <div id="importControlsCard" class="premium-card" style="padding: 16px 20px 14px;">
-            <div class="section-header" style="margin-bottom: 12px; padding-bottom: 10px;">
-                <div class="tile-icon" style="width: 32px; height: 32px;">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
-                        stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                        <polyline points="17 8 12 3 7 8" />
-                        <line x1="12" y1="3" x2="12" y2="15" />
-                    </svg>
+        <!-- Collapsible Import Controls (collapsed by default) -->
+        <div id="importControlsCard" class="premium-card" style="padding: 12px 16px;">
+            <button type="button" class="mrs-import-toggle" aria-expanded="false"
+                onclick="const c=document.getElementById('importControlsCard');const o=c.classList.toggle('open');this.setAttribute('aria-expanded',o?'true':'false');">
+                <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                    <div class="tile-icon" style="width:32px;height:32px;flex-shrink:0;">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                            stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                            <polyline points="17 8 12 3 7 8" />
+                            <line x1="12" y1="3" x2="12" y2="15" />
+                        </svg>
+                    </div>
+                    <div style="min-width:0;">
+                        <div class="section-title" style="font-size:0.9rem;">Import Warranty Data</div>
+                    </div>
                 </div>
-                <div>
-                    <div class="section-title">Import Warranty Data</div>
-                    <p style="font-size:0.75rem;color:var(--text-muted);margin:2px 0 0 0;">Upload Hyundai claim files to
-                        sync the ledger</p>
-                </div>
-            </div>
+                <svg class="mrs-import-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+            </button>
+            <div class="mrs-import-body">
             <div class="tile-grid"
-                style="grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin-bottom: 10px;">
+                style="margin-bottom: 10px;">
                 <div class="upload-tile" id="tile-source1">
                     <button class="btn-clear-upload" onclick="clearUpload('source1')">×</button>
                     <div class="tile-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"
@@ -2352,6 +2459,7 @@
                     </svg>
                     Clear All Data
                 </button>
+            </div>
             </div>
         </div>
 
