@@ -404,50 +404,10 @@
     }
 
     function ensureStatusPill() {
-        if (typeof document === 'undefined') return null;
-        injectStatusStyles();
-        let pill = document.getElementById('cs-sync-pill');
-        const headerSlot = document.getElementById('header-sync-slot');
-        if (pill) {
-            if (headerSlot && pill.parentElement !== headerSlot) {
-                pill.style.marginRight = '0';
-                headerSlot.appendChild(pill);
-            }
-            return pill;
-        }
-
-        pill = document.createElement('button');
-        pill.type = 'button';
-        pill.id = 'cs-sync-pill';
-        pill.setAttribute('data-state', syncState);
-        pill.title = 'Live multi-device sync status — tap to check now';
-        pill.innerHTML = '<span class="cs-dot"></span><span class="cs-lbl">Sync</span>';
-        pill.addEventListener('click', () => {
-            if (!navigator.onLine) {
-                if (typeof window.showToast === 'function') {
-                    window.showToast('You are offline. Changes are saved safely on this device and will sync automatically when online.', 'warning', 3500);
-                }
-                return;
-            }
-            manualSyncNow();
-        });
-
-        if (headerSlot) {
-            headerSlot.appendChild(pill);
-        } else {
-            const mrBar = document.getElementById('mr-toolbar');
-            const menuScreen = document.getElementById('screen-menu');
-            if (mrBar) {
-                pill.style.marginRight = 'auto';
-                mrBar.insertBefore(pill, mrBar.firstChild);
-            } else if (menuScreen) {
-                const holder = document.createElement('div');
-                holder.style.cssText = 'display:flex;justify-content:flex-end;margin-bottom:6px;';
-                holder.appendChild(pill);
-                menuScreen.insertBefore(holder, menuScreen.firstChild);
-            }
-        }
-        return pill;
+        // Status pill intentionally disabled in Version 3 manual-save mode.
+        const existing = (typeof document !== 'undefined') ? document.getElementById('cs-sync-pill') : null;
+        if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+        return null;
     }
 
     function updateStatusBadge(state, label) {
