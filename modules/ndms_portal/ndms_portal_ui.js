@@ -25,7 +25,7 @@
     .np-kb-wrap:has(> :disabled) > .np-kb-btn,
     .np-kb-wrap:has(> :disabled) > .np-date-button { display:none !important; }
     .np-kb-wrap:has(> :disabled) > :is(input,textarea):not(.np-date-picker) { padding-inline-end:6px !important; }
-    .np-date-button { inset-inline-end:calc(var(--np-key-size) + 2 * var(--np-key-inset)); }
+    .np-date-button { inset-inline-end:calc(var(--np-key-size) + 2 * var(--np-key-inset)); border-radius:9999px; }
     .np-date-picker { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; min-width:0; padding:0; }
     .np-date-picker::-webkit-calendar-picker-indicator { position:absolute; inset:0; width:100%; height:100%; cursor:pointer; }
     .np-date-button:focus-within { outline:2px solid var(--accent); outline-offset:-2px; }

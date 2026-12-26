@@ -4875,7 +4875,7 @@
         html[data-compact="2"] .menu-card { padding: 14px 10px !important; gap: 8px !important; border-radius: 14px !important; }
         html[data-compact="2"] .menu-icon { width: 26px !important; height: 26px !important; }
         html[data-compact="2"] .btn { padding: 8px 14px !important; border-radius: 10px !important; }
-        html[data-compact="2"] .input, html[data-compact="2"] .custom-select-trigger, html[data-compact="2"] .mp-display { padding: 8px 11px !important; border-radius: 10px !important; }
+        html[data-compact="2"] .input, html[data-compact="2"] .custom-select-trigger, html[data-compact="2"] .mp-display { padding: 8px 11px !important; }
 
         html[data-compact="3"] .screen.active { padding: 8px !important; }
         html[data-compact="3"] .card { padding: 11px !important; margin-bottom: 8px !important; border-radius: 12px !important; }
@@ -4886,7 +4886,7 @@
         html[data-compact="3"] .menu-card { padding: 10px 8px !important; gap: 6px !important; border-radius: 12px !important; }
         html[data-compact="3"] .menu-icon { width: 21px !important; height: 21px !important; }
         html[data-compact="3"] .btn { padding: 6px 11px !important; border-radius: 9px !important; }
-        html[data-compact="3"] .input, html[data-compact="3"] .custom-select-trigger, html[data-compact="3"] .mp-display { padding: 6px 9px !important; border-radius: 9px !important; }
+        html[data-compact="3"] .input, html[data-compact="3"] .custom-select-trigger, html[data-compact="3"] .mp-display { padding: 6px 9px !important; }
         html[data-compact="3"] .notification-banner { padding: 7px 10px !important; margin-bottom: 7px !important; border-radius: 10px !important; }
 
         html[data-compact="4"] .screen.active { padding: 6px !important; }
@@ -4898,7 +4898,7 @@
         html[data-compact="4"] .menu-card { padding: 8px 6px !important; gap: 4px !important; border-radius: 10px !important; }
         html[data-compact="4"] .menu-icon { width: 18px !important; height: 18px !important; }
         html[data-compact="4"] .btn { padding: 5px 9px !important; border-radius: 8px !important; }
-        html[data-compact="4"] .input, html[data-compact="4"] .custom-select-trigger, html[data-compact="4"] .mp-display { padding: 5px 8px !important; margin-bottom: 6px !important; border-radius: 8px !important; }
+        html[data-compact="4"] .input, html[data-compact="4"] .custom-select-trigger, html[data-compact="4"] .mp-display { padding: 5px 8px !important; margin-bottom: 6px !important; }
         html[data-compact="4"] .notification-banner { padding: 5px 8px !important; margin-bottom: 5px !important; border-radius: 8px !important; }
         html[data-compact="4"] .archive-card { padding: 7px 9px !important; margin-bottom: 5px !important; border-radius: 9px !important; }
 
@@ -8749,6 +8749,15 @@
         .input:not(textarea),
         input[type="date"],
         input[type="month"],
+        input[data-wa-date="1"],
+        input[data-portal-date="true"],
+        html[data-compact] input[type="date"],
+        html[data-compact] input[type="month"],
+        html[data-compact] input[data-wa-date="1"],
+        html[data-compact] input[data-portal-date="true"],
+        html[data-compact] .mp-display,
+        html[data-compact] .fc-date-input,
+        html[data-compact] .sc-date-input,
         input[type="text"],
         input[type="search"],
         input[type="number"],
@@ -8759,7 +8768,7 @@
         .fc-date-input,
         .sc-date-input,
         .nc-input:not(textarea) {
-            border-radius: 999px !important;
+            border-radius: 9999px !important;
         }
         textarea,
         textarea.input,
@@ -19625,9 +19634,9 @@ Upload the correct file.`);
     <script src="modules/revision_audit/revision_audit.js"></script>
     <!-- Freight Claim Entries Module (Self-Contained Module Script) -->
     <script src="modules/freight_claims/freight_claims_seed.js"></script>
-    <script src="modules/freight_claims/freight_claims.js?v=1.2.0"></script>
+    <script src="modules/freight_claims/freight_claims.js?v=1.2.1"></script>
     <!-- Sublet Claims Module (Self-Contained Module Script) -->
-    <script src="modules/sublet_claims/sublet_claims.js?v=1.0.8"></script>
+    <script src="modules/sublet_claims/sublet_claims.js?v=1.0.9"></script>
     <!-- Home Menu Reorder Module (Self-Contained Module Script) -->
     <script src="modules/menu_reorder/menu_reorder.js?v=1.0.2"></script>
     <!-- Per-User UI Preferences Cloud Sync Module -->
@@ -19642,8 +19651,8 @@ Upload the correct file.`);
     <script src="modules/ndms_portal/supabase_client.js?v=1.0.5"></script>
     <script src="modules/ndms_portal/ndms_portal_screens.js?v=1.0.30"></script>
     <script src="modules/ndms_portal/ndms_portal_search.js?v=1.0.1"></script>
-    <script src="modules/ndms_portal/ndms_portal_ui.js?v=1.0.8"></script>
-    <script src="modules/ndms_portal/ndms_portal.js?v=1.0.32"></script>
+    <script src="modules/ndms_portal/ndms_portal_ui.js?v=1.0.9"></script>
+    <script src="modules/ndms_portal/ndms_portal.js?v=1.0.33"></script>
     <!-- Temporary Mobile Emulator Module (temporarily disabled) -->
     <!-- <script src="modules/mobile_emulator/mobile_emulator.js?v=1.0.0"></script> -->
     <script>

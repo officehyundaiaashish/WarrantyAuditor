@@ -502,7 +502,7 @@
     html[data-compact="4"] .np-nav { padding: 4px; gap: 3px; border-radius: 9px; }
     html[data-compact="4"] .np-nav-btn { padding: 4px 5px; font-size: 0.68rem; border-radius: 7px; }
     html[data-compact="4"] .np-filter-grid { gap: 5px; }
-    html[data-compact="4"] .np-input { padding: 4px 6px; font-size: 0.72rem; border-radius: 7px; }
+    html[data-compact="4"] .np-input { padding: 4px 6px; font-size: 0.72rem; border-radius: 9999px; }
     html[data-compact="4"] .np-table th, html[data-compact="4"] .np-table td { padding: 4px 5px; font-size: 0.72rem; }
     html[data-compact="4"] .np-kv { padding: 3px 5px; border-radius: 6px; }
     html[data-compact="4"] .np-mcard { padding: 6px 7px; border-radius: 9px; gap: 3px; }
@@ -523,7 +523,7 @@
         #screen-ndms-portal .np-mode-btn { min-height:26px; padding:3px 7px; font-size:.66rem; }
         #npFilterForm .np-field { gap:2px; }
         #npFilterForm .np-field label { font-size:.65rem; line-height:1.1; }
-        #npFilterForm .np-input { height:30px; min-height:30px; padding:4px 6px; font-size:.73rem; border-radius:7px; }
+        #npFilterForm .np-input { height:30px; min-height:30px; padding:4px 10px; font-size:.73rem; border-radius:9999px; }
         #npFilterForm .np-check-label { min-height:29px; padding:4px 5px; font-size:.65rem; line-height:1.15; }
         #npFilterForm .np-filter-toggle { min-height:30px; font-size:.75rem; }
         #npFilterForm .np-filter-actions .np-icon-btn { height:29px; min-height:29px; font-size:.68rem; }

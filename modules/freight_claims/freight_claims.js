@@ -405,8 +405,8 @@
         min-width: 0;
         max-width: 100%;
         height: 36px;
-        padding: 0 10px;
-        border-radius: 10px;
+        padding: 0 14px;
+        border-radius: 9999px;
         border: 1px solid var(--border, #e2e8f0);
         background: var(--surface, #ffffff);
         color: var(--text-main, #0f172a);
