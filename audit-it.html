@@ -7336,8 +7336,7 @@
         style="display:none;position:fixed;bottom:0;left:0;right:0;background:var(--surface);border-radius:20px 20px 0 0;padding:24px 20px 40px;z-index:4001;max-width:480px;margin:0 auto;box-shadow:0 -8px 32px rgba(0,0,0,0.2);animation:slideFadeUp 0.25s ease;">
         <div style="width:36px;height:4px;background:var(--border);border-radius:2px;margin:0 auto 20px;"></div>
         <h3 style="margin:0 0 4px;font-size:1.05rem;">Change Password</h3>
-        <p style="color:var(--text-muted);font-size:0.8rem;margin:0 0 8px;">Your new password will be updated in
-            Firebase immediately.</p>
+        <p style="color:var(--text-muted);font-size:0.8rem;margin:0 0 8px;">Your new password will be updated on the server immediately.</p>
         <div
             style="background:rgba(99,102,241,0.08);border:1px solid rgba(99,102,241,0.2);border-radius:8px;padding:8px 12px;margin-bottom:16px;font-size:0.74rem;color:var(--text-muted);line-height:1.6;">
             <strong style="color:var(--text-main);display:block;margin-bottom:2px;">Password Rules:</strong>
@@ -8188,7 +8187,7 @@
             <div class="backup-tab-panel" id="bpanel-drive" style="display:none !important;">
                 <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:12px;">
                     <span
-                        style="font-size:0.7rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:var(--text-muted);">Firebase</span>
+                        style="font-size:0.7rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:var(--text-muted);">Server</span>
                     <span id="gdrive-status-dot"
                         style="font-size:0.72rem; font-weight:700; padding:2px 9px; border-radius:20px; background:rgba(100,116,139,0.1); color:var(--text-muted);">Not
                         Connected</span>
@@ -8227,7 +8226,7 @@
                     <div
                         style="background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.3); border-radius:12px; padding:12px 14px; margin-bottom:12px; font-size:0.8rem;">
                         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
-                            <div style="font-weight:700; color:var(--success);">Connected to Firebase</div>
+                            <div style="font-weight:700; color:var(--success);">Connected to Server</div>
                             <button type="button" onclick="renameBackupDevice()" style="background:none;border:1px solid var(--border);border-radius:999px;padding:2px 9px;font-size:0.65rem;font-weight:700;color:var(--text-muted);cursor:pointer;">Rename Device</button>
                         </div>
                         <div style="color:var(--text-muted);" id="gdrive-info-text">Loading account info...</div>
@@ -8262,7 +8261,7 @@
                                 <line x1="12" y1="12" x2="12" y2="21" />
                                 <path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3" />
                             </svg>
-                            Backup to Firebase
+                            Backup to Server
                         </button>
                         <button class="btn" id="gdrive-restore-btn" onclick="restoreFromGoogleDrive()"
                             style="margin:0; font-weight:700;">
@@ -8287,7 +8286,7 @@
                             viewBox="0 0 24 24">
                             <path d="M18 6L6 18M6 6l12 12" />
                         </svg>
-                        Disconnect Firebase
+                        Disconnect Server
                     </button>
                 </div>
                 <!-- ═════════════════════════════════════════════ââ€¢ -->
@@ -8743,24 +8742,36 @@
             <span><span class="legend-dot" style="background:#f59e0b;"></span> <b>Drf</b> = Ongoing Draft</span>
         </div>
 
-        <div class="card" style="padding:12px; margin-bottom:12px;">
-            <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:end;">
-                <div style="flex:2 1 160px; min-width:140px;">
-                    <label style="font-size:0.68rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:4px;">Search Month / Audit No.</label>
-                    <input type="text" id="archive-search-input" class="input" placeholder="e.g. Sep 2026 or audit no." style="margin:0; height:36px; font-size:0.82rem;" onkeydown="if(event.key==='Enter') applyArchiveSearchFilters();">
+        <div class="card" style="padding:10px 12px; margin-bottom:12px;">
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+                <div style="min-width:0;">
+                    <label style="font-size:0.66rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:3px;">From</label>
+                    <input type="date" id="archive-date-from" class="input" style="margin:0; height:34px; font-size:0.78rem; width:100%; box-sizing:border-box;">
                 </div>
-                <div style="flex:1 1 120px; min-width:110px;">
-                    <label style="font-size:0.68rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:4px;">From</label>
-                    <input type="date" id="archive-date-from" class="input" style="margin:0; height:36px; font-size:0.8rem;">
+                <div style="min-width:0;">
+                    <label style="font-size:0.66rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:3px;">To</label>
+                    <input type="date" id="archive-date-to" class="input" style="margin:0; height:34px; font-size:0.78rem; width:100%; box-sizing:border-box;">
                 </div>
-                <div style="flex:1 1 120px; min-width:110px;">
-                    <label style="font-size:0.68rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:4px;">To</label>
-                    <input type="date" id="archive-date-to" class="input" style="margin:0; height:36px; font-size:0.8rem;">
-                </div>
-                <div style="display:flex; gap:6px; flex:0 0 auto; margin-left:auto;">
-                    <button type="button" class="btn" style="margin:0; width:auto; height:36px; padding:0 12px; font-size:0.78rem;" onclick="clearArchiveSearchFilters()">Clear</button>
-                    <button type="button" class="btn primary" style="margin:0; width:auto; height:36px; padding:0 14px; font-size:0.78rem;" onclick="applyArchiveSearchFilters()">Search</button>
-                </div>
+            </div>
+            <div style="position:relative; width:100%; margin-bottom:8px;">
+                <svg style="position:absolute; left:11px; top:50%; transform:translateY(-50%); width:15px; height:15px; stroke:var(--text-muted); stroke-width:2; fill:none; pointer-events:none;" viewBox="0 0 24 24">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+                <input type="text" id="archive-search-input" inputmode="numeric" class="input" placeholder="Search month or audit no." style="margin:0; height:36px; font-size:0.82rem; padding-left:34px; padding-right:42px; width:100%; box-sizing:border-box;" onkeydown="if(event.key==='Enter') applyArchiveSearchFilters();">
+                <button type="button" onclick="if(typeof toggleKeyboardMode==='function') toggleKeyboardMode('archive-search-input', this)"
+                    style="position:absolute; right:6px; top:50%; transform:translateY(-50%); background:var(--bg-base); border:1px solid var(--border); border-radius:50%; width:26px; height:26px; display:inline-flex; align-items:center; justify-content:center; cursor:pointer; color:var(--text-muted); padding:0;"
+                    title="Toggle Numpad / Textpad">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="2" y="3" width="20" height="14" rx="2" />
+                        <line x1="8" y1="21" x2="16" y2="21" />
+                        <line x1="12" y1="17" x2="12" y2="21" />
+                    </svg>
+                </button>
+            </div>
+            <div style="display:flex; gap:6px; justify-content:flex-end;">
+                <button type="button" class="btn" style="margin:0; width:auto; height:32px; padding:0 12px; font-size:0.75rem;" onclick="clearArchiveSearchFilters()">Clear</button>
+                <button type="button" class="btn primary" style="margin:0; width:auto; height:32px; padding:0 14px; font-size:0.75rem;" onclick="applyArchiveSearchFilters()">Search</button>
             </div>
         </div>
 
@@ -9989,7 +10000,7 @@
 
         async function verifyPasswordFlow(onSuccess) {
             if (!navigator.onLine || !window._fbUser || !window._fbDb || !window._fbDoc || !window._fbGetDoc) {
-                return showAppAlert("Backend verification requires an active internet connection and Firebase sign-in.");
+                return showAppAlert("Please check your internet connection and sign in to verify this action on the server.");
             }
             showAppPrompt('Enter Master Password / PIN:', true, async (attempt) => {
                 showLoader(true);
@@ -10541,6 +10552,27 @@
             return s;
         }
 
+        function formatFullMonthName(label) {
+            if (!label) return '';
+            const s = String(label).trim();
+            const fullNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+            const shortMap = { january:0,february:1,march:2,april:3,may:4,june:5,july:6,august:7,september:8,october:9,november:10,december:11,jan:0,feb:1,mar:2,apr:3,jun:5,jul:6,aug:7,sep:8,sept:8,oct:9,nov:10,dec:11 };
+            let m = s.match(/(\d{1,2})[\s\-\/]([A-Za-z]+)[\s\-\/](\d{4})\s*(?:to|\-|–|—)\s*(\d{1,2})[\s\-\/]([A-Za-z]+)[\s\-\/](\d{4})/i);
+            if (m) {
+                const m1 = shortMap[m[2].toLowerCase()], y1 = m[3];
+                const m2 = shortMap[m[5].toLowerCase()], y2 = m[6];
+                if (m1 !== undefined && m2 !== undefined) {
+                    if (m1 === m2 && y1 === y2) return `${fullNames[m1]} ${y1}`;
+                    return `${fullNames[m2]} ${y2}`;
+                }
+            }
+            m = s.match(/([A-Za-z]+)\s+(\d{4})/i);
+            if (m && shortMap[m[1].toLowerCase()] !== undefined) {
+                return `${fullNames[shortMap[m[1].toLowerCase()]]} ${m[2]}`;
+            }
+            return s;
+        }
+
         function formatSessionLabel(key, opts = {}) {
             if (!key) return '';
             if (key === '__all__') return opts.masterText || 'All Months Combined';
@@ -10549,7 +10581,6 @@
             if (!meta) return key;
             const revNum = meta.revision_number || (key.includes('_rev_') ? parseInt(key.split('_rev_')[1].split('_')[0]) : 1);
 
-            // If month family has more than 1 revision, show Audit label even for Audit 1
             const root = meta.root_key || (key.includes('_rev_') ? key.split('_rev_')[0] : key);
             let familyCount = 0;
             for (const k of Object.keys(dbIndex)) {
@@ -10560,7 +10591,8 @@
             const revStr = showAuditLabel ? ` (Audit ${revNum})` : '';
             const numStr = meta.audit_number ? ` [${meta.audit_number}]` : '';
             const statusStr = opts.shortStatus ? (meta.finalized ? ' (Cls)' : ' (Drf)') : (meta.finalized ? ' (Closed)' : ' (Draft)');
-            return `${meta.month}${revStr}${numStr}${opts.hideStatus ? '' : statusStr}`;
+            const cleanPeriod = formatFullMonthName(meta.month);
+            return `${cleanPeriod}${revStr}${numStr}${opts.hideStatus ? '' : statusStr}`;
         }
 
         async function openSuspenseFilter() {
@@ -10932,17 +10964,17 @@
             const lastKey = sessionStorage.getItem('dash_last_key');
             const lastFilter = sessionStorage.getItem('dash_last_filter') || 'all';
             const wrapper = document.getElementById('wrap-dash-scope');
-            if (lastKey && (lastKey === '__all__' || dbIndex[lastKey])) {
-                // Build label from data — no DOM read needed
-                const restoredLabel = formatSessionLabel(lastKey);
-                document.getElementById('dash-scope').value = lastKey;
+            const defaultKey = (lastKey && (lastKey === '__all__' || dbIndex[lastKey])) ? lastKey : keys[0];
+            if (defaultKey) {
+                const restoredLabel = formatSessionLabel(defaultKey);
+                document.getElementById('dash-scope').value = defaultKey;
                 wrapper.querySelector('.trigger-text').innerText = restoredLabel;
                 wrapper.classList.add('has-value');
                 optContainer.querySelectorAll('.custom-option').forEach(o => {
                     o.classList.remove('selected');
-                    if (o.getAttribute('data-value') === lastKey) o.classList.add('selected');
+                    if (o.getAttribute('data-value') === defaultKey) o.classList.add('selected');
                 });
-                loadDashboardMonth(lastKey).then(() => {
+                loadDashboardMonth(defaultKey).then(() => {
                     if (lastFilter !== 'all') setDashFilter(lastFilter);
                 });
             } else {
@@ -12948,6 +12980,13 @@ Upload the correct file.`);
         let _archiveAllEntries = [];
         let _archiveTempDrafts = {};
 
+        function _defaultOneMonthRange() {
+            const to = new Date();
+            const from = new Date(to.getFullYear(), to.getMonth() - 1, to.getDate());
+            const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+            return { from: iso(from), to: iso(to) };
+        }
+
         async function openArchive(showFinalized) {
             showLoader(true);
             document.getElementById('archive-title').innerText = showFinalized ? "Previous Audits" : "Drafts";
@@ -12964,12 +13003,13 @@ Upload the correct file.`);
             currentArchiveData = _archiveAllEntries.slice();
             currentArchivePage = 1;
 
+            const defRange = _defaultOneMonthRange();
             const qEl = document.getElementById('archive-search-input');
             const fEl = document.getElementById('archive-date-from');
             const tEl = document.getElementById('archive-date-to');
             if (qEl) qEl.value = '';
-            if (fEl) fEl.value = '';
-            if (tEl) tEl.value = '';
+            if (fEl) fEl.value = defRange.from;
+            if (tEl) tEl.value = defRange.to;
 
             renderArchivePage();
             showLoader(false);
@@ -14395,7 +14435,7 @@ Upload the correct file.`);
 
             const options = [];
             if (hasFirebase) options.push({
-                key: 'firebase', label: 'Firebase', sub: 'Google Cloud Firestore',
+                key: 'firebase', label: 'Server', sub: 'Cloud Storage',
                 icon: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 22 22 7 12 2"/><line x1="12" y1="22" x2="12" y2="2"/><line x1="2" y1="7" x2="22" y2="7"/></svg>`
             });
             if (hasGithub) options.push({
@@ -15207,7 +15247,7 @@ Upload the correct file.`);
             try {
                 if (!window._fbSignIn || !window._fbAuth || !window._fbProvider) {
                     showLoader(false);
-                    return showAppAlert("Firebase not loaded yet. Please wait a moment and try again.");
+                    return showAppAlert("Server connection is still starting. Please wait a moment and try again.");
                 }
                 const result = await window._fbSignIn(window._fbAuth, window._fbProvider);
                 window._fbUser = result.user;
@@ -15647,7 +15687,7 @@ Upload the correct file.`);
                     statusBody.innerHTML = `
                     <div style="display:flex;align-items:center;gap:8px;margin-top:6px;">
                         <svg style="width:18px;height:18px;stroke:var(--text-muted);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0;" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-                        <div style="font-size:0.78rem;color:var(--text-muted);">No cloud backup found. Click <b>Backup to Firebase</b> to create one.</div>
+                        <div style="font-size:0.78rem;color:var(--text-muted);">No cloud backup found. Click <b>Backup to Server</b> to create one.</div>
                     </div>`;
                 }
             } catch (e) {
@@ -15660,7 +15700,7 @@ Upload the correct file.`);
         // Delete a specific backup version (explicit user action only)
         async function deleteFirebaseBackupVersion(versionId) {
             if (!window._fbUser) return showAppAlert("Please sign in with Google first.");
-            showAppConfirm("Delete this cloud backup version?\n\nThis version will be permanently removed from Firebase.", async () => {
+            showAppConfirm("Delete this cloud backup version?\n\nThis version will be permanently removed from the server.", async () => {
                 showLoader(true);
                 try {
                     const dealerID = window._fbUser.email.split('@')[0].toUpperCase();
@@ -15706,7 +15746,7 @@ Upload the correct file.`);
                 }
 
                 const ok = await _openFbSummaryModal({
-                    title: 'Confirm Firebase Backup',
+                    title: 'Confirm Server Backup',
                     subtitle: 'Review the records and device info before uploading',
                     bodyHtml: _renderManifestHtml({
                         manifest,
@@ -15773,7 +15813,7 @@ Upload the correct file.`);
                 showLoader(false);
 
                 const ok = await _openFbSummaryModal({
-                    title: 'Confirm Firebase Restore',
+                    title: 'Confirm Server Restore',
                     subtitle: 'Review backup contents and impact before restoring',
                     bodyHtml: _renderManifestHtml({
                         manifest: bkManifest,
@@ -15786,7 +15826,7 @@ Upload the correct file.`);
                         },
                         diff,
                         safetyNote: hasLocalData
-                            ? '<b>Automatic Safety Backup:</b> Before replacing local data, your current device data will be automatically backed up to Firebase with a <b>Safety</b> tag.'
+                            ? '<b>Automatic Safety Backup:</b> Before replacing local data, your current device data will be automatically backed up to the server with a <b>Safety</b> tag.'
                             : 'This device currently has no audit records, so restoring will cleanly populate it.'
                     }),
                     confirmLabel: 'Confirm & Restore',
@@ -16219,7 +16259,7 @@ Upload the correct file.`);
 
             const dealerId = getCurrentDealerId();
             if (!dealerId || !window._fbUser || !window._fbDb || !window._fbSetDoc || !window._fbDoc) {
-                return showAppAlert("Firebase connection is required to register an Auditor ID.");
+                return showAppAlert("Please connect to the internet to register an Auditor ID.");
             }
 
             const now = new Date();
@@ -16271,7 +16311,7 @@ Upload the correct file.`);
                 await loadAuditorProfiles(true, false);
                 showAppAlert(`Auditor Profile Created!\n\nEmployee / Auditor ID: ${auditorId}\nName: ${payload.name}\n(3 free edits available)`);
             } catch (err) {
-                showAppAlert("Failed to create auditor profile on Firebase: " + (err.message || err));
+                showAppAlert("Could not create auditor profile right now. Please check your connection and try again.");
             } finally {
                 showLoader(false);
             }
@@ -16290,7 +16330,7 @@ Upload the correct file.`);
         async function submitAuditorEditRequest(auditorId) {
             const dealerId = getCurrentDealerId();
             if (!dealerId || !window._fbDb || !window._fbUpdateDoc || !window._fbDoc) {
-                return showAppAlert("Firebase connection is required to request admin edit approval.");
+                return showAppAlert("Please connect to the internet to request admin edit approval.");
             }
             const reasonEl = document.getElementById('aud-req-reason-' + auditorId);
             const reason = (reasonEl ? reasonEl.value.trim() : '').slice(0, 200);
@@ -16317,7 +16357,7 @@ Upload the correct file.`);
         async function saveAuditorProfileEdit(auditorId, isApprovedEdit) {
             const dealerId = getCurrentDealerId();
             if (!dealerId || !window._fbDb || !window._fbUpdateDoc || !window._fbDoc) {
-                return showAppAlert("Firebase connection is required to save auditor edits.");
+                return showAppAlert("Please connect to the internet to save auditor edits.");
             }
             const name = (document.getElementById('aud-edit-name-' + auditorId)?.value || '').trim().slice(0, 80);
             const dob = (document.getElementById('aud-edit-dob-' + auditorId)?.value || '').trim().slice(0, 20);
@@ -16373,7 +16413,7 @@ Upload the correct file.`);
                     showAppAlert(`Profile updated. ${3 - nextCount} free edit(s) remaining.`);
                 }
             } catch (err) {
-                showAppAlert("Failed to save edit (Firebase rules check): " + (err.message || err));
+                showAppAlert("Could not save changes right now. Please check your connection and try again.");
             } finally {
                 showLoader(false);
             }
@@ -16932,7 +16972,7 @@ Upload the correct file.`);
         }
 
         async function deleteUserAccount(uid, dealerID) {
-            showAppConfirm(`DANGER: Delete user account ${dealerID}?\n\nThis removes their Firestore metadata. You must manually delete them from Firebase Auth.`, async () => {
+            showAppConfirm(`DANGER: Delete user account ${dealerID}?\n\nThis removes their server records. Please also remove their login access from the server console if needed.`, async () => {
                 showLoader(true);
                 try {
                     const docRef = window._fbDoc(window._fbDb, 'users', uid);
