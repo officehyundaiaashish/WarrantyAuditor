@@ -4904,7 +4904,7 @@
             align-items: center !important;
             justify-content: center !important;
         }
-        #dialog-input, #dash-search, #search-claim, #new-code-id, #fc-search, #sc-search {
+        #dialog-input, #dash-search, #search-claim, #new-code-id, #fc-search, #sc-search, #archive-search-input {
             margin-bottom: 0 !important;
         }
         /* Preserve search SVG icon & keyboard button clearance across all density modes */
@@ -4913,11 +4913,13 @@
         html[data-compact] #fc-search,
         html[data-compact] #sc-search,
         html[data-compact] #nc-search,
+        html[data-compact] #archive-search-input,
         #dash-search,
         #search-claim,
         #fc-search,
         #sc-search,
-        #nc-search {
+        #nc-search,
+        #archive-search-input {
             padding-left: 40px !important;
             padding-right: 44px !important;
         }
@@ -8754,13 +8756,13 @@
                 </div>
             </div>
             <div style="position:relative; width:100%; margin-bottom:8px;">
-                <svg style="position:absolute; left:11px; top:50%; transform:translateY(-50%); width:15px; height:15px; stroke:var(--text-muted); stroke-width:2; fill:none; pointer-events:none;" viewBox="0 0 24 24">
+                <svg style="position:absolute; left:13px; top:50%; transform:translateY(-50%); width:16px; height:16px; stroke:var(--text-muted); stroke-width:2; fill:none; pointer-events:none; z-index:2;" viewBox="0 0 24 24">
                     <circle cx="11" cy="11" r="8"></circle>
                     <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                 </svg>
-                <input type="text" id="archive-search-input" inputmode="numeric" class="input" placeholder="Search month or audit no." style="margin:0; height:36px; font-size:0.82rem; padding-left:34px; padding-right:42px; width:100%; box-sizing:border-box;" onkeydown="if(event.key==='Enter') applyArchiveSearchFilters();">
+                <input type="text" id="archive-search-input" inputmode="numeric" class="input" placeholder="Search month or audit no." style="margin:0; height:38px; font-size:0.84rem; width:100%; box-sizing:border-box;" onkeydown="if(event.key==='Enter') applyArchiveSearchFilters();">
                 <button type="button" onclick="if(typeof toggleKeyboardMode==='function') toggleKeyboardMode('archive-search-input', this)"
-                    style="position:absolute; right:6px; top:50%; transform:translateY(-50%); background:var(--bg-base); border:1px solid var(--border); border-radius:50%; width:26px; height:26px; display:inline-flex; align-items:center; justify-content:center; cursor:pointer; color:var(--text-muted); padding:0;"
+                    style="position:absolute; right:6px; top:50%; transform:translateY(-50%); background:var(--bg-base); border:1px solid var(--border); border-radius:50%; width:26px; height:26px; display:inline-flex; align-items:center; justify-content:center; cursor:pointer; color:var(--text-muted); padding:0; z-index:2;"
                     title="Toggle Numpad / Textpad">
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <rect x="2" y="3" width="20" height="14" rx="2" />
@@ -12980,10 +12982,24 @@ Upload the correct file.`);
         let _archiveAllEntries = [];
         let _archiveTempDrafts = {};
 
-        function _defaultOneMonthRange() {
+        function _defaultOneMonthRange(entries) {
+            let latestEnd = '';
+            if (Array.isArray(entries)) {
+                entries.forEach(item => {
+                    const key = Array.isArray(item) ? item[0] : item;
+                    const km = String(key || '').match(/^audit_(\d{4}-\d{2}-\d{2})_(\d{4}-\d{2}-\d{2})/);
+                    if (km && km[2] > latestEnd) latestEnd = km[2];
+                });
+            }
+            const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+            if (latestEnd) {
+                const parts = latestEnd.split('-').map(Number);
+                const firstDay = new Date(parts[0], parts[1] - 1, 1);
+                const lastDay = new Date(parts[0], parts[1], 0);
+                return { from: iso(firstDay), to: iso(lastDay) };
+            }
             const to = new Date();
             const from = new Date(to.getFullYear(), to.getMonth() - 1, to.getDate());
-            const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
             return { from: iso(from), to: iso(to) };
         }
 
@@ -13003,7 +13019,7 @@ Upload the correct file.`);
             currentArchiveData = _archiveAllEntries.slice();
             currentArchivePage = 1;
 
-            const defRange = _defaultOneMonthRange();
+            const defRange = _defaultOneMonthRange(_archiveAllEntries);
             const qEl = document.getElementById('archive-search-input');
             const fEl = document.getElementById('archive-date-from');
             const tEl = document.getElementById('archive-date-to');
@@ -13022,8 +13038,8 @@ Upload the correct file.`);
             const tVal = document.getElementById('archive-date-to')?.value || '';
             currentArchiveData = _archiveAllEntries.filter(([key, meta]) => {
                 if (q) {
-                    const hay = `${meta?.month || ''} ${meta?.audit_number || ''} ${meta?.audit_remark || ''} ${key}`.toLowerCase();
-                    if (!hay.includes(q)) return false;
+                    const hay = `${meta?.month || ''} ${formatFullMonthName(meta?.month || '')} ${meta?.audit_number || ''} ${meta?.audit_remark || ''} ${key}`.toLowerCase();
+                    return hay.includes(q);
                 }
                 if (fVal || tVal) {
                     const km = key.match(/^audit_(\d{4}-\d{2}-\d{2})_(\d{4}-\d{2}-\d{2})/);
