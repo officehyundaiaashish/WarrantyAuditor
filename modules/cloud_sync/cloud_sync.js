@@ -27,10 +27,13 @@
 
     const QUEUE_KEY = 'cloud_sync_queue_v1';
     const META_KEY = 'cloud_sync_meta_v1';
+    const TEMP_DRAFTS_KEY = 'cloud_sync_temp_drafts_v1';
     const DEVICE_KEY = 'cloud_sync_device_id';
     const OWNER_KEY = 'cloud_sync_local_owner_id';
     const MAX_RAW_BASE_BYTES = 750000;
     const CHUNK_SIZE = 750000;
+    // Version 3: workspace claim markings stay temporary in memory until user taps Save Changes
+    const MANUAL_SAVE_MODE = true;
 
     let started = false;
     let activeDealerId = '';
@@ -1120,9 +1123,12 @@
 
     // ── Public Hooks Called by App ──────────────────────────────────────────
 
-    async function onSessionSaved(auditId, sessionData) {
+    async function onSessionSaved(auditId, sessionData, options) {
         if (applyingRemote || !auditId || !sessionData) return;
         if (!hasLocalforage()) return;
+        const opts = options || {};
+        // In Version 3 manual-save mode, skip auto-pushing claim markings until user taps Save Changes
+        if (MANUAL_SAVE_MODE && !opts.forceCommit && !opts.isNewAuditCreate) return;
         const nowMs = Date.now();
         const prev = metaCache.audits[auditId];
 
@@ -1217,6 +1223,155 @@
             } catch (err) {
                 console.warn('[CloudSync] Delete sync error for', aid, err);
             }
+        }
+    }
+
+    // ── Version 3: Manual Save / Modify + Temporary Offline Drafts + Fresh Pull ──
+
+    function countDirtyEntries(prevAuditData, nextAuditData) {
+        return diffAuditEntries(prevAuditData, nextAuditData, 1).length;
+    }
+
+    async function loadTempDraftsMap() {
+        if (!hasLocalforage()) return {};
+        try {
+            const m = await window.localforage.getItem(TEMP_DRAFTS_KEY);
+            return (m && typeof m === 'object') ? m : {};
+        } catch (_) {
+            return {};
+        }
+    }
+
+    async function saveTempDraft(auditId, auditData, monthLabel) {
+        if (!hasLocalforage() || !auditId) return false;
+        const map = await loadTempDraftsMap();
+        map[auditId] = {
+            auditId,
+            month: String(monthLabel || ''),
+            audit_data: JSON.parse(JSON.stringify(auditData || {})),
+            savedAt: new Date().toISOString(),
+            savedAtLabel: new Date().toLocaleString()
+        };
+        await window.localforage.setItem(TEMP_DRAFTS_KEY, map);
+        return true;
+    }
+
+    async function getTempDraft(auditId) {
+        if (!auditId) return null;
+        const map = await loadTempDraftsMap();
+        return map[auditId] || null;
+    }
+
+    async function getAllTempDrafts() {
+        return loadTempDraftsMap();
+    }
+
+    async function clearTempDraft(auditId) {
+        if (!hasLocalforage() || !auditId) return;
+        const map = await loadTempDraftsMap();
+        if (map[auditId]) {
+            delete map[auditId];
+            await window.localforage.setItem(TEMP_DRAFTS_KEY, map);
+        }
+    }
+
+    async function commitAuditChanges(auditId, sessionData, prevAuditData) {
+        if (!auditId || !sessionData) return { ok: false, error: 'Missing audit data' };
+        if (!navigator.onLine) return { ok: false, offline: true };
+        if (!isFbReady()) return { ok: false, offline: true, error: 'Not signed in online' };
+        const dealerId = getDealerId();
+        if (!dealerId || !isOwnerMatched(dealerId)) {
+            return { ok: false, error: 'Account mismatch — please refresh and sign in again.' };
+        }
+        const changes = diffAuditEntries(prevAuditData, sessionData.audit_data || {}, Date.now());
+        updateStatusBadge('syncing');
+        try {
+            // Ensure base read-only audit exists first (create-only — never overwrites base list)
+            await writeAuditBaseCreateOnly(dealerId, auditId);
+            // Send only the edited/added/cleared claim markings
+            for (let i = 0; i < changes.length; i++) {
+                await writeSingleEntry(dealerId, auditId, changes[i]);
+                metaCache.audits[auditId] = metaCache.audits[auditId] || { entriesSnap: {}, metaUpdatedAtMs: 0, uploaded: true };
+                metaCache.audits[auditId].entriesSnap[changes[i].claimNo] = {
+                    hash: changes[i].cleared ? '' : simpleHash(stableStringify(changes[i].entry)),
+                    updatedAtMs: changes[i].updatedAtMs
+                };
+            }
+            // Update mutable metadata only
+            const meta = pickMutableMeta(sessionData, auditId, Date.now());
+            await writeAuditMetaUpdate(dealerId, auditId, meta);
+            await saveMeta();
+            await clearTempDraft(auditId);
+            updateStatusBadge('synced');
+            return { ok: true, count: changes.length };
+        } catch (err) {
+            console.warn('[CloudSync] Commit error:', err);
+            const offline = !navigator.onLine || /offline|network|fetch|unavailable/i.test(String(err && err.message || err));
+            updateStatusBadge(offline ? 'offline' : 'error');
+            return { ok: false, offline, error: String(err && err.message || err) };
+        }
+    }
+
+    async function fetchFreshAuditSession(auditId) {
+        if (!auditId || !navigator.onLine || !isFbReady()) return null;
+        const dealerId = getDealerId();
+        if (!dealerId || !isOwnerMatched(dealerId)) return null;
+        try {
+            const ref = window._fbDoc(window._fbDb, 'users', dealerId, 'audits', auditId);
+            const snap = await window._fbGetDoc(ref);
+            if (!snap.exists()) return null;
+            const rd = snap.data() || {};
+            const rows = await decodeBaseRows(rd.base_rows_json, rd.base_rows_encoding);
+            const entriesSnap = await window._fbGetDocs(
+                window._fbCollection(window._fbDb, 'users', dealerId, 'audits', auditId, 'entries')
+            );
+            const auditData = {};
+            const snapMap = {};
+            entriesSnap.forEach(d => {
+                const ed = d.data() || {};
+                if (ed.claimNo && !ed.cleared && ed.entry) {
+                    auditData[ed.claimNo] = ed.entry;
+                    snapMap[ed.claimNo] = {
+                        hash: simpleHash(stableStringify(ed.entry)),
+                        updatedAtMs: Number(ed.updatedAtMs || 0)
+                    };
+                }
+            });
+            metaCache.audits[auditId] = {
+                entriesSnap: snapMap,
+                metaUpdatedAtMs: Number(rd.updatedAtMs || 0),
+                uploaded: true
+            };
+            await saveMeta();
+            const sessionObj = {
+                month: rd.month || '',
+                year: rd.year || '',
+                finalized: !!rd.finalized,
+                last_saved: rd.last_saved || '',
+                col_map: rd.col_map || {},
+                filtered_data: rows,
+                audit_data: auditData,
+                audit_remark: rd.audit_remark || '',
+                auditor_id: rd.auditor_id || '',
+                auditor_name: rd.auditor_name || '',
+                auditor_dealer_code: rd.auditor_dealer_code || '',
+                auditor_designation: rd.auditor_designation || '',
+                auditor_phone: rd.auditor_phone || '',
+                auditor_email: rd.auditor_email || '',
+                auditor_dob: rd.auditor_dob || '',
+                auditor_marital_status: rd.auditor_marital_status || '',
+                audit_number: rd.audit_number || undefined,
+                audit_cancel_count: rd.audit_cancel_count || 0,
+                audit_cancel_history: Array.isArray(rd.audit_cancel_history) ? rd.audit_cancel_history : [],
+                root_key: rd.root_key || auditId,
+                revision_number: rd.revision_number || 1,
+                created_at: rd.createdAt || new Date().toISOString()
+            };
+            if (!sessionObj.audit_number) delete sessionObj.audit_number;
+            return sessionObj;
+        } catch (err) {
+            console.warn('[CloudSync] Fresh fetch failed:', err);
+            return null;
         }
     }
 
@@ -1325,6 +1480,15 @@
         deleteAuditWithPin,
         manualSyncNow,
         getPendingCount,
+        // Version 3: Manual Save / Modify + Temporary Offline Drafts + Fresh Pull
+        countDirtyEntries,
+        commitAuditChanges,
+        saveTempDraft,
+        getTempDraft,
+        getAllTempDrafts,
+        clearTempDraft,
+        fetchFreshAuditSession,
+        MANUAL_SAVE_MODE,
         // Pure helpers exported for automated regression tests
         resolveLocalOwnerAction,
         safeDocId,
