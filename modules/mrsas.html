@@ -2304,20 +2304,27 @@
         text-align: left;
     }
     #importControlsCard .mrs-import-chevron {
-        width: 18px;
-        height: 18px;
-        color: var(--text-muted);
+        width: 14px;
+        height: 14px;
+        stroke: var(--text-muted);
+        stroke-width: 2.2;
         flex-shrink: 0;
-        transition: transform 0.2s ease;
+        transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), stroke 0.3s ease;
     }
     #importControlsCard.open .mrs-import-chevron {
         transform: rotate(180deg);
+        stroke: var(--primary);
+    }
+    @keyframes waExpandIn {
+        from { opacity: 0; transform: translateY(-8px) scale(0.97); }
+        to { opacity: 1; transform: translateY(0) scale(1); }
     }
     #importControlsCard .mrs-import-body {
         display: none;
         margin-top: 12px;
         padding-top: 12px;
         border-top: 1px solid var(--border);
+        animation: waExpandIn 0.25s cubic-bezier(0.16, 1, 0.3, 1);
     }
     #importControlsCard.open .mrs-import-body {
         display: block;
@@ -2358,6 +2365,43 @@
             grid-template-columns: 1fr !important;
         }
     }
+    </style>
+    <style>
+        #btn-back-menu, .btn-main-menu {
+            background: rgba(100, 116, 139, 0.14) !important;
+            border: 1px solid rgba(100, 116, 139, 0.30) !important;
+            color: #334155 !important;
+            font-weight: 700 !important;
+            transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease !important;
+        }
+        #btn-back-menu:hover, .btn-main-menu:hover {
+            background: rgba(100, 116, 139, 0.22) !important;
+            border-color: rgba(100, 116, 139, 0.44) !important;
+            color: #1e293b !important;
+        }
+        [data-theme="dark"] #btn-back-menu, [data-theme="dark"] .btn-main-menu {
+            background: rgba(148, 163, 184, 0.16) !important;
+            border-color: rgba(148, 163, 184, 0.30) !important;
+            color: #cbd5e1 !important;
+        }
+        [data-theme="dark"] #btn-back-menu:hover, [data-theme="dark"] .btn-main-menu:hover {
+            background: rgba(148, 163, 184, 0.24) !important;
+            border-color: rgba(148, 163, 184, 0.44) !important;
+            color: #f1f5f9 !important;
+        }
+        /* Compact PC fit for Warranty Payment Ledger */
+        @media (min-width: 761px) {
+            body { font-size: 13px !important; }
+            header { padding: 5px 14px !important; min-height: 40px !important; }
+            .content-wrap { padding: 8px 12px !important; gap: 6px !important; max-width: 100% !important; }
+            .card, .panel, .section-card { padding: 8px 10px !important; margin-bottom: 6px !important; border-radius: 10px !important; }
+            table th, table td { padding: 5px 7px !important; font-size: 0.72rem !important; }
+            input, select { height: 30px !important; font-size: 0.74rem !important; }
+        }
+        html[data-compact="1"] .content-wrap { padding: 8px 12px !important; }
+        html[data-compact="2"] .content-wrap { padding: 6px 10px !important; }
+        html[data-compact="3"] .content-wrap { padding: 4px 8px !important; }
+        html[data-compact="4"] .content-wrap { padding: 3px 6px !important; }
     </style>
 </head>
 
@@ -5429,7 +5473,44 @@
     body { padding: 10px; }
     @page { margin: 12mm; size: A4 landscape; }
   }
-</style></head><body>
+</style>    <style>
+        #btn-back-menu, .btn-main-menu {
+            background: rgba(100, 116, 139, 0.14) !important;
+            border: 1px solid rgba(100, 116, 139, 0.30) !important;
+            color: #334155 !important;
+            font-weight: 700 !important;
+            transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease !important;
+        }
+        #btn-back-menu:hover, .btn-main-menu:hover {
+            background: rgba(100, 116, 139, 0.22) !important;
+            border-color: rgba(100, 116, 139, 0.44) !important;
+            color: #1e293b !important;
+        }
+        [data-theme="dark"] #btn-back-menu, [data-theme="dark"] .btn-main-menu {
+            background: rgba(148, 163, 184, 0.16) !important;
+            border-color: rgba(148, 163, 184, 0.30) !important;
+            color: #cbd5e1 !important;
+        }
+        [data-theme="dark"] #btn-back-menu:hover, [data-theme="dark"] .btn-main-menu:hover {
+            background: rgba(148, 163, 184, 0.24) !important;
+            border-color: rgba(148, 163, 184, 0.44) !important;
+            color: #f1f5f9 !important;
+        }
+        /* Compact PC fit for Warranty Payment Ledger */
+        @media (min-width: 761px) {
+            body { font-size: 13px !important; }
+            header { padding: 5px 14px !important; min-height: 40px !important; }
+            .content-wrap { padding: 8px 12px !important; gap: 6px !important; max-width: 100% !important; }
+            .card, .panel, .section-card { padding: 8px 10px !important; margin-bottom: 6px !important; border-radius: 10px !important; }
+            table th, table td { padding: 5px 7px !important; font-size: 0.72rem !important; }
+            input, select { height: 30px !important; font-size: 0.74rem !important; }
+        }
+        html[data-compact="1"] .content-wrap { padding: 8px 12px !important; }
+        html[data-compact="2"] .content-wrap { padding: 6px 10px !important; }
+        html[data-compact="3"] .content-wrap { padding: 4px 8px !important; }
+        html[data-compact="4"] .content-wrap { padding: 3px 6px !important; }
+    </style>
+</head><body>
 <div class="print-header">
   <div>
     <div class="print-title">Warranty Payment Ledger</div>

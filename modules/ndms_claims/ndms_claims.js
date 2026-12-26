@@ -1527,22 +1527,34 @@
     details.nc-sec-card > summary.nc-sec-h::-webkit-details-marker { display: none; }
     .nc-import-chevron,
     details.nc-sec-card > summary.nc-sec-h::after {
-        content: ''; display: inline-block; width: 18px; height: 18px; flex: 0 0 18px;
+        content: ''; display: inline-block; width: 14px; height: 14px; flex: 0 0 14px;
         background: currentColor; color: var(--text-muted, #64748b);
-        -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
-        mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
-        transition: transform .24s cubic-bezier(.22, 1, .36, 1), color .2s ease;
+        -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+        mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+        transform: rotate(0deg);
+        transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), color 0.3s ease;
     }
     details.nc-sec-card > summary.nc-sec-h::after { margin-left: auto; }
+    .nc-import-toggle[aria-expanded="true"] .nc-import-chevron,
+    .nc-filter-toggle[aria-expanded="true"] .nc-import-chevron,
+    details.nc-sec-card[open] > summary.nc-sec-h::after,
+    details.nc-sec-card > summary.nc-sec-h[aria-expanded="true"]::after {
+        transform: rotate(180deg);
+        color: var(--primary, #2ab5a5);
+    }
     .nc-import-toggle[aria-expanded="false"] .nc-import-chevron,
+    .nc-filter-toggle[aria-expanded="false"] .nc-import-chevron,
     details.nc-sec-card:not([open]) > summary.nc-sec-h::after,
-    details.nc-sec-card > summary.nc-sec-h[aria-expanded="false"]::after { transform: rotate(-90deg); }
+    details.nc-sec-card > summary.nc-sec-h[aria-expanded="false"]::after {
+        transform: rotate(0deg);
+        color: var(--text-muted, #64748b);
+    }
     .nc-import-toggle:hover .nc-import-chevron,
     details.nc-sec-card > summary.nc-sec-h:hover::after { color: var(--primary, #2ab5a5); }
     @media (prefers-reduced-motion: reduce) {
         .nc-import-chevron, details.nc-sec-card > summary.nc-sec-h::after { transition: none; }
     }
-    details.nc-sec-card[open] > .nc-sec-body { margin-top: 10px; display: flex; flex-direction: column; gap: 10px; }
+    details.nc-sec-card[open] > .nc-sec-body { margin-top: 10px; display: flex; flex-direction: column; gap: 10px; animation: waExpandIn 0.25s cubic-bezier(0.16, 1, 0.3, 1); }
     .nc-note-box {
         background: var(--bg-base, #f8fafc); border: 1px solid var(--border, #e2e8f0);
         border-radius: 10px; padding: 10px 12px; font-size: 0.8rem; color: var(--text-main, #0f172a);
@@ -2646,11 +2658,14 @@
                 filterDateTo = (filterToEl && filterToEl.value) || '';
                 ncHasSearched = true;
                 currentPage = 1;
-                if (Object.keys((store && store.claims) || {}).length === 0 && navigator.onLine && window._fbUser) {
-                    const host = document.getElementById('ncListHost');
-                    if (host) {
-                        host.innerHTML = '<div style="text-align:center;padding:36px 16px;"><div class="wa-table-loading"><span class="wa-table-spinner"></span><span>Fetching NDMS claims from server...</span></div></div>';
-                    }
+                const host = document.getElementById('ncListHost');
+                const needCloudFetch = Object.keys((store && store.claims) || {}).length === 0 && navigator.onLine && window._fbUser;
+                if (host) {
+                    const msg = needCloudFetch ? 'Fetching NDMS claims from server...' : 'Searching NDMS claims...';
+                    host.innerHTML = `<div class="nc-table-wrap"><div style="text-align:center;padding:42px 16px;"><div class="wa-table-loading"><span class="wa-table-spinner"></span><span>${msg}</span></div></div></div>`;
+                }
+                await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 60)));
+                if (needCloudFetch) {
                     await pullFromCloud(false);
                 }
                 renderAll();

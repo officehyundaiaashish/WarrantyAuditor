@@ -484,7 +484,7 @@
         container.innerHTML = `
             <div class="flex-between">
                 <h3>Sublet Claims</h3>
-                <button class="btn" style="width:auto;" onclick="showScreen('screen-menu')">Back</button>
+                <button class="btn" style="width:auto;" onclick="showScreen('screen-menu')"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6" /></svg> Back</button>
             </div>
 
             <div class="sc-card">

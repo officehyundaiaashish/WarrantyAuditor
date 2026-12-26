@@ -2962,6 +2962,38 @@
         }
     }
 
+    // Show any NDMS Portal error banner automatically as a standard website dialog
+    (function setupPortalErrorDialogs() {
+        let lastMsg = '', lastAt = 0;
+        function showErrDialog(msg) {
+            const clean = String(msg || '').replace(/\bRetry\b/g, '').trim();
+            if (!clean) return;
+            const now = Date.now();
+            if (clean === lastMsg && (now - lastAt) < 2500) return;
+            lastMsg = clean; lastAt = now;
+            if (typeof window.showAppAlert === 'function') {
+                window.showAppAlert(clean);
+            }
+        }
+        function startObserver() {
+            const host = document.getElementById('screen-ndms-portal');
+            if (!host || host._npErrObs) return;
+            const obs = new MutationObserver(() => {
+                if (!host.classList.contains('active')) return;
+                const errs = host.querySelectorAll('.np-banner.err');
+                if (!errs.length) return;
+                const el = errs[errs.length - 1];
+                if (el.dataset.npAlerted) return;
+                el.dataset.npAlerted = '1';
+                showErrDialog(el.textContent || '');
+            });
+            obs.observe(host, { childList: true, subtree: true });
+            host._npErrObs = obs;
+        }
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startObserver);
+        else startObserver();
+    })();
+
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
     else init();
 

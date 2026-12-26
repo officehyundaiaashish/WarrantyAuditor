@@ -276,18 +276,21 @@
     }
     .fc-upload-chevron {
         flex-shrink: 0;
-        width: 18px;
-        height: 18px;
-        color: var(--text-muted, #64748b);
-        transition: transform 0.2s ease;
+        width: 14px;
+        height: 14px;
+        stroke: var(--text-muted, #64748b);
+        stroke-width: 2.2;
+        transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), stroke 0.3s ease;
     }
     .fc-upload-card.open .fc-upload-chevron {
         transform: rotate(180deg);
+        stroke: var(--primary, #2ab5a5);
     }
     .fc-upload-body {
         display: none;
         margin-top: 12px;
         padding-top: 12px;
+        animation: waExpandIn 0.25s cubic-bezier(0.16, 1, 0.3, 1);
         border-top: 1px solid var(--border, #e2e8f0);
     }
     .fc-upload-card.open .fc-upload-body {
@@ -1095,8 +1098,8 @@
 
         container.innerHTML = `
             <div class="flex-between">
-                <h3>Freight Claim Entries</h3>
-                <button class="btn" style="width:auto;" onclick="showScreen('screen-menu')">Back</button>
+                <h3>Freight Claims</h3>
+                <button class="btn" style="width:auto;" onclick="showScreen('screen-menu')"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6" /></svg> Back</button>
             </div>
 
             <div class="card fc-upload-card" id="fc-upload-card">
@@ -1107,14 +1110,14 @@
                             <polyline points="17 8 12 3 7 8"></polyline>
                             <line x1="12" y1="3" x2="12" y2="15"></line>
                         </svg>
-                        <span>Upload Source Excel File</span>
+                        <span>Upload Excel</span>
                     </span>
                     <svg class="fc-upload-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
                         <polyline points="6 9 12 15 18 9"></polyline>
                     </svg>
                 </button>
                 <div class="fc-upload-body" id="fc-upload-body">
-                    <label style="margin-bottom:8px; display:block; font-size:0.78rem; color:var(--text-muted);">Suspense P Freight Claim List (.xlsx, .xls, .csv)</label>
+                    <label style="margin-bottom:8px; display:block; font-size:0.78rem; color:var(--text-muted);">Select Excel / CSV file</label>
                     <div class="fc-upload-row">
                         <div class="file-upload-wrapper">
                             <input type="file" id="fc-file" accept=".xlsx, .xls, .csv">
@@ -1124,7 +1127,7 @@
                                     <polyline points="17 8 12 3 7 8"></polyline>
                                     <line x1="12" y1="3" x2="12" y2="15"></line>
                                 </svg>
-                                <span>Browse File to Add Claims</span>
+                                <span>Browse File</span>
                             </label>
                         </div>
                         <div class="fc-upload-actions">
@@ -1139,7 +1142,7 @@
             <div class="fc-ledger-card">
                 <div class="fc-ledger-header">
                     <div class="fc-ledger-title-group">
-                        <h4>Suspense (P) Freight Claims Ledger</h4>
+                        <h4>Freight Claims</h4>
                         <span class="fc-count-badge" id="fc-total-badge">0 Claims</span>
                     </div>
                     <div class="fc-ledger-actions">

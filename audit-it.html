@@ -5067,6 +5067,45 @@
             box-sizing: border-box !important;
             contain: inline-size;
         }
+        /* Keep ALL Back buttons across every screen a unique, calm dull-slate that never clashes with accent colors */
+        .screen > .flex-between .btn:not(.primary):not(.danger),
+        .nc-wrap > .flex-between #ncBtnBack,
+        .nc-btn-back,
+        .btn-main-menu,
+        button[onclick*="showScreen('screen-menu')"] {
+            background: rgba(100, 116, 139, 0.14) !important;
+            border: 1px solid rgba(100, 116, 139, 0.30) !important;
+            color: #334155 !important;
+            font-weight: 700 !important;
+            transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease !important;
+        }
+        .screen > .flex-between .btn:not(.primary):not(.danger):hover:not(:disabled),
+        .nc-wrap > .flex-between #ncBtnBack:hover:not(:disabled),
+        .nc-btn-back:hover:not(:disabled),
+        .btn-main-menu:hover:not(:disabled),
+        button[onclick*="showScreen('screen-menu')"]:hover:not(:disabled) {
+            background: rgba(100, 116, 139, 0.22) !important;
+            border-color: rgba(100, 116, 139, 0.44) !important;
+            color: #1e293b !important;
+        }
+        [data-theme="dark"] .screen > .flex-between .btn:not(.primary):not(.danger),
+        [data-theme="dark"] .nc-wrap > .flex-between #ncBtnBack,
+        [data-theme="dark"] .nc-btn-back,
+        [data-theme="dark"] .btn-main-menu,
+        [data-theme="dark"] button[onclick*="showScreen('screen-menu')"] {
+            background: rgba(148, 163, 184, 0.16) !important;
+            border-color: rgba(148, 163, 184, 0.30) !important;
+            color: #cbd5e1 !important;
+        }
+        [data-theme="dark"] .screen > .flex-between .btn:not(.primary):not(.danger):hover:not(:disabled),
+        [data-theme="dark"] .nc-wrap > .flex-between #ncBtnBack:hover:not(:disabled),
+        [data-theme="dark"] .nc-btn-back:hover:not(:disabled),
+        [data-theme="dark"] .btn-main-menu:hover:not(:disabled),
+        [data-theme="dark"] button[onclick*="showScreen('screen-menu')"]:hover:not(:disabled) {
+            background: rgba(148, 163, 184, 0.24) !important;
+            border-color: rgba(148, 163, 184, 0.44) !important;
+            color: #f1f5f9 !important;
+        }
         /* Keep ALL Clear buttons across every screen unmistakably dull red */
         #sc-clear-filters-btn,
         #fc-clear-filters-btn,
@@ -5216,22 +5255,42 @@
         }
         @keyframes waTblSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
         .wa-table-loading {
-            display: inline-flex;
+            position: sticky;
+            left: 0;
+            display: flex;
             align-items: center;
             justify-content: center;
             gap: 10px;
+            width: 100%;
+            min-height: 220px;
+            padding: 28px 16px;
+            box-sizing: border-box;
+            text-align: center;
             color: var(--primary, #1a73e8);
             font-weight: 700;
             font-size: 0.86rem;
         }
         .wa-table-spinner {
-            width: 18px;
-            height: 18px;
+            width: 22px;
+            height: 22px;
             border-radius: 50%;
-            border: 2.5px solid color-mix(in srgb, var(--primary, #1a73e8) 22%, transparent);
+            border: 3px solid color-mix(in srgb, var(--primary, #1a73e8) 22%, transparent);
             border-top-color: var(--primary, #1a73e8);
             animation: waTblSpin 0.7s linear infinite;
             flex-shrink: 0;
+        }
+        @media (max-width: 760px) {
+            .wa-table-loading {
+                flex-direction: column;
+                min-height: 170px;
+                padding: 24px 12px;
+                font-size: 0.8rem;
+                gap: 8px;
+            }
+            .wa-table-spinner {
+                width: 20px;
+                height: 20px;
+            }
         }
         /* Standardized UI Density scale (Normal = industry-standard modern app size) */
         html[data-compact="1"] { font-size: 15px; }
@@ -5337,6 +5396,23 @@
             overflow-x: auto !important;
             -webkit-overflow-scrolling: touch !important;
             scrollbar-width: none !important;
+        }
+        /* Match Previous Audits: keep Insights table box fixed size with internal scrolling */
+        #screen-dashboard #dash-table-wrap {
+            width: 100% !important;
+            max-width: 100% !important;
+            min-width: 0 !important;
+            min-height: 200px !important;
+            max-height: clamp(240px, calc(100dvh - 430px), 520px) !important;
+            overflow-x: auto !important;
+            overflow-y: auto !important;
+            contain: inline-size !important;
+            box-sizing: border-box !important;
+        }
+        #screen-dashboard #dash-table thead th {
+            position: sticky !important;
+            top: 0 !important;
+            z-index: 3 !important;
         }
         @media (min-width: 1024px) {
             #claims-table,
@@ -6229,11 +6305,42 @@
             background: rgba(20, 184, 166, 0.06);
         }
         .filter-collapse-chevron {
+            width: 14px !important;
+            height: 14px !important;
+            stroke: var(--text-muted) !important;
+            stroke-width: 2.2 !important;
             transform: rotate(180deg);
-            transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+            transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), stroke 0.3s ease;
+        }
+        .filter-collapse-bar:not(.is-collapsed) .filter-collapse-chevron {
+            stroke: var(--primary) !important;
         }
         .filter-collapse-bar.is-collapsed .filter-collapse-chevron {
             transform: rotate(0deg);
+            stroke: var(--text-muted) !important;
+        }
+        @keyframes waExpandIn {
+            from { opacity: 0; transform: translateY(-8px) scale(0.97); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        details[open] > *:not(summary) {
+            animation: waExpandIn 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        details > summary .wa-det-chevron,
+        #screen-auditors details > summary > span:last-child {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 14px;
+            height: 14px;
+            color: var(--text-muted);
+            transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), color 0.3s ease;
+            transform: rotate(0deg);
+        }
+        details[open] > summary .wa-det-chevron,
+        #screen-auditors details[open] > summary > span:last-child {
+            transform: rotate(180deg);
+            color: var(--primary);
         }
         /* Fast, silky-smooth global open/close animations everywhere */
         @keyframes fadeIn {
@@ -6840,7 +6947,8 @@
             display: grid;
             grid-template-rows: 1fr;
             opacity: 1;
-            transform: translateY(0);
+            transform: translateY(0) scale(1);
+            transform-origin: top center;
             background: var(--surface);
             border: 1px solid var(--border);
             border-top: none;
@@ -6848,10 +6956,10 @@
             margin-bottom: 10px;
             box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
             transition:
-                grid-template-rows 0.22s cubic-bezier(0.22, 1, 0.36, 1),
-                opacity 0.18s ease,
-                transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
-                margin-bottom 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+                grid-template-rows 0.25s cubic-bezier(0.16, 1, 0.3, 1),
+                opacity 0.25s cubic-bezier(0.16, 1, 0.3, 1),
+                transform 0.25s cubic-bezier(0.16, 1, 0.3, 1),
+                margin-bottom 0.25s cubic-bezier(0.16, 1, 0.3, 1);
         }
         .filter-collapse-body > * {
             overflow: hidden;
@@ -6876,11 +6984,30 @@
         .filter-collapse-body.is-collapsed {
             grid-template-rows: 0fr;
             opacity: 0;
-            transform: translateY(-6px);
+            transform: translateY(-8px) scale(0.97);
             margin-bottom: 6px !important;
             border-color: transparent;
             box-shadow: none;
             pointer-events: none;
+        }
+        /* Smooth open/close for <details> on modern browsers (matching calendar pop) */
+        :root { interpolate-size: allow-keywords; }
+        details::details-content {
+            opacity: 0;
+            transform: translateY(-8px) scale(0.97);
+            transform-origin: top center;
+            height: 0;
+            overflow: clip;
+            transition:
+                height 0.25s cubic-bezier(0.16, 1, 0.3, 1),
+                opacity 0.25s cubic-bezier(0.16, 1, 0.3, 1),
+                transform 0.25s cubic-bezier(0.16, 1, 0.3, 1),
+                content-visibility 0.25s allow-discrete;
+        }
+        details[open]::details-content {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+            height: auto;
         }
     
         /* Custom Theme-Aware Calendar Date Picker */
@@ -7695,18 +7822,6 @@
             <button type="button" onclick="openProfileEditor()" title="Edit Avatar & Nickname" style="background:rgba(42,181,165,0.1); border:1px solid rgba(42,181,165,0.3); color:var(--accent); border-radius:8px; padding:4px 8px; font-size:0.66rem; font-weight:700; cursor:pointer; flex-shrink:0;">Edit</button>
         </div>
         <!-- Actions -->
-        <button class="dp-item" id="sheet-ndms-sync-btn" onclick="closeUserSheet();setTimeout(function(){if(window.NdmsSyncModule)window.NdmsSyncModule.open();},180);">
-            <span class="dp-icon" style="background:rgba(245,158,11,0.14);">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2.2"
-                    stroke-linecap="round" stroke-linejoin="round">
-                    <polyline points="23 4 23 10 17 10" />
-                    <polyline points="1 20 1 14 7 14" />
-                    <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
-                </svg>
-            </span>
-            <span class="dp-label">Sync from NDMS</span>
-        </button>
-        <div class="dp-divider"></div>
         <button class="dp-item" onclick="closeUserSheet();setTimeout(openChangePasswordSheet,180);">
             <span class="dp-icon" style="background:rgba(59,130,246,0.12);">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2.2"
@@ -7925,6 +8040,18 @@
             <div class="menu-group" data-group-id="claims">
                 <div class="menu-group-label">Ledgers</div>
                 <div class="menu-grid">
+                    <div class="menu-card" data-tile-id="warranty_payments" tabindex="0" onclick="showScreen('screen-mrs-assigner')"
+                        onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showScreen('screen-mrs-assigner');}">
+                        <div class="menu-card-notif" id="mrs-notif-count">0</div>
+                        <svg class="menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
+                            stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                            <polyline points="14 2 14 8 20 8"></polyline>
+                            <line x1="16" y1="13" x2="8" y2="13"></line>
+                            <line x1="16" y1="17" x2="8" y2="17"></line>
+                        </svg>
+                        <span>Warranty Payments</span>
+                    </div>
                     <div class="menu-card" data-tile-id="ndms_claims" tabindex="0" onclick="if(window.NdmsClaimsModule) window.NdmsClaimsModule.open(); else showScreen('screen-ndms-claims');"
                         onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();if(window.NdmsClaimsModule) window.NdmsClaimsModule.open(); else showScreen('screen-ndms-claims');}">
                         <svg class="menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
@@ -7953,19 +8080,7 @@
                             <circle cx="5.5" cy="18.5" r="2.5"></circle>
                             <circle cx="18.5" cy="18.5" r="2.5"></circle>
                         </svg>
-                        <span>Freight Claim Entries</span>
-                    </div>
-                    <div class="menu-card" data-tile-id="warranty_payments" tabindex="0" onclick="showScreen('screen-mrs-assigner')"
-                        onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showScreen('screen-mrs-assigner');}">
-                        <div class="menu-card-notif" id="mrs-notif-count">0</div>
-                        <svg class="menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
-                            stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                            <polyline points="14 2 14 8 20 8"></polyline>
-                            <line x1="16" y1="13" x2="8" y2="13"></line>
-                            <line x1="16" y1="17" x2="8" y2="17"></line>
-                        </svg>
-                        <span>Warranty Payments</span>
+                        <span>Freight Claims</span>
                     </div>
                 </div>
             </div>
@@ -8607,8 +8722,12 @@
                 <b>Profile Policy:</b> Creating an Auditor Profile generates a unique <b>Auditor ID</b>. You may edit your profile up to <b>3 times</b>; after 3 edits, the profile locks and further changes require <b>Master Admin approval</b>.
             </div>
 
-            <div style="background:var(--bg-base); border:1px solid var(--border); border-radius:12px; padding:18px; margin-bottom:22px;">
-                <h4 style="margin-top:0; margin-bottom:12px;">Register New Auditor Profile</h4>
+            <details style="background:var(--bg-base); border:1px solid var(--border); border-radius:12px; padding:12px 16px; margin-bottom:16px;">
+                <summary style="cursor:pointer; font-weight:800; font-size:0.9rem; color:var(--text-main); list-style:none; display:flex; align-items:center; justify-content:space-between; user-select:none;">
+                    <span>Register New Auditor Profile</span>
+                    <span class="wa-det-chevron" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></span>
+                </summary>
+                <div style="margin-top:12px;">
                 <div class="grid-2" style="gap:12px;">
                     <div>
                         <label style="font-size:0.75rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:4px;">Auditor Full Name *</label>
@@ -8655,7 +8774,8 @@
                 <button class="btn primary" id="auditor-create-btn" style="margin-top:14px; width:100%;" onclick="createAuditorProfile()">
                     Register Auditor Profile
                 </button>
-            </div>
+                </div>
+            </details>
 
             <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; padding-bottom:8px; border-bottom:1px solid var(--border);">
                 <h3 style="margin:0; font-size:1.05rem;">Registered Auditors</h3>
@@ -8735,7 +8855,7 @@
                 <p style="margin-bottom:16px; font-size:0.84rem; color:var(--text-muted); line-height:1.45;">If you want a personal copy on your device, download a backup below or restore one anytime.</p>
 
                 <button class="btn primary" style="margin-bottom: 24px; padding: 14px;" onclick="backupDatabase()">
-                    <svg class="menu-icon" style="width:18px;height:18px;" viewBox="0 0 24 24">
+                    <svg style="width:18px;height:18px;stroke:#ffffff;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0;" viewBox="0 0 24 24">
                         <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                         <polyline points="7 10 12 15 17 10"></polyline>
                         <line x1="12" y1="15" x2="12" y2="3"></line>
@@ -9016,7 +9136,7 @@
     <div id="screen-new-audit" class="screen">
         <div class="flex-between">
             <h3>Setup Audit</h3>
-            <button class="btn" style="width:auto;" onclick="showScreen('screen-menu')">Back</button>
+            <button class="btn" style="width:auto;" onclick="showScreen('screen-menu')"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6" /></svg> Back</button>
         </div>
         <div class="card" style="max-width: 440px; margin: 0 auto; width: 100%;">
             <!-- Hidden inputs — retain YYYY-MM-DD for JS compatibility -->
@@ -18667,23 +18787,23 @@ Upload the correct file.`);
     <script src="modules/revision_audit/revision_audit.js"></script>
     <!-- Freight Claim Entries Module (Self-Contained Module Script) -->
     <script src="modules/freight_claims/freight_claims_seed.js"></script>
-    <script src="modules/freight_claims/freight_claims.js?v=1.1.6"></script>
+    <script src="modules/freight_claims/freight_claims.js?v=1.1.8"></script>
     <!-- Sublet Claims Module (Self-Contained Module Script) -->
-    <script src="modules/sublet_claims/sublet_claims.js?v=1.0.6"></script>
+    <script src="modules/sublet_claims/sublet_claims.js?v=1.0.7"></script>
     <!-- Home Menu Reorder Module (Self-Contained Module Script) -->
     <script src="modules/menu_reorder/menu_reorder.js"></script>
     <!-- Live Per-ID Multi-Device Cloud Sync Module (Offline-First) -->
     <script src="modules/cloud_sync/cloud_sync.js?v=1.0.4"></script>
     <!-- NDMS Live Sync & Diff Merge Module -->
     <script src="modules/ndms_sync/ndms_sync.js"></script>
-    <script src="modules/ndms_claims/ndms_claims.js?v=6.13.20"></script>
+    <script src="modules/ndms_claims/ndms_claims.js?v=6.13.22"></script>
     <!-- NDMS Remote Portal & Supabase Bridge Modules -->
     <script src="modules/ndms_portal/ndms_codes.js?v=1.0.1"></script>
     <script src="modules/ndms_portal/supabase_client.js?v=1.0.0"></script>
     <script src="modules/ndms_portal/ndms_portal_screens.js?v=1.0.30"></script>
     <script src="modules/ndms_portal/ndms_portal_search.js?v=1.0.1"></script>
     <script src="modules/ndms_portal/ndms_portal_ui.js?v=1.0.8"></script>
-    <script src="modules/ndms_portal/ndms_portal.js?v=1.0.31"></script>
+    <script src="modules/ndms_portal/ndms_portal.js?v=1.0.32"></script>
     <!-- Temporary Mobile Emulator Module (temporarily disabled) -->
     <!-- <script src="modules/mobile_emulator/mobile_emulator.js?v=1.0.0"></script> -->
     <script>
