@@ -5034,7 +5034,18 @@
             max-height: none !important;
         }
         #screen-freight-claims .fc-ledger-card,
-        #screen-sublet-claims .sc-card,
+        #screen-sublet-claims .sc-card {
+            flex: 0 0 auto !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            min-width: 0 !important;
+            height: auto !important;
+            max-height: none !important;
+            display: flex !important;
+            flex-direction: column !important;
+            overflow: visible !important;
+            box-sizing: border-box !important;
+        }
         #screen-ndms-claims .nc-card:not(.nc-import-card) {
             flex: 1 1 auto !important;
             width: 100% !important;
@@ -8542,27 +8553,76 @@
             overflow-x: hidden !important;
             overflow-y: hidden !important;
         }
-        /* Keep Freight & Sublet Claims fully scrollable on mobile & when Import is expanded (no clipped Prev/Next) */
+        /* Keep Freight & Sublet Claims fully scrollable on PC & mobile when Upload Excel is expanded */
+        #screen-freight-claims.active,
+        #screen-sublet-claims.active {
+            height: auto !important;
+            max-height: none !important;
+            overflow-y: visible !important;
+            padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px)) !important;
+        }
+        #screen-freight-claims .fc-ledger-card,
+        #screen-sublet-claims .sc-card {
+            overflow: visible !important;
+            flex: 0 0 auto !important;
+            height: auto !important;
+            max-height: none !important;
+        }
         @media (max-width: 760px) {
             #screen-freight-claims.active,
             #screen-sublet-claims.active {
-                height: auto !important;
-                max-height: none !important;
-                overflow-y: visible !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                min-width: 0 !important;
+                overflow-x: clip !important;
                 padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important;
+                box-sizing: border-box !important;
             }
+            #screen-freight-claims .fc-wrap,
+            #screen-sublet-claims .sc-wrap,
             #screen-freight-claims .fc-ledger-card,
-            #screen-sublet-claims .sc-card {
-                overflow: visible !important;
-                flex: 0 0 auto !important;
+            #screen-sublet-claims .sc-card,
+            #screen-freight-claims .fc-upload-card,
+            #screen-sublet-claims .sc-upload-card {
+                width: 100% !important;
+                max-width: 100% !important;
+                min-width: 0 !important;
+                box-sizing: border-box !important;
             }
-            #screen-freight-claims .fc-ledger-actions {
+            #screen-freight-claims .fc-ledger-actions,
+            #screen-sublet-claims .sc-actions {
                 display: flex !important;
                 justify-content: flex-end !important;
                 align-items: center !important;
                 gap: 6px !important;
                 margin-left: auto !important;
                 width: 100% !important;
+            }
+        }
+        /* Center empty 'Choose a date range...' placeholder on mobile & PC across tables */
+        .fc-empty,
+        .sc-empty,
+        .nc-empty,
+        .table-wrap tbody tr:only-child td[colspan],
+        #screen-freight-claims .fc-table-wrap tbody tr:only-child td[colspan],
+        #screen-sublet-claims .sc-table-wrap tbody tr:only-child td[colspan] {
+            text-align: center !important;
+        }
+        @media (max-width: 760px) {
+            .fc-empty,
+            .sc-empty,
+            .nc-empty {
+                position: sticky !important;
+                left: 0 !important;
+                width: 100% !important;
+                box-sizing: border-box !important;
+                display: flex !important;
+                flex-direction: column !important;
+                align-items: center !important;
+                justify-content: center !important;
+                text-align: center !important;
+                min-height: 150px !important;
+                padding: 20px 14px !important;
             }
         }
         /* Backup & Restore full fill on PC and mobile */
