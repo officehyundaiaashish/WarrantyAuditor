@@ -390,6 +390,7 @@ service cloud.firestore {
         'auditId', 'dealerID', 'month', 'year', 'root_key', 'revision_number',
         'col_map', 'base_rows_json', 'base_rows_encoding', 'base_row_count',
         'finalized', 'last_saved', 'audit_remark',
+        'audit_status', 'status_updated_at', 'reopened_at', 'closed_at', 'job_card_no',
         'auditor_id', 'auditor_name', 'auditor_dealer_code', 'auditor_designation',
         'auditor_phone', 'auditor_email', 'auditor_dob', 'auditor_marital_status',
         'audit_number', 'audit_cancel_count', 'audit_cancel_history',
@@ -429,6 +430,11 @@ service cloud.firestore {
         && isValidOptionalString('auditor_dob', 0, 30)
         && isValidOptionalString('auditor_marital_status', 0, 40)
         && isValidOptionalString('audit_number', 0, 120)
+        && (!( 'audit_status' in data ) || (data.audit_status is string && data.audit_status in ['open', 'closed', 'reopened', 'generated']))
+        && isValidOptionalString('status_updated_at', 0, 64)
+        && isValidOptionalString('reopened_at', 0, 64)
+        && isValidOptionalString('closed_at', 0, 64)
+        && isValidOptionalString('job_card_no', 0, 80)
         && isValidOptionalInt('audit_cancel_count', 0)
         && (!('audit_cancel_history' in data) || (data.audit_cancel_history is list && data.audit_cancel_history.size() <= 100))
         && isValidOptionalString('updatedByDevice', 0, 80);
@@ -577,11 +583,24 @@ service cloud.firestore {
           && areImmutableFieldsUnchanged([
             'auditId', 'dealerID', 'month', 'col_map',
             'base_rows_json', 'base_rows_encoding', 'base_row_count',
-            'createdAt', 'createdByUid'
+            'createdAt', 'createdByUid', 'job_card_no'
           ])
+          // Reopen guardrail: cannot reopen a frozen audit that already has an official audit number
+          && (
+            !(('audit_status' in request.resource.data) && request.resource.data.audit_status == 'reopened')
+            || !('audit_number' in resource.data)
+            || resource.data.audit_number == ''
+          )
           // Closing guardrail: closing an audit requires a verified registered auditor profile
           && (
-            !(request.resource.data.finalized == true && resource.data.finalized != true)
+            !(
+              (request.resource.data.finalized == true && resource.data.finalized != true)
+              || (
+                ('audit_status' in request.resource.data)
+                && request.resource.data.audit_status == 'closed'
+                && (!('audit_status' in resource.data) || resource.data.audit_status != 'closed')
+              )
+            )
             || (
               ('auditor_id' in request.resource.data)
               && request.resource.data.auditor_id is string
