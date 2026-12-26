@@ -11,6 +11,8 @@
         (function () {
             const t = localStorage.getItem('auditor_theme') || 'light';
             const isDark = t === 'dark';
+            if (isDark) document.documentElement.setAttribute('data-theme', 'dark');
+            else document.documentElement.removeAttribute('data-theme');
             const base = isDark ? '#202124' : '#f0f4f9';
             const accentMap = {
                 blue: isDark ? '#60a5fa' : '#1a73e8',
@@ -6811,7 +6813,7 @@
         html[data-compact] #screen-settings #new-code-id {
             border-radius: 999px !important;
             padding-left: 18px !important;
-            padding-right: 48px !important;
+            padding-right: 42px !important;
             margin-bottom: 0 !important;
             box-sizing: border-box !important;
         }
@@ -6832,13 +6834,16 @@
         #screen-settings #new-code-id + button,
         html[data-compact] #screen-settings #new-code-id + button {
             position: absolute !important;
-            right: 7px !important;
+            right: 6px !important;
             top: 50% !important;
             transform: translateY(-50%) !important;
-            width: 32px !important;
-            height: 32px !important;
-            min-width: 32px !important;
-            min-height: 32px !important;
+            width: 26px !important;
+            height: 26px !important;
+            min-width: 20px !important;
+            min-height: 20px !important;
+            max-width: 26px !important;
+            max-height: calc(100% - 6px) !important;
+            aspect-ratio: 1 / 1 !important;
             border-radius: 50% !important;
             padding: 0 !important;
             margin: 0 !important;
@@ -6847,40 +6852,80 @@
             justify-content: center !important;
             z-index: 2 !important;
             box-sizing: border-box !important;
-            overflow: visible !important;
+            overflow: hidden !important;
+        }
+        #screen-settings #new-code-id + button svg {
+            width: 13px !important;
+            height: 13px !important;
+            flex-shrink: 0 !important;
+        }
+        html[data-compact="3"] #screen-settings #new-code-id + button {
+            width: 22px !important;
+            height: 22px !important;
+            max-width: 22px !important;
+        }
+        html[data-compact="4"] #screen-settings #new-code-id + button {
+            width: 20px !important;
+            height: 20px !important;
+            max-width: 20px !important;
         }
 
-        /* ── Clearly Visible Active Filter Card State ── */
+        /* ── Clearly Visible Active Filter Card State (Matches Each Card's Top Accent) ── */
+        #dash-card-all, #ws-filter-all { --card-accent: var(--accent); }
+        #dash-card-clean, #ws-filter-clean, #dash-card-sublet, #ws-filter-sublet { --card-accent: var(--success); }
+        #dash-card-unclear, #ws-filter-unclear { --card-accent: var(--warning); }
+        #dash-card-pending, #ws-filter-pending { --card-accent: var(--text-muted); }
+        #dash-card-clean_sent_hmil, #ws-filter-clean_sent_hmil { --card-accent: #6366f1; }
+        #dash-card-send_to_hmi, #ws-filter-send_to_hmi { --card-accent: #d97706; }
+        #dash-card-mrs { --card-accent: var(--primary); }
+        #dash-card-suspense, #ws-filter-suspense { --card-accent: var(--danger); }
+
         .stat-card.active-filter,
         .stat-card.claim-card.active-filter,
         .ws-filter-btn.active-filter,
         .dash-filter-btn.active-filter {
             opacity: 1 !important;
-            background: color-mix(in srgb, var(--primary) 13%, var(--surface)) !important;
-            border-color: var(--primary) !important;
-            border-top-color: var(--primary) !important;
-            box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 40%, transparent), 0 4px 12px color-mix(in srgb, var(--primary) 16%, transparent) !important;
+            background: color-mix(in srgb, var(--card-accent, var(--primary)) 11%, var(--surface)) !important;
+            border-color: var(--card-accent, var(--primary)) !important;
+            border-top-color: var(--card-accent, var(--primary)) !important;
+            box-shadow: 0 0 0 2px color-mix(in srgb, var(--card-accent, var(--primary)) 38%, transparent), 0 4px 12px color-mix(in srgb, var(--card-accent, var(--primary)) 18%, transparent) !important;
             transform: translateY(-1px) !important;
         }
         [data-theme="dark"] .stat-card.active-filter,
         [data-theme="dark"] .stat-card.claim-card.active-filter,
         [data-theme="dark"] .ws-filter-btn.active-filter,
         [data-theme="dark"] .dash-filter-btn.active-filter {
-            background: color-mix(in srgb, var(--primary) 20%, var(--surface)) !important;
-            border-color: var(--primary) !important;
-            border-top-color: var(--primary) !important;
-            box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 48%, transparent), 0 4px 14px rgba(0, 0, 0, 0.35) !important;
+            background: color-mix(in srgb, var(--card-accent, var(--primary)) 18%, var(--surface)) !important;
+            border-color: var(--card-accent, var(--primary)) !important;
+            border-top-color: var(--card-accent, var(--primary)) !important;
+            box-shadow: 0 0 0 2px color-mix(in srgb, var(--card-accent, var(--primary)) 46%, transparent), 0 4px 14px rgba(0, 0, 0, 0.35) !important;
         }
         .stat-card.active-filter .stat-label,
         .stat-card.claim-card.active-filter .stat-label,
         .ws-filter-btn.active-filter .stat-label,
         .dash-filter-btn.active-filter .stat-label {
-            color: var(--primary) !important;
+            color: var(--card-accent, var(--primary)) !important;
             font-weight: 800 !important;
         }
-        .stat-card.active-filter .stat-value,
-        .stat-card.claim-card.active-filter .stat-value {
-            color: var(--primary) !important;
+
+        /* ── Mobile Right-Hand Thumb Ergonomics ── */
+        @media (max-width: 768px) {
+            .archive-card-actions {
+                justify-content: flex-end !important;
+            }
+            .auditor-card-actions {
+                display: flex !important;
+                flex-wrap: wrap !important;
+                justify-content: flex-end !important;
+                gap: 8px !important;
+            }
+            #screen-freight-claims .fc-ledger-actions,
+            #screen-freight-claims .fc-upload-actions,
+            #screen-sublet-claims .sc-actions,
+            #screen-ndms-claims .nc-search-row,
+            #screen-ndms-claims .nc-top-row > .nc-presets {
+                justify-content: flex-end !important;
+            }
         }
     </style>
 </head>
@@ -9126,20 +9171,31 @@
             document.documentElement.style.backgroundColor = color;
         }
         function applyTheme(theme) {
+            const isDark = theme === 'dark';
             document.documentElement.classList.add('theme-switching');
-            _syncStatusBarColor(theme);
-            requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.remove('theme-switching')));
-            requestAnimationFrame(() => {
-                if (theme === 'dark') document.body.setAttribute('data-theme', 'dark');
-                else document.body.removeAttribute('data-theme');
-                _syncStatusBarColor(theme);
-
-                // Sync with MRS Assigner Iframe
-                const mrsIfrm = document.getElementById('mrs-assigner-iframe');
-                if (mrsIfrm && mrsIfrm.contentWindow) {
-                    mrsIfrm.contentWindow.postMessage({ type: 'theme-change', theme: theme }, '*');
+            if (isDark) {
+                document.documentElement.setAttribute('data-theme', 'dark');
+                if (document.body) document.body.setAttribute('data-theme', 'dark');
+            } else {
+                document.documentElement.removeAttribute('data-theme');
+                if (document.body) document.body.removeAttribute('data-theme');
+            }
+            try {
+                if (typeof ACCENT_PRESETS !== 'undefined' && typeof savedAccentId !== 'undefined') {
+                    applyAccent(savedAccentId, savedAccentMode, false);
+                } else {
+                    _syncStatusBarColor(theme);
                 }
-            });
+            } catch (_) {
+                _syncStatusBarColor(theme);
+            }
+
+            // Sync with MRS Assigner Iframe
+            const mrsIfrm = document.getElementById('mrs-assigner-iframe');
+            if (mrsIfrm && mrsIfrm.contentWindow) {
+                mrsIfrm.contentWindow.postMessage({ type: 'theme-change', theme: theme }, '*');
+            }
+            requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.remove('theme-switching')));
         }
         let savedTheme = localStorage.getItem('auditor_theme') || 'light';
         applyTheme(savedTheme);
@@ -9188,16 +9244,19 @@
             const finalMode = mode === 'gradient' ? 'gradient' : 'solid';
             savedAccentId = preset.id;
             savedAccentMode = finalMode;
-            const isDark = (document.documentElement.getAttribute('data-theme') || document.body?.getAttribute('data-theme')) === 'dark';
+            const isDark = document.documentElement.getAttribute('data-theme') === 'dark' || document.body?.getAttribute('data-theme') === 'dark';
             const root = document.documentElement;
+            const targets = document.body ? [root, document.body] : [root];
             const primary = isDark ? preset.dark : preset.light;
             const hover = isDark ? preset.darkHover : preset.lightHover;
-            root.style.setProperty('--primary', primary);
-            root.style.setProperty('--primary-hover', hover);
-            root.style.setProperty('--accent', primary);
-            root.style.setProperty('--accent-grad', preset.grad);
-            root.setAttribute('data-accent', preset.id);
-            root.setAttribute('data-accent-mode', finalMode);
+            targets.forEach(el => {
+                el.style.setProperty('--primary', primary);
+                el.style.setProperty('--primary-hover', hover);
+                el.style.setProperty('--accent', primary);
+                el.style.setProperty('--accent-grad', preset.grad);
+                el.setAttribute('data-accent', preset.id);
+                el.setAttribute('data-accent-mode', finalMode);
+            });
             _syncStatusBarColor(isDark ? 'dark' : 'light', primary);
             if (persist) {
                 localStorage.setItem('auditor_accent_id', preset.id);
@@ -15691,7 +15750,9 @@ Upload the correct file.`);
                         ${buildEditFieldsHtml('Save Approved Edit &amp; Lock Profile', true)}
                     </div>` : (canFreeEdit ? `
                     <div style="margin-top:10px;">
-                        <button class="btn" style="width:auto; margin:0; padding:6px 12px; font-size:0.78rem;" onclick="toggleFreeAuditorEditBox('${escapeAttr(p.auditorId)}')">Edit Profile (${freeLeft} left)</button>
+                        <div class="auditor-card-actions">
+                            <button class="btn" style="width:auto; margin:0; padding:6px 12px; font-size:0.78rem;" onclick="toggleFreeAuditorEditBox('${escapeAttr(p.auditorId)}')">Edit Profile (${freeLeft} left)</button>
+                        </div>
                         <div id="aud-free-edit-box-${escapeAttr(p.auditorId)}" style="display:none; margin-top:10px; padding-top:10px; border-top:1px dashed var(--border);">
                             ${buildEditFieldsHtml('Save Profile Changes', false)}
                         </div>
@@ -15700,10 +15761,14 @@ Upload the correct file.`);
                         <b>Pending Master Admin Approval</b>${p.editRequestReason ? ` — Reason: ${escapeHtml(p.editRequestReason)}` : ''}
                     </div>` : `
                     <div style="margin-top:10px;">
-                        <button class="btn" style="width:auto; margin:0; padding:6px 12px; font-size:0.78rem;" onclick="toggleAuditorEditRequestBox('${escapeAttr(p.auditorId)}')">Request Admin Edit Approval</button>
+                        <div class="auditor-card-actions">
+                            <button class="btn" style="width:auto; margin:0; padding:6px 12px; font-size:0.78rem;" onclick="toggleAuditorEditRequestBox('${escapeAttr(p.auditorId)}')">Request Admin Edit Approval</button>
+                        </div>
                         <div id="aud-req-box-${escapeAttr(p.auditorId)}" style="display:none; margin-top:8px;">
                             <input type="text" id="aud-req-reason-${escapeAttr(p.auditorId)}" class="input" maxlength="200" placeholder="Reason for edit request *" required style="margin:0 0 8px 0; font-size:0.82rem;">
-                            <button class="btn primary" style="width:auto; margin:0; padding:6px 14px; font-size:0.78rem;" onclick="submitAuditorEditRequest('${escapeAttr(p.auditorId)}')">Submit Edit Request</button>
+                            <div class="auditor-card-actions">
+                                <button class="btn primary" style="width:auto; margin:0; padding:6px 14px; font-size:0.78rem;" onclick="submitAuditorEditRequest('${escapeAttr(p.auditorId)}')">Submit Edit Request</button>
+                            </div>
                         </div>
                     </div>`));
 
