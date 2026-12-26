@@ -86,9 +86,11 @@ assert.match(html, /CloudSyncModule\.queueLedgerSync\('mrs_ledger'\)/, 'MRS chan
 assert.match(html, /CloudSyncModule\.queueLedgerSync\('custom_codes'\)/, 'Custom code changes must queue ledger sync');
 assert.match(fc, /CloudSyncModule\.queueLedgerSync\('freight_claims'\)/, 'Freight ledger changes must queue ledger sync');
 assert.match(fc, /reloadFromStorage/, 'Freight module must expose reloadFromStorage for live sync updates');
-assert.match(html, /id="header-sync-slot"/, 'Top header must show real-time sync indicator across all screens');
-assert.ok(!html.includes('id="sheet-backup-btn"'), 'Old Backup to Cloud quick-action button must be removed');
-assert.ok(!html.includes('id="sheet-restore-btn"'), 'Old Restore Latest quick-action button must be removed');
+assert.ok(!html.includes('id="header-sync-slot"'), 'Header sync pill removed in Version 3 manual-save mode');
+assert.ok(!html.includes('sheet-backup-btn'), 'Removed Backup to Cloud button must not be referenced anywhere (would crash 3-dot menu)');
+assert.ok(!html.includes('sheet-restore-btn'), 'Removed Restore Latest button must not be referenced anywhere (would crash 3-dot menu)');
+assert.match(html, /function showSaveResultDialog/, 'Custom success/error save dialog must exist');
+assert.match(html, /function toFriendlySaveError/, 'Friendly non-technical error translator must exist');
 const restoreFn = html.slice(html.indexOf('function restoreDatabase(event)'), html.indexOf('// --- STATE & GLOBAL UTILS ---'));
 assert.ok(restoreFn.length > 200 && !restoreFn.includes('localforage.clear()'), 'Local restoreDatabase must merge safely instead of wiping local data');
 
