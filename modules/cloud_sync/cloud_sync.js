@@ -567,7 +567,8 @@
         // Double-guarantee immutable fields are never sent on update
         ['auditId', 'dealerID', 'month', 'col_map', 'base_rows_json', 'base_rows_encoding', 'base_row_count', 'createdAt', 'createdByUid', 'job_card_no']
             .forEach(k => delete safePatch[k]);
-        if (!safePatch.audit_number && typeof window._fbDeleteField === 'function') {
+        const existingData = snap.data() || {};
+        if (!safePatch.audit_number && ('audit_number' in existingData) && typeof window._fbDeleteField === 'function') {
             safePatch.audit_number = window._fbDeleteField();
         }
         await window._fbUpdateDoc(ref, safePatch);
@@ -1247,6 +1248,9 @@
         if (!navigator.onLine) return { ok: false, offline: true };
         if (!isFbReady()) return { ok: false, offline: true, error: 'Not signed in online' };
         const dealerId = getDealerId();
+        if (dealerId && !getLocalOwnerId()) {
+            setLocalOwnerId(dealerId);
+        }
         if (!dealerId || !isOwnerMatched(dealerId)) {
             return { ok: false, error: 'Account mismatch — please refresh and sign in again.' };
         }
