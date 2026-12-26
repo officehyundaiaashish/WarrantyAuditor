@@ -294,13 +294,40 @@
         display: block;
     }
     .fc-ledger-actions {
-        display: flex;
-        flex-wrap: wrap;
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
         gap: 6px;
-        align-items: center;
-        justify-content: flex-end;
+        align-items: stretch;
         width: 100%;
         margin-top: 2px;
+        box-sizing: border-box;
+    }
+    .fc-ledger-actions .fc-btn-sm {
+        width: 100%;
+        min-width: 0;
+        justify-content: center;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        padding: 7px 6px;
+        font-size: 0.72rem;
+        gap: 4px;
+        box-sizing: border-box;
+    }
+    @media (max-width: 480px) {
+        .fc-ledger-actions {
+            gap: 4px;
+        }
+        .fc-ledger-actions .fc-btn-sm {
+            padding: 7px 3px;
+            font-size: 0.65rem;
+            gap: 3px;
+        }
+        .fc-ledger-actions .fc-btn-sm svg {
+            width: 11px;
+            height: 11px;
+            flex-shrink: 0;
+        }
     }
     .fc-toolbar-row {
         display: flex;
@@ -378,11 +405,12 @@
     }
     .fc-search-group {
         display: grid;
-        grid-template-columns: 175px minmax(0, 1fr) auto;
+        grid-template-columns: 140px minmax(0, 1fr) auto;
         gap: 8px;
         align-items: center;
         width: 100%;
         min-width: 0;
+        box-sizing: border-box;
     }
     .fc-search-input,
     #screen-freight-claims #fc-search {
@@ -390,7 +418,7 @@
         min-width: 0;
         max-width: 100% !important;
         height: 38px;
-        padding: 0 44px 0 38px !important;
+        padding: 0 40px 0 36px !important;
         border-radius: 10px;
         border: 1px solid var(--border, #e2e8f0);
         background: var(--surface, #ffffff);
@@ -408,24 +436,39 @@
         position: relative;
         width: 100%;
         min-width: 0;
+        overflow: hidden;
+        box-sizing: border-box;
     }
     .fc-search-dropdown {
         width: 100% !important;
-        min-width: 0;
+        min-width: 0 !important;
+        max-width: 100% !important;
         margin-bottom: 0 !important;
+        position: relative;
+        z-index: 25;
+        box-sizing: border-box;
     }
     .fc-search-dropdown .custom-select-trigger {
-        padding: 0 10px;
-        font-size: 0.78rem;
+        width: 100%;
+        min-width: 0;
+        padding: 0 8px 0 10px !important;
+        font-size: 0.74rem !important;
         font-weight: 700;
-        border-radius: 10px;
-        height: 38px;
-        min-height: 38px;
+        border-radius: 10px !important;
+        height: 38px !important;
+        min-height: 38px !important;
+        max-height: 38px !important;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 4px;
         box-sizing: border-box;
-        background: var(--surface, #ffffff);
+        border: 1px solid var(--border, #e2e8f0) !important;
+        background: var(--surface, #ffffff) !important;
+        overflow: hidden;
     }
     .fc-search-dropdown .custom-options {
-        min-width: 190px;
+        min-width: 175px;
         z-index: 60;
     }
     .fc-filter-actions {
