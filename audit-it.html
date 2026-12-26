@@ -7167,8 +7167,13 @@
             </div>
         </h1>
         <div style="display:flex;gap:6px;align-items:center;">
-            <!-- Refresh button (PC installed PWA only) -->
-            <button class="theme-toggle" id="header-refresh-btn" onclick="refreshInstalledApp()" title="Refresh App" aria-label="Refresh App" style="display:none;">
+            <!-- Live Refresh button (always visible on every screen, PC & mobile) -->
+            <style>
+                @keyframes headerRefreshSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+                #header-refresh-btn.header-refresh-spinning svg { animation: headerRefreshSpin 0.75s linear infinite; }
+                #header-refresh-btn.header-refresh-spinning { opacity: 0.72; pointer-events: none; }
+            </style>
+            <button class="theme-toggle" id="header-refresh-btn" onclick="refreshCurrentScreenLive()" title="Refresh latest data" aria-label="Refresh latest data" style="display:flex;">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
                     stroke-linejoin="round" style="width:16px;height:16px;position:relative;">
                     <polyline points="23 4 23 10 17 10"></polyline>
@@ -17559,7 +17564,153 @@ Upload the correct file.`);
         function _updatePcRefreshButton() {
             const refreshBtn = document.getElementById('header-refresh-btn');
             if (!refreshBtn) return;
-            refreshBtn.style.display = (_isPwaStandalone() && _isPcDevice()) ? 'flex' : 'none';
+            refreshBtn.style.display = 'flex';
+        }
+        let _isScreenRefreshing = false;
+        async function refreshCurrentScreenLive() {
+            if (_isScreenRefreshing) return;
+            if (!navigator.onLine) {
+                if (typeof showToast === 'function') {
+                    showToast('You appear to be offline right now. Connect to the internet to check for the latest updates.', 'warning', 3500);
+                } else if (typeof showAppAlert === 'function') {
+                    showAppAlert('You appear to be offline right now. Connect to the internet to check for the latest updates.');
+                }
+                return;
+            }
+            const activeEl = document.querySelector('.screen.active');
+            const activeId = activeEl ? activeEl.id : '';
+
+            const doRefresh = async () => {
+                const refreshBtn = document.getElementById('header-refresh-btn');
+                _isScreenRefreshing = true;
+                if (refreshBtn) refreshBtn.classList.add('header-refresh-spinning');
+                try {
+                    if (activeId === 'screen-workspace' && currentSessionKey) {
+                        let fresh = null;
+                        if (window.CloudSyncModule && typeof window.CloudSyncModule.fetchFreshAuditSession === 'function') {
+                            fresh = await window.CloudSyncModule.fetchFreshAuditSession(currentSessionKey);
+                        }
+                        if (!fresh) {
+                            if (typeof showToast === 'function') {
+                                showToast('Could not fetch the latest version right now. Please try again in a moment.', 'warning', 3200);
+                            }
+                            return;
+                        }
+                        await localforage.setItem(currentSessionKey, fresh);
+                        const hasFiltered = fresh.filtered_data && fresh.filtered_data.length > 0;
+                        const hasRaw = fresh.raw_data && fresh.raw_data.length > 0;
+                        const validColMap = fresh.col_map && fresh.col_map.claim_type && fresh.col_map.amount;
+                        if (hasFiltered) {
+                            currentData = fresh.filtered_data;
+                        } else if (hasRaw && validColMap) {
+                            currentData = applyAuditFilter(fresh.raw_data, fresh.col_map);
+                        } else {
+                            currentData = [];
+                        }
+                        currentAuditData = fresh.audit_data || {};
+                        colMap = fresh.col_map || {};
+                        _sessionSnapshot = JSON.parse(JSON.stringify(currentAuditData || {}));
+                        if (window._sessionRamCache && window._sessionRamCache.audits) {
+                            window._sessionRamCache.audits[currentSessionKey] = fresh;
+                        }
+                        updateStats();
+                        applyWorkspaceFilters(true);
+                        updateWorkspaceDirtyUI();
+                        if (typeof showToast === 'function') showToast('Updated with the latest changes.', 'success', 2400);
+                        return;
+                    }
+
+                    if (activeId === 'screen-archive') {
+                        if (window.CloudSyncModule && typeof window.CloudSyncModule.manualSyncNow === 'function') {
+                            await window.CloudSyncModule.manualSyncNow();
+                        }
+                        if (window.CloudSyncModule && typeof window.CloudSyncModule.getAllTempDrafts === 'function') {
+                            _archiveTempDrafts = await window.CloudSyncModule.getAllTempDrafts();
+                        }
+                        if (typeof renderArchive === 'function' && !_archiveHasSearched) {
+                            await renderArchive();
+                        } else if (_archiveHasSearched && typeof applyArchiveSearchFilters === 'function') {
+                            const updatedIndex = await localforage.getItem('db_index');
+                            if (updatedIndex && typeof updatedIndex === 'object') {
+                                dbIndex = updatedIndex;
+                                _archiveAllEntries = Object.entries(dbIndex).sort((a, b) => (b[1]?.created_at || 0) - (a[1]?.created_at || 0));
+                            }
+                            applyArchiveSearchFilters();
+                        }
+                        if (typeof showToast === 'function') showToast('Records list refreshed.', 'success', 2400);
+                        return;
+                    }
+
+                    if (activeId === 'screen-dashboard') {
+                        const dashKey = (document.getElementById('dash-scope')?.value) || sessionStorage.getItem('dash_last_key') || '';
+                        if (dashKey && window._sessionRamCache && window._sessionRamCache.audits) {
+                            delete window._sessionRamCache.audits[dashKey];
+                        }
+                        if (dashKey && typeof loadDashboardMonth === 'function') {
+                            await loadDashboardMonth(dashKey, true);
+                        }
+                        if (typeof showToast === 'function') showToast('Insights updated with the latest data.', 'success', 2400);
+                        return;
+                    }
+
+                    if (activeId === 'screen-freight-claims') {
+                        if (window.CloudSyncModule && typeof window.CloudSyncModule.manualSyncNow === 'function') {
+                            await window.CloudSyncModule.manualSyncNow();
+                        }
+                        if (window.FreightClaimsModule && typeof window.FreightClaimsModule.reloadFromStorage === 'function') {
+                            await window.FreightClaimsModule.reloadFromStorage();
+                        }
+                        if (typeof showToast === 'function') showToast('Freight claims refreshed.', 'success', 2400);
+                        return;
+                    }
+
+                    if (activeId === 'screen-sublet-claims') {
+                        if (window.CloudSyncModule && typeof window.CloudSyncModule.manualSyncNow === 'function') {
+                            await window.CloudSyncModule.manualSyncNow();
+                        }
+                        if (window.SubletClaimsModule && typeof window.SubletClaimsModule.refresh === 'function') {
+                            await window.SubletClaimsModule.refresh();
+                        }
+                        if (typeof showToast === 'function') showToast('Sublet claims refreshed.', 'success', 2400);
+                        return;
+                    }
+
+                    if (activeId === 'screen-auditors') {
+                        if (typeof loadAuditorProfiles === 'function') {
+                            await loadAuditorProfiles(true, false);
+                        }
+                        if (typeof showToast === 'function') showToast('Auditor profiles refreshed.', 'success', 2400);
+                        return;
+                    }
+
+                    // Menu or any other screen: refresh lightweight summaries & notifications
+                    if (window.CloudSyncModule && typeof window.CloudSyncModule.manualSyncNow === 'function') {
+                        await window.CloudSyncModule.manualSyncNow();
+                    }
+                    if (typeof loadDashboardNotifications === 'function') {
+                        await loadDashboardNotifications();
+                    }
+                    if (typeof showToast === 'function') showToast('Everything is up to date.', 'success', 2400);
+                } catch (err) {
+                    console.warn('[LiveRefresh] Error:', err);
+                    if (typeof showToast === 'function') {
+                        showToast('Could not refresh right now. Please try again in a moment.', 'warning', 3200);
+                    }
+                } finally {
+                    _isScreenRefreshing = false;
+                    if (refreshBtn) refreshBtn.classList.remove('header-refresh-spinning');
+                }
+            };
+
+            if (activeId === 'screen-workspace' && currentSessionKey && typeof getWorkspaceDirtyCount === 'function' && getWorkspaceDirtyCount() > 0) {
+                const dirty = getWorkspaceDirtyCount();
+                showAppConfirm(
+                    `You have ${dirty} unsaved change${dirty === 1 ? '' : 's'} on this screen.\n\nRefreshing will replace them with the latest saved version. Continue?`,
+                    () => { doRefresh(); }
+                );
+                return;
+            }
+            await doRefresh();
         }
         async function refreshInstalledApp() {
             const refreshBtn = document.getElementById('header-refresh-btn');
