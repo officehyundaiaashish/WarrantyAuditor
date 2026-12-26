@@ -103,6 +103,7 @@
     let searchQuery = '';
     let filterDateFrom = '';
     let filterDateTo = '';
+    let ncHasSearched = false;
     const SEARCH_TYPES = [
         { key: 'claim', label: 'Claim No.', placeholder: 'Claim number' },
         { key: 'ro', label: 'RO No.', placeholder: 'RO number' },
@@ -2475,14 +2476,14 @@
         if (ncClearFiltersBtn) {
             ncClearFiltersBtn.onclick = () => {
                 searchQuery = '';
-                filterDateFrom = '';
-                filterDateTo = '';
+                ncHasSearched = false;
                 typeFilter = 'ALL';
                 statusFilter = 'ALL';
                 currentPage = 1;
                 if (searchInput) searchInput.value = '';
-                if (filterFromEl) filterFromEl.value = '';
-                if (filterToEl) filterToEl.value = '';
+                filterDateFrom = '';
+                filterDateTo = '';
+                applyDefaultFilterDates();
                 if (searchClear) searchClear.hidden = true;
                 if (searchField) searchField.classList.remove('has-text');
                 renderAll();
@@ -2493,6 +2494,7 @@
                 searchQuery = ((searchInput && searchInput.value) || '').trim().toLowerCase();
                 filterDateFrom = (filterFromEl && filterFromEl.value) || '';
                 filterDateTo = (filterToEl && filterToEl.value) || '';
+                ncHasSearched = true;
                 currentPage = 1;
                 if (Object.keys((store && store.claims) || {}).length === 0 && navigator.onLine && window._fbUser) {
                     const host = document.getElementById('ncListHost');
@@ -2851,7 +2853,7 @@
                 const tp = typeLabel((c.clmInfo && c.clmInfo.clmType) || (c.summary && c.summary.clmType));
                 if (typeFilter !== 'ALL' && tp !== typeFilter) return false;
                 if (statusFilter !== 'ALL' && st !== statusFilter) return false;
-                if (filterDateFrom || filterDateTo) {
+                if (!q && (filterDateFrom || filterDateTo)) {
                     const rawDt = String((c.clmInfo && c.clmInfo.clmDate) || (c.summary && c.summary.clmDate) || '').trim();
                     const isoDt = rawDt.length >= 10 ? rawDt.slice(0, 10) : '';
                     if (isoDt && /^\d{4}-\d{2}-\d{2}$/.test(isoDt)) {
@@ -2874,6 +2876,12 @@
         const pager = document.getElementById('ncPager');
         if (!host) return;
         renderStatusChips();
+
+        if (!ncHasSearched) {
+            host.innerHTML = `<div class="nc-table-wrap"><table class="nc-table"><thead><tr><th>Claim No</th><th>Claim Date</th><th>Type</th><th>Status</th><th>R/O No</th><th>VIN</th><th>Amount</th></tr></thead><tbody><tr><td colspan="7" class="wa-table-empty-cell">Choose a date range above and tap <b>Search</b> to view NDMS claims.</td></tr></tbody></table></div>`;
+            if (pager) pager.innerHTML = '';
+            return;
+        }
 
         let items = [];
         if (activeTab === 'claims') items = getFilteredClaims();
@@ -3577,6 +3585,30 @@
         renderAll();
     }
 
+    function applyDefaultFilterDates() {
+        if (filterDateFrom || filterDateTo) return;
+        let latestIso = '';
+        Object.values((store && store.claims) || {}).forEach(c => {
+            const raw = String((c.clmInfo && c.clmInfo.clmDate) || (c.summary && c.summary.clmDate) || '').trim();
+            const iso = raw.length >= 10 ? raw.slice(0, 10) : '';
+            if (/^\d{4}-\d{2}-\d{2}$/.test(iso) && iso > latestIso) latestIso = iso;
+        });
+        const fmt = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        if (latestIso) {
+            const p = latestIso.split('-').map(Number);
+            filterDateFrom = fmt(new Date(p[0], p[1] - 6, 1));
+            filterDateTo = fmt(new Date(p[0], p[1], 0));
+        } else {
+            const now = new Date();
+            filterDateFrom = fmt(new Date(now.getFullYear(), now.getMonth() - 5, 1));
+            filterDateTo = fmt(now);
+        }
+        const fEl = document.getElementById('ncFilterDateFrom');
+        const tEl = document.getElementById('ncFilterDateTo');
+        if (fEl) fEl.value = filterDateFrom;
+        if (tEl) tEl.value = filterDateTo;
+    }
+
     async function open() {
         init();
         if (typeof window.showScreen === 'function') window.showScreen('screen-ndms-claims');
@@ -3586,15 +3618,9 @@
         } catch (err) {
             setStatusText('Local storage warning: ' + (err.message || err), true);
         }
+        ncHasSearched = false;
+        applyDefaultFilterDates();
         renderAll();
-        if (Object.keys((store && store.claims) || {}).length === 0 && navigator.onLine && window._fbUser) {
-            const host = document.getElementById('ncListHost');
-            if (host) {
-                host.innerHTML = '<div style="text-align:center;padding:36px 16px;"><div class="wa-table-loading"><span class="wa-table-spinner"></span><span>Loading NDMS claims from server...</span></div></div>';
-            }
-            const ok = await pullFromCloud(false);
-            if (ok) renderAll();
-        }
         pingBridge();
     }
 

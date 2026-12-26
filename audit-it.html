@@ -5063,45 +5063,51 @@
             box-sizing: border-box !important;
             contain: inline-size;
         }
-        /* Keep all Clear buttons consistently dull red (light & dark mode) */
+        /* Keep ALL Clear buttons across every screen unmistakably dull red */
         #sc-clear-filters-btn,
         #fc-clear-filters-btn,
         #fc-clear-btn,
+        #ncClearFiltersBtn,
         #nc-clear-btn,
         #nc-clear-filters-btn,
         #archive-clear-btn,
         #dash-clear-btn,
+        button[id*="ClearFilters"],
         button[id*="clear-filter"],
         button[id$="-clear-btn"] {
-            background: rgba(220, 38, 38, 0.08) !important;
-            border: 1px solid rgba(220, 38, 38, 0.28) !important;
-            color: #b91c1c !important;
+            background: #c95858 !important;
+            border: 1px solid #b54848 !important;
+            color: #ffffff !important;
             font-weight: 700 !important;
         }
         #sc-clear-filters-btn:hover:not(:disabled),
         #fc-clear-filters-btn:hover:not(:disabled),
         #fc-clear-btn:hover:not(:disabled),
+        #ncClearFiltersBtn:hover:not(:disabled),
         #nc-clear-btn:hover:not(:disabled),
         #nc-clear-filters-btn:hover:not(:disabled),
         #archive-clear-btn:hover:not(:disabled),
         #dash-clear-btn:hover:not(:disabled),
+        button[id*="ClearFilters"]:hover:not(:disabled),
         button[id*="clear-filter"]:hover:not(:disabled),
         button[id$="-clear-btn"]:hover:not(:disabled) {
-            background: rgba(220, 38, 38, 0.14) !important;
-            border-color: rgba(220, 38, 38, 0.45) !important;
+            background: #b54848 !important;
+            border-color: #9f3e3e !important;
         }
         [data-theme="dark"] #sc-clear-filters-btn,
         [data-theme="dark"] #fc-clear-filters-btn,
         [data-theme="dark"] #fc-clear-btn,
+        [data-theme="dark"] #ncClearFiltersBtn,
         [data-theme="dark"] #nc-clear-btn,
         [data-theme="dark"] #nc-clear-filters-btn,
         [data-theme="dark"] #archive-clear-btn,
         [data-theme="dark"] #dash-clear-btn,
+        [data-theme="dark"] button[id*="ClearFilters"],
         [data-theme="dark"] button[id*="clear-filter"],
         [data-theme="dark"] button[id$="-clear-btn"] {
-            background: rgba(248, 113, 113, 0.1) !important;
-            border-color: rgba(248, 113, 113, 0.3) !important;
-            color: #fca5a5 !important;
+            background: #8f3a3a !important;
+            border-color: #a84848 !important;
+            color: #ffffff !important;
         }
         @media (max-width: 768px) {
             #screen-dashboard.active,
@@ -18454,7 +18460,7 @@ Upload the correct file.`);
     <script src="modules/cloud_sync/cloud_sync.js?v=1.0.4"></script>
     <!-- NDMS Live Sync & Diff Merge Module -->
     <script src="modules/ndms_sync/ndms_sync.js"></script>
-    <script src="modules/ndms_claims/ndms_claims.js?v=6.13.17"></script>
+    <script src="modules/ndms_claims/ndms_claims.js?v=6.13.18"></script>
     <!-- NDMS Remote Portal & Supabase Bridge Modules -->
     <script src="modules/ndms_portal/ndms_codes.js?v=1.0.1"></script>
     <script src="modules/ndms_portal/supabase_client.js?v=1.0.0"></script>

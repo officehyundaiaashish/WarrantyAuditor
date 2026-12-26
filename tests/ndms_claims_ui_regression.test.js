@@ -149,6 +149,8 @@ function harness(savedMode) {
     await context.NdmsClaimsModule.open();
     assert.equal(history.length, 3, 'One list history entry (in addition to home root and guard)');
     assert.ok(host.classList.contains('active'));
+    assert.match(element('ncListHost').innerHTML, /Choose a date range above and tap/);
+    await element('ncApplySearchBtn').onclick();
     const firstList = element('ncListHost').innerHTML;
     assert.match(firstList, /<th>Claim Type<\/th><th>Customer Name<\/th>/);
     assert.match(firstList, /<th style="text-align:right;">Total Claim Amount<\/th>/);
@@ -231,6 +233,7 @@ function harness(savedMode) {
     assert.equal(history.state.screen, 'screen-menu');
     flush();
     await context.NdmsClaimsModule.open();
+    await element('ncApplySearchBtn').onclick();
     openClaim('TEST-002');
     element('ncDrawerClose').onclick({type:'click'});
     openClaim('TEST-001');
@@ -248,6 +251,7 @@ function harness(savedMode) {
     context.showScreen('screen-menu'); flush();
     assert.ok(menu.classList.contains('active'), 'App Back on list goes to menu');
     await context.NdmsClaimsModule.open();
+    await element('ncApplySearchBtn').onclick();
     openClaim(); history.skipBack(); flush();
     assert.ok(host.classList.contains('active'), 'Skipped browser history must restore list entry');
     assert.equal(history.state.screen, 'screen-ndms-claims');
@@ -255,6 +259,7 @@ function harness(savedMode) {
     history.back(); flush();
     assert.ok(menu.classList.contains('active'));
     await context.NdmsClaimsModule.open();
+    await element('ncApplySearchBtn').onclick();
     // Simulate a native host that has already changed the visible background screen.
     openClaim(); host.classList.remove('active'); menu.classList.add('active');
     history.back(); flush();
@@ -278,6 +283,7 @@ function harness(savedMode) {
     history.back(); flush();
     assert.ok(menu.classList.contains('active'), 'Dashboard guard prevents internal Back from leaving home');
     await context.NdmsClaimsModule.open();
+    await element('ncApplySearchBtn').onclick();
     // Actual search input event filters the cards; Clear restores the full list.
     const search = element('ncSearch'), clear = element('ncSearchClear'), keypad = element('ncSearchKeypad');
     const selector = element('ncSearchType');
