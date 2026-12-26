@@ -8543,15 +8543,12 @@
             width: 0 !important;
             height: 0 !important;
         }
-        /* Disable unnecessary scrolling when table has no records (empty placeholder) */
-        #screen-freight-claims .fc-table-wrap:has(td[colspan]):not(:has(tbody tr:nth-child(2))),
-        #screen-sublet-claims .sc-table-wrap:has(td[colspan]):not(:has(tbody tr:nth-child(2))),
-        #screen-ndms-claims .nc-table-wrap:has(td[colspan]):not(:has(tbody tr:nth-child(2))),
-        #screen-freight-claims .fc-table-wrap:has(.fc-empty),
-        #screen-sublet-claims .sc-table-wrap:has(.sc-empty),
-        #screen-ndms-claims .nc-table-wrap:has(.nc-empty) {
-            overflow-x: hidden !important;
-            overflow-y: hidden !important;
+        /* Keep table scrolling active even on empty state; only wrap the placeholder nicely */
+        #screen-freight-claims .fc-table-wrap,
+        #screen-sublet-claims .sc-table-wrap,
+        #screen-ndms-claims .nc-table-wrap {
+            overflow-x: auto !important;
+            -webkit-overflow-scrolling: touch !important;
         }
         /* Adaptive Freight & Sublet Claims: .screen.active is the scroll container (since body is overflow:hidden) */
         #screen-freight-claims.active,
@@ -8589,7 +8586,12 @@
                 width: 100% !important;
                 max-width: 100% !important;
                 min-width: 0 !important;
-                padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px)) !important;
+                min-height: 0 !important;
+                flex: 1 1 0 !important;
+                padding: 10px 10px calc(20px + env(safe-area-inset-bottom, 0px)) !important;
+                overflow-y: auto !important;
+                overflow-x: hidden !important;
+                -webkit-overflow-scrolling: touch !important;
                 box-sizing: border-box !important;
             }
             #screen-freight-claims .fc-wrap,
@@ -8603,6 +8605,17 @@
                 min-width: 0 !important;
                 box-sizing: border-box !important;
             }
+            #screen-freight-claims .fc-table-wrap,
+            #screen-sublet-claims .sc-table-wrap {
+                width: 100% !important;
+                max-width: 100% !important;
+                min-width: 0 !important;
+                overflow-x: auto !important;
+                overflow-y: auto !important;
+                -webkit-overflow-scrolling: touch !important;
+                container-type: inline-size;
+                box-sizing: border-box !important;
+            }
             #screen-freight-claims .fc-ledger-actions,
             #screen-sublet-claims .sc-actions {
                 display: flex !important;
@@ -8613,7 +8626,7 @@
                 width: 100% !important;
             }
         }
-        /* Center empty 'Choose a date range...' placeholder on mobile & PC across tables */
+        /* Center empty 'Choose a date range...' / 'Choose a month...' placeholder on mobile & PC across tables */
         .fc-empty,
         .sc-empty,
         .nc-empty,
@@ -8622,33 +8635,70 @@
         #screen-sublet-claims .sc-table-wrap tbody tr:only-child td[colspan] {
             text-align: center !important;
         }
+        .wa-table-empty-inner {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            width: 100%;
+            box-sizing: border-box;
+            white-space: normal;
+            word-break: break-word;
+            overflow-wrap: break-word;
+            line-height: 1.45;
+            padding: 18px 14px;
+        }
         @media (max-width: 760px) {
+            #screen-dashboard #dash-table-wrap,
+            #screen-ndms-claims .nc-table-wrap {
+                container-type: inline-size;
+            }
+            #screen-dashboard #dash-table tbody tr:only-child td[colspan],
+            #screen-freight-claims .fc-table-wrap tbody tr:only-child td[colspan],
+            #screen-sublet-claims .sc-table-wrap tbody tr:only-child td[colspan],
+            #screen-ndms-claims .nc-table-wrap tbody tr:only-child td[colspan] {
+                text-align: left !important;
+                padding: 0 !important;
+                vertical-align: middle !important;
+            }
+            .wa-table-empty-inner {
+                position: sticky !important;
+                left: 0 !important;
+                width: 100cqi !important;
+                max-width: calc(100vw - 44px) !important;
+                min-height: 150px !important;
+                margin: 0 !important;
+                padding: 20px 14px !important;
+                font-size: 0.82rem !important;
+                line-height: 1.45 !important;
+                box-sizing: border-box !important;
+                display: flex !important;
+                align-items: center !important;
+                justify-content: center !important;
+                text-align: center !important;
+                flex-wrap: wrap !important;
+                gap: 0 4px !important;
+            }
             .fc-empty,
             .sc-empty,
-            .nc-empty,
-            #screen-freight-claims .fc-table-wrap tbody tr:only-child td[colspan],
-            #screen-sublet-claims .sc-table-wrap tbody tr:only-child td[colspan] {
+            .nc-empty {
                 position: sticky !important;
                 left: 0 !important;
                 width: 100% !important;
                 max-width: calc(100vw - 40px) !important;
                 white-space: normal !important;
                 word-break: break-word !important;
-                overflow-wrap: anywhere !important;
+                overflow-wrap: break-word !important;
                 box-sizing: border-box !important;
-                text-align: center !important;
-                padding: 20px 14px !important;
-                font-size: 0.82rem !important;
-                line-height: 1.45 !important;
-            }
-            .fc-empty,
-            .sc-empty,
-            .nc-empty {
                 display: flex !important;
                 flex-direction: column !important;
                 align-items: center !important;
                 justify-content: center !important;
+                text-align: center !important;
                 min-height: 150px !important;
+                padding: 20px 14px !important;
+                font-size: 0.82rem !important;
+                line-height: 1.45 !important;
                 margin: 0 auto !important;
             }
         }
@@ -12192,7 +12242,7 @@
             if (periodBadge) periodBadge.style.display = 'none';
             const dtbody = document.getElementById('dash-tbody');
             const _dashColCount = document.querySelectorAll('#dash-table thead th').length || 12;
-            if (dtbody) dtbody.innerHTML = `<tr><td colspan="${_dashColCount}" class="wa-table-empty-cell">Choose a month above to load insights.</td></tr>`;
+            if (dtbody) dtbody.innerHTML = `<tr><td colspan="${_dashColCount}" class="wa-table-empty-cell"><div class="wa-table-empty-inner">Choose a month above to load insights.</div></td></tr>`;
             const dpag = document.getElementById('dash-pagination');
             if (dpag) dpag.style.display = 'none';
         }

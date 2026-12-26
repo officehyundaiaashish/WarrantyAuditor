@@ -1620,7 +1620,7 @@
                 if (nextBtn) nextBtn.disabled = true;
             }
             if (tableWrap) {
-                tableWrap.innerHTML = `<table class="fc-table"><thead><tr><th>Claim No</th><th>Freight Claim No</th><th>Stage</th><th>POD / Consignment</th><th>Part No</th><th>Part Description</th><th>Audits</th></tr></thead><tbody><tr><td colspan="7" style="text-align:center; padding:28px 14px; color:var(--text-muted); font-size:0.84rem;">Choose a date range above and tap <b>Search</b> to view freight claims.</td></tr></tbody></table>`;
+                tableWrap.innerHTML = `<table class="fc-table"><thead><tr><th>Claim No</th><th>Freight Claim No</th><th>Stage</th><th>POD / Consignment</th><th>Part No</th><th>Part Description</th><th>Audits</th></tr></thead><tbody><tr><td colspan="7" class="wa-table-empty-cell"><div class="wa-table-empty-inner">Choose a date range above and tap <b>Search</b> to view freight claims.</div></td></tr></tbody></table>`;
             }
             return;
         }

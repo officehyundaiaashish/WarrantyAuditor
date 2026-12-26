@@ -473,13 +473,17 @@
         }
     }
 
+    let lastCloudError = '';
+
     async function pushToCloud() {
         const dealerId = getDealerId();
         if (!dealerId || !window._fbDb || !window._fbSetDoc || !window._fbDoc) {
-            setStatusText('Sign in to Warranty Auditor cloud to push data for mobile.', true);
+            lastCloudError = 'Sign in to Warranty Auditor cloud to push data for mobile.';
+            setStatusText(lastCloudError, true);
             return false;
         }
         try {
+            lastCloudError = '';
             setStatusText('Syncing to cloud for mobile access...');
             const jsonStr = JSON.stringify(store);
             const chunks = [];
@@ -488,9 +492,15 @@
             }
             const batchId = Date.now();
             const verId = 'ndms_claims_latest';
-            for (let i = 0; i < chunks.length; i++) {
-                const cRef = window._fbDoc(window._fbDb, 'users', dealerId, 'backups', verId, 'chunks', `chunk_${i}`);
-                await window._fbSetDoc(cRef, { idx: i, data: chunks[i], batch: batchId });
+            const UPLOAD_BATCH = 6;
+            for (let start = 0; start < chunks.length; start += UPLOAD_BATCH) {
+                const end = Math.min(chunks.length, start + UPLOAD_BATCH);
+                const jobs = [];
+                for (let i = start; i < end; i++) {
+                    const cRef = window._fbDoc(window._fbDb, 'users', dealerId, 'backups', verId, 'chunks', `chunk_${i}`);
+                    jobs.push(window._fbSetDoc(cRef, { idx: i, data: chunks[i], batch: batchId }));
+                }
+                await Promise.all(jobs);
             }
             store.meta.cloudUpdatedAt = new Date().toISOString();
             const mRef = window._fbDoc(window._fbDb, 'users', dealerId, 'backups', verId);
@@ -505,12 +515,29 @@
                 rosCount: Object.keys(store.ros).length,
                 updatedAt: store.meta.cloudUpdatedAt
             });
+            // Clean up any stale chunks from older larger uploads so pulls stay spotless
+            if (window._fbGetDocs && window._fbCollection && window._fbDeleteDoc) {
+                try {
+                    const colRef = window._fbCollection(window._fbDb, 'users', dealerId, 'backups', verId, 'chunks');
+                    const snap = await window._fbGetDocs(colRef);
+                    const staleDeletes = [];
+                    snap.forEach(d => {
+                        const row = d.data() || {};
+                        const idx = Number.isFinite(Number(row.idx)) ? Number(row.idx) : Number(String(d.id).replace(/\D+/g, '') || 0);
+                        if (idx >= chunks.length || Number(row.batch) !== batchId) {
+                            staleDeletes.push(window._fbDeleteDoc(d.ref).catch(() => {}));
+                        }
+                    });
+                    if (staleDeletes.length) await Promise.all(staleDeletes);
+                } catch (_) {}
+            }
             await saveStore();
             setStatusText(`Cloud synced (${Object.keys(store.claims).length} claims ready on mobile).`);
             renderHeaderStats();
             return true;
         } catch (err) {
             const msg = String((err && err.message) || err || '');
+            lastCloudError = msg;
             if (/permission/i.test(msg) || (err && err.code === 'permission-denied')) {
                 setStatusText('Saved locally — cloud sync blocked by Firestore rules (users/{dealerID}/backups permission denied).', true);
             } else {
@@ -523,34 +550,44 @@
     async function pullFromCloud(silent, skipRender) {
         const dealerId = getDealerId();
         if (!dealerId || !window._fbDb || !window._fbGetDoc || !window._fbDoc) {
-            if (!silent) setStatusText('Sign in to Warranty Auditor cloud to pull mobile data.', true);
+            lastCloudError = 'Sign in to Warranty Auditor cloud to pull mobile data.';
+            if (!silent) setStatusText(lastCloudError, true);
             return false;
         }
         try {
+            lastCloudError = '';
             if (!silent) setStatusText('Checking cloud backup...');
             const verId = 'ndms_claims_latest';
             const mRef = window._fbDoc(window._fbDb, 'users', dealerId, 'backups', verId);
             const mSnap = await window._fbGetDoc(mRef);
             if (!mSnap.exists()) {
-                if (!silent) setStatusText('No cloud data yet — import from NDMS on PC first.');
+                lastCloudError = 'No cloud data yet — import from NDMS on PC first.';
+                if (!silent) setStatusText(lastCloudError);
                 return false;
             }
             const meta = mSnap.data() || {};
             const count = Number(meta.chunkCount || 0);
+            const expectedBatch = Number(meta._batchId || 0);
             if (!count) return false;
             let raw = '';
-            // Fetch all chunks in ONE fast collection read instead of 163 sequential round-trips!
+            // Fetch all chunks in ONE fast read, strictly ignoring stale chunks from older uploads!
             if (window._fbGetDocs && window._fbCollection) {
                 const colRef = window._fbCollection(window._fbDb, 'users', dealerId, 'backups', verId, 'chunks');
                 const snap = await window._fbGetDocs(colRef);
-                const rows = [];
-                snap.forEach(d => rows.push({ id: d.id, ...(d.data() || {}) }));
-                rows.sort((a, b) => {
-                    const ai = Number.isFinite(Number(a.idx)) ? Number(a.idx) : Number(String(a.id).replace(/\D+/g, '') || 0);
-                    const bi = Number.isFinite(Number(b.idx)) ? Number(b.idx) : Number(String(b.id).replace(/\D+/g, '') || 0);
-                    return ai - bi;
+                const byIdx = new Map();
+                snap.forEach(d => {
+                    const data = d.data() || {};
+                    const idx = Number.isFinite(Number(data.idx)) ? Number(data.idx) : Number(String(d.id).replace(/\D+/g, '') || 0);
+                    if (idx < 0 || idx >= count) return; // Ignore stale tail chunks (e.g. chunk_163 from older larger upload)
+                    if (expectedBatch && Number(data.batch || 0) !== expectedBatch) return;
+                    byIdx.set(idx, data.data || '');
                 });
-                raw = rows.map(r => r.data || '').join('');
+                if (byIdx.size !== count) {
+                    throw new Error(`Incomplete cloud snapshot (${byIdx.size}/${count} chunks).`);
+                }
+                const parts = new Array(count);
+                for (let i = 0; i < count; i++) parts[i] = byIdx.get(i) || '';
+                raw = parts.join('');
             } else {
                 const BATCH = 16;
                 const parts = new Array(count);
@@ -561,7 +598,11 @@
                         const cRef = window._fbDoc(window._fbDb, 'users', dealerId, 'backups', verId, 'chunks', `chunk_${i}`);
                         jobs.push(window._fbGetDoc(cRef).then(cSnap => {
                             if (!cSnap.exists()) throw new Error(`Missing cloud chunk ${i}`);
-                            parts[i] = cSnap.data().data || '';
+                            const cData = cSnap.data() || {};
+                            if (expectedBatch && Number(cData.batch || 0) !== expectedBatch) {
+                                throw new Error(`Stale cloud chunk ${i}`);
+                            }
+                            parts[i] = cData.data || '';
                         }));
                     }
                     await Promise.all(jobs);
@@ -576,7 +617,8 @@
             if (!skipRender) renderAll();
             return true;
         } catch (err) {
-            if (!silent) setStatusText('Cloud pull failed: ' + (err.message || err), true);
+            lastCloudError = String((err && err.message) || err || 'Cloud pull failed.');
+            if (!silent) setStatusText('Cloud pull failed: ' + lastCloudError, true);
             return false;
         }
     }
@@ -982,6 +1024,10 @@
         } else {
             setStatusText(`${label} complete — ${enrichedCount} claim(s) updated${failedCount ? `, ${failedCount} failed (try again)` : ' without duplicates'}.`, failedCount > 0);
         }
+        // Automatically upload new/updated NDMS data to Firestore so mobile stays in sync
+        if (!syncCancelled && (enrichedCount > 0 || (stats && (stats.newCount > 0 || stats.changedCount > 0))) && getDealerId() && window._fbDb) {
+            await pushToCloud();
+        }
         return { enriched: enrichedCount, failed: failedCount };
     }
 
@@ -1118,7 +1164,9 @@
                 hideProgress();
                 const hint = newCount > 0 ? ' Click any claim for full details, or use Enrich Page for the current 40.' : '';
                 setStatusText(`${label} complete in ${secs}s — ${rows.length} checked, ${newCount} new, ${changedCount} updated, ${skippedCount} unchanged.${hint}`);
-                if (anySummaryUpdated && window._fbUser) pushToCloud();
+                if ((anySummaryUpdated || newCount > 0) && getDealerId() && window._fbDb) {
+                    await pushToCloud();
+                }
             } else {
                 setStatusText(`${label}: ${rows.length} checked in ${secs}s — refreshing ${toEnrich.length} structurally changed claim(s) (${skippedCount} skipped)...`);
                 await runBatchEnrich(toEnrich, label, stats);
@@ -2665,17 +2713,20 @@
                 ncHasSearched = true;
                 currentPage = 1;
                 const host = document.getElementById('ncListHost');
-                const isOnline = typeof navigator !== 'undefined' && navigator.onLine && !!window._fbUser;
+                const isOnline = typeof navigator !== 'undefined' && navigator.onLine && !!getDealerId() && !!window._fbDb;
                 if (host) {
                     const msg = isOnline ? 'Fetching latest NDMS claims from server...' : 'Searching saved NDMS claims...';
                     host.innerHTML = `<div class="nc-table-wrap"><div class="wa-table-loading"><span class="wa-table-spinner"></span><span>${msg}</span></div></div>`;
                 }
                 await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 60)));
+                let pullOk = true;
                 if (isOnline) {
-                    await pullFromCloud(true, true);
+                    pullOk = await pullFromCloud(true, true);
                 }
                 renderAll();
-                if (typeof window.showToast === 'function') {
+                if (!pullOk && typeof window.showToast === 'function') {
+                    window.showToast(`Server fetch failed: ${lastCloudError || 'Check connection and retry.'}`, 'warning', 4000);
+                } else if (typeof window.showToast === 'function') {
                     const matchedCount = activeTab === 'claims'
                         ? getFilteredClaims().length
                         : (document.querySelectorAll('#ncListHost tbody tr').length || 0);
@@ -3049,7 +3100,7 @@
         renderStatusChips();
 
         if (!ncHasSearched) {
-            host.innerHTML = `<div class="nc-table-wrap"><table class="nc-table"><thead><tr><th>Claim No</th><th>Claim Date</th><th>Type</th><th>Status</th><th>R/O No</th><th>VIN</th><th>Amount</th></tr></thead><tbody><tr><td colspan="7" class="wa-table-empty-cell">Choose a date range above and tap <b>Search</b> to view NDMS claims.</td></tr></tbody></table></div>`;
+            host.innerHTML = `<div class="nc-table-wrap"><table class="nc-table"><thead><tr><th>Claim No</th><th>Claim Date</th><th>Type</th><th>Status</th><th>R/O No</th><th>VIN</th><th>Amount</th></tr></thead><tbody><tr><td colspan="7" class="wa-table-empty-cell"><div class="wa-table-empty-inner">Choose a date range above and tap <b>Search</b> to view NDMS claims.</div></td></tr></tbody></table></div>`;
             if (pager) pager.innerHTML = '';
             return;
         }
