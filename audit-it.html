@@ -5531,6 +5531,26 @@
         #dash-table-wrap {
             scrollbar-width: none !important;
         }
+        /* Hide all scrollbars on mobile only (keep desktop scrollbars untouched) */
+        @media (max-width: 768px) {
+            html,
+            body,
+            html *,
+            body * {
+                scrollbar-width: none !important;
+                -ms-overflow-style: none !important;
+            }
+            html::-webkit-scrollbar,
+            body::-webkit-scrollbar,
+            html *::-webkit-scrollbar,
+            body *::-webkit-scrollbar,
+            html *::-webkit-scrollbar:horizontal,
+            html *::-webkit-scrollbar:vertical {
+                display: none !important;
+                width: 0 !important;
+                height: 0 !important;
+            }
+        }
         /* Status & claim-status pills stay rounded, single-line, and never clip */
         #claims-table .status-clear,
         #claims-table .status-unclear,
@@ -19634,7 +19654,7 @@ Upload the correct file.`);
     <script src="modules/revision_audit/revision_audit.js"></script>
     <!-- Freight Claim Entries Module (Self-Contained Module Script) -->
     <script src="modules/freight_claims/freight_claims_seed.js"></script>
-    <script src="modules/freight_claims/freight_claims.js?v=1.2.1"></script>
+    <script src="modules/freight_claims/freight_claims.js?v=1.2.2"></script>
     <!-- Sublet Claims Module (Self-Contained Module Script) -->
     <script src="modules/sublet_claims/sublet_claims.js?v=1.0.9"></script>
     <!-- Home Menu Reorder Module (Self-Contained Module Script) -->
@@ -19642,10 +19662,10 @@ Upload the correct file.`);
     <!-- Per-User UI Preferences Cloud Sync Module -->
     <script src="modules/user_prefs/user_prefs.js?v=1.0.5"></script>
     <!-- Live Per-ID Multi-Device Cloud Sync Module (Offline-First) -->
-    <script src="modules/cloud_sync/cloud_sync.js?v=1.0.6"></script>
+    <script src="modules/cloud_sync/cloud_sync.js?v=1.0.7"></script>
     <!-- NDMS Live Sync & Diff Merge Module -->
     <script src="modules/ndms_sync/ndms_sync.js?v=1.0.1"></script>
-    <script src="modules/ndms_claims/ndms_claims.js?v=6.13.26"></script>
+    <script src="modules/ndms_claims/ndms_claims.js?v=6.13.27"></script>
     <!-- NDMS Remote Portal & Supabase Bridge Modules -->
     <script src="modules/ndms_portal/ndms_codes.js?v=1.0.1"></script>
     <script src="modules/ndms_portal/supabase_client.js?v=1.0.5"></script>

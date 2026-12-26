@@ -16,6 +16,7 @@
     'use strict';
 
     const STORAGE_KEY = 'freight_claims_ledger';
+    const TEMP_DRAFT_KEY = 'freight_claims_temp_draft';
     const PAGE_SIZE = 50;
 
     // Priority display order for columns (any extra columns appear after these)
@@ -72,6 +73,25 @@
     let expandedClaims = new Set(); // Multi-part claims collapsed by default
     let lastUploadSummary = null; // { added, duplicates, skippedEmpty, fileName }
     let initialized = false;
+    let savedLedgerSnapshot = null;
+    let pendingDelta = createEmptyDelta();
+    let hasSavedTempDraft = false;
+
+    function createEmptyDelta() {
+        return { added: [], updated: [], columns: [], claimCol: '', partCol: '', fileName: '' };
+    }
+
+    function getPendingCount() {
+        return (pendingDelta.added ? pendingDelta.added.length : 0) + (pendingDelta.updated ? pendingDelta.updated.length : 0);
+    }
+
+    function hasPendingChanges() {
+        return getPendingCount() > 0;
+    }
+
+    function cloneObj(o) {
+        return JSON.parse(JSON.stringify(o));
+    }
 
     function getDefaultMonthRange() {
         let latestIso = '';
@@ -419,24 +439,87 @@
         border-color: var(--primary, #1a73e8);
     }
     .fc-stats-row {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 6px;
+        width: 100%;
     }
     .fc-stat-pill {
         background: var(--bg-base, #f8fafc);
         border: 1px solid var(--border, #e2e8f0);
-        border-radius: 8px;
-        padding: 5px 10px;
-        font-size: 0.75rem;
+        border-radius: 9999px;
+        padding: 6px 8px;
+        font-size: 0.72rem;
         color: var(--text-muted, #64748b);
         display: flex;
         align-items: center;
-        gap: 5px;
+        justify-content: center;
+        gap: 4px;
+        white-space: nowrap;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
     .fc-stat-pill b {
         color: var(--text-main, #0f172a);
         font-weight: 800;
+    }
+    @media (max-width: 480px) {
+        .fc-stats-row {
+            gap: 4px;
+        }
+        .fc-stat-pill {
+            padding: 5px 5px;
+            font-size: 0.63rem;
+            gap: 3px;
+        }
+    }
+    .fc-modify-bar {
+        display: none;
+        flex-direction: column;
+        gap: 6px;
+        width: 100%;
+    }
+    .fc-modify-bar.visible {
+        display: flex;
+    }
+    #screen-freight-claims .fc-modify-btn {
+        width: 100%;
+        height: 44px;
+        margin: 0;
+        padding: 0 20px;
+        border-radius: 9999px !important;
+        background: #10b981 !important;
+        border: 1px solid #10b981 !important;
+        color: #ffffff !important;
+        font-size: 0.9rem;
+        font-weight: 800;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        box-shadow: 0 4px 12px rgba(16, 185, 129, 0.28);
+        cursor: pointer;
+    }
+    #screen-freight-claims .fc-modify-btn:hover:not(:disabled) {
+        background: #059669 !important;
+        border-color: #059669 !important;
+    }
+    #screen-freight-claims .fc-modify-btn:disabled {
+        opacity: 0.65;
+        cursor: not-allowed;
+    }
+    #screen-freight-claims .fc-temp-btn {
+        width: 100%;
+        height: 38px;
+        margin: 0;
+        border-radius: 9999px !important;
+        color: #b45309 !important;
+        border: 1px solid rgba(245, 158, 11, 0.5) !important;
+        background: rgba(245, 158, 11, 0.08) !important;
+        font-size: 0.8rem;
+        font-weight: 700;
+        cursor: pointer;
     }
     .fc-search-group {
         display: grid;
@@ -943,7 +1026,8 @@
     }
 
     // ── 3. MERGE ENGINE & PERSISTENCE ──
-    function mergeRowsIntoLedger(rows, sourceFileName) {
+    function mergeRowsIntoLedger(rows, sourceFileName, options) {
+        const trackDelta = !(options && options.trackDelta === false);
         if (!rows || rows.length === 0) {
             throw new Error('The uploaded file is empty.');
         }
@@ -975,6 +1059,19 @@
         let skippedEmpty = 0;
         const nowStr = new Date().toLocaleString();
 
+        const addedMap = new Map();
+        const updatedMap = new Map();
+        if (trackDelta) {
+            pendingDelta.added.forEach(a => addedMap.set(a._entryKey, a));
+            pendingDelta.updated.forEach(u => updatedMap.set(u._entryKey, u));
+            const dColSet = new Set(pendingDelta.columns || []);
+            headers.forEach(h => dColSet.add(h));
+            pendingDelta.columns = Array.from(dColSet);
+            if (!pendingDelta.claimCol) pendingDelta.claimCol = detectedClaimCol;
+            if (!pendingDelta.partCol && detectedPartCol) pendingDelta.partCol = detectedPartCol;
+            pendingDelta.fileName = sourceFileName || 'Upload';
+        }
+
         for (const row of rows) {
             const rawClaim = row[detectedClaimCol];
             const normClaim = normalizeClaimKey(rawClaim);
@@ -986,6 +1083,7 @@
             const existingEntry = existingByKey.get(entryKey);
             if (existingEntry) {
                 let changed = false;
+                const changedFields = {};
                 if (!existingEntry.data) existingEntry.data = {};
                 for (const [col, val] of Object.entries(row)) {
                     const nextStr = val !== undefined && val !== null ? String(val).trim() : '';
@@ -994,12 +1092,27 @@
                         : '';
                     if (nextStr && nextStr !== prevStr) {
                         existingEntry.data[col] = val;
+                        changedFields[col] = val;
                         changed = true;
                     }
                 }
                 if (changed) {
                     existingEntry._updatedAt = nowStr;
                     existingEntry._sourceFile = sourceFileName || existingEntry._sourceFile || 'Upload';
+                    if (trackDelta) {
+                        if (addedMap.has(entryKey)) {
+                            Object.assign(addedMap.get(entryKey).data, changedFields);
+                        } else if (updatedMap.has(entryKey)) {
+                            const u = updatedMap.get(entryKey);
+                            Object.assign(u.fields, changedFields);
+                            u._updatedAt = nowStr;
+                            u._sourceFile = sourceFileName || u._sourceFile || 'Upload';
+                        } else {
+                            const u = { _entryKey: entryKey, _claimKey: normClaim, _updatedAt: nowStr, _sourceFile: sourceFileName || 'Upload', fields: changedFields };
+                            updatedMap.set(entryKey, u);
+                            pendingDelta.updated.push(u);
+                        }
+                    }
                     updatedCount++;
                 } else {
                     duplicateCount++;
@@ -1015,6 +1128,11 @@
             };
             existingByKey.set(entryKey, newEntry);
             ledgerState.claims.push(newEntry);
+            if (trackDelta) {
+                const copy = cloneObj(newEntry);
+                addedMap.set(entryKey, copy);
+                pendingDelta.added.push(copy);
+            }
             addedCount++;
         }
 
@@ -1027,6 +1145,144 @@
         };
 
         return lastUploadSummary;
+    }
+
+    function applyDeltaToState(baseState, delta) {
+        const target = cloneObj(baseState || { claims: [], columns: [], claimCol: '', partCol: '', lastUpdated: null });
+        if (!Array.isArray(target.claims)) target.claims = [];
+        if (!Array.isArray(target.columns)) target.columns = [];
+        const colSet = new Set(target.columns);
+        (delta.columns || []).forEach(c => colSet.add(c));
+        target.columns = Array.from(colSet);
+        if (!target.claimCol && delta.claimCol) target.claimCol = delta.claimCol;
+        if (!target.partCol && delta.partCol) target.partCol = delta.partCol;
+
+        const partCol = target.partCol || delta.partCol || '';
+        const byKey = new Map();
+        target.claims.forEach(c => {
+            const k = c._entryKey || buildEntryKey(c._claimKey, c.data, partCol);
+            if (!c._entryKey) c._entryKey = k;
+            byKey.set(k, c);
+        });
+
+        let appliedAdded = 0;
+        let appliedUpdated = 0;
+
+        (delta.added || []).forEach(newEntry => {
+            const k = newEntry._entryKey || buildEntryKey(newEntry._claimKey, newEntry.data, partCol);
+            if (!byKey.has(k)) {
+                const copy = cloneObj(newEntry);
+                copy._entryKey = k;
+                byKey.set(k, copy);
+                target.claims.push(copy);
+                appliedAdded++;
+            } else {
+                const ex = byKey.get(k);
+                if (!ex.data) ex.data = {};
+                let ch = false;
+                Object.entries(newEntry.data || {}).forEach(([col, val]) => {
+                    const ns = val !== undefined && val !== null ? String(val).trim() : '';
+                    const ps = ex.data[col] !== undefined && ex.data[col] !== null ? String(ex.data[col]).trim() : '';
+                    if (ns && ns !== ps) {
+                        ex.data[col] = val;
+                        ch = true;
+                    }
+                });
+                if (ch) {
+                    ex._updatedAt = newEntry._addedAt || new Date().toLocaleString();
+                    ex._sourceFile = newEntry._sourceFile || ex._sourceFile || 'Upload';
+                    appliedUpdated++;
+                }
+            }
+        });
+
+        (delta.updated || []).forEach(u => {
+            const ex = byKey.get(u._entryKey);
+            if (!ex) return;
+            if (!ex.data) ex.data = {};
+            let ch = false;
+            Object.entries(u.fields || {}).forEach(([col, val]) => {
+                const ns = val !== undefined && val !== null ? String(val).trim() : '';
+                const ps = ex.data[col] !== undefined && ex.data[col] !== null ? String(ex.data[col]).trim() : '';
+                if (ns !== ps) {
+                    ex.data[col] = val;
+                    ch = true;
+                }
+            });
+            if (ch) {
+                ex._updatedAt = u._updatedAt || new Date().toLocaleString();
+                ex._sourceFile = u._sourceFile || ex._sourceFile || 'Upload';
+                appliedUpdated++;
+            }
+        });
+
+        target.lastUpdated = new Date().toISOString();
+        return { merged: target, appliedAdded, appliedUpdated };
+    }
+
+    async function saveTempDraft() {
+        if (!hasPendingChanges()) return false;
+        const draft = {
+            pendingDelta: cloneObj(pendingDelta),
+            lastUploadSummary: lastUploadSummary ? cloneObj(lastUploadSummary) : null,
+            savedAt: new Date().toISOString(),
+            savedAtLabel: new Date().toLocaleString()
+        };
+        try {
+            if (typeof window.localforage !== 'undefined') {
+                await window.localforage.setItem(TEMP_DRAFT_KEY, draft);
+            } else {
+                localStorage.setItem(TEMP_DRAFT_KEY, JSON.stringify(draft));
+            }
+            hasSavedTempDraft = true;
+            return true;
+        } catch (err) {
+            console.warn('FreightClaimsModule: Failed to save temp draft:', err);
+            return false;
+        }
+    }
+
+    async function clearTempDraft() {
+        hasSavedTempDraft = false;
+        try {
+            if (typeof window.localforage !== 'undefined') {
+                await window.localforage.removeItem(TEMP_DRAFT_KEY);
+            } else {
+                localStorage.removeItem(TEMP_DRAFT_KEY);
+            }
+        } catch (_) {}
+    }
+
+    async function loadTempDraftIfAny() {
+        try {
+            let draft = null;
+            if (typeof window.localforage !== 'undefined') {
+                draft = await window.localforage.getItem(TEMP_DRAFT_KEY);
+            } else {
+                const raw = localStorage.getItem(TEMP_DRAFT_KEY);
+                if (raw) draft = JSON.parse(raw);
+            }
+            if (!draft || !draft.pendingDelta) return;
+            const d = draft.pendingDelta;
+            const cnt = (Array.isArray(d.added) ? d.added.length : 0) + (Array.isArray(d.updated) ? d.updated.length : 0);
+            if (cnt <= 0) return;
+            savedLedgerSnapshot = cloneObj(ledgerState);
+            pendingDelta = {
+                added: Array.isArray(d.added) ? d.added : [],
+                updated: Array.isArray(d.updated) ? d.updated : [],
+                columns: Array.isArray(d.columns) ? d.columns : [],
+                claimCol: d.claimCol || '',
+                partCol: d.partCol || '',
+                fileName: d.fileName || 'Draft'
+            };
+            if (draft.lastUploadSummary) lastUploadSummary = draft.lastUploadSummary;
+            const res = applyDeltaToState(ledgerState, pendingDelta);
+            ledgerState = res.merged;
+            hasSavedTempDraft = true;
+            hasSearched = true;
+        } catch (err) {
+            console.warn('FreightClaimsModule: Failed to load temp draft:', err);
+        }
     }
 
     async function loadLedgerFromStorage() {
@@ -1056,17 +1312,19 @@
                 if (window.FREIGHT_CLAIMS_SEED && Array.isArray(window.FREIGHT_CLAIMS_SEED.rows) &&
                     ledgerState.claims.length > 0 && ledgerState.claims.length < window.FREIGHT_CLAIMS_SEED.rows.length &&
                     ledgerState.claims.some(c => c._sourceFile === window.FREIGHT_CLAIMS_SEED.sourceFile)) {
-                    mergeRowsIntoLedger(window.FREIGHT_CLAIMS_SEED.rows, window.FREIGHT_CLAIMS_SEED.sourceFile);
+                    mergeRowsIntoLedger(window.FREIGHT_CLAIMS_SEED.rows, window.FREIGHT_CLAIMS_SEED.sourceFile, { trackDelta: false });
                     await saveLedgerToStorage();
                 }
+                await loadTempDraftIfAny();
                 return;
             }
 
             // First-time initialization: seed from Technical_Center_Claims if available
             if (!saved && window.FREIGHT_CLAIMS_SEED && Array.isArray(window.FREIGHT_CLAIMS_SEED.rows) && window.FREIGHT_CLAIMS_SEED.rows.length > 0) {
-                mergeRowsIntoLedger(window.FREIGHT_CLAIMS_SEED.rows, window.FREIGHT_CLAIMS_SEED.sourceFile);
+                mergeRowsIntoLedger(window.FREIGHT_CLAIMS_SEED.rows, window.FREIGHT_CLAIMS_SEED.sourceFile, { trackDelta: false });
                 await saveLedgerToStorage();
             }
+            await loadTempDraftIfAny();
         } catch (err) {
             console.warn('FreightClaimsModule: Failed to load ledger:', err);
         }
@@ -1099,7 +1357,7 @@
         container.innerHTML = `
             <div class="flex-between">
                 <h3>Freight Claims</h3>
-                <button class="btn" style="width:auto;" onclick="showScreen('screen-menu')"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6" /></svg> Back</button>
+                <button class="btn" id="fc-back-btn" style="width:auto;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6" /></svg> Back</button>
             </div>
 
             <div class="card fc-upload-card" id="fc-upload-card">
@@ -1219,6 +1477,15 @@
                     </div>
 
                     <div class="fc-stats-row" id="fc-stats-row"></div>
+                    <div class="fc-modify-bar" id="fc-modify-bar">
+                        <button type="button" class="btn fc-modify-btn" id="fc-modify-btn">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
+                            <span id="fc-modify-label">Modify Server</span>
+                        </button>
+                        <button type="button" class="btn fc-temp-btn" id="fc-temp-save-btn" style="display:none;">
+                            Save Temporary Draft on Device
+                        </button>
+                    </div>
                 </div>
 
                 <div class="fc-table-wrap" id="fc-table-wrap"></div>
@@ -1255,6 +1522,24 @@
 
         if (fileInput) fileInput.addEventListener('change', handleFileChange);
         if (loadBtn) loadBtn.addEventListener('click', handleUploadAndMerge);
+        const backBtn = document.getElementById('fc-back-btn');
+        const modifyBtn = document.getElementById('fc-modify-btn');
+        const tempSaveBtn = document.getElementById('fc-temp-save-btn');
+        if (backBtn) backBtn.addEventListener('click', handleBackClick);
+        if (modifyBtn) modifyBtn.addEventListener('click', () => commitPendingChanges());
+        if (tempSaveBtn) {
+            tempSaveBtn.addEventListener('click', async () => {
+                const ok = await saveTempDraft();
+                if (ok && typeof window.showToast === 'function') {
+                    window.showToast('Saved temporary draft on this device.', 'warning', 3000);
+                }
+            });
+        }
+        if (!window._fcNetBound) {
+            window._fcNetBound = true;
+            window.addEventListener('online', updateModifyBarUI);
+            window.addEventListener('offline', updateModifyBarUI);
+        }
         const uploadCard = document.getElementById('fc-upload-card');
         const uploadToggleBtn = document.getElementById('fc-upload-toggle-btn');
         const uploadCancelBtn = document.getElementById('fc-upload-cancel-btn');
@@ -1491,35 +1776,25 @@
                     jsonData = parseSheetJsToRows(data);
                 }
 
-                const summary = mergeRowsIntoLedger(jsonData, file.name);
-                await saveLedgerToStorage();
+                if (!savedLedgerSnapshot) {
+                    savedLedgerSnapshot = cloneObj(ledgerState);
+                }
+                const summary = mergeRowsIntoLedger(jsonData, file.name, { trackDelta: true });
                 clearSelectedFile();
+                hasSearched = true;
                 currentPage = 1;
                 renderLedger();
-
-                if (summary.added > 0 || summary.updated > 0) {
-                    await resyncWithAudits({ silent: true });
-                    // Immediately push newly uploaded & deduplicated freight claims to Firestore
-                    if (typeof navigator !== 'undefined' && navigator.onLine && window.CloudSyncModule) {
-                        if (typeof window.CloudSyncModule.queueLedgerSync === 'function') {
-                            window.CloudSyncModule.queueLedgerSync('freight_claims');
-                        }
-                        if (typeof window.CloudSyncModule.manualSyncNow === 'function') {
-                            await window.CloudSyncModule.manualSyncNow();
-                        }
-                    }
-                }
 
                 if (typeof window.showLoader === 'function') window.showLoader(false);
 
                 const parts = [];
-                if (summary.added > 0) parts.push(`Added ${summary.added} part row(s)`);
-                if (summary.updated > 0) parts.push(`Updated ${summary.updated} existing row(s)`);
+                if (summary.added > 0) parts.push(`+${summary.added} new row(s)`);
+                if (summary.updated > 0) parts.push(`~${summary.updated} updated row(s)`);
                 const msg = parts.length > 0
-                    ? `${parts.join(', ')} in ledger.${summary.duplicates > 0 ? ` ${summary.duplicates} duplicate(s) skipped.` : ''}`
+                    ? `Staged ${parts.join(', ')}. Tap Modify below to update server.${summary.duplicates > 0 ? ` (${summary.duplicates} unchanged)` : ''}`
                     : `No new or changed entries (${summary.duplicates} duplicate(s) already in ledger).`;
                 if (typeof window.showToast === 'function') {
-                    window.showToast(msg, parts.length > 0 ? 'success' : 'warning', 4000);
+                    window.showToast(msg, parts.length > 0 ? 'info' : 'warning', 4500);
                 }
             } catch (err) {
                 if (typeof window.showLoader === 'function') window.showLoader(false);
@@ -1596,6 +1871,186 @@
         });
     }
 
+    function updateModifyBarUI() {
+        const bar = document.getElementById('fc-modify-bar');
+        const label = document.getElementById('fc-modify-label');
+        const tempBtn = document.getElementById('fc-temp-save-btn');
+        if (!bar) return;
+        const count = getPendingCount();
+        const isOnline = typeof navigator === 'undefined' ? true : navigator.onLine;
+        if (count > 0) {
+            bar.classList.add('visible');
+            if (label) {
+                const a = pendingDelta.added.length;
+                const u = pendingDelta.updated.length;
+                const detail = [a ? `+${a} new` : '', u ? `~${u} upd` : ''].filter(Boolean).join(', ');
+                label.textContent = `Modify (${detail || count})`;
+            }
+            if (tempBtn) tempBtn.style.display = isOnline ? 'none' : 'inline-flex';
+        } else {
+            bar.classList.remove('visible');
+            if (tempBtn) tempBtn.style.display = 'none';
+        }
+    }
+
+    async function discardPendingChanges() {
+        if (savedLedgerSnapshot) {
+            ledgerState = cloneObj(savedLedgerSnapshot);
+        }
+        savedLedgerSnapshot = null;
+        pendingDelta = createEmptyDelta();
+        lastUploadSummary = null;
+        await clearTempDraft();
+        renderLedger();
+    }
+
+    async function commitPendingChanges(onSuccess) {
+        if (!hasPendingChanges()) {
+            if (typeof onSuccess === 'function') onSuccess();
+            return true;
+        }
+        const isOnline = typeof navigator === 'undefined' ? true : navigator.onLine;
+        if (!isOnline) {
+            showUnsavedDialog({ offlineOnly: true, onSuccess });
+            return false;
+        }
+        const modifyBtn = document.getElementById('fc-modify-btn');
+        if (modifyBtn) modifyBtn.disabled = true;
+        if (typeof window.showLoader === 'function') window.showLoader(true);
+        try {
+            let baseState = savedLedgerSnapshot ? cloneObj(savedLedgerSnapshot) : cloneObj(ledgerState);
+            let mergedInfo = null;
+            const cs = window.CloudSyncModule;
+            if (cs && typeof cs.fetchRemoteLedgerPayload === 'function') {
+                try {
+                    const remote = await cs.fetchRemoteLedgerPayload('freight_claims');
+                    if (remote && remote.payload && Array.isArray(remote.payload.claims)) {
+                        baseState = remote.payload;
+                    }
+                } catch (fetchErr) {
+                    console.warn('FreightClaimsModule: Remote fetch failed before merge:', fetchErr);
+                }
+            }
+            mergedInfo = applyDeltaToState(baseState, pendingDelta);
+            ledgerState = mergedInfo.merged;
+
+            if (typeof window.localforage !== 'undefined') {
+                await window.localforage.setItem(STORAGE_KEY, ledgerState);
+            } else {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(ledgerState));
+            }
+            if (typeof window.loadDashboardNotifications === 'function') {
+                window.loadDashboardNotifications();
+            }
+
+            if (cs && typeof cs.commitLedgerPayload === 'function') {
+                const res = await cs.commitLedgerPayload('freight_claims', ledgerState, ledgerState.claims.length);
+                if (!res || !res.ok) {
+                    if (res && res.offline) {
+                        if (typeof window.showLoader === 'function') window.showLoader(false);
+                        if (modifyBtn) modifyBtn.disabled = false;
+                        showUnsavedDialog({ offlineOnly: true, onSuccess });
+                        return false;
+                    }
+                    throw new Error((res && res.error) || 'Failed to update server.');
+                }
+            }
+
+            const aCount = pendingDelta.added.length;
+            const uCount = pendingDelta.updated.length;
+            savedLedgerSnapshot = null;
+            pendingDelta = createEmptyDelta();
+            await clearTempDraft();
+            await resyncWithAudits({ silent: true });
+            renderLedger();
+            if (typeof window.showLoader === 'function') window.showLoader(false);
+            if (typeof window.showToast === 'function') {
+                const parts = [];
+                if (aCount > 0) parts.push(`+${aCount} new`);
+                if (uCount > 0) parts.push(`~${uCount} updated`);
+                window.showToast(`Server modified safely (${parts.join(', ')}).`, 'success', 4000);
+            }
+            if (typeof onSuccess === 'function') onSuccess();
+            return true;
+        } catch (err) {
+            if (typeof window.showLoader === 'function') window.showLoader(false);
+            if (typeof window.showAppAlert === 'function') {
+                window.showAppAlert(err.message || 'Failed to modify server.');
+            } else {
+                alert(err.message || 'Failed to modify server.');
+            }
+            return false;
+        } finally {
+            if (modifyBtn) modifyBtn.disabled = false;
+        }
+    }
+
+    function showUnsavedDialog(opts) {
+        const offlineOnly = !!(opts && opts.offlineOnly);
+        const onLeave = (opts && typeof opts.onSuccess === 'function') ? opts.onSuccess : () => {
+            if (typeof window.showScreen === 'function') window.showScreen('screen-menu');
+        };
+        const existing = document.getElementById('fc-unsaved-modal');
+        if (existing) existing.remove();
+        const a = pendingDelta.added.length;
+        const u = pendingDelta.updated.length;
+        const total = a + u;
+        const isOnline = typeof navigator === 'undefined' ? true : navigator.onLine;
+        const showModify = isOnline && !offlineOnly;
+        const showTemp = !isOnline || offlineOnly;
+
+        const modal = document.createElement('div');
+        modal.id = 'fc-unsaved-modal';
+        modal.style.cssText = 'position:fixed;inset:0;z-index:10060;background:rgba(15,23,42,0.58);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px;';
+        modal.innerHTML = `
+            <div style="background:var(--surface,#fff);color:var(--text-main,#0f172a);border:1px solid var(--border,#e2e8f0);border-radius:20px;padding:20px;width:100%;max-width:360px;box-shadow:0 24px 48px rgba(0,0,0,0.28);">
+                <div style="font-size:1.02rem;font-weight:800;margin-bottom:6px;">Unsaved Freight Changes (${total})</div>
+                <p style="font-size:0.84rem;color:var(--text-muted,#64748b);line-height:1.45;margin:0 0 16px;">
+                    You have <b>${total}</b> pending change${total === 1 ? '' : 's'} (${[a ? `+${a} new` : '', u ? `~${u} updated` : ''].filter(Boolean).join(', ')}) not yet updated on server.
+                </p>
+                <div style="display:flex;flex-direction:column;gap:8px;">
+                    ${showModify ? `<button type="button" id="fc-exit-modify" class="btn primary" style="margin:0;width:100%;background:#10b981;border-color:#10b981;color:#fff;border-radius:9999px;">Modify Server &amp; Exit</button>` : ''}
+                    ${showTemp ? `<button type="button" id="fc-exit-temp" class="btn" style="margin:0;width:100%;color:#b45309;border-color:rgba(245,158,11,0.5);border-radius:9999px;font-weight:700;">Save Temporary Draft on Device</button>` : ''}
+                    <button type="button" id="fc-exit-discard" class="btn danger" style="margin:0;width:100%;border-radius:9999px;">Discard Changes (${total})</button>
+                    <button type="button" id="fc-exit-cancel" class="btn" style="margin:0;width:100%;border-radius:9999px;">Stay Here</button>
+                </div>
+            </div>`;
+        document.body.appendChild(modal);
+
+        const modBtn = document.getElementById('fc-exit-modify');
+        if (modBtn) modBtn.onclick = () => { modal.remove(); commitPendingChanges(onLeave); };
+        const tmpBtn = document.getElementById('fc-exit-temp');
+        if (tmpBtn) tmpBtn.onclick = async () => {
+            modal.remove();
+            const ok = await saveTempDraft();
+            if (ok && typeof window.showToast === 'function') {
+                window.showToast('Saved temporary draft on this device.', 'warning', 3000);
+            }
+            onLeave();
+        };
+        document.getElementById('fc-exit-discard').onclick = () => {
+            modal.remove();
+            const doDiscard = async () => {
+                await discardPendingChanges();
+                onLeave();
+            };
+            if (typeof window.showAppConfirm === 'function') {
+                window.showAppConfirm(`Discard all ${total} unsaved freight change${total === 1 ? '' : 's'}?\n\nThey will be lost forever.`, doDiscard);
+            } else if (confirm(`Discard all ${total} unsaved freight changes?`)) {
+                doDiscard();
+            }
+        };
+        document.getElementById('fc-exit-cancel').onclick = () => modal.remove();
+    }
+
+    function handleBackClick() {
+        if (!hasPendingChanges()) {
+            if (typeof window.showScreen === 'function') window.showScreen('screen-menu');
+            return;
+        }
+        showUnsavedDialog({});
+    }
+
     function renderLedger() {
         const badgeEl = document.getElementById('fc-total-badge');
         const statsEl = document.getElementById('fc-stats-row');
@@ -1617,11 +2072,12 @@
             if (clearBtn) clearBtn.disabled = true;
             if (statsEl) {
                 statsEl.innerHTML = [
-                    '<div class="fc-stat-pill">Unique Claims: <b>—</b></div>',
-                    '<div class="fc-stat-pill">Total Part Rows: <b>—</b></div>',
-                    '<div class="fc-stat-pill">Freight Batches: <b>—</b></div>'
+                    '<div class="fc-stat-pill">Unique: <b>—</b></div>',
+                    '<div class="fc-stat-pill">Parts: <b>—</b></div>',
+                    '<div class="fc-stat-pill">Freight: <b>—</b></div>'
                 ].join('');
             }
+            updateModifyBarUI();
             if (pagEl) {
                 pagEl.style.display = 'flex';
                 if (pageInd) pageInd.textContent = 'Page 1 / 1 · 50 / page';
@@ -1651,20 +2107,14 @@
         if (clearBtn) clearBtn.disabled = total === 0;
 
         if (statsEl) {
-            const pills = [];
-            pills.push(`<div class="fc-stat-pill">Unique Claims: <b>${uniqueClaims}</b></div>`);
-            pills.push(`<div class="fc-stat-pill">Total Part Rows: <b>${total}</b></div>`);
-            if (freightSet.size > 0) {
-                pills.push(`<div class="fc-stat-pill">Freight Batches: <b>${freightSet.size}</b></div>`);
-            }
-            if (lastUploadSummary) {
-                const updText = lastUploadSummary.updated ? `, ~${lastUploadSummary.updated} upd` : '';
-                pills.push(`<div class="fc-stat-pill">Last Import: <b>+${lastUploadSummary.added}${updText}</b> (${lastUploadSummary.duplicates} dup skipped)</div>`);
-            } else if (ledgerState.lastUpdated) {
-                pills.push(`<div class="fc-stat-pill">Last Updated: <b>${new Date(ledgerState.lastUpdated).toLocaleDateString()}</b></div>`);
-            }
+            const pills = [
+                `<div class="fc-stat-pill">Unique: <b>${uniqueClaims}</b></div>`,
+                `<div class="fc-stat-pill">Parts: <b>${total}</b></div>`,
+                `<div class="fc-stat-pill">Freight: <b>${freightSet.size}</b></div>`
+            ];
             statsEl.innerHTML = pills.join('');
         }
+        updateModifyBarUI();
 
         if (!tableWrap) return;
 

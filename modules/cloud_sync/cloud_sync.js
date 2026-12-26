@@ -968,6 +968,55 @@
         }
     }
 
+    async function fetchRemoteLedgerPayload(ledgerId) {
+        if (!navigator.onLine || !isFbReady() || !ledgerId) return null;
+        const dealerId = getDealerId();
+        if (!dealerId || !isOwnerMatched(dealerId)) return null;
+        const metaRef = window._fbDoc(window._fbDb, 'users', dealerId, 'ledgers', ledgerId);
+        const metaSnap = await window._fbGetDoc(metaRef);
+        if (!metaSnap || !metaSnap.exists()) return null;
+        const meta = metaSnap.data() || {};
+        const chunksSnap = await window._fbGetDocs(
+            window._fbCollection(window._fbDb, 'users', dealerId, 'ledgers', ledgerId, 'chunks')
+        );
+        const expectedCount = Number(meta.totalChunks || 0);
+        const expectedBatch = Number(meta.batchId || 0);
+        const byIdx = new Map();
+        chunksSnap.forEach(d => {
+            const row = d.data() || {};
+            const idx = Number.isFinite(Number(row.idx)) ? Number(row.idx) : Number(String(d.id).replace(/\D+/g, '') || 0);
+            if (expectedCount > 0 && (idx < 0 || idx >= expectedCount)) return;
+            if (expectedBatch > 0 && Number(row.batch || 0) !== expectedBatch) return;
+            byIdx.set(idx, row.data || '');
+        });
+        if (expectedCount > 0 && byIdx.size !== expectedCount) {
+            throw new Error('Remote ledger snapshot is incomplete. Please try again.');
+        }
+        const sortedIdxs = Array.from(byIdx.keys()).sort((a, b) => a - b);
+        const joined = sortedIdxs.map(i => byIdx.get(i) || '').join('');
+        if (!joined) return null;
+        const text = meta.encoding === 'gzip-b64' ? await gunzipFromBase64(joined) : joined;
+        return { payload: JSON.parse(text), meta };
+    }
+
+    async function commitLedgerPayload(ledgerId, payloadObj, count) {
+        if (!ledgerId || !payloadObj) return { ok: false, error: 'Missing ledger payload' };
+        if (!navigator.onLine) return { ok: false, offline: true };
+        if (!isFbReady()) return { ok: false, offline: true, error: 'Not signed in online' };
+        const dealerId = getDealerId();
+        if (dealerId && !getLocalOwnerId()) setLocalOwnerId(dealerId);
+        if (!dealerId || !isOwnerMatched(dealerId)) {
+            return { ok: false, error: 'Account mismatch — please refresh and sign in again.' };
+        }
+        try {
+            const ts = Date.now();
+            await writeLedger(dealerId, ledgerId, payloadObj, count, ts);
+            return { ok: true, updatedAtMs: ts };
+        } catch (err) {
+            return { ok: false, error: err && err.message ? err.message : String(err) };
+        }
+    }
+
     async function applyRemoteLedger(dealerId, ledgerId, meta) {
         if (!meta || meta.updatedByDevice === getDeviceId()) return;
         const remoteTs = Number(meta.updatedAtMs || 0);
@@ -1568,6 +1617,8 @@
         onSessionSaved,
         watchActiveAudit,
         queueLedgerSync,
+        fetchRemoteLedgerPayload,
+        commitLedgerPayload,
         deleteLedger,
         deleteAuditWithPin,
         manualSyncNow,

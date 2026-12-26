@@ -3837,11 +3837,16 @@
         const fmt = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
         if (latestIso) {
             const p = latestIso.split('-').map(Number);
-            filterDateFrom = fmt(new Date(p[0], p[1] - 6, 1));
-            filterDateTo = fmt(new Date(p[0], p[1], 0));
+            const toDate = new Date(p[0], p[1] - 1, p[2]);
+            const fromDate = new Date(toDate);
+            fromDate.setMonth(fromDate.getMonth() - 1);
+            filterDateFrom = fmt(fromDate);
+            filterDateTo = fmt(toDate);
         } else {
             const now = new Date();
-            filterDateFrom = fmt(new Date(now.getFullYear(), now.getMonth() - 5, 1));
+            const fromDate = new Date(now);
+            fromDate.setMonth(fromDate.getMonth() - 1);
+            filterDateFrom = fmt(fromDate);
             filterDateTo = fmt(now);
         }
         const fEl = document.getElementById('ncFilterDateFrom');
