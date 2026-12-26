@@ -10952,6 +10952,15 @@
             }
         }
 
+        // ── Session RAM Cache (clears on logout, minimize/hide, or reload) ──
+        window._sessionRamCache = { audits: {} };
+        function clearSessionRamCache() {
+            window._sessionRamCache = { audits: {} };
+        }
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) clearSessionRamCache();
+        });
+
         function buildDashboard() {
             const optContainer = document.getElementById('options-dash-scope'); optContainer.innerHTML = '';
             const keys = getSortedKeys(undefined, true);
@@ -10962,29 +10971,15 @@
 
             showScreen('screen-dashboard');
 
-            // Restore last session selection if available
-            const lastKey = sessionStorage.getItem('dash_last_key');
-            const lastFilter = sessionStorage.getItem('dash_last_filter') || 'all';
+            // Only show the lightweight month dropdown list on open — fetch data ONLY when user selects a month!
             const wrapper = document.getElementById('wrap-dash-scope');
-            const defaultKey = (lastKey && (lastKey === '__all__' || dbIndex[lastKey])) ? lastKey : keys[0];
-            if (defaultKey) {
-                const restoredLabel = formatSessionLabel(defaultKey);
-                document.getElementById('dash-scope').value = defaultKey;
-                wrapper.querySelector('.trigger-text').innerText = restoredLabel;
-                wrapper.classList.add('has-value');
-                optContainer.querySelectorAll('.custom-option').forEach(o => {
-                    o.classList.remove('selected');
-                    if (o.getAttribute('data-value') === defaultKey) o.classList.add('selected');
-                });
-                loadDashboardMonth(defaultKey).then(() => {
-                    if (lastFilter !== 'all') setDashFilter(lastFilter);
-                });
-            } else {
-                document.getElementById('dash-content-area').style.display = 'none';
-                document.getElementById('dash-scope').value = "";
-                wrapper.querySelector('.trigger-text').innerText = "Select an Audit to View...";
-                wrapper.classList.remove('has-value');
-            }
+            document.getElementById('dash-content-area').style.display = 'none';
+            document.getElementById('dash-scope').value = "";
+            wrapper.querySelector('.trigger-text').innerText = "Select a Month to View...";
+            wrapper.classList.remove('has-value');
+            optContainer.querySelectorAll('.custom-option').forEach(o => o.classList.remove('selected'));
+            const periodBadge = document.getElementById('dash-period-badge');
+            if (periodBadge) periodBadge.style.display = 'none';
         }
 
         // Opens dashboard with "All Months Combined" pre-selected (used by analytics notification)
@@ -11110,8 +11105,16 @@
                 if (dashCurrentData.length === 0) { showLoader(false); return showAppAlert("No data found."); }
                 document.getElementById('dash-search').value = '';
             } else {
-                const session = await localforage.getItem(sessionKey);
-                if (!session) { showLoader(false); return showAppAlert("Error loading audit data."); }
+                // Check RAM session cache first for this single month; otherwise fetch fresh from server (single query!)
+                let session = (window._sessionRamCache && window._sessionRamCache.audits && window._sessionRamCache.audits[sessionKey]) || null;
+                if (!session && navigator.onLine && window.CloudSyncModule && typeof window.CloudSyncModule.fetchFreshAuditSession === 'function') {
+                    session = await window.CloudSyncModule.fetchFreshAuditSession(sessionKey);
+                }
+                if (!session) session = await localforage.getItem(sessionKey);
+                if (!session) { showLoader(false); return showAppAlert("Could not load this month. Please check your internet connection and try again."); }
+                if (window._sessionRamCache && window._sessionRamCache.audits) {
+                    window._sessionRamCache.audits[sessionKey] = session;
+                }
                 // Always use filtered data — never raw
                 const rows = session.filtered_data && session.filtered_data.length > 0
                     ? session.filtered_data
@@ -12982,24 +12985,45 @@ Upload the correct file.`);
         let _archiveAllEntries = [];
         let _archiveTempDrafts = {};
 
-        function _defaultOneMonthRange(entries) {
+        let _archiveHasSearched = false;
+
+        function _getAuditDateBounds(key, meta) {
+            const km = String(key || '').match(/^audit_(\d{4}-\d{2}-\d{2})_(\d{4}-\d{2}-\d{2})/);
+            if (km) return { start: km[1], end: km[2] };
+            const raw = String((meta && meta.month) || '').trim();
+            const mMap = { jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,sept:8,oct:9,nov:10,dec:11 };
+            const m = raw.match(/([A-Za-z]{3,})\s+(\d{4})/);
+            if (m) {
+                const mi = mMap[m[1].toLowerCase().slice(0, 3)];
+                const yr = parseInt(m[2], 10);
+                if (mi !== undefined && yr > 2000) {
+                    const pad = n => String(n).padStart(2, '0');
+                    const last = new Date(yr, mi + 1, 0).getDate();
+                    return { start: `${yr}-${pad(mi + 1)}-01`, end: `${yr}-${pad(mi + 1)}-${pad(last)}` };
+                }
+            }
+            return null;
+        }
+
+        function _defaultSixMonthRange(entries) {
             let latestEnd = '';
             if (Array.isArray(entries)) {
                 entries.forEach(item => {
                     const key = Array.isArray(item) ? item[0] : item;
-                    const km = String(key || '').match(/^audit_(\d{4}-\d{2}-\d{2})_(\d{4}-\d{2}-\d{2})/);
-                    if (km && km[2] > latestEnd) latestEnd = km[2];
+                    const meta = Array.isArray(item) ? item[1] : (dbIndex && dbIndex[key]);
+                    const b = _getAuditDateBounds(key, meta);
+                    if (b && b.end > latestEnd) latestEnd = b.end;
                 });
             }
             const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
             if (latestEnd) {
                 const parts = latestEnd.split('-').map(Number);
-                const firstDay = new Date(parts[0], parts[1] - 1, 1);
+                const firstDay = new Date(parts[0], parts[1] - 6, 1);
                 const lastDay = new Date(parts[0], parts[1], 0);
                 return { from: iso(firstDay), to: iso(lastDay) };
             }
             const to = new Date();
-            const from = new Date(to.getFullYear(), to.getMonth() - 1, to.getDate());
+            const from = new Date(to.getFullYear(), to.getMonth() - 5, 1);
             return { from: iso(from), to: iso(to) };
         }
 
@@ -13007,6 +13031,7 @@ Upload the correct file.`);
             showLoader(true);
             document.getElementById('archive-title').innerText = showFinalized ? "Previous Audits" : "Drafts";
             archiveShowFinalized = showFinalized;
+            _archiveHasSearched = false;
 
             if (window.CloudSyncModule && typeof window.CloudSyncModule.getAllTempDrafts === 'function') {
                 _archiveTempDrafts = await window.CloudSyncModule.getAllTempDrafts();
@@ -13016,10 +13041,10 @@ Upload the correct file.`);
 
             const sortedKeys = getSortedKeys(showFinalized);
             _archiveAllEntries = sortedKeys.map(k => [k, dbIndex[k]]);
-            currentArchiveData = _archiveAllEntries.slice();
+            currentArchiveData = [];
             currentArchivePage = 1;
 
-            const defRange = _defaultOneMonthRange(_archiveAllEntries);
+            const defRange = _defaultSixMonthRange(_archiveAllEntries);
             const qEl = document.getElementById('archive-search-input');
             const fEl = document.getElementById('archive-date-from');
             const tEl = document.getElementById('archive-date-to');
@@ -13033,19 +13058,20 @@ Upload the correct file.`);
         }
 
         function applyArchiveSearchFilters() {
+            _archiveHasSearched = true;
             const q = (document.getElementById('archive-search-input')?.value || '').trim().toLowerCase();
             const fVal = document.getElementById('archive-date-from')?.value || '';
             const tVal = document.getElementById('archive-date-to')?.value || '';
             currentArchiveData = _archiveAllEntries.filter(([key, meta]) => {
                 if (q) {
                     const hay = `${meta?.month || ''} ${formatFullMonthName(meta?.month || '')} ${meta?.audit_number || ''} ${meta?.audit_remark || ''} ${key}`.toLowerCase();
-                    return hay.includes(q);
+                    if (!hay.includes(q)) return false;
                 }
                 if (fVal || tVal) {
-                    const km = key.match(/^audit_(\d{4}-\d{2}-\d{2})_(\d{4}-\d{2}-\d{2})/);
-                    if (km) {
-                        if (fVal && km[2] < fVal) return false;
-                        if (tVal && km[1] > tVal) return false;
+                    const b = _getAuditDateBounds(key, meta);
+                    if (b) {
+                        if (fVal && b.end < fVal) return false;
+                        if (tVal && b.start > tVal) return false;
                     }
                 }
                 return true;
@@ -13055,13 +13081,15 @@ Upload the correct file.`);
         }
 
         function clearArchiveSearchFilters() {
+            const defRange = _defaultSixMonthRange(_archiveAllEntries);
             const qEl = document.getElementById('archive-search-input');
             const fEl = document.getElementById('archive-date-from');
             const tEl = document.getElementById('archive-date-to');
             if (qEl) qEl.value = '';
-            if (fEl) fEl.value = '';
-            if (tEl) tEl.value = '';
-            currentArchiveData = _archiveAllEntries.slice();
+            if (fEl) fEl.value = defRange.from;
+            if (tEl) tEl.value = defRange.to;
+            _archiveHasSearched = false;
+            currentArchiveData = [];
             currentArchivePage = 1;
             renderArchivePage();
         }
@@ -13192,6 +13220,13 @@ Upload the correct file.`);
             const cardsContainer = document.getElementById('archive-cards');
             if (!pagination) return; // safety
 
+            if (!_archiveHasSearched) {
+                const promptMsg = 'Choose a date range above and tap <b>Search</b> to view records.';
+                tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; color:var(--text-muted); padding: 28px 14px;">${promptMsg}</td></tr>`;
+                if (cardsContainer) cardsContainer.innerHTML = `<div style="text-align:center;color:var(--text-muted);padding:28px 14px;font-size:0.86rem;">${promptMsg}</div>`;
+                pagination.style.display = 'none';
+                return;
+            }
             if (currentArchiveData.length === 0) {
                 tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; color:var(--text-muted); padding: 20px;">No records found.</td></tr>`;
                 if (cardsContainer) cardsContainer.innerHTML = `<div style="text-align:center;color:var(--text-muted);padding:20px;">No records found.</div>`;
@@ -13266,7 +13301,14 @@ Upload the correct file.`);
             // --- MOBILE CARDS ---
             if (cardsContainer) {
                 cardsContainer.innerHTML = '';
-                if (currentArchiveData.length === 0) {
+                if (!_archiveHasSearched) {
+                const promptMsg = 'Choose a date range above and tap <b>Search</b> to view records.';
+                tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; color:var(--text-muted); padding: 28px 14px;">${promptMsg}</td></tr>`;
+                if (cardsContainer) cardsContainer.innerHTML = `<div style="text-align:center;color:var(--text-muted);padding:28px 14px;font-size:0.86rem;">${promptMsg}</div>`;
+                pagination.style.display = 'none';
+                return;
+            }
+            if (currentArchiveData.length === 0) {
                     cardsContainer.innerHTML = `<div style="text-align:center;color:var(--text-muted);padding:20px;">No records found.</div>`;
                 } else {
                     for (const [key, meta] of pageData) {
@@ -17106,6 +17148,7 @@ Upload the correct file.`);
                 : "Are you sure you want to logout?";
             showAppConfirm(logoutMsg, async () => {
                 window._isLoggingOut = true;
+                if (typeof clearSessionRamCache === 'function') clearSessionRamCache();
                 const _rawTok = (window._getSessionCookie ? window._getSessionCookie('audit_session') : '') || sessionStorage.getItem('audit_session_token') || localStorage.getItem('audit_session_token') || '';
                 document.cookie = 'audit_session=; path=/; max-age=0; SameSite=Strict' + (location.protocol === 'https:' ? '; Secure' : '');
                 sessionStorage.removeItem('audit_session_token');
