@@ -1254,6 +1254,10 @@
         html[data-accent-mode="gradient"] .np-sec-btn.primary,
         html[data-accent-mode="gradient"] .density-seg-btn.active {
             background: var(--accent-grad, var(--primary)) !important;
+            background-origin: border-box !important;
+            background-clip: border-box !important;
+            background-repeat: no-repeat !important;
+            background-size: 100% 100% !important;
             border-color: transparent !important;
             color: #ffffff !important;
         }
@@ -5085,9 +5089,9 @@
         button[id*="ClearFilters"],
         button[id*="clear-filter"],
         button[id$="-clear-btn"] {
-            background: #c95858 !important;
-            border: 1px solid #b54848 !important;
-            color: #ffffff !important;
+            background: rgba(185, 95, 95, 0.14) !important;
+            border: 1px solid rgba(185, 95, 95, 0.34) !important;
+            color: #8f4747 !important;
             font-weight: 700 !important;
             transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.12s ease !important;
         }
@@ -5112,9 +5116,9 @@
         button[id*="ClearFilters"]:hover:not(:disabled),
         button[id*="clear-filter"]:hover:not(:disabled),
         button[id$="-clear-btn"]:hover:not(:disabled) {
-            background: #b54848 !important;
-            border-color: #9f3e3e !important;
-            color: #ffffff !important;
+            background: rgba(185, 95, 95, 0.22) !important;
+            border-color: rgba(185, 95, 95, 0.46) !important;
+            color: #7a3939 !important;
         }
         [data-theme="dark"] #sc-clear-filters-btn,
         [data-theme="dark"] #fc-clear-filters-btn,
@@ -5137,9 +5141,9 @@
         [data-theme="dark"] button[id*="ClearFilters"],
         [data-theme="dark"] button[id*="clear-filter"],
         [data-theme="dark"] button[id$="-clear-btn"] {
-            background: #8f3a3a !important;
-            border-color: #a84848 !important;
-            color: #ffffff !important;
+            background: rgba(205, 115, 115, 0.16) !important;
+            border-color: rgba(205, 115, 115, 0.34) !important;
+            color: #e6b2b2 !important;
         }
         [data-theme="dark"] #sc-clear-filters-btn:hover:not(:disabled),
         [data-theme="dark"] #fc-clear-filters-btn:hover:not(:disabled),
@@ -5162,9 +5166,9 @@
         [data-theme="dark"] button[id*="ClearFilters"]:hover:not(:disabled),
         [data-theme="dark"] button[id*="clear-filter"]:hover:not(:disabled),
         [data-theme="dark"] button[id$="-clear-btn"]:hover:not(:disabled) {
-            background: #7b3030 !important;
-            border-color: #9f3e3e !important;
-            color: #ffffff !important;
+            background: rgba(205, 115, 115, 0.26) !important;
+            border-color: rgba(205, 115, 115, 0.48) !important;
+            color: #f2cccc !important;
         }
         @media (max-width: 768px) {
             #screen-dashboard.active,
@@ -5510,6 +5514,14 @@
             visibility: hidden !important;
             transform: none !important;
             transition: none !important;
+            scrollbar-width: none !important;
+            -ms-overflow-style: none !important;
+        }
+        .custom-select-wrapper .custom-options::-webkit-scrollbar,
+        .custom-options::-webkit-scrollbar {
+            display: none !important;
+            width: 0 !important;
+            height: 0 !important;
         }
         .custom-select-wrapper.open .custom-options {
             display: block !important;
@@ -6795,6 +6807,10 @@
         html[data-accent-mode="gradient"] .np-sec-btn.primary,
         html[data-accent-mode="gradient"] .density-seg-btn.active {
             background: var(--accent-grad, var(--primary)) !important;
+            background-origin: border-box !important;
+            background-clip: border-box !important;
+            background-repeat: no-repeat !important;
+            background-size: 100% 100% !important;
             border-color: transparent !important;
             color: #ffffff !important;
         }
@@ -7724,7 +7740,6 @@
                 </div>
             </div>
             <div class="accent-swatch-grid" id="accent-active-grid" role="group" aria-label="Accent Colors"></div>
-            <div class="accent-active-name" id="accent-name-label">Google Blue</div>
         </div>
         <div class="dp-divider"></div>
         <button class="dp-item" id="sheet-install-btn" style="display:none;" onclick="closeUserSheet();triggerDashboardPwaInstall();">
@@ -8327,6 +8342,99 @@
         </iframe>
     </div>
 
+    <style id="pc-compact-screens">
+        @media (min-width: 761px) {
+            /* Match Insights / Sublet Claims compact PC density across Settings (Custom Codes), Users, Auditors & Warranty Payment Ledger */
+            #screen-settings.active,
+            #screen-users.active,
+            #screen-auditors.active,
+            #screen-freight-claims.active {
+                width: 100% !important;
+                max-width: 100% !important;
+                display: flex !important;
+                flex-direction: column !important;
+                gap: 8px !important;
+                box-sizing: border-box !important;
+            }
+            #screen-settings > .flex-between,
+            #screen-users > .flex-between,
+            #screen-auditors > .flex-between,
+            #screen-freight-claims .fc-wrap > .flex-between,
+            #screen-freight-claims > .flex-between {
+                min-height: 40px !important;
+                padding: 6px 14px !important;
+                margin-bottom: 0 !important;
+                border-radius: 12px !important;
+                max-width: none !important;
+                width: 100% !important;
+            }
+            #screen-settings > .flex-between h3,
+            #screen-users > .flex-between h3,
+            #screen-auditors > .flex-between h3,
+            #screen-freight-claims h3 {
+                font-size: 0.96rem !important;
+                margin: 0 !important;
+            }
+            #screen-settings > .flex-between .btn,
+            #screen-users > .flex-between .btn,
+            #screen-auditors > .flex-between .btn,
+            #screen-freight-claims > .flex-between .btn {
+                height: 29px !important;
+                padding: 0 12px !important;
+                font-size: 0.73rem !important;
+            }
+            #screen-settings .card,
+            #screen-users .card,
+            #screen-auditors .card,
+            #screen-freight-claims .fc-card,
+            #screen-freight-claims .card {
+                max-width: none !important;
+                width: 100% !important;
+                padding: 10px 14px !important;
+                margin-bottom: 0 !important;
+                border-radius: 12px !important;
+                box-sizing: border-box !important;
+            }
+            #screen-settings .input,
+            #screen-users .input,
+            #screen-auditors .input,
+            #screen-freight-claims input,
+            #screen-freight-claims select,
+            #screen-settings select,
+            #screen-users select,
+            #screen-auditors select {
+                height: 32px !important;
+                padding: 0 10px !important;
+                font-size: 0.76rem !important;
+                margin-bottom: 0 !important;
+            }
+            #screen-settings .btn:not(.flex-between .btn),
+            #screen-users .btn:not(.flex-between .btn),
+            #screen-auditors .btn:not(.flex-between .btn) {
+                padding: 6px 12px !important;
+                font-size: 0.75rem !important;
+            }
+            #screen-settings table th,
+            #screen-users table th,
+            #screen-auditors table th,
+            #screen-freight-claims table th {
+                padding: 6px 8px !important;
+                font-size: 0.66rem !important;
+            }
+            #screen-settings table td,
+            #screen-users table td,
+            #screen-auditors table td,
+            #screen-freight-claims table td {
+                padding: 6px 8px !important;
+                font-size: 0.74rem !important;
+            }
+            #screen-freight-claims .fc-wrap {
+                max-width: 100% !important;
+                padding: 0 !important;
+                gap: 8px !important;
+            }
+        }
+    </style>
     <div id="screen-settings" class="screen">
         <div class="flex-between" style="margin-bottom: 16px;">
             <h3 style="margin:0;">Custom Discrepancy Codes</h3>
@@ -8624,22 +8732,17 @@
 
             <!-- Local Backup & Restore Only (Cloud syncing is now automatic!) -->
             <div class="backup-tab-panel active" id="bpanel-local" style="display:block;">
-                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:12px;">
-                    <span style="font-size:0.74rem; font-weight:800; text-transform:uppercase; letter-spacing:0.5px; color:var(--text-muted);">Local File Backup</span>
-                    <span style="font-size:0.7rem; font-weight:700; padding:3px 9px; border-radius:999px; background:rgba(16,185,129,0.12); color:#059669;">Auto Cloud Sync Active</span>
-                </div>
-                <p style="margin-bottom:16px; font-size:0.84rem; color:var(--text-muted); line-height:1.45;">Your audits and ledgers already sync automatically across your devices. Use Local Backup below whenever you want an extra personal copy on your device.</p>
+                <p style="margin-bottom:16px; font-size:0.84rem; color:var(--text-muted); line-height:1.45;">If you want a personal copy on your device, download a backup below or restore one anytime.</p>
 
                 <button class="btn primary" style="margin-bottom: 24px; padding: 14px;" onclick="backupDatabase()">
                     <svg class="menu-icon" style="width:18px;height:18px;" viewBox="0 0 24 24">
                         <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                         <polyline points="7 10 12 15 17 10"></polyline>
                         <line x1="12" y1="15" x2="12" y2="3"></line>
-                    </svg> Download Local Backup
+                    </svg> Download Backup
                 </button>
-                <hr style="border:none; border-top:1px solid var(--border); margin-bottom: 24px;">
-                <label>Restore Local Backup (Safe Merge)</label>
-                <p style="font-size:0.76rem; color:var(--text-muted); margin-bottom: 12px; font-weight:500; line-height:1.4;">Uses the same safe per-ID sync method: merges restored audits and markings without erasing newer work, then syncs automatically across all devices.</p>
+                <hr style="border:none; border-top:1px solid var(--border); margin-bottom: 20px;">
+                <label style="margin-bottom:10px;">Restore Backup</label>
                 <div class="file-upload-wrapper">
                     <input type="file" id="restore-file" accept=".json"
                         onchange="handleFileSelect(event, 'restore'); restoreDatabase(event);">
@@ -9276,68 +9379,156 @@
     <!-- ═══════════════════════════════════════════════════════ââ€¢
          HTML § 10 — SCREEN: REPORTS & EXPORT
          ═══════════════════════════════════════════════════════ââ€¢ -->
+    <style>
+        #screen-reports.active {
+            display: flex !important;
+            flex-direction: column !important;
+            min-height: calc(100dvh - 148px) !important;
+            width: 100% !important;
+            box-sizing: border-box !important;
+        }
+        #screen-reports .rep-card {
+            flex: 1 1 auto !important;
+            margin: 0 !important;
+            max-width: none !important;
+            width: 100% !important;
+            padding: 24px 26px;
+            border-radius: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            box-sizing: border-box;
+        }
+        #screen-reports .rep-sub {
+            font-size: 0.84rem;
+            color: var(--text-muted);
+            margin: 0;
+        }
+        #screen-reports .rep-fields {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 16px;
+            width: 100%;
+        }
+        #screen-reports .rep-field-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            min-width: 0;
+        }
+        #screen-reports .rep-field-group label {
+            font-size: 0.74rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: var(--text-muted);
+            margin: 0;
+        }
+        #screen-reports .rep-actions {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+            width: 100%;
+            margin-top: auto;
+            padding-top: 16px;
+        }
+        #screen-reports .rep-actions .btn {
+            height: 44px;
+            margin: 0;
+            font-size: 0.86rem;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+        #screen-reports .rep-pdf-btn {
+            background: linear-gradient(135deg, #ef4444 0%, #f87171 100%);
+            background-origin: border-box;
+            background-clip: border-box;
+            background-repeat: no-repeat;
+            background-size: 100% 100%;
+            color: #ffffff;
+            border: 1px solid transparent;
+        }
+        #screen-reports .rep-pdf-btn:hover {
+            filter: brightness(1.05);
+        }
+        @media (max-width: 680px) {
+            #screen-reports .rep-card {
+                padding: 16px;
+            }
+            #screen-reports .rep-fields,
+            #screen-reports .rep-actions {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
     <div id="screen-reports" class="screen">
-        <div class="flex-between"
-            style="margin-bottom: 12px; max-width: 440px; margin-left: auto; margin-right: auto; width: 100%;">
+        <div class="flex-between" style="margin-bottom: 12px; width: 100%; max-width: none;">
             <h3 style="margin:0;">Reports Export</h3>
             <button class="btn" style="width:auto; margin:0; padding: 8px 16px;"
                 onclick="showScreen('screen-menu')"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6" /></svg> Back</button>
         </div>
-        <div class="card" style="max-width: 440px; margin: 0 auto; width: 100%;">
-            <p style="margin-bottom:16px;">Export structured audit reports with amount summaries.</p>
 
-            <label>Select Audit Scope</label>
-            <div class="custom-select-wrapper has-value" id="wrap-report-scope">
-                <input type="hidden" id="report-scope" value="master">
-                <div class="custom-select-trigger"><span class="trigger-text">Master Report (All Dates)</span> <svg
-                        style="width:16px;height:16px;" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                        stroke-width="2">
-                        <polyline points="6 9 12 15 18 9"></polyline>
-                    </svg></div>
-                <div class="custom-options" id="options-report-scope"></div>
-            </div>
+        <div class="card rep-card">
+            <p class="rep-sub">Export structured audit reports with amount summaries.</p>
 
-            <label>Filter Output</label>
-            <div class="custom-select-wrapper has-value" id="wrap-report-filter">
-                <input type="hidden" id="report-filter" value="ALL">
-                <div class="custom-select-trigger"><span class="trigger-text">All Claims</span> <svg
-                        style="width:16px;height:16px;" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                        stroke-width="2">
-                        <polyline points="6 9 12 15 18 9"></polyline>
-                    </svg></div>
-                <div class="custom-options">
-                    <div class="custom-option selected" data-value="ALL">All Claims</div>
-                    <div class="custom-option" data-value="CLEAR">Clear Claims Only</div>
-                    <div class="custom-option" data-value="CLEAN_SENT_HMIL">Clean Sent to HMIL Only</div>
-                    <div class="custom-option" data-value="UNCLEAR">Unclear Claims Only</div>
-                    <div class="custom-option" data-value="PENDING">Pending Claims Only</div>
-                    <div class="custom-option" data-value="SUBLET">Sublet Claims Only</div>
-                    <div class="custom-option" data-value="TMA_LABOUR">TMA Labour Only Claims</div>
-                    <div class="custom-option" data-value="SEND_TO_HMI">Send to HMI Claims Only</div>
-                    <div class="custom-option" data-value="SENT_HMIL">Sent to HMIL Claims Only</div>
+            <div class="rep-fields">
+                <div class="rep-field-group">
+                    <label>Select Audit Scope</label>
+                    <div class="custom-select-wrapper has-value" id="wrap-report-scope">
+                        <input type="hidden" id="report-scope" value="master">
+                        <div class="custom-select-trigger"><span class="trigger-text">Master Report (All Dates)</span> <svg
+                                style="width:16px;height:16px;" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2">
+                                <polyline points="6 9 12 15 18 9"></polyline>
+                            </svg></div>
+                        <div class="custom-options" id="options-report-scope"></div>
+                    </div>
+                </div>
+
+                <div class="rep-field-group">
+                    <label>Filter Output</label>
+                    <div class="custom-select-wrapper has-value" id="wrap-report-filter">
+                        <input type="hidden" id="report-filter" value="ALL">
+                        <div class="custom-select-trigger"><span class="trigger-text">All Claims</span> <svg
+                                style="width:16px;height:16px;" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2">
+                                <polyline points="6 9 12 15 18 9"></polyline>
+                            </svg></div>
+                        <div class="custom-options">
+                            <div class="custom-option selected" data-value="ALL">All Claims</div>
+                            <div class="custom-option" data-value="CLEAR">Clear Claims Only</div>
+                            <div class="custom-option" data-value="CLEAN_SENT_HMIL">Clean Sent to HMIL Only</div>
+                            <div class="custom-option" data-value="UNCLEAR">Unclear Claims Only</div>
+                            <div class="custom-option" data-value="PENDING">Pending Claims Only</div>
+                            <div class="custom-option" data-value="SUBLET">Sublet Claims Only</div>
+                            <div class="custom-option" data-value="TMA_LABOUR">TMA Labour Only Claims</div>
+                            <div class="custom-option" data-value="SEND_TO_HMI">Send to HMI Claims Only</div>
+                            <div class="custom-option" data-value="SENT_HMIL">Sent to HMIL Claims Only</div>
+                        </div>
+                    </div>
                 </div>
             </div>
 
-            <div class="grid-2" style="margin-top: 24px;">
-                <button class="btn primary" style="margin:0;" onclick="executeExport('excel')"><svg
-                        style="width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:inline-block;vertical-align:middle;margin-right:6px;"
+            <div class="rep-actions">
+                <button type="button" class="btn primary" onclick="executeExport('excel')"><svg
+                        style="width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;"
                         viewBox="0 0 24 24">
                         <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
                         <polyline points="14 2 14 8 20 8" />
                         <path d="M8 13h2.5M8 17h5M13 13l2 4 2-4" />
-                    </svg><span style="vertical-align:middle;">Export Excel</span></button>
-                <button class="btn" style="margin:0; background:linear-gradient(135deg, #ef4444 0%, #f87171 100%); color:#ffffff; border:none;"
-                    
-                    
-                    onclick="executeExport('pdf')"><svg
-                        style="width:16px;height:16px;stroke:#ffffff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:inline-block;vertical-align:middle;margin-right:6px;"
+                    </svg><span>Export Excel</span></button>
+                <button type="button" class="btn rep-pdf-btn" onclick="executeExport('pdf')"><svg
+                        style="width:17px;height:17px;stroke:#ffffff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;"
                         viewBox="0 0 24 24">
                         <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
                         <polyline points="14 2 14 8 20 8" />
                         <rect x="8" y="13" width="4" height="4" rx="1" />
                         <line x1="16" y1="13" x2="16" y2="17" />
                         <line x1="14" y1="15" x2="18" y2="15" />
-                    </svg><span style="vertical-align:middle;">Export PDF</span></button>
+                    </svg><span>Export PDF</span></button>
             </div>
             <button class="btn" style="margin-top: 16px; display:none;"></button>
         </div>
@@ -9734,8 +9925,6 @@
                 localStorage.setItem('auditor_accent_id', preset.id);
                 localStorage.setItem('auditor_accent_mode', finalMode);
             }
-            const lbl = document.getElementById('accent-name-label');
-            if (lbl) lbl.textContent = preset.name + (finalMode === 'gradient' ? ' (Grad)' : '');
             document.querySelectorAll('.accent-swatch').forEach(btn => {
                 btn.classList.toggle('active', btn.dataset.accentId === preset.id && btn.dataset.accentMode === finalMode);
             });
@@ -13935,7 +14124,15 @@ Upload the correct file.`);
                 const displaySavedDate = _formatArchiveSavedDate(meta.last_saved);
                 const _stDateRaw = _isReopened ? (meta.reopened_at || meta.status_updated_at || '') : (_st === 'closed' ? (meta.closed_at || meta.status_updated_at || '') : '');
                 const _stDateFmt = _stDateRaw ? _formatArchiveSavedDate(_stDateRaw) : '';
-                const _jcBadge = meta.job_card_no ? ` <span style="font-family:monospace;font-size:0.65rem;color:var(--text-muted);background:var(--bg-base);border:1px solid var(--border);padding:1px 6px;border-radius:6px;">${meta.job_card_no}</span>` : '';
+                const _jcNo = meta.job_card_no || (() => {
+                    const m = (key || '').match(/(\d{4})-(\d{2})/) || (meta.month || '').match(/(\d{4})-(\d{2})/);
+                    const ym = m ? `${m[1]}${m[2]}` : 'AUD';
+                    let h = 0; const s = String(key || meta.month || '0');
+                    for (let i = 0; i < s.length; i++) h = ((h << 5) - h + s.charCodeAt(i)) | 0;
+                    const code = Math.abs(h).toString(36).toUpperCase().slice(0, 4).padStart(4, '0');
+                    return `JC-${ym}-${code}`;
+                })();
+                const _jcBadge = ` <span style="font-family:monospace;font-size:0.65rem;color:var(--text-muted);background:var(--bg-base);border:1px solid var(--border);padding:1px 6px;border-radius:6px;">${_jcNo}</span>`;
                 const revBadge = meta.revision_number ? ` <span style="font-size:0.72rem;font-weight:700;color:#6366f1;background:rgba(99,102,241,0.1);padding:1px 6px;border-radius:4px;">Audit ${meta.revision_number}</span>` : '';
                 const tempDraftBadge = (_archiveTempDrafts && _archiveTempDrafts[key]) ? ` <span style="font-size:0.66rem;font-weight:700;color:#b45309;background:rgba(245,158,11,0.15);border:1px solid rgba(245,158,11,0.35);padding:1px 7px;border-radius:999px;">Unsaved draft</span>` : '';
                 const _statusPillHtml = isFrozen
@@ -14021,7 +14218,15 @@ Upload the correct file.`);
                                 : (isClosedDisplay
                                     ? `<span class="badge status-clear" style="flex-shrink:0;">Closed</span>`
                                     : `<span class="badge status-unclear" style="flex-shrink:0;">Open</span>`));
-                        const _mJc = meta.job_card_no ? ` <span style="font-family:monospace;font-size:0.64rem;color:var(--text-muted);background:var(--bg-base);border:1px solid var(--border);padding:1px 6px;border-radius:6px;">${meta.job_card_no}</span>` : '';
+                        const _mJcNo = meta.job_card_no || (() => {
+                            const m = (key || '').match(/(\d{4})-(\d{2})/) || (meta.month || '').match(/(\d{4})-(\d{2})/);
+                            const ym = m ? `${m[1]}${m[2]}` : 'AUD';
+                            let h = 0; const s = String(key || meta.month || '0');
+                            for (let i = 0; i < s.length; i++) h = ((h << 5) - h + s.charCodeAt(i)) | 0;
+                            const code = Math.abs(h).toString(36).toUpperCase().slice(0, 4).padStart(4, '0');
+                            return `JC-${ym}-${code}`;
+                        })();
+                        const _mJc = ` <span style="font-family:monospace;font-size:0.64rem;color:var(--text-muted);background:var(--bg-base);border:1px solid var(--border);padding:1px 6px;border-radius:6px;">${_mJcNo}</span>`;
                         const card = document.createElement('div');
                         card.className = 'archive-card';
                         card.innerHTML = `
@@ -18471,7 +18676,7 @@ Upload the correct file.`);
     <script src="modules/cloud_sync/cloud_sync.js?v=1.0.4"></script>
     <!-- NDMS Live Sync & Diff Merge Module -->
     <script src="modules/ndms_sync/ndms_sync.js"></script>
-    <script src="modules/ndms_claims/ndms_claims.js?v=6.13.19"></script>
+    <script src="modules/ndms_claims/ndms_claims.js?v=6.13.20"></script>
     <!-- NDMS Remote Portal & Supabase Bridge Modules -->
     <script src="modules/ndms_portal/ndms_codes.js?v=1.0.1"></script>
     <script src="modules/ndms_portal/supabase_client.js?v=1.0.0"></script>

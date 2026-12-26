@@ -2263,7 +2263,7 @@
             margin-bottom: 2px !important;
         }
         #screen-ndms-claims .nc-card:not(.nc-import-card) > .nc-date-filter-row .nc-input {
-            height: 32px !important;
+            height: 34px !important;
             padding: 0 8px !important;
             font-size: 0.74rem !important;
         }
@@ -2271,20 +2271,48 @@
             width: 100% !important;
             min-width: 0 !important;
         }
-        #screen-ndms-claims .nc-card:not(.nc-import-card) > .nc-search-row .nc-search-field,
-        #screen-ndms-claims .nc-card:not(.nc-import-card) > .nc-search-row .nc-search-type-wrap .custom-select-trigger,
+        #screen-ndms-claims .nc-card:not(.nc-import-card) > .nc-search-row .nc-search-field {
+            height: 34px !important;
+            align-items: stretch !important;
+            box-sizing: border-box !important;
+        }
+        #screen-ndms-claims .nc-card:not(.nc-import-card) > .nc-search-row .nc-search-type-wrap {
+            height: 100% !important;
+            align-self: stretch !important;
+            display: flex !important;
+            align-items: stretch !important;
+            margin: 0 !important;
+        }
+        #screen-ndms-claims .nc-card:not(.nc-import-card) > .nc-search-row .nc-search-type-wrap .custom-select-trigger {
+            height: 100% !important;
+            min-height: 0 !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: space-between !important;
+            padding: 0 10px !important;
+            line-height: 1 !important;
+            font-size: 0.74rem !important;
+            box-sizing: border-box !important;
+        }
+        #screen-ndms-claims .nc-card:not(.nc-import-card) > .nc-search-row .nc-search-entry {
+            height: 100% !important;
+            display: flex !important;
+            align-items: center !important;
+        }
         #screen-ndms-claims .nc-card:not(.nc-import-card) > .nc-search-row #ncSearch {
-            height: 32px !important;
+            height: 100% !important;
+            min-height: 0 !important;
             font-size: 0.76rem !important;
+            line-height: normal !important;
         }
         #screen-ndms-claims .nc-card:not(.nc-import-card) > div[style*="justify-content:flex-end"] {
-            height: 32px !important;
+            height: 34px !important;
             align-items: center !important;
             gap: 6px !important;
         }
         #screen-ndms-claims #ncClearFiltersBtn,
         #screen-ndms-claims #ncApplySearchBtn {
-            height: 32px !important;
+            height: 34px !important;
             padding: 0 13px !important;
             font-size: 0.74rem !important;
         }
