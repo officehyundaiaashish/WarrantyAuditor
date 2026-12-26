@@ -29,7 +29,7 @@
     }
 
     function getDealerId() {
-        const u = window._fbUser;
+        const u = window._fbUser || (window._fbAuth && window._fbAuth.currentUser) || null;
         if (!u || !u.email) return '';
         return String(u.email).split('@')[0].toUpperCase();
     }
@@ -88,9 +88,12 @@
                 window.applyTheme(theme);
             }
             const accId = data.auditor_accent_id;
-            const accMode = data.auditor_accent_mode;
+            const accMode = data.auditor_accent_mode === 'gradient' ? 'gradient' : 'solid';
+            if (accId && typeof window.setAccentTab === 'function') {
+                window.setAccentTab(accMode, false);
+            }
             if (accId && typeof window.applyAccent === 'function') {
-                window.applyAccent(accId, accMode || 'solid', false);
+                window.applyAccent(accId, accMode, false);
             }
             const lvl = parseInt(data.auditor_compact_level, 10);
             if (lvl >= 1 && lvl <= 4 && typeof window.applyCompactLevel === 'function') {
