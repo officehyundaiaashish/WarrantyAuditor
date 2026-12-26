@@ -86,6 +86,11 @@ assert.match(html, /CloudSyncModule\.queueLedgerSync\('mrs_ledger'\)/, 'MRS chan
 assert.match(html, /CloudSyncModule\.queueLedgerSync\('custom_codes'\)/, 'Custom code changes must queue ledger sync');
 assert.match(fc, /CloudSyncModule\.queueLedgerSync\('freight_claims'\)/, 'Freight ledger changes must queue ledger sync');
 assert.match(fc, /reloadFromStorage/, 'Freight module must expose reloadFromStorage for live sync updates');
+assert.match(html, /id="header-sync-slot"/, 'Top header must show real-time sync indicator across all screens');
+assert.ok(!html.includes('id="sheet-backup-btn"'), 'Old Backup to Cloud quick-action button must be removed');
+assert.ok(!html.includes('id="sheet-restore-btn"'), 'Old Restore Latest quick-action button must be removed');
+const restoreFn = html.slice(html.indexOf('function restoreDatabase(event)'), html.indexOf('// --- STATE & GLOBAL UTILS ---'));
+assert.ok(restoreFn.length > 200 && !restoreFn.includes('localforage.clear()'), 'Local restoreDatabase must merge safely instead of wiping local data');
 
 // 8. Real encode/decode round-trip test
 (async () => {
