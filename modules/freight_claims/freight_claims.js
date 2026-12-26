@@ -63,11 +63,29 @@
     let selectedFile = null;
     let searchQuery = '';
     let searchField = 'claim'; // 'claim' (Part Claim No, default) | 'freight' | 'part' | 'pod' | 'ro' | 'all'
+    let dateFrom = '';
+    let dateTo = '';
+    let dateFilterActive = false;
     let currentPage = 1;
     let showAllColumns = false;
     let expandedClaims = new Set(); // Multi-part claims collapsed by default
     let lastUploadSummary = null; // { added, duplicates, skippedEmpty, fileName }
     let initialized = false;
+
+    function getDefaultMonthRange() {
+        const to = new Date();
+        const from = new Date(to.getFullYear(), to.getMonth() - 1, to.getDate());
+        const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        return { from: iso(from), to: iso(to) };
+    }
+
+    function applyDefaultDateInputs() {
+        const def = getDefaultMonthRange();
+        const fEl = document.getElementById('fc-date-from');
+        const tEl = document.getElementById('fc-date-to');
+        if (fEl) { fEl.value = def.from; dateFrom = def.from; }
+        if (tEl) { tEl.value = def.to; dateTo = def.to; }
+    }
 
     // ── 1. SCOPED STYLES ──
     const styles = `
@@ -917,37 +935,53 @@
 
                 <div class="fc-toolbar-row">
                     <div class="fc-stats-row" id="fc-stats-row"></div>
-                    <div class="fc-search-group">
-                        <div class="custom-select-wrapper fc-search-dropdown has-value" id="fc-search-by-wrap">
-                            <input type="hidden" id="fc-search-by" value="claim">
-                            <div class="custom-select-trigger" title="Select field to search">
-                                <span class="trigger-text">Part Claim No</span>
-                                <svg class="arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                    <div class="fc-filter-box" style="width:100%; display:flex; flex-direction:column; gap:8px;">
+                        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; width:100%;">
+                            <div style="min-width:0;">
+                                <label style="font-size:0.65rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:2px;">From</label>
+                                <input type="date" id="fc-date-from" class="fc-search-input" style="width:100%; max-width:none; height:34px; margin-bottom:0; box-sizing:border-box;">
                             </div>
-                            <div class="custom-options">
-                                <div class="custom-option selected" data-value="claim"><span class="opt-text">Part Claim No</span></div>
-                                <div class="custom-option" data-value="freight"><span class="opt-text">Freight Claim No</span></div>
-                                <div class="custom-option" data-value="pod"><span class="opt-text">POD / Consignment</span></div>
-                                <div class="custom-option" data-value="ro"><span class="opt-text">RO No</span></div>
-                                <div class="custom-option" data-value="part"><span class="opt-text">Part No / Desc</span></div>
-                                <div class="custom-option" data-value="all"><span class="opt-text">All Fields</span></div>
+                            <div style="min-width:0;">
+                                <label style="font-size:0.65rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:2px;">To</label>
+                                <input type="date" id="fc-date-to" class="fc-search-input" style="width:100%; max-width:none; height:34px; margin-bottom:0; box-sizing:border-box;">
                             </div>
                         </div>
-                        <div class="fc-search-input-wrap">
-                            <svg style="position:absolute; left:11px; top:50%; transform:translateY(-50%); width:17px; height:17px; stroke:var(--text-muted); stroke-width:2; fill:none; z-index:5; pointer-events:none;" viewBox="0 0 24 24">
-                                <circle cx="11" cy="11" r="8"></circle>
-                                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-                            </svg>
-                            <input type="text" id="fc-search" inputmode="numeric" class="fc-search-input" style="width:100%; max-width:none; padding-left:36px; padding-right:42px; margin-bottom:0;" placeholder="Search Part Claim No...">
-                            <button type="button" id="fc-kb-toggle" onclick="if(typeof toggleKeyboardMode==='function') toggleKeyboardMode('fc-search', this)"
-                                style="position:absolute; right:6px; top:50%; transform:translateY(-50%); background:var(--bg-base); border:1px solid var(--border); border-radius:6px; width:30px; height:30px; display:flex; align-items:center; justify-content:center; cursor:pointer; color:var(--text-muted); transition:0.2s;"
-                                title="Numpad (tap for Textpad / Floating Numpad)">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                    <rect x="2" y="3" width="20" height="14" rx="2" />
-                                    <line x1="8" y1="21" x2="16" y2="21" />
-                                    <line x1="12" y1="17" x2="12" y2="21" />
+                        <div class="fc-search-group" style="width:100%;">
+                            <div class="custom-select-wrapper fc-search-dropdown has-value" id="fc-search-by-wrap">
+                                <input type="hidden" id="fc-search-by" value="claim">
+                                <div class="custom-select-trigger" title="Select field to search">
+                                    <span class="trigger-text">Part Claim No</span>
+                                    <svg class="arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </div>
+                                <div class="custom-options">
+                                    <div class="custom-option selected" data-value="claim"><span class="opt-text">Part Claim No</span></div>
+                                    <div class="custom-option" data-value="freight"><span class="opt-text">Freight Claim No</span></div>
+                                    <div class="custom-option" data-value="pod"><span class="opt-text">POD / Consignment</span></div>
+                                    <div class="custom-option" data-value="ro"><span class="opt-text">RO No</span></div>
+                                    <div class="custom-option" data-value="part"><span class="opt-text">Part No / Desc</span></div>
+                                    <div class="custom-option" data-value="all"><span class="opt-text">All Fields</span></div>
+                                </div>
+                            </div>
+                            <div class="fc-search-input-wrap">
+                                <svg style="position:absolute; left:11px; top:50%; transform:translateY(-50%); width:17px; height:17px; stroke:var(--text-muted); stroke-width:2; fill:none; z-index:5; pointer-events:none;" viewBox="0 0 24 24">
+                                    <circle cx="11" cy="11" r="8"></circle>
+                                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                                 </svg>
-                            </button>
+                                <input type="text" id="fc-search" inputmode="numeric" class="fc-search-input" style="width:100%; max-width:none; padding-left:36px; padding-right:42px; margin-bottom:0;" placeholder="Search Part Claim No...">
+                                <button type="button" id="fc-kb-toggle" onclick="if(typeof toggleKeyboardMode==='function') toggleKeyboardMode('fc-search', this)"
+                                    style="position:absolute; right:6px; top:50%; transform:translateY(-50%); background:var(--bg-base); border:1px solid var(--border); border-radius:50%; width:26px; height:26px; display:flex; align-items:center; justify-content:center; cursor:pointer; color:var(--text-muted); transition:0.2s; padding:0;"
+                                    title="Numpad (tap for Textpad / Floating Numpad)">
+                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <rect x="2" y="3" width="20" height="14" rx="2" />
+                                        <line x1="8" y1="21" x2="16" y2="21" />
+                                        <line x1="12" y1="17" x2="12" y2="21" />
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+                        <div style="display:flex; gap:6px; justify-content:flex-end;">
+                            <button type="button" class="fc-btn-sm" id="fc-clear-filters-btn">Clear</button>
+                            <button type="button" class="fc-btn-sm active" id="fc-search-apply-btn">Search</button>
                         </div>
                     </div>
                 </div>
@@ -979,9 +1013,33 @@
         const clearBtn = document.getElementById('fc-clear-btn');
         const prevBtn = document.getElementById('fc-prev-btn');
         const nextBtn = document.getElementById('fc-next-btn');
+        const searchApplyBtn = document.getElementById('fc-search-apply-btn');
+        const clearFiltersBtn = document.getElementById('fc-clear-filters-btn');
+        const dateFromEl = document.getElementById('fc-date-from');
+        const dateToEl = document.getElementById('fc-date-to');
 
         if (fileInput) fileInput.addEventListener('change', handleFileChange);
         if (loadBtn) loadBtn.addEventListener('click', handleUploadAndMerge);
+        if (searchApplyBtn) {
+            searchApplyBtn.addEventListener('click', function () {
+                dateFrom = dateFromEl ? dateFromEl.value : '';
+                dateTo = dateToEl ? dateToEl.value : '';
+                dateFilterActive = !!(dateFrom || dateTo);
+                searchQuery = searchInput ? searchInput.value.trim().toLowerCase() : '';
+                currentPage = 1;
+                renderLedger();
+            });
+        }
+        if (clearFiltersBtn) {
+            clearFiltersBtn.addEventListener('click', function () {
+                searchQuery = '';
+                dateFilterActive = false;
+                if (searchInput) searchInput.value = '';
+                applyDefaultDateInputs();
+                currentPage = 1;
+                renderLedger();
+            });
+        }
         if (searchInput) {
             searchInput.addEventListener('input', function (e) {
                 searchQuery = e.target.value.trim().toLowerCase();
@@ -1200,10 +1258,32 @@
         });
     }
 
+    function parseRowIsoDate(raw) {
+        if (!raw) return '';
+        const s = String(raw).trim();
+        let m = s.match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/);
+        if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+        m = s.match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/);
+        if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+        const d = new Date(s);
+        if (!isNaN(d.getTime())) {
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        }
+        return '';
+    }
+
     function getFilteredClaims() {
-        if (!searchQuery) return ledgerState.claims;
         return ledgerState.claims.filter(entry => {
             const d = entry.data || {};
+            if (dateFilterActive && (dateFrom || dateTo)) {
+                const rawDt = d['Claim Date'] || d['Freight Date'] || d['Consignment Date'] || '';
+                const iso = parseRowIsoDate(rawDt);
+                if (iso) {
+                    if (dateFrom && iso < dateFrom) return false;
+                    if (dateTo && iso > dateTo) return false;
+                }
+            }
+            if (!searchQuery) return true;
             if (searchField === 'claim') {
                 return entry._claimKey.toLowerCase().includes(searchQuery);
             }
@@ -1236,6 +1316,7 @@
         const statsEl = document.getElementById('fc-stats-row');
         const tableWrap = document.getElementById('fc-table-wrap');
         const resyncBtn = document.getElementById('fc-resync-btn');
+        const colsBtn = document.getElementById('fc-cols-toggle-btn');
         const exportBtn = document.getElementById('fc-export-btn');
         const clearBtn = document.getElementById('fc-clear-btn');
         const pagEl = document.getElementById('fc-pagination');
@@ -1255,6 +1336,7 @@
 
         if (badgeEl) badgeEl.textContent = `${uniqueClaims} Claim${uniqueClaims === 1 ? '' : 's'} · ${total} Part${total === 1 ? '' : 's'}`;
         if (resyncBtn) resyncBtn.disabled = total === 0;
+        if (colsBtn) colsBtn.disabled = total === 0;
         if (exportBtn) exportBtn.disabled = total === 0;
         if (clearBtn) clearBtn.disabled = total === 0;
 
@@ -1850,6 +1932,7 @@ ${bodyRowsHtml.join('')}
             injectStyles();
             await loadLedgerFromStorage();
             renderScreenShell();
+            applyDefaultDateInputs();
             renderLedger();
         })();
         return initPromise;
