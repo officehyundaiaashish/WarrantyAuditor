@@ -4933,12 +4933,14 @@
             padding-left: 40px !important;
             padding-right: 44px !important;
         }
-        /* Make Insights, Freight Claims, Sublet Claims & NDMS Claims tables auto-fill available screen height & truly FIT width without overflowing page */
+        /* UNIFORM SCREEN FIT (matches Insights behavior across all screens) */
         html, body {
             max-width: 100%;
             overflow-x: hidden;
         }
         #screen-dashboard.active,
+        #screen-workspace.active,
+        #screen-archive.active,
         #screen-freight-claims.active,
         #screen-sublet-claims.active,
         #screen-ndms-claims.active {
@@ -4949,19 +4951,22 @@
             min-width: 0 !important;
             overflow-x: hidden !important;
             min-height: calc(100dvh - 148px) !important;
+            max-height: calc(100dvh - 148px) !important;
             box-sizing: border-box !important;
         }
         #screen-freight-claims .fc-ledger-card,
         #screen-sublet-claims .sc-card,
         #screen-ndms-claims .nc-card:not(.nc-import-card) {
-            flex: 1 1 auto !important;
+            flex: 1 1 0% !important;
             width: 100% !important;
             max-width: 100% !important;
             min-width: 0 !important;
-            min-height: 360px !important;
+            min-height: 0 !important;
             display: flex !important;
             flex-direction: column !important;
+            overflow: hidden !important;
             box-sizing: border-box !important;
+            contain: inline-size;
         }
         #screen-dashboard .card,
         #screen-workspace .card {
@@ -4970,17 +4975,23 @@
             flex: 0 0 auto !important;
             overflow: visible !important;
         }
+        #screen-freight-claims .fc-table-wrap,
+        #screen-sublet-claims .sc-table-wrap {
+            display: block !important;
+        }
         #screen-workspace .table-wrap,
         #screen-dashboard .table-wrap,
         #dash-table-wrap,
+        #screen-archive .table-wrap,
         #screen-freight-claims .fc-table-wrap,
         #screen-sublet-claims .sc-table-wrap,
         #screen-ndms-claims .nc-table-wrap {
-            flex: 1 1 auto !important;
+            flex: 1 1 0% !important;
             width: 100% !important;
             max-width: 100% !important;
             min-width: 0 !important;
-            min-height: clamp(320px, 52dvh, 760px) !important;
+            min-height: 220px !important;
+            height: auto !important;
             max-height: none !important;
             background: var(--surface) !important;
             border: 1px solid var(--border) !important;
@@ -4989,6 +5000,58 @@
             overflow-x: auto !important;
             -webkit-overflow-scrolling: touch !important;
             box-sizing: border-box !important;
+            contain: inline-size;
+        }
+        /* Keep all Clear buttons consistently dull red (light & dark mode) */
+        #sc-clear-filters-btn,
+        #fc-clear-filters-btn,
+        #fc-clear-btn,
+        #nc-clear-btn,
+        #nc-clear-filters-btn,
+        #archive-clear-btn,
+        #dash-clear-btn,
+        button[id*="clear-filter"],
+        button[id$="-clear-btn"] {
+            background: rgba(220, 38, 38, 0.08) !important;
+            border: 1px solid rgba(220, 38, 38, 0.28) !important;
+            color: #b91c1c !important;
+            font-weight: 700 !important;
+        }
+        #sc-clear-filters-btn:hover:not(:disabled),
+        #fc-clear-filters-btn:hover:not(:disabled),
+        #fc-clear-btn:hover:not(:disabled),
+        #nc-clear-btn:hover:not(:disabled),
+        #nc-clear-filters-btn:hover:not(:disabled),
+        #archive-clear-btn:hover:not(:disabled),
+        #dash-clear-btn:hover:not(:disabled),
+        button[id*="clear-filter"]:hover:not(:disabled),
+        button[id$="-clear-btn"]:hover:not(:disabled) {
+            background: rgba(220, 38, 38, 0.14) !important;
+            border-color: rgba(220, 38, 38, 0.45) !important;
+        }
+        [data-theme="dark"] #sc-clear-filters-btn,
+        [data-theme="dark"] #fc-clear-filters-btn,
+        [data-theme="dark"] #fc-clear-btn,
+        [data-theme="dark"] #nc-clear-btn,
+        [data-theme="dark"] #nc-clear-filters-btn,
+        [data-theme="dark"] #archive-clear-btn,
+        [data-theme="dark"] #dash-clear-btn,
+        [data-theme="dark"] button[id*="clear-filter"],
+        [data-theme="dark"] button[id$="-clear-btn"] {
+            background: rgba(248, 113, 113, 0.1) !important;
+            border-color: rgba(248, 113, 113, 0.3) !important;
+            color: #fca5a5 !important;
+        }
+        @media (max-width: 768px) {
+            #screen-dashboard.active,
+            #screen-workspace.active,
+            #screen-archive.active,
+            #screen-freight-claims.active,
+            #screen-sublet-claims.active,
+            #screen-ndms-claims.active {
+                min-height: calc(100dvh - 124px) !important;
+                max-height: none !important;
+            }
         }
         #screen-dashboard #dash-table,
         #screen-freight-claims .fc-table,
@@ -18259,9 +18322,9 @@ Upload the correct file.`);
     <script src="modules/revision_audit/revision_audit.js"></script>
     <!-- Freight Claim Entries Module (Self-Contained Module Script) -->
     <script src="modules/freight_claims/freight_claims_seed.js"></script>
-    <script src="modules/freight_claims/freight_claims.js?v=1.1.5"></script>
+    <script src="modules/freight_claims/freight_claims.js?v=1.1.6"></script>
     <!-- Sublet Claims Module (Self-Contained Module Script) -->
-    <script src="modules/sublet_claims/sublet_claims.js?v=1.0.5"></script>
+    <script src="modules/sublet_claims/sublet_claims.js?v=1.0.6"></script>
     <!-- Home Menu Reorder Module (Self-Contained Module Script) -->
     <script src="modules/menu_reorder/menu_reorder.js"></script>
     <!-- Live Per-ID Multi-Device Cloud Sync Module (Offline-First) -->

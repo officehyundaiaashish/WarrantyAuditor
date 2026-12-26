@@ -355,11 +355,11 @@
         box-sizing: border-box;
     }
     @media (max-width: 640px) {
-        #screen-freight-claims .fc-ledger-card { padding: 12px; border-radius: 12px; }
-        #screen-freight-claims .fc-table-wrap { width: 100%; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
-        #screen-freight-claims .fc-table { font-size: 0.72rem; }
+        #screen-freight-claims .fc-ledger-card { padding: 12px; border-radius: 12px; overflow: hidden; }
+        #screen-freight-claims .fc-table-wrap { width: 100%; max-width: 100%; min-width: 0; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+        #screen-freight-claims .fc-table { width: 100%; font-size: 0.72rem; }
         #screen-freight-claims .fc-table th,
-        #screen-freight-claims .fc-table td { padding: 6px 8px; white-space: nowrap; }
+        #screen-freight-claims .fc-table td { padding: 6px 8px; }
     }
     .fc-toolbar-row {
         display: flex;

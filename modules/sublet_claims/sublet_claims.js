@@ -139,11 +139,11 @@
         background: var(--bg-base, #f1f5f9);
     }
     @media (max-width: 640px) {
-        #screen-sublet-claims .sc-card { padding: 12px; border-radius: 12px; }
-        #screen-sublet-claims .sc-table-wrap { width: 100%; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
-        #screen-sublet-claims .sc-table { font-size: 0.72rem; }
+        #screen-sublet-claims .sc-card { padding: 12px; border-radius: 12px; overflow: hidden; }
+        #screen-sublet-claims .sc-table-wrap { width: 100%; max-width: 100%; min-width: 0; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+        #screen-sublet-claims .sc-table { width: 100%; font-size: 0.72rem; }
         #screen-sublet-claims .sc-table th,
-        #screen-sublet-claims .sc-table td { padding: 6px 8px; white-space: nowrap; }
+        #screen-sublet-claims .sc-table td { padding: 6px 8px; }
     }
     .sc-btn-sm {
         padding: 6px 12px;
