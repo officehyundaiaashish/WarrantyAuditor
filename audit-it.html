@@ -11011,14 +11011,19 @@
                 return;
             }
 
-            // First time this session: show lightweight month dropdown list until user selects a month
-            document.getElementById('dash-content-area').style.display = 'none';
+            // First time this session: keep the FULL empty dashboard layout visible (no auto-fetch until user picks a month)
+            const area = document.getElementById('dash-content-area');
+            if (area) area.style.display = 'block';
             document.getElementById('dash-scope').value = "";
             wrapper.querySelector('.trigger-text').innerText = "Select a Month to View...";
             wrapper.classList.remove('has-value');
             optContainer.querySelectorAll('.custom-option').forEach(o => o.classList.remove('selected'));
             const periodBadge = document.getElementById('dash-period-badge');
             if (periodBadge) periodBadge.style.display = 'none';
+            const dtbody = document.getElementById('dash-tbody');
+            if (dtbody) dtbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:28px 14px;">Choose a month above to load insights.</td></tr>';
+            const dpag = document.getElementById('dash-pagination');
+            if (dpag) dpag.style.display = 'none';
         }
 
         // Opens dashboard with "All Months Combined" pre-selected (used by analytics notification)
@@ -13335,7 +13340,15 @@ Upload the correct file.`);
             if (!_archiveHasSearched) {
                 const promptMsg = 'Choose a date range above and tap <b>Search</b> to view records.';
                 tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; color:var(--text-muted); padding: 28px 14px;">${promptMsg}</td></tr>`;
-                if (cardsContainer) cardsContainer.innerHTML = `<div style="text-align:center;color:var(--text-muted);padding:28px 14px;font-size:0.86rem;">${promptMsg}</div>`;
+                if (cardsContainer) {
+                    cardsContainer.innerHTML = `
+                        <div style="border:1px solid var(--border);border-radius:12px;overflow:hidden;background:var(--surface);">
+                            <div style="display:grid;grid-template-columns:1.4fr 0.9fr 0.8fr;gap:8px;padding:9px 12px;background:var(--bg-base);border-bottom:1px solid var(--border);font-size:0.68rem;font-weight:800;text-transform:uppercase;color:var(--text-muted);letter-spacing:0.3px;">
+                                <span>Audit Period</span><span>Status</span><span style="text-align:right;">Actions</span>
+                            </div>
+                            <div style="text-align:center;color:var(--text-muted);padding:24px 14px;font-size:0.84rem;">${promptMsg}</div>
+                        </div>`;
+                }
                 pagination.style.display = 'none';
                 return;
             }
@@ -13428,7 +13441,15 @@ Upload the correct file.`);
                 if (!_archiveHasSearched) {
                 const promptMsg = 'Choose a date range above and tap <b>Search</b> to view records.';
                 tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; color:var(--text-muted); padding: 28px 14px;">${promptMsg}</td></tr>`;
-                if (cardsContainer) cardsContainer.innerHTML = `<div style="text-align:center;color:var(--text-muted);padding:28px 14px;font-size:0.86rem;">${promptMsg}</div>`;
+                if (cardsContainer) {
+                    cardsContainer.innerHTML = `
+                        <div style="border:1px solid var(--border);border-radius:12px;overflow:hidden;background:var(--surface);">
+                            <div style="display:grid;grid-template-columns:1.4fr 0.9fr 0.8fr;gap:8px;padding:9px 12px;background:var(--bg-base);border-bottom:1px solid var(--border);font-size:0.68rem;font-weight:800;text-transform:uppercase;color:var(--text-muted);letter-spacing:0.3px;">
+                                <span>Audit Period</span><span>Status</span><span style="text-align:right;">Actions</span>
+                            </div>
+                            <div style="text-align:center;color:var(--text-muted);padding:24px 14px;font-size:0.84rem;">${promptMsg}</div>
+                        </div>`;
+                }
                 pagination.style.display = 'none';
                 return;
             }
