@@ -8553,35 +8553,75 @@
             overflow-x: auto !important;
             -webkit-overflow-scrolling: touch !important;
         }
-        /* Adaptive Freight & Sublet Claims: .screen.active is the scroll container (since body is overflow:hidden) */
+        /* Adaptive Freight & Sublet Claims:
+         * - Default (no data, upload collapsed): fits viewport top/bottom/left/right with ZERO wasted scroll.
+         * - Expanded (Upload Excel open) or populated (data rows): grows naturally and scrolling activates automatically. */
         #screen-freight-claims.active,
         #screen-sublet-claims.active {
             display: flex !important;
             flex-direction: column !important;
             flex: 1 1 0 !important;
             min-height: 0 !important;
-            height: auto !important;
-            max-height: none !important;
+            height: 100% !important;
+            max-height: 100% !important;
             overflow-y: auto !important;
             overflow-x: hidden !important;
             -webkit-overflow-scrolling: touch !important;
-            padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px)) !important;
+            padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)) !important;
+            box-sizing: border-box !important;
+        }
+        #screen-freight-claims .fc-wrap,
+        #screen-sublet-claims .sc-wrap {
+            flex: 1 1 0 !important;
+            min-height: 0 !important;
+            display: flex !important;
+            flex-direction: column !important;
             box-sizing: border-box !important;
         }
         #screen-freight-claims .fc-ledger-card,
         #screen-sublet-claims .sc-card {
-            overflow: visible !important;
-            flex: 1 0 auto !important;
+            overflow: hidden !important;
+            flex: 1 1 0 !important;
             display: flex !important;
             flex-direction: column !important;
-            height: auto !important;
-            max-height: none !important;
             min-height: 0 !important;
+            box-sizing: border-box !important;
         }
         #screen-freight-claims .fc-table-wrap,
         #screen-sublet-claims .sc-table-wrap {
-            flex: 1 0 auto !important;
+            flex: 1 1 0 !important;
+            min-height: 0 !important;
+            display: flex !important;
+            flex-direction: column !important;
+            overflow-x: auto !important;
+            overflow-y: auto !important;
+            -webkit-overflow-scrolling: touch !important;
+            box-sizing: border-box !important;
+        }
+        #screen-freight-claims .fc-table-wrap tbody tr:only-child td[colspan],
+        #screen-sublet-claims .sc-table-wrap tbody tr:only-child td[colspan] {
+            height: auto !important;
+            min-height: 0 !important;
+        }
+        /* As soon as Upload Excel expands OR real rows load, switch to natural height so page scrolling activates cleanly */
+        #screen-freight-claims.active:has(#fc-upload-card.open) .fc-wrap,
+        #screen-freight-claims.active:has(tbody tr:nth-child(2)) .fc-wrap,
+        #screen-sublet-claims.active:has(tbody tr:nth-child(2)) .sc-wrap,
+        #screen-freight-claims.active:has(#fc-upload-card.open) .fc-ledger-card,
+        #screen-freight-claims.active:has(tbody tr:nth-child(2)) .fc-ledger-card,
+        #screen-sublet-claims.active:has(tbody tr:nth-child(2)) .sc-card,
+        #screen-freight-claims.active:has(#fc-upload-card.open) .fc-table-wrap,
+        #screen-freight-claims.active:has(tbody tr:nth-child(2)) .fc-table-wrap,
+        #screen-sublet-claims.active:has(tbody tr:nth-child(2)) .sc-table-wrap {
+            flex: 0 0 auto !important;
+            height: auto !important;
             min-height: 180px !important;
+            overflow-y: visible !important;
+        }
+        #screen-freight-claims.active:has(#fc-upload-card.open),
+        #screen-freight-claims.active:has(tbody tr:nth-child(2)),
+        #screen-sublet-claims.active:has(tbody tr:nth-child(2)) {
+            padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px)) !important;
         }
         @media (max-width: 760px) {
             #screen-freight-claims.active,
@@ -8591,7 +8631,7 @@
                 min-width: 0 !important;
                 min-height: 0 !important;
                 flex: 1 1 0 !important;
-                padding: 10px 10px calc(20px + env(safe-area-inset-bottom, 0px)) !important;
+                padding: 8px 10px calc(10px + env(safe-area-inset-bottom, 0px)) !important;
                 overflow-y: auto !important;
                 overflow-x: hidden !important;
                 -webkit-overflow-scrolling: touch !important;
