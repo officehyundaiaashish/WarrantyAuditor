@@ -1847,10 +1847,27 @@
             currentPage = 1;
             const searchEl = document.getElementById('fc-search');
             if (searchEl) searchEl.value = '';
-            await saveLedgerToStorage();
+            try {
+                if (typeof window.localforage !== 'undefined') {
+                    await window.localforage.setItem(STORAGE_KEY, ledgerState);
+                } else {
+                    localStorage.removeItem(STORAGE_KEY);
+                }
+                if (typeof window.loadDashboardNotifications === 'function') {
+                    window.loadDashboardNotifications();
+                }
+            } catch (_) {}
+            let deletedCloud = false;
+            if (window.CloudSyncModule && typeof window.CloudSyncModule.deleteLedger === 'function') {
+                deletedCloud = await window.CloudSyncModule.deleteLedger('freight_claims');
+            }
             renderLedger();
             if (typeof window.showToast === 'function') {
-                window.showToast('Freight Claims Ledger cleared.', 'info', 2500);
+                window.showToast(
+                    deletedCloud ? 'Freight Claims Ledger cleared locally & from server.' : 'Freight Claims Ledger cleared locally.',
+                    'info',
+                    3000
+                );
             }
         };
 

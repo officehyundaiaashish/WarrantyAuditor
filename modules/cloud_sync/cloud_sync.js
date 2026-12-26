@@ -667,12 +667,13 @@
                 batch: batchId
             });
         }
-        // Clean up any leftover old chunks beyond chunks.length
+        // Clean up any leftover/stale old chunks beyond chunks.length or from an older batch
         try {
             const existing = await window._fbGetDocs(chunksCol);
             existing.forEach(d => {
-                const idx = Number((d.data() || {}).idx);
-                if (Number.isFinite(idx) && idx >= chunks.length) {
+                const row = d.data() || {};
+                const idx = Number.isFinite(Number(row.idx)) ? Number(row.idx) : Number(String(d.id).replace(/\D+/g, '') || 0);
+                if (idx >= chunks.length || Number(row.batch || 0) !== batchId) {
                     window._fbDeleteDoc(d.ref).catch(() => {});
                 }
             });
@@ -976,10 +977,22 @@
         const chunksSnap = await window._fbGetDocs(
             window._fbCollection(window._fbDb, 'users', dealerId, 'ledgers', ledgerId, 'chunks')
         );
-        const rows = [];
-        chunksSnap.forEach(d => rows.push(d.data() || {}));
-        rows.sort((a, b) => Number(a.idx || 0) - Number(b.idx || 0));
-        const joined = rows.map(r => r.data || '').join('');
+        const expectedCount = Number(meta.totalChunks || 0);
+        const expectedBatch = Number(meta.batchId || 0);
+        const byIdx = new Map();
+        chunksSnap.forEach(d => {
+            const row = d.data() || {};
+            const idx = Number.isFinite(Number(row.idx)) ? Number(row.idx) : Number(String(d.id).replace(/\D+/g, '') || 0);
+            if (expectedCount > 0 && (idx < 0 || idx >= expectedCount)) return;
+            if (expectedBatch > 0 && Number(row.batch || 0) !== expectedBatch) return;
+            byIdx.set(idx, row.data || '');
+        });
+        if (expectedCount > 0 && byIdx.size !== expectedCount) {
+            console.warn('[CloudSync] Incomplete ledger snapshot for', ledgerId, `${byIdx.size}/${expectedCount}`);
+            return;
+        }
+        const sortedIdxs = Array.from(byIdx.keys()).sort((a, b) => a - b);
+        const joined = sortedIdxs.map(i => byIdx.get(i) || '').join('');
         if (!joined) return;
         const text = meta.encoding === 'gzip-b64' ? await gunzipFromBase64(joined) : joined;
         const payload = JSON.parse(text);
@@ -1105,6 +1118,19 @@
                     applyRemoteLedger(dealerId, ch.doc.id, ch.doc.data()).catch(e =>
                         console.warn('[CloudSync] Apply ledger error:', e)
                     );
+                } else if (ch.type === 'removed' && ch.doc.id === 'freight_claims') {
+                    applyingRemote = true;
+                    Promise.resolve()
+                        .then(async () => {
+                            if (hasLocalforage()) {
+                                await window.localforage.setItem('freight_claims_ledger', { claims: [], columns: [], claimCol: '', partCol: '', lastUpdated: null });
+                            }
+                            try { localStorage.removeItem('freight_claims_ledger'); } catch (_) {}
+                            if (window.FreightClaimsModule && typeof window.FreightClaimsModule.reloadFromStorage === 'function') {
+                                window.FreightClaimsModule.reloadFromStorage();
+                            }
+                        })
+                        .finally(() => { applyingRemote = false; });
                 }
             });
         }, err => console.warn('[CloudSync] Ledgers listener:', err)));
@@ -1176,6 +1202,32 @@
         prev.metaUpdatedAtMs = nowMs;
         await saveMeta();
         enqueueJob({ type: 'audit_meta', auditId, meta, updatedAtMs: nowMs });
+    }
+
+    async function deleteLedger(ledgerId) {
+        if (!ledgerId) return false;
+        // Drop any queued local push for this ledger so it never resurrects after delete
+        queueCache = queueCache.filter(j => !(j.type === 'ledger' && j.ledgerId === ledgerId));
+        await saveQueue();
+        if (metaCache && metaCache.ledgers) {
+            delete metaCache.ledgers[ledgerId];
+            await saveMeta();
+        }
+        if (!navigator.onLine || !isFbReady()) return false;
+        const dealerId = getDealerId();
+        if (!dealerId || !isOwnerMatched(dealerId)) return false;
+        try {
+            const chunksCol = window._fbCollection(window._fbDb, 'users', dealerId, 'ledgers', ledgerId, 'chunks');
+            const snap = await window._fbGetDocs(chunksCol);
+            const dels = [];
+            snap.forEach(d => dels.push(window._fbDeleteDoc(d.ref).catch(() => {})));
+            if (dels.length) await Promise.all(dels);
+            await window._fbDeleteDoc(window._fbDoc(window._fbDb, 'users', dealerId, 'ledgers', ledgerId));
+            return true;
+        } catch (err) {
+            console.warn('[CloudSync] deleteLedger failed:', ledgerId, err);
+            return false;
+        }
     }
 
     function queueLedgerSync(ledgerId) {
@@ -1516,6 +1568,7 @@
         onSessionSaved,
         watchActiveAudit,
         queueLedgerSync,
+        deleteLedger,
         deleteAuditWithPin,
         manualSyncNow,
         getPendingCount,

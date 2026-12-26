@@ -685,7 +685,8 @@ service cloud.firestore {
         allow create, update: if isActiveCaller()
           && isOwner(userId)
           && isValidLedgerMeta(request.resource.data, userId, ledgerId);
-        allow delete: if isMasterAdmin();
+        allow delete: if isMasterAdmin()
+          || (isActiveCaller() && isOwner(userId) && ledgerId == 'freight_claims');
 
         match /chunks/{chunkId} {
           allow read: if isMasterAdmin() || (isActiveCaller() && isOwner(userId));
