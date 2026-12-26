@@ -4954,6 +4954,26 @@
             max-height: calc(100dvh - 148px) !important;
             box-sizing: border-box !important;
         }
+        /* Ensure ALL collapsible/expandable cards always grow around their content (never clip or open behind siblings) */
+        #screen-freight-claims #fc-upload-card,
+        #screen-ndms-claims .nc-import-card,
+        #screen-freight-claims .fc-upload-card,
+        .card.is-collapsible,
+        details.card {
+            flex: 0 0 auto !important;
+            height: auto !important;
+            max-height: none !important;
+            overflow: visible !important;
+            position: relative;
+            z-index: 5;
+        }
+        #screen-freight-claims #fc-upload-card.open,
+        #screen-ndms-claims .nc-import-card.open,
+        #screen-ndms-claims .nc-import-card:has([aria-expanded="true"]) {
+            overflow: visible !important;
+            height: auto !important;
+            max-height: none !important;
+        }
         #screen-freight-claims .fc-ledger-card,
         #screen-sublet-claims .sc-card,
         #screen-ndms-claims .nc-card:not(.nc-import-card) {
@@ -8183,7 +8203,7 @@
 
     <!-- MRS Assigner Screen — content loaded from modules/mrsas.html via iframe -->
     <div id="screen-mrs-assigner" class="screen" style="padding:0;">
-        <iframe src="modules/mrsas.html?v=2.0.1" id="mrs-assigner-iframe" onload="syncThemeToIframes()"
+        <iframe src="modules/mrsas.html?v=2.0.2" id="mrs-assigner-iframe" onload="syncThemeToIframes()"
             style="width:100%; flex:1; border:none; display:block;" title="MRS Assigner — Audit-it"
             onload="try{this.contentWindow.scrollTo(0,0);this.contentWindow.document.activeElement.blur();}catch(e){}">
         </iframe>

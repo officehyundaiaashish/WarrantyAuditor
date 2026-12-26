@@ -2282,6 +2282,14 @@
         display: inline !important;
     }
     /* Collapsible adaptive Import Warranty Data card */
+    #importControlsCard {
+        flex: 0 0 auto !important;
+        height: auto !important;
+        max-height: none !important;
+        overflow: visible !important;
+        position: relative;
+        z-index: 5;
+    }
     #importControlsCard .mrs-import-toggle {
         width: 100%;
         display: flex;
@@ -2377,16 +2385,16 @@
             <button type="button" class="mrs-import-toggle" aria-expanded="false"
                 onclick="const c=document.getElementById('importControlsCard');const o=c.classList.toggle('open');this.setAttribute('aria-expanded',o?'true':'false');">
                 <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-                    <div class="tile-icon" style="width:32px;height:32px;flex-shrink:0;">
+                    <div style="width:32px;height:32px;min-width:32px;min-height:32px;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;border-radius:9px;background:color-mix(in srgb, var(--primary, #1a73e8) 12%, transparent);color:var(--primary, #1a73e8);line-height:0;margin:0;padding:0;">
                         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
-                            stroke-linecap="round" stroke-linejoin="round">
+                            stroke-linecap="round" stroke-linejoin="round" style="display:block;flex-shrink:0;margin:0;">
                             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
                             <polyline points="17 8 12 3 7 8" />
                             <line x1="12" y1="3" x2="12" y2="15" />
                         </svg>
                     </div>
-                    <div style="min-width:0;">
-                        <div class="section-title" style="font-size:0.9rem;">Import Warranty Data</div>
+                    <div style="min-width:0;display:flex;align-items:center;">
+                        <div class="section-title" style="font-size:0.9rem;line-height:1.2;margin:0;">Import Warranty Data</div>
                     </div>
                 </div>
                 <svg class="mrs-import-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
