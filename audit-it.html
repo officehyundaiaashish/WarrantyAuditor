@@ -5072,6 +5072,16 @@
         #nc-clear-filters-btn,
         #archive-clear-btn,
         #dash-clear-btn,
+        .btn-clear-marking,
+        .np-clear-btn,
+        .np-clear,
+        button[data-veh-act="clear"],
+        button[data-ro-act="clear"],
+        button[data-scr-clear],
+        button[data-wty-clear-prev-ro],
+        #ncSearchClear,
+        button[onclick*="Clear"],
+        button[onclick*="clear"],
         button[id*="ClearFilters"],
         button[id*="clear-filter"],
         button[id$="-clear-btn"] {
@@ -5079,6 +5089,7 @@
             border: 1px solid #b54848 !important;
             color: #ffffff !important;
             font-weight: 700 !important;
+            transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.12s ease !important;
         }
         #sc-clear-filters-btn:hover:not(:disabled),
         #fc-clear-filters-btn:hover:not(:disabled),
@@ -5088,11 +5099,22 @@
         #nc-clear-filters-btn:hover:not(:disabled),
         #archive-clear-btn:hover:not(:disabled),
         #dash-clear-btn:hover:not(:disabled),
+        .btn-clear-marking:hover:not(:disabled),
+        .np-clear-btn:hover:not(:disabled),
+        .np-clear:hover:not(:disabled),
+        button[data-veh-act="clear"]:hover:not(:disabled),
+        button[data-ro-act="clear"]:hover:not(:disabled),
+        button[data-scr-clear]:hover:not(:disabled),
+        button[data-wty-clear-prev-ro]:hover:not(:disabled),
+        #ncSearchClear:hover:not(:disabled),
+        button[onclick*="Clear"]:hover:not(:disabled),
+        button[onclick*="clear"]:hover:not(:disabled),
         button[id*="ClearFilters"]:hover:not(:disabled),
         button[id*="clear-filter"]:hover:not(:disabled),
         button[id$="-clear-btn"]:hover:not(:disabled) {
             background: #b54848 !important;
             border-color: #9f3e3e !important;
+            color: #ffffff !important;
         }
         [data-theme="dark"] #sc-clear-filters-btn,
         [data-theme="dark"] #fc-clear-filters-btn,
@@ -5102,11 +5124,46 @@
         [data-theme="dark"] #nc-clear-filters-btn,
         [data-theme="dark"] #archive-clear-btn,
         [data-theme="dark"] #dash-clear-btn,
+        [data-theme="dark"] .btn-clear-marking,
+        [data-theme="dark"] .np-clear-btn,
+        [data-theme="dark"] .np-clear,
+        [data-theme="dark"] button[data-veh-act="clear"],
+        [data-theme="dark"] button[data-ro-act="clear"],
+        [data-theme="dark"] button[data-scr-clear],
+        [data-theme="dark"] button[data-wty-clear-prev-ro],
+        [data-theme="dark"] #ncSearchClear,
+        [data-theme="dark"] button[onclick*="Clear"],
+        [data-theme="dark"] button[onclick*="clear"],
         [data-theme="dark"] button[id*="ClearFilters"],
         [data-theme="dark"] button[id*="clear-filter"],
         [data-theme="dark"] button[id$="-clear-btn"] {
             background: #8f3a3a !important;
             border-color: #a84848 !important;
+            color: #ffffff !important;
+        }
+        [data-theme="dark"] #sc-clear-filters-btn:hover:not(:disabled),
+        [data-theme="dark"] #fc-clear-filters-btn:hover:not(:disabled),
+        [data-theme="dark"] #fc-clear-btn:hover:not(:disabled),
+        [data-theme="dark"] #ncClearFiltersBtn:hover:not(:disabled),
+        [data-theme="dark"] #nc-clear-btn:hover:not(:disabled),
+        [data-theme="dark"] #nc-clear-filters-btn:hover:not(:disabled),
+        [data-theme="dark"] #archive-clear-btn:hover:not(:disabled),
+        [data-theme="dark"] #dash-clear-btn:hover:not(:disabled),
+        [data-theme="dark"] .btn-clear-marking:hover:not(:disabled),
+        [data-theme="dark"] .np-clear-btn:hover:not(:disabled),
+        [data-theme="dark"] .np-clear:hover:not(:disabled),
+        [data-theme="dark"] button[data-veh-act="clear"]:hover:not(:disabled),
+        [data-theme="dark"] button[data-ro-act="clear"]:hover:not(:disabled),
+        [data-theme="dark"] button[data-scr-clear]:hover:not(:disabled),
+        [data-theme="dark"] button[data-wty-clear-prev-ro]:hover:not(:disabled),
+        [data-theme="dark"] #ncSearchClear:hover:not(:disabled),
+        [data-theme="dark"] button[onclick*="Clear"]:hover:not(:disabled),
+        [data-theme="dark"] button[onclick*="clear"]:hover:not(:disabled),
+        [data-theme="dark"] button[id*="ClearFilters"]:hover:not(:disabled),
+        [data-theme="dark"] button[id*="clear-filter"]:hover:not(:disabled),
+        [data-theme="dark"] button[id$="-clear-btn"]:hover:not(:disabled) {
+            background: #7b3030 !important;
+            border-color: #9f3e3e !important;
             color: #ffffff !important;
         }
         @media (max-width: 768px) {
@@ -5897,60 +5954,7 @@
             transition: none !important;
             opacity: 1;
         }
-        /* Subtle dull-red background for ALL Clear buttons across the entire app */
-        .btn-clear-marking,
-        .np-clear-btn,
-        .np-clear,
-        button[data-veh-act="clear"],
-        button[data-ro-act="clear"],
-        button[data-scr-clear],
-        button[data-wty-clear-prev-ro],
-        #ncSearchClear,
-        button[onclick*="Clear"] {
-            background: rgba(185, 78, 78, 0.13) !important;
-            border: 1px solid rgba(185, 78, 78, 0.28) !important;
-            color: #8c3838 !important;
-            transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.12s ease !important;
-        }
-        .btn-clear-marking:hover,
-        .np-clear-btn:hover,
-        .np-clear:hover,
-        button[data-veh-act="clear"]:hover,
-        button[data-ro-act="clear"]:hover,
-        button[data-scr-clear]:hover,
-        button[data-wty-clear-prev-ro]:hover,
-        #ncSearchClear:hover,
-        button[onclick*="Clear"]:hover {
-            background: rgba(185, 78, 78, 0.22) !important;
-            border-color: rgba(185, 78, 78, 0.42) !important;
-            color: #742b2b !important;
-        }
-        [data-theme="dark"] .btn-clear-marking,
-        [data-theme="dark"] .np-clear-btn,
-        [data-theme="dark"] .np-clear,
-        [data-theme="dark"] button[data-veh-act="clear"],
-        [data-theme="dark"] button[data-ro-act="clear"],
-        [data-theme="dark"] button[data-scr-clear],
-        [data-theme="dark"] button[data-wty-clear-prev-ro],
-        [data-theme="dark"] #ncSearchClear,
-        [data-theme="dark"] button[onclick*="Clear"] {
-            background: rgba(200, 92, 92, 0.18) !important;
-            border-color: rgba(200, 92, 92, 0.34) !important;
-            color: #e4a6a6 !important;
-        }
-        [data-theme="dark"] .btn-clear-marking:hover,
-        [data-theme="dark"] .np-clear-btn:hover,
-        [data-theme="dark"] .np-clear:hover,
-        [data-theme="dark"] button[data-veh-act="clear"]:hover,
-        [data-theme="dark"] button[data-ro-act="clear"]:hover,
-        [data-theme="dark"] button[data-scr-clear]:hover,
-        [data-theme="dark"] button[data-wty-clear-prev-ro]:hover,
-        [data-theme="dark"] #ncSearchClear:hover,
-        [data-theme="dark"] button[onclick*="Clear"]:hover {
-            background: rgba(200, 92, 92, 0.28) !important;
-            border-color: rgba(200, 92, 92, 0.48) !important;
-            color: #f3c4c4 !important;
-        }
+        /* Legacy duplicate Clear button override removed — unified above at dull red (#c95858 / #8f3a3a) */
         /* Responsive mobile adaptation — zero clipping for every updated element */
         @media (max-width: 640px) {
             /* Top header bar & workspace action row */
@@ -9201,8 +9205,11 @@
         </div>
 
         <div class="legend-hint">
-            <span><span class="legend-dot" style="background:#10b981;"></span> <b>Cls</b> = Closed Audit</span>
-            <span><span class="legend-dot" style="background:#f59e0b;"></span> <b>Drf</b> = Ongoing Draft</span>
+            <span><span class="legend-dot" style="background:var(--primary);"></span> <b>Generated</b> = Frozen with Audit No.</span>
+            <span><span class="legend-dot" style="background:#10b981;"></span> <b>Closed</b> = Closed Audit</span>
+            <span><span class="legend-dot" style="background:#b45309;"></span> <b>Reopened</b> = Reopened Audit</span>
+            <span><span class="legend-dot" style="background:#f59e0b;"></span> <b>Open</b> = Ongoing Draft</span>
+            <span><span class="legend-dot" style="background:rgba(245,158,11,0.35); border:1px solid #b45309;"></span> <b>Unsaved draft</b> = Local Temp Draft</span>
         </div>
 
         <div class="card" style="padding:10px 12px; margin-bottom:12px;">
@@ -9233,7 +9240,7 @@
                 </button>
             </div>
             <div style="display:flex; gap:6px; justify-content:flex-end;">
-                <button type="button" class="btn" style="margin:0; width:auto; height:32px; padding:0 12px; font-size:0.75rem;" onclick="clearArchiveSearchFilters()">Clear</button>
+                <button type="button" id="archive-clear-btn" class="btn" style="margin:0; width:auto; height:32px; padding:0 12px; font-size:0.75rem;" onclick="clearArchiveSearchFilters()">Clear</button>
                 <button type="button" class="btn primary" style="margin:0; width:auto; height:32px; padding:0 14px; font-size:0.75rem;" onclick="applyArchiveSearchFilters()">Search</button>
             </div>
         </div>
