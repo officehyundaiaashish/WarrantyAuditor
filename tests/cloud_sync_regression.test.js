@@ -122,7 +122,9 @@ assert.match(html, /toggleKeyboardMode\('archive-search-input'/, 'Archive search
 assert.match(html, /function _defaultSixMonthRange/, 'Archive must default to a 6-month date range');
 assert.match(html, /function _getAuditDateBounds/, 'Archive date filter must parse both keys and month labels');
 assert.match(html, /window\._sessionRamCache/, 'Insights must use a session RAM cache');
-assert.match(html, /visibilitychange/, 'Session RAM cache must clear when app is minimized/hidden');
+assert.ok(!html.includes('if (document.hidden) clearSessionRamCache()'), 'Session RAM cache must stay warm while app is minimized');
+assert.match(rules, /exists\(\/databases\/\$\(database\)\/documents\/users\/\$\(userId\)\/auditors\//, 'Server rules must verify auditor profile exists before closing or generating audit number');
+assert.match(html, /Internet Required for Reports/, 'Reports Excel/PDF must verify against server before downloading');
 const sc = fs.readFileSync(path.join(ROOT, 'modules/sublet_claims/sublet_claims.js'), 'utf8');
 assert.match(sc, /id="sc-date-from"/, 'Sublet Claims must have From/To date range');
 assert.match(sc, /id="sc-search-apply-btn"/, 'Sublet Claims must have Search button');
