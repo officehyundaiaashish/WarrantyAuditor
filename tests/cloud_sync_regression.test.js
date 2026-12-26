@@ -92,6 +92,13 @@ assert.ok(!html.includes('id="sheet-restore-btn"'), 'Old Restore Latest quick-ac
 const restoreFn = html.slice(html.indexOf('function restoreDatabase(event)'), html.indexOf('// --- STATE & GLOBAL UTILS ---'));
 assert.ok(restoreFn.length > 200 && !restoreFn.includes('localforage.clear()'), 'Local restoreDatabase must merge safely instead of wiping local data');
 
+// 9. Multi-account same-device isolation ("different customer at same table")
+assert.equal(cloudSync.resolveLocalOwnerAction('', 'N3235WRTY'), 'claim', 'First upgrade must claim existing local data for current ID');
+assert.equal(cloudSync.resolveLocalOwnerAction('N3235WRTY', 'N3235WRTY'), 'same', 'Same ID returning must keep local offline copy');
+assert.equal(cloudSync.resolveLocalOwnerAction('N3235WRTY', 'DEALER2'), 'wipe_and_switch', 'Different ID must wipe previous account local copy before pulling own data');
+assert.equal(cloudSync.resolveLocalOwnerAction('n3235wrty', 'N3235WRTY'), 'same', 'Owner check must be case-insensitive');
+assert.equal(cloudSync.resolveLocalOwnerAction('N3235WRTY', ''), 'ignore', 'Empty dealer ID must be ignored safely');
+
 // 8. Real encode/decode round-trip test
 (async () => {
     const sample = [{ 'Claim No': 'CLM001', Amount: '1250' }, { 'Claim No': 'CLM002', Amount: '4500' }];
