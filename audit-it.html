@@ -16705,7 +16705,13 @@ Upload the correct file.`);
         }
 
         async function logoutUser() {
-            showAppConfirm("Are you sure you want to logout?", async () => {
+            const pendingSyncCount = (window.CloudSyncModule && typeof window.CloudSyncModule.getPendingCount === 'function')
+                ? window.CloudSyncModule.getPendingCount()
+                : 0;
+            const logoutMsg = pendingSyncCount > 0
+                ? `You have ${pendingSyncCount} offline update(s) waiting to sync.\nIf another ID logs in on this device before syncing, these unsynced updates will be cleared for privacy.\n\nStill logout?`
+                : "Are you sure you want to logout?";
+            showAppConfirm(logoutMsg, async () => {
                 window._isLoggingOut = true;
                 const _rawTok = (window._getSessionCookie ? window._getSessionCookie('audit_session') : '') || sessionStorage.getItem('audit_session_token') || localStorage.getItem('audit_session_token') || '';
                 document.cookie = 'audit_session=; path=/; max-age=0; SameSite=Strict' + (location.protocol === 'https:' ? '; Secure' : '');
