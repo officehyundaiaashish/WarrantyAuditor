@@ -40,10 +40,10 @@
         const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
         if (latestEnd) {
             const parts = latestEnd.split('-').map(Number);
-            return { from: iso(new Date(parts[0], parts[1] - 1, 1)), to: iso(new Date(parts[0], parts[1], 0)) };
+            return { from: iso(new Date(parts[0], parts[1] - 6, 1)), to: iso(new Date(parts[0], parts[1], 0)) };
         }
         const to = new Date();
-        const from = new Date(to.getFullYear(), to.getMonth() - 1, to.getDate());
+        const from = new Date(to.getFullYear(), to.getMonth() - 5, 1);
         return { from: iso(from), to: iso(to) };
     }
 
