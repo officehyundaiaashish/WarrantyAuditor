@@ -4933,10 +4933,26 @@
             padding-left: 40px !important;
             padding-right: 44px !important;
         }
-        /* Unify Freight Claims, Sublet Claims & NDMS Claims table & search heights with Insights/Workspace */
+        /* Make Insights, Freight Claims, Sublet Claims & NDMS Claims tables auto-fill available screen height & width even when empty */
+        #screen-dashboard.active,
+        #screen-freight-claims.active,
+        #screen-sublet-claims.active,
+        #screen-ndms-claims.active {
+            display: flex !important;
+            flex-direction: column !important;
+            min-height: calc(100dvh - 148px) !important;
+        }
         #screen-freight-claims .fc-ledger-card,
         #screen-sublet-claims .sc-card,
-        #screen-ndms-claims .nc-card,
+        #screen-ndms-claims .nc-card:not(.nc-import-card) {
+            flex: 1 1 auto !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            min-height: 360px !important;
+            display: flex !important;
+            flex-direction: column !important;
+            box-sizing: border-box !important;
+        }
         #screen-dashboard .card,
         #screen-workspace .card {
             height: auto !important;
@@ -4950,13 +4966,25 @@
         #screen-freight-claims .fc-table-wrap,
         #screen-sublet-claims .sc-table-wrap,
         #screen-ndms-claims .nc-table-wrap {
-            height: auto !important;
-            min-height: 0 !important;
+            flex: 1 1 auto !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            min-height: clamp(320px, 52dvh, 760px) !important;
             max-height: none !important;
-            flex: 0 0 auto !important;
-            overflow-y: visible !important;
+            background: var(--surface) !important;
+            border: 1px solid var(--border) !important;
+            border-radius: 12px !important;
+            overflow-y: auto !important;
             overflow-x: auto !important;
             -webkit-overflow-scrolling: touch !important;
+            box-sizing: border-box !important;
+        }
+        #screen-dashboard #dash-table,
+        #screen-freight-claims .fc-table,
+        #screen-sublet-claims .sc-table,
+        #screen-ndms-claims .nc-table {
+            width: 100% !important;
+            min-width: 100% !important;
         }
         #fc-search,
         #sc-search,
