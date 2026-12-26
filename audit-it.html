@@ -8625,18 +8625,31 @@
         @media (max-width: 760px) {
             .fc-empty,
             .sc-empty,
-            .nc-empty {
+            .nc-empty,
+            #screen-freight-claims .fc-table-wrap tbody tr:only-child td[colspan],
+            #screen-sublet-claims .sc-table-wrap tbody tr:only-child td[colspan] {
                 position: sticky !important;
                 left: 0 !important;
                 width: 100% !important;
+                max-width: calc(100vw - 40px) !important;
+                white-space: normal !important;
+                word-break: break-word !important;
+                overflow-wrap: anywhere !important;
                 box-sizing: border-box !important;
+                text-align: center !important;
+                padding: 20px 14px !important;
+                font-size: 0.82rem !important;
+                line-height: 1.45 !important;
+            }
+            .fc-empty,
+            .sc-empty,
+            .nc-empty {
                 display: flex !important;
                 flex-direction: column !important;
                 align-items: center !important;
                 justify-content: center !important;
-                text-align: center !important;
                 min-height: 150px !important;
-                padding: 20px 14px !important;
+                margin: 0 auto !important;
             }
         }
         /* Backup & Restore full fill on PC and mobile */
