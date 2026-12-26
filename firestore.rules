@@ -560,6 +560,8 @@ service cloud.firestore {
 
       // ---------------------------------------------------------------
       // NEW: Per-ID Audits (Uploaded base list is STRICTLY READ-ONLY!)
+      // Closing an audit & generating an audit number require server-side verification
+      // that the auditor profile actually exists under this exact account.
       // ---------------------------------------------------------------
       match /audits/{auditId} {
         allow read: if isMasterAdmin() || (isActiveCaller() && isOwner(userId));
@@ -576,7 +578,36 @@ service cloud.firestore {
             'auditId', 'dealerID', 'month', 'col_map',
             'base_rows_json', 'base_rows_encoding', 'base_row_count',
             'createdAt', 'createdByUid'
-          ]);
+          ])
+          // Closing guardrail: closing an audit requires a verified registered auditor profile
+          && (
+            !(request.resource.data.finalized == true && resource.data.finalized != true)
+            || (
+              ('auditor_id' in request.resource.data)
+              && request.resource.data.auditor_id is string
+              && request.resource.data.auditor_id.size() > 0
+              && exists(/databases/$(database)/documents/users/$(userId)/auditors/$(request.resource.data.auditor_id))
+            )
+          )
+          // Audit number guardrail: only allowed on closed audits with a verified registered auditor
+          && (
+            !(
+              ('audit_number' in request.resource.data)
+              && request.resource.data.audit_number is string
+              && request.resource.data.audit_number.size() > 0
+              && (
+                !('audit_number' in resource.data)
+                || resource.data.audit_number != request.resource.data.audit_number
+              )
+            )
+            || (
+              (resource.data.finalized == true || request.resource.data.finalized == true)
+              && ('auditor_id' in request.resource.data)
+              && request.resource.data.auditor_id is string
+              && request.resource.data.auditor_id.size() > 0
+              && exists(/databases/$(database)/documents/users/$(userId)/auditors/$(request.resource.data.auditor_id))
+            )
+          );
 
         // Only triggered after explicit user confirmation + PIN check in the app
         allow delete: if isMasterAdmin() || (isActiveCaller() && isOwner(userId));
