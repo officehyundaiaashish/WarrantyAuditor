@@ -760,6 +760,11 @@
             if (!fc || !Array.isArray(fc.claims)) return null;
             return { payload: fc, count: fc.claims.length };
         }
+        if (ledgerId === 'sublet_claims') {
+            const sc = await window.localforage.getItem('sublet_claims_ledger');
+            if (!sc || !Array.isArray(sc.rows)) return null;
+            return { payload: sc, count: sc.rows.length };
+        }
         if (ledgerId === 'mrs_ledger') {
             const mrs = await window.localforage.getItem('mrs_ledger');
             if (!Array.isArray(mrs)) return null;
@@ -987,6 +992,11 @@
                 if (window.FreightClaimsModule && typeof window.FreightClaimsModule.reloadFromStorage === 'function') {
                     window.FreightClaimsModule.reloadFromStorage();
                 }
+            } else if (ledgerId === 'sublet_claims' && payload && Array.isArray(payload.rows)) {
+                await window.localforage.setItem('sublet_claims_ledger', payload);
+                if (window.SubletClaimsModule && typeof window.SubletClaimsModule.refresh === 'function') {
+                    window.SubletClaimsModule.refresh();
+                }
             } else if (ledgerId === 'mrs_ledger' && payload && Array.isArray(payload.rows)) {
                 await window.localforage.setItem('mrs_ledger', payload.rows);
                 await window.localforage.setItem('mrs_is_locked', payload.locked ? 'true' : 'false');
@@ -1024,8 +1034,8 @@
             }
         }
 
-        // Migrate Freight, MRS, Custom Codes only if not yet on cloud
-        const ledgerIds = ['freight_claims', 'mrs_ledger', 'custom_codes'];
+        // Migrate Freight, Sublet, MRS, Custom Codes only if not yet on cloud
+        const ledgerIds = ['freight_claims', 'sublet_claims', 'mrs_ledger', 'custom_codes'];
         for (let i = 0; i < ledgerIds.length; i++) {
             const lid = ledgerIds[i];
             try {

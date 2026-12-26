@@ -1455,6 +1455,17 @@
         .nc-claim-items-table th, .nc-claim-items-table td { padding: 7px 6px; }
         .nc-claim-items-table .nc-item-desc { min-width: 95px; }
     }
+    .nc-loading-card {
+        width: 100%;
+        min-height: 180px;
+        border: 1px solid var(--border, #e2e8f0);
+        border-radius: 12px;
+        background: var(--surface, #fff);
+        display: flex !important;
+        align-items: center;
+        justify-content: center;
+        box-sizing: border-box;
+    }
     .nc-table-wrap { max-width: 100%; min-width: 0; overflow: hidden; border: 1px solid var(--border, #e2e8f0); border-radius: 12px; }
     .nc-table-scroll {
         max-width: 100%; min-width: 0; overflow-x: auto; overflow-y: hidden;
@@ -2716,7 +2727,7 @@
                 const isOnline = typeof navigator !== 'undefined' && navigator.onLine && !!getDealerId() && !!window._fbDb;
                 if (host) {
                     const msg = isOnline ? 'Fetching latest NDMS claims from server...' : 'Searching saved NDMS claims...';
-                    host.innerHTML = `<div class="nc-table-wrap"><div class="wa-table-loading"><span class="wa-table-spinner"></span><span>${msg}</span></div></div>`;
+                    host.innerHTML = `<div class="wa-table-loading nc-loading-card"><span class="wa-table-spinner"></span><span>${msg}</span></div>`;
                 }
                 await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 60)));
                 let pullOk = true;

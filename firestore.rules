@@ -120,11 +120,17 @@ service cloud.firestore {
         'screen-new-audit',
         'screen-archive',
         'screen-dashboard',
+        'screen-mrs-assigner',
+        'screen-ndms-claims',
+        'screen-ndms-portal',
+        'screen-sublet-claims',
+        'screen-freight-claims',
         'screen-reports',
         'screen-backup',
         'screen-settings',
         'screen-security',
-        'screen-users'
+        'screen-users',
+        'screen-faq'
       ];
     }
 

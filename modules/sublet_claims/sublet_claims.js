@@ -788,6 +788,31 @@
 
             allSubletRows = collected;
             extraColumnNames = Array.from(extraSet);
+            // Automatically persist & sync derived Sublet Claims snapshot to server when changed
+            try {
+                const sig = collected.map(x => `${x.claimNo}|${x.sessionKey}|${x.subletAmt}|${x.totalAmt}|${(x.entry && x.entry.status) || ''}|${(x.entry && x.entry.remark) || ''}`).join('~');
+                if (sig !== window._lastSubletSyncSig) {
+                    window._lastSubletSyncSig = sig;
+                    const payload = {
+                        rows: collected.map(x => ({
+                            claimNo: x.claimNo,
+                            auditPeriod: x.auditPeriod,
+                            sessionKey: x.sessionKey,
+                            subletAmt: x.subletAmt,
+                            totalAmt: x.totalAmt,
+                            status: (x.entry && x.entry.status) || '',
+                            remark: (x.entry && x.entry.remark) || ''
+                        })),
+                        lastUpdated: new Date().toISOString()
+                    };
+                    if (window.localforage) {
+                        await window.localforage.setItem('sublet_claims_ledger', payload);
+                    }
+                    if (typeof navigator !== 'undefined' && navigator.onLine && window.CloudSyncModule && typeof window.CloudSyncModule.queueLedgerSync === 'function') {
+                        window.CloudSyncModule.queueLedgerSync('sublet_claims');
+                    }
+                }
+            } catch (_) {}
             currentPage = 1;
             renderTable();
             if (typeof window.showToast === 'function' && hasSearched && getFilteredRows().length === 0) {

@@ -1499,6 +1499,15 @@
 
                 if (summary.added > 0 || summary.updated > 0) {
                     await resyncWithAudits({ silent: true });
+                    // Immediately push newly uploaded & deduplicated freight claims to Firestore
+                    if (typeof navigator !== 'undefined' && navigator.onLine && window.CloudSyncModule) {
+                        if (typeof window.CloudSyncModule.queueLedgerSync === 'function') {
+                            window.CloudSyncModule.queueLedgerSync('freight_claims');
+                        }
+                        if (typeof window.CloudSyncModule.manualSyncNow === 'function') {
+                            await window.CloudSyncModule.manualSyncNow();
+                        }
+                    }
                 }
 
                 if (typeof window.showLoader === 'function') window.showLoader(false);

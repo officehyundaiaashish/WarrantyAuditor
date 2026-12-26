@@ -8726,18 +8726,70 @@
             padding: 18px 20px !important;
             flex: 1 1 auto !important;
         }
-        /* New Audit / Setup Audit full clean fit on mobile (no clipping) */
+        /* New Audit / Setup Audit full clean fit on mobile matching Reports & Export (no clipping) */
         @media (max-width: 760px) {
-            #screen-new-audit.active {
+            #screen-new-audit.active,
+            #screen-new-audit.screen.active {
+                display: flex !important;
+                flex-direction: column !important;
                 width: 100% !important;
                 max-width: 100% !important;
+                min-width: 0 !important;
+                min-height: calc(100dvh - 136px) !important;
+                padding: 10px 10px calc(20px + env(safe-area-inset-bottom, 0px)) !important;
                 overflow-x: hidden !important;
+                overflow-y: auto !important;
+                -webkit-overflow-scrolling: touch !important;
+                box-sizing: border-box !important;
+            }
+            #screen-new-audit > .flex-between {
+                width: 100% !important;
+                max-width: none !important;
+                margin-bottom: 12px !important;
                 box-sizing: border-box !important;
             }
             #screen-new-audit > .card {
+                flex: 1 1 auto !important;
+                display: flex !important;
+                flex-direction: column !important;
                 max-width: none !important;
                 width: 100% !important;
-                padding: 12px !important;
+                min-width: 0 !important;
+                margin: 0 !important;
+                padding: 16px !important;
+                border-radius: 16px !important;
+                box-sizing: border-box !important;
+            }
+            #screen-new-audit > .card > div,
+            #screen-new-audit .mp-wrapper,
+            #screen-new-audit .file-upload-wrapper,
+            #screen-new-audit .file-upload-btn,
+            #screen-new-audit .grid-2 {
+                width: 100% !important;
+                max-width: 100% !important;
+                min-width: 0 !important;
+                box-sizing: border-box !important;
+            }
+            #screen-new-audit .grid-2 {
+                grid-template-columns: 1fr !important;
+                gap: 12px !important;
+            }
+            #screen-new-audit > .card > .grid-2:last-child {
+                margin-top: auto !important;
+                padding-top: 16px !important;
+                gap: 10px !important;
+            }
+            #screen-new-audit > .card > .grid-2:last-child .btn {
+                width: 100% !important;
+                min-height: 44px !important;
+                margin: 0 !important;
+                box-sizing: border-box !important;
+            }
+            #screen-new-audit .mp-dropdown {
+                left: 0 !important;
+                right: 0 !important;
+                width: 100% !important;
+                max-width: 100% !important;
                 box-sizing: border-box !important;
             }
             #screen-settings.active {
@@ -9105,12 +9157,17 @@
                 <h4 style="margin: 16px 0 8px; font-size: 0.9rem; color: var(--text-main);">Screen Permissions</h4>
                 <div class="perm-grid" id="new-user-perms">
                     <label class="perm-box"><input type="checkbox" value="screen-new-audit" checked> New Audit</label>
-                    <label class="perm-box"><input type="checkbox" value="screen-archive" checked> Drafts &
-                        Archives</label>
+                    <label class="perm-box"><input type="checkbox" value="screen-archive" checked> Drafts &amp; Archives</label>
                     <label class="perm-box"><input type="checkbox" value="screen-dashboard" checked> Insights</label>
+                    <label class="perm-box"><input type="checkbox" value="screen-mrs-assigner"> Warranty Payments</label>
+                    <label class="perm-box"><input type="checkbox" value="screen-ndms-claims"> NDMS Claims</label>
+                    <label class="perm-box"><input type="checkbox" value="screen-ndms-portal"> NDMS Portal</label>
+                    <label class="perm-box"><input type="checkbox" value="screen-sublet-claims"> Sublet Claims</label>
+                    <label class="perm-box"><input type="checkbox" value="screen-freight-claims"> Freight Claims</label>
                     <label class="perm-box"><input type="checkbox" value="screen-reports"> Reports Export</label>
-                    <label class="perm-box"><input type="checkbox" value="screen-backup"> Backup & Restore</label>
+                    <label class="perm-box"><input type="checkbox" value="screen-backup"> Backup &amp; Restore</label>
                     <label class="perm-box"><input type="checkbox" value="screen-settings"> Custom Codes</label>
+                    <label class="perm-box"><input type="checkbox" value="screen-faq"> FAQ's</label>
                     <label class="perm-box"><input type="checkbox" value="screen-security"> Security Settings</label>
                     <label class="perm-box" style="border-color:var(--danger);"><input type="checkbox"
                             value="screen-users"> User Management</label>
@@ -18250,9 +18307,15 @@ Upload the correct file.`);
                         { id: 'screen-new-audit', label: 'New Audit' },
                         { id: 'screen-archive', label: 'Drafts & Archives' },
                         { id: 'screen-dashboard', label: 'Insights' },
+                        { id: 'screen-mrs-assigner', label: 'Warranty Payments' },
+                        { id: 'screen-ndms-claims', label: 'NDMS Claims' },
+                        { id: 'screen-ndms-portal', label: 'NDMS Portal' },
+                        { id: 'screen-sublet-claims', label: 'Sublet Claims' },
+                        { id: 'screen-freight-claims', label: 'Freight Claims' },
                         { id: 'screen-reports', label: 'Reports Export' },
                         { id: 'screen-backup', label: 'Backup & Restore' },
                         { id: 'screen-settings', label: 'Custom Codes' },
+                        { id: 'screen-faq', label: "FAQ's" },
                         { id: 'screen-security', label: 'Security Settings' },
                         { id: 'screen-users', label: 'User Management' },
                     ];

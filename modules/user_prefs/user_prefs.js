@@ -1,7 +1,7 @@
 /**
  * Per-User UI Preferences Cloud Sync Module
- * Syncs menu reorder, accent color, theme, density, keyboard modes, and panel preferences
- * to Firestore under /users/{dealerId}/preferences/ui.
+ * Automatically syncs menu reorder, accent color, theme, density, and panel preferences
+ * to Firestore under /users/{dealerId}/preferences/ui on every login & across devices in real time.
  */
 (function () {
     'use strict';
@@ -19,7 +19,8 @@
 
     let syncTimer = null;
     let applyingRemote = false;
-    let hasPulledForUser = null;
+    let activeUserId = null;
+    let unsubPrefs = null;
 
     function isTrackedKey(k) {
         if (!k || typeof k !== 'string') return false;
@@ -65,7 +66,7 @@
         if (applyingRemote) return;
         if (!getDealerId()) return;
         clearTimeout(syncTimer);
-        syncTimer = setTimeout(pushPrefs, 600);
+        syncTimer = setTimeout(pushPrefs, 350);
     }
 
     function applyRemotePrefs(data) {
@@ -111,12 +112,34 @@
         }
     }
 
-    async function pullPrefs() {
+    function stopWatcher() {
+        if (unsubPrefs) {
+            try { unsubPrefs(); } catch (_) {}
+            unsubPrefs = null;
+        }
+    }
+
+    function startWatcher(dealerId) {
+        if (!dealerId || !window._fbDb || !window._fbDoc || !window._fbOnSnapshot) return;
+        stopWatcher();
+        try {
+            const ref = window._fbDoc(window._fbDb, 'users', dealerId, 'preferences', 'ui');
+            unsubPrefs = window._fbOnSnapshot(ref, snap => {
+                if (snap && snap.exists()) {
+                    applyRemotePrefs(snap.data());
+                }
+            }, err => {
+                console.warn('UserPrefsSync snapshot skipped:', err && err.message ? err.message : err);
+            });
+        } catch (_) {}
+    }
+
+    async function pullPrefs(force) {
         const dealerId = getDealerId();
         if (!dealerId || !navigator.onLine) return;
         if (!window._fbDb || !window._fbDoc || !window._fbGetDoc) return;
-        if (hasPulledForUser === dealerId) return;
-        hasPulledForUser = dealerId;
+        if (!force && activeUserId === dealerId) return;
+        activeUserId = dealerId;
         try {
             const ref = window._fbDoc(window._fbDb, 'users', dealerId, 'preferences', 'ui');
             const snap = await window._fbGetDoc(ref);
@@ -125,8 +148,9 @@
             } else {
                 await pushPrefs();
             }
+            startWatcher(dealerId);
         } catch (err) {
-            hasPulledForUser = null;
+            activeUserId = null;
             console.warn('UserPrefsSync pull skipped:', err && err.message ? err.message : err);
         }
     }
@@ -143,16 +167,31 @@
         if (isTrackedKey(k)) schedulePush();
     };
 
-    // Wait for authenticated Firebase session, then pull once per user
-    const waitTimer = setInterval(() => {
-        const dealerId = getDealerId();
-        if (dealerId && window._fbAuthVerified && window._fbDb) {
-            pullPrefs();
+    // Re-sync automatically when coming back online or refocusing after login
+    window.addEventListener('online', () => {
+        if (getDealerId() && window._fbAuthVerified && window._fbDb) {
+            pullPrefs(true);
         }
-    }, 1200);
+    });
+
+    // Wait for authenticated Firebase session, pull immediately & handle user switch/re-login
+    setInterval(() => {
+        const dealerId = getDealerId();
+        if (!dealerId) {
+            if (activeUserId) {
+                activeUserId = null;
+                stopWatcher();
+            }
+            return;
+        }
+        if (window._fbAuthVerified && window._fbDb && activeUserId !== dealerId) {
+            pullPrefs(true);
+        }
+    }, 800);
 
     window.UserPrefsSync = {
         push: pushPrefs,
-        pull: pullPrefs
+        pull: pullPrefs,
+        onLogin: () => pullPrefs(true)
     };
 })();
