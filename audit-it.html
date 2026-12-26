@@ -8745,6 +8745,17 @@
                 margin: 0 auto !important;
             }
         }
+        /* Always keep Workspace Save button green regardless of selected accent color */
+        #screen-workspace #ws-save-btn,
+        #screen-workspace #ws-save-btn.ws-btn-save {
+            background: #10b981 !important;
+            border: 1px solid #10b981 !important;
+            color: #ffffff !important;
+        }
+        #screen-workspace #ws-save-btn:hover {
+            background: #059669 !important;
+            border-color: #059669 !important;
+        }
         /* Backup & Restore full fill on PC and mobile */
         #screen-backup.active {
             display: flex !important;
@@ -9993,7 +10004,7 @@
                 Workspace</h3>
             <div style="display:flex; gap:6px; flex-shrink:0;">
                 <div id="revision-audit-container"></div>
-                <button class="ws-btn ws-btn-primary" id="ws-save-btn" onclick="saveWorkspaceChanges()" title="Save Changes" style="display:none; background:#10b981; border-color:#10b981; color:#fff;">
+                <button class="ws-btn ws-btn-save" id="ws-save-btn" onclick="saveWorkspaceChanges()" title="Save Changes" style="display:none;">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
                         stroke-linecap="round" stroke-linejoin="round">
                         <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
@@ -10003,9 +10014,10 @@
                     <span class="ws-label" id="ws-save-label">Save</span>
                 </button>
                 <button class="ws-btn ws-btn-primary" onclick="finalizeAuditFlow()" title="Close Audit">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
                         stroke-linecap="round" stroke-linejoin="round">
-                        <polyline points="20 6 9 17 4 12" />
+                        <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                        <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
                     </svg>
                     <span class="ws-label">Close</span>
                 </button>
@@ -10027,14 +10039,12 @@
                     </svg>
                     <span class="ws-label">Discard</span>
                 </button>
-                <button class="ws-btn" onclick="requestExitWorkspace()" title="Menu">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                <button class="ws-btn" onclick="requestExitWorkspace()" title="Back">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
                         stroke-linecap="round" stroke-linejoin="round">
-                        <line x1="3" y1="6" x2="21" y2="6" />
-                        <line x1="3" y1="12" x2="21" y2="12" />
-                        <line x1="3" y1="18" x2="21" y2="18" />
+                        <polyline points="15 18 9 12 15 6"></polyline>
                     </svg>
-                    <span class="ws-label">Menu</span>
+                    <span class="ws-label">Back</span>
                 </button>
             </div>
         </div>
@@ -10779,9 +10789,11 @@
                     window.UserPrefsSync.pushKeys({
                         auditor_accent_id: preset.id,
                         auditor_accent_mode: finalMode
+                    }).then(ok => {
+                        if (!ok && navigator.onLine && typeof window.showToast === 'function') {
+                            window.showToast('Could not sync accent color to server.', 'warning', 2500);
+                        }
                     });
-                } else if (window.UserPrefsSync && typeof window.UserPrefsSync.push === 'function') {
-                    window.UserPrefsSync.push(['auditor_accent_id', 'auditor_accent_mode']);
                 }
             }
             document.querySelectorAll('.accent-swatch').forEach(btn => {
@@ -10829,6 +10841,9 @@
             savedTheme = savedTheme === 'dark' ? 'light' : 'dark';
             applyTheme(savedTheme);
             localStorage.setItem('auditor_theme', savedTheme);
+            if (window.UserPrefsSync && typeof window.UserPrefsSync.pushKeys === 'function') {
+                window.UserPrefsSync.pushKeys({ auditor_theme: savedTheme });
+            }
             renderAccentSwatches();
         }
         renderAccentSwatches();
@@ -10843,10 +10858,15 @@
         let _npPinned = false;
         let _npDragged = false;
 
-        function applyCompactLevel(level) {
+        function applyCompactLevel(level, persist = true) {
             const lvl = Math.min(4, Math.max(1, parseInt(level, 10) || 1));
             document.documentElement.setAttribute('data-compact', String(lvl));
-            localStorage.setItem('auditor_compact_level', String(lvl));
+            if (persist) {
+                localStorage.setItem('auditor_compact_level', String(lvl));
+                if (window.UserPrefsSync && typeof window.UserPrefsSync.pushKeys === 'function') {
+                    window.UserPrefsSync.pushKeys({ auditor_compact_level: String(lvl) });
+                }
+            }
             const lbl = document.getElementById('compact-level-label');
             const names = { 1: 'Normal', 2: 'Compact', 3: 'Dense', 4: 'Ultra' };
             if (lbl) lbl.textContent = names[lvl] || 'Compact';
@@ -19538,7 +19558,7 @@ Upload the correct file.`);
     <!-- Home Menu Reorder Module (Self-Contained Module Script) -->
     <script src="modules/menu_reorder/menu_reorder.js?v=1.0.1"></script>
     <!-- Per-User UI Preferences Cloud Sync Module -->
-    <script src="modules/user_prefs/user_prefs.js?v=1.0.3"></script>
+    <script src="modules/user_prefs/user_prefs.js?v=1.0.4"></script>
     <!-- Live Per-ID Multi-Device Cloud Sync Module (Offline-First) -->
     <script src="modules/cloud_sync/cloud_sync.js?v=1.0.6"></script>
     <!-- NDMS Live Sync & Diff Merge Module -->
