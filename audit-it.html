@@ -9938,6 +9938,9 @@
             if (e.data && e.data.type === 'theme-change') applyTheme(e.data.theme);
             if (e.data && e.data.type === 'mrs-data-changed') {
                 loadDashboardNotifications();
+                if (window.CloudSyncModule && typeof window.CloudSyncModule.queueLedgerSync === 'function') {
+                    window.CloudSyncModule.queueLedgerSync('mrs_ledger');
+                }
                 if (isAutoSyncOn() && localStorage.getItem('gist_token_enc')) {
                     localStorage.setItem('gist_dirty_flag', 'true');
                 }
@@ -10346,6 +10349,9 @@
             window.dbIndex = dbIndex;
             await localforage.setItem('db_index', dbIndex);
             await localforage.setItem(keyToUse, sessionData);
+            if (window.CloudSyncModule && typeof window.CloudSyncModule.onSessionSaved === 'function') {
+                window.CloudSyncModule.onSessionSaved(keyToUse, sessionData);
+            }
         }
 
         window.syncActiveWorkspaceFromDB = function (sessionKey, updatedSession) {
@@ -13076,6 +13082,9 @@ Upload the correct file.`);
                 updateStats(); renderTablePage(); showScreen('screen-workspace');
             }
             if (window.RevisionAuditModule) window.RevisionAuditModule.initWorkspace(key);
+            if (window.CloudSyncModule && typeof window.CloudSyncModule.watchActiveAudit === 'function') {
+                window.CloudSyncModule.watchActiveAudit(key);
+            }
         }
 
         async function deleteSession(key, isFinalized) {
@@ -13088,14 +13097,19 @@ Upload the correct file.`);
             const delOp = async () => {
                 const targetMeta = dbIndex[key];
                 const rootKey = targetMeta?.root_key || (key.includes('_rev_') ? key.split('_rev_')[0] : key);
+                const deletedKeys = [];
                 for (const k of Object.keys(dbIndex)) {
                     const kRoot = dbIndex[k]?.root_key || (k.includes('_rev_') ? k.split('_rev_')[0] : k);
                     if (kRoot === rootKey) {
+                        deletedKeys.push(k);
                         delete dbIndex[k];
                         await localforage.removeItem(k);
                     }
                 }
                 await localforage.setItem('db_index', dbIndex);
+                if (window.CloudSyncModule && typeof window.CloudSyncModule.deleteAuditWithPin === 'function') {
+                    await window.CloudSyncModule.deleteAuditWithPin(deletedKeys, 'PIN-verified delete');
+                }
                 openArchive(document.getElementById('archive-title').innerText.includes('Previous'));
             };
 
@@ -13809,6 +13823,9 @@ Upload the correct file.`);
 
             DISCREPANCY_TYPES[id] = desc;
             localStorage.setItem('auditor_custom_codes', JSON.stringify(DISCREPANCY_TYPES));
+            if (window.CloudSyncModule && typeof window.CloudSyncModule.queueLedgerSync === 'function') {
+                window.CloudSyncModule.queueLedgerSync('custom_codes');
+            }
             document.getElementById('new-code-id').value = '';
             document.getElementById('new-code-desc').value = '';
 
@@ -13842,6 +13859,9 @@ Upload the correct file.`);
                 verifyPasswordFlow(() => {
                     delete DISCREPANCY_TYPES[key];
                     localStorage.setItem('auditor_custom_codes', JSON.stringify(DISCREPANCY_TYPES));
+                    if (window.CloudSyncModule && typeof window.CloudSyncModule.queueLedgerSync === 'function') {
+                        window.CloudSyncModule.queueLedgerSync('custom_codes');
+                    }
                     renderSettingsCodes();
                     showAppAlert('Custom code deleted. Existing claim finding texts are preserved in saved audits.');
                 });
@@ -17037,6 +17057,8 @@ Upload the correct file.`);
     <script src="modules/sublet_claims/sublet_claims.js"></script>
     <!-- Home Menu Reorder Module (Self-Contained Module Script) -->
     <script src="modules/menu_reorder/menu_reorder.js"></script>
+    <!-- Live Per-ID Multi-Device Cloud Sync Module (Offline-First) -->
+    <script src="modules/cloud_sync/cloud_sync.js?v=1.0.0"></script>
     <!-- NDMS Live Sync & Diff Merge Module -->
     <script src="modules/ndms_sync/ndms_sync.js"></script>
     <script src="modules/ndms_claims/ndms_claims.js?v=6.13.12"></script>
