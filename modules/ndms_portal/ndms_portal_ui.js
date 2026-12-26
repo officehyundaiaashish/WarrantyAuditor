@@ -48,8 +48,8 @@
     .np-wrap { animation:npPortalEnter .25s cubic-bezier(.22,.8,.22,1); }
     #npResultsMount > *, .np-subpanel.active, .np-d-body > *, .np-modal-body > * { animation:npPortalEnter .22s ease-out; }
     @keyframes npPortalEnter { from { opacity:0; transform:translateY(5px); } to { opacity:1; transform:translateY(0); } }
-    /* Promote any ancestor holding an open custom dropdown above sibling stacking contexts */
-    :is(.np-field, .np-filter-grid, .np-kv, .np-kv-grid, .np-tab-card, .np-tab-card-body, .np-sec, .np-sec-body):has(.np-custom-select.open) {
+    /* Promote any ancestor holding an open custom dropdown above sibling stacking contexts & prevent clipping */
+    :is(.np-card, #npFilterForm, .np-filter-body, .np-field, .np-filter-grid, .np-kv, .np-kv-grid, .np-tab-card, .np-tab-card-body, .np-sec, .np-sec-body, .np-subpanel, .np-modal-body, .np-d-body, details):has(.np-custom-select.open) {
         position:relative !important; z-index:10050 !important; overflow:visible !important;
     }
     .np-modal:has(.np-custom-select.open) { overflow:visible !important; }
@@ -263,19 +263,20 @@
         input.placeholder = 'YYYY-MM-DD';
         input.value = initial;
         input.maxLength = 10;
-        const button = document.createElement('span');
+        const labelText = input.labels?.[0]?.textContent || 'field';
+        const button = document.createElement('button');
+        button.type = 'button';
         button.className = 'np-date-button';
+        button.title = `Choose date for ${labelText}`;
+        button.setAttribute('aria-label', `Choose date for ${labelText}`);
         button.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/></svg>';
-        const picker = document.createElement('input');
-        picker.type = 'date';
-        picker.className = 'np-date-picker';
-        picker.setAttribute('aria-label', `Choose date for ${input.labels?.[0]?.textContent || 'field'}`);
-        picker.value = Search.normalizeDate(initial) || '';
-        picker.addEventListener('change', () => {
-            input.value = picker.value;
-            input.dispatchEvent(new Event('input', { bubbles: true }));
+        button.addEventListener('click', (e) => {
+            if (e && e.preventDefault) e.preventDefault();
+            if (e && e.stopPropagation) e.stopPropagation();
+            if (typeof window.waOpenCalFor === 'function') {
+                window.waOpenCalFor(input);
+            }
         });
-        input.addEventListener('input', () => { picker.value = Search.normalizeDate(input.value) || ''; });
         input.addEventListener('blur', () => {
             const value = Search.normalizeDate(input.value);
             if (value !== null && value !== input.value) {
@@ -283,7 +284,6 @@
                 input.dispatchEvent(new Event('input', { bubbles: true }));
             }
         });
-        button.appendChild(picker);
         wrap.appendChild(button);
     }
 

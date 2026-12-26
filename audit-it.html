@@ -19670,7 +19670,7 @@ Upload the correct file.`);
     <script src="modules/ndms_portal/supabase_client.js?v=1.0.5"></script>
     <script src="modules/ndms_portal/ndms_portal_screens.js?v=1.0.30"></script>
     <script src="modules/ndms_portal/ndms_portal_search.js?v=1.0.1"></script>
-    <script src="modules/ndms_portal/ndms_portal_ui.js?v=1.0.9"></script>
+    <script src="modules/ndms_portal/ndms_portal_ui.js?v=1.0.10"></script>
     <script src="modules/ndms_portal/ndms_portal.js?v=1.0.33"></script>
     <!-- Temporary Mobile Emulator Module (temporarily disabled) -->
     <!-- <script src="modules/mobile_emulator/mobile_emulator.js?v=1.0.0"></script> -->
@@ -20050,6 +20050,7 @@ Upload the correct file.`);
             };
 
             function openCalFor(inp) {
+                if (!inp) return;
                 _calInput = inp;
                 _calView = 'days';
                 const p = pop();
@@ -20076,6 +20077,7 @@ Upload the correct file.`);
                 p.style.top = Math.round(top) + 'px';
                 p.style.left = Math.round(left) + 'px';
             }
+            window.waOpenCalFor = openCalFor;
 
             function bindDateInput(el) {
                 if (!el || el.tagName !== 'INPUT' || el.type !== 'date' || el.dataset.waDate) return;

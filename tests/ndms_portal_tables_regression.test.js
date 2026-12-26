@@ -68,10 +68,12 @@ const document = {
     readyState: 'complete', documentElement: {},
     createElement: tag => element(tag),
     getElementById: id => elements.get(id),
-    querySelectorAll: selector => selector === '.np-custom-select.open' ? [] : [vin, amount, date, date.wrap.children[1].children[0]]
+    querySelectorAll: selector => selector === '.np-custom-select.open' ? [] : [vin, amount, date]
 };
+let openedCalInput = null;
 const context = {
     document, NdmsPortalSearch: Search,
+    waOpenCalFor: el => { openedCalInput = el; },
     localStorage: { getItem: k => saved.get(k), setItem: (k, v) => saved.set(k, v) },
     closeFloatingNumpad() {}, openFloatingNumpad() {},
     MutationObserver: class { observe() {} }
@@ -87,9 +89,11 @@ assert.equal(vin.dataset.kbMode, 'text');
 assert.equal(amount.dataset.kbMode, 'numeric');
 assert.equal(date.dataset.kbMode, 'numeric');
 assert.equal(date.value, '2026-12-24');
-const datePicker = date.wrap.children[1].children[0];
-assert.equal(datePicker.type, 'date');
-assert.equal(datePicker.value, '2026-12-24');
+const dateBtn = date.wrap.children[1];
+assert.equal(dateBtn.tagName, 'BUTTON');
+assert.equal(dateBtn.className, 'np-date-button');
+dateBtn.click();
+assert.equal(openedCalInput, date);
 const toggle = vin.wrap.children[1];
 assert.equal(toggle.dataset.portalKeyboardToggle, 'vin');
 for (const mode of ['floating', 'numeric', 'text']) {
@@ -103,7 +107,7 @@ assert.equal(vin.type, 'search');
 assert.equal(vin.getAttribute('autocomplete'), 'off');
 assert.equal(vin.getAttribute('data-lpignore'), 'true');
 assert.equal(amount.inputMode, 'numeric');
-assert.equal(datePicker.type, 'date');
+assert.equal(date.dataset.portalDate, 'true');
 context.NdmsPortalUI.mountInputs(container);
 assert.equal(vin.wrap.children.length, 2);
 console.log('NDMS Portal table, row numbering, embedded keypad, date and anti-autofill regression checks passed.');
