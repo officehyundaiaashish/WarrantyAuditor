@@ -21,9 +21,27 @@
     let extraColumnNames = [];
     let searchQuery = '';
     let searchField = 'claim'; // 'claim' | 'ro' | 'part' | 'period' | 'all'
+    let dateFrom = '';
+    let dateTo = '';
+    let hasSearched = false;
     let currentPage = 1;
     let showAllColumns = false;
     let initialized = false;
+
+    function getDefaultMonthRange() {
+        const to = new Date();
+        const from = new Date(to.getFullYear(), to.getMonth() - 1, to.getDate());
+        const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        return { from: iso(from), to: iso(to) };
+    }
+
+    function applyDefaultDateInputs() {
+        const def = getDefaultMonthRange();
+        const fEl = document.getElementById('sc-date-from');
+        const tEl = document.getElementById('sc-date-to');
+        if (fEl) { fEl.value = def.from; dateFrom = def.from; }
+        if (tEl) { tEl.value = def.to; dateTo = def.to; }
+    }
 
     const styles = `
     #screen-sublet-claims .sc-card {
@@ -314,36 +332,52 @@
 
                 <div class="sc-toolbar-row">
                     <div class="sc-stats-row" id="sc-stats-row"></div>
-                    <div class="sc-search-group">
-                        <div class="custom-select-wrapper sc-search-dropdown has-value" id="sc-search-by-wrap">
-                            <input type="hidden" id="sc-search-by" value="claim">
-                            <div class="custom-select-trigger" title="Select field to search">
-                                <span class="trigger-text">Claim No</span>
-                                <svg class="arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                    <div class="sc-filter-box" style="width:100%; display:flex; flex-direction:column; gap:8px;">
+                        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; width:100%;">
+                            <div style="min-width:0;">
+                                <label style="font-size:0.65rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:2px;">From</label>
+                                <input type="date" id="sc-date-from" class="sc-search-input" style="width:100%; height:34px; box-sizing:border-box;">
                             </div>
-                            <div class="custom-options">
-                                <div class="custom-option selected" data-value="claim"><span class="opt-text">Claim No</span></div>
-                                <div class="custom-option" data-value="ro"><span class="opt-text">R/O No</span></div>
-                                <div class="custom-option" data-value="part"><span class="opt-text">Part No / Desc</span></div>
-                                <div class="custom-option" data-value="period"><span class="opt-text">Audit Period</span></div>
-                                <div class="custom-option" data-value="all"><span class="opt-text">All Fields</span></div>
+                            <div style="min-width:0;">
+                                <label style="font-size:0.65rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:2px;">To</label>
+                                <input type="date" id="sc-date-to" class="sc-search-input" style="width:100%; height:34px; box-sizing:border-box;">
                             </div>
                         </div>
-                        <div style="position:relative; flex:1; min-width:170px;">
-                            <svg style="position:absolute; left:11px; top:50%; transform:translateY(-50%); width:17px; height:17px; stroke:var(--text-muted); stroke-width:2; fill:none; z-index:5; pointer-events:none;" viewBox="0 0 24 24">
-                                <circle cx="11" cy="11" r="8"></circle>
-                                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-                            </svg>
-                            <input type="text" id="sc-search" inputmode="numeric" class="sc-search-input" style="padding-left:36px; padding-right:42px;" placeholder="Search Claim No...">
-                            <button type="button" id="sc-kb-toggle" onclick="if(typeof toggleKeyboardMode==='function') toggleKeyboardMode('sc-search', this)"
-                                style="position:absolute; right:6px; top:50%; transform:translateY(-50%); background:var(--bg-base); border:1px solid var(--border); border-radius:6px; width:30px; height:30px; display:flex; align-items:center; justify-content:center; cursor:pointer; color:var(--text-muted); transition:0.2s;"
-                                title="Numpad (tap for Textpad / Floating Numpad)">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                    <rect x="2" y="3" width="20" height="14" rx="2" />
-                                    <line x1="8" y1="21" x2="16" y2="21" />
-                                    <line x1="12" y1="17" x2="12" y2="21" />
+                        <div class="sc-search-group" style="width:100%; display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+                            <div class="custom-select-wrapper sc-search-dropdown has-value" id="sc-search-by-wrap">
+                                <input type="hidden" id="sc-search-by" value="claim">
+                                <div class="custom-select-trigger" title="Select field to search">
+                                    <span class="trigger-text">Claim No</span>
+                                    <svg class="arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </div>
+                                <div class="custom-options">
+                                    <div class="custom-option selected" data-value="claim"><span class="opt-text">Claim No</span></div>
+                                    <div class="custom-option" data-value="ro"><span class="opt-text">R/O No</span></div>
+                                    <div class="custom-option" data-value="part"><span class="opt-text">Part No / Desc</span></div>
+                                    <div class="custom-option" data-value="period"><span class="opt-text">Audit Period</span></div>
+                                    <div class="custom-option" data-value="all"><span class="opt-text">All Fields</span></div>
+                                </div>
+                            </div>
+                            <div style="position:relative; flex:1; min-width:170px;">
+                                <svg style="position:absolute; left:11px; top:50%; transform:translateY(-50%); width:17px; height:17px; stroke:var(--text-muted); stroke-width:2; fill:none; z-index:5; pointer-events:none;" viewBox="0 0 24 24">
+                                    <circle cx="11" cy="11" r="8"></circle>
+                                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                                 </svg>
-                            </button>
+                                <input type="text" id="sc-search" inputmode="numeric" class="sc-search-input" style="width:100%; padding-left:36px; padding-right:42px; box-sizing:border-box;" placeholder="Search Claim No...">
+                                <button type="button" id="sc-kb-toggle" onclick="if(typeof toggleKeyboardMode==='function') toggleKeyboardMode('sc-search', this)"
+                                    style="position:absolute; right:6px; top:50%; transform:translateY(-50%); background:var(--bg-base); border:1px solid var(--border); border-radius:50%; width:26px; height:26px; display:flex; align-items:center; justify-content:center; cursor:pointer; color:var(--text-muted); transition:0.2s; padding:0;"
+                                    title="Numpad (tap for Textpad / Floating Numpad)">
+                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <rect x="2" y="3" width="20" height="14" rx="2" />
+                                        <line x1="8" y1="21" x2="16" y2="21" />
+                                        <line x1="12" y1="17" x2="12" y2="21" />
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+                        <div style="display:flex; gap:6px; justify-content:flex-end;">
+                            <button type="button" class="sc-btn-sm" id="sc-clear-filters-btn">Clear</button>
+                            <button type="button" class="sc-btn-sm active" id="sc-search-apply-btn">Search</button>
                         </div>
                     </div>
                 </div>
@@ -372,12 +406,46 @@
         const exportBtn = document.getElementById('sc-export-btn');
         const prevBtn = document.getElementById('sc-prev-btn');
         const nextBtn = document.getElementById('sc-next-btn');
+        const searchApplyBtn = document.getElementById('sc-search-apply-btn');
+        const clearFiltersBtn = document.getElementById('sc-clear-filters-btn');
+        const dateFromEl = document.getElementById('sc-date-from');
+        const dateToEl = document.getElementById('sc-date-to');
 
         if (searchInput) {
             searchInput.addEventListener('input', function (e) {
                 searchQuery = e.target.value.trim().toLowerCase();
+                if (hasSearched) {
+                    currentPage = 1;
+                    renderTable();
+                }
+            });
+            searchInput.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    hasSearched = true;
+                    dateFrom = dateFromEl ? dateFromEl.value : '';
+                    dateTo = dateToEl ? dateToEl.value : '';
+                    searchQuery = searchInput.value.trim().toLowerCase();
+                    loadSubletData();
+                }
+            });
+        }
+        if (searchApplyBtn) {
+            searchApplyBtn.addEventListener('click', function () {
+                hasSearched = true;
+                dateFrom = dateFromEl ? dateFromEl.value : '';
+                dateTo = dateToEl ? dateToEl.value : '';
+                searchQuery = searchInput ? searchInput.value.trim().toLowerCase() : '';
+                loadSubletData();
+            });
+        }
+        if (clearFiltersBtn) {
+            clearFiltersBtn.addEventListener('click', function () {
+                searchQuery = '';
+                if (searchInput) searchInput.value = '';
+                applyDefaultDateInputs();
                 currentPage = 1;
-                renderTable();
+                if (hasSearched) renderTable();
             });
         }
         if (searchByWrap) {
@@ -409,7 +477,10 @@
             });
         }
         if (refreshBtn) {
-            refreshBtn.addEventListener('click', loadSubletData);
+            refreshBtn.addEventListener('click', () => {
+                hasSearched = true;
+                loadSubletData();
+            });
         }
         if (exportBtn) {
             exportBtn.addEventListener('click', exportToExcel);
@@ -536,8 +607,15 @@
     }
 
     function getFilteredRows() {
-        if (!searchQuery) return allSubletRows;
         return allSubletRows.filter(item => {
+            if (dateFrom || dateTo) {
+                const km = String(item.sessionKey || '').match(/^audit_(\d{4}-\d{2}-\d{2})_(\d{4}-\d{2}-\d{2})/);
+                if (km) {
+                    if (dateFrom && km[2] < dateFrom) return false;
+                    if (dateTo && km[1] > dateTo) return false;
+                }
+            }
+            if (!searchQuery) return true;
             const cm = item.colMap || {};
             const r = item.row || {};
             if (searchField === 'claim') {
@@ -602,10 +680,23 @@
         const statsEl = document.getElementById('sc-stats-row');
         const tableWrap = document.getElementById('sc-table-wrap');
         const exportBtn = document.getElementById('sc-export-btn');
+        const colsBtn = document.getElementById('sc-cols-toggle-btn');
         const pagEl = document.getElementById('sc-pagination');
         const pageInd = document.getElementById('sc-page-indicator');
         const prevBtn = document.getElementById('sc-prev-btn');
         const nextBtn = document.getElementById('sc-next-btn');
+
+        if (!hasSearched) {
+            if (badgeEl) badgeEl.textContent = 'Ready to Search';
+            if (exportBtn) exportBtn.disabled = true;
+            if (colsBtn) colsBtn.disabled = true;
+            if (statsEl) statsEl.innerHTML = '';
+            if (pagEl) pagEl.style.display = 'none';
+            if (tableWrap) {
+                tableWrap.innerHTML = '<div style="text-align:center; padding:34px 16px; color:var(--text-muted); font-size:0.86rem;">Choose a date range above and tap <b>Search</b> to view sublet claims.</div>';
+            }
+            return;
+        }
 
         const filtered = getFilteredRows();
         const totalSubletAmt = filtered.reduce((acc, x) => acc + x.subletAmt, 0);
@@ -614,6 +705,7 @@
 
         if (badgeEl) badgeEl.textContent = `${filtered.length} Sublet Claim${filtered.length === 1 ? '' : 's'}`;
         if (exportBtn) exportBtn.disabled = filtered.length === 0;
+        if (colsBtn) colsBtn.disabled = filtered.length === 0;
 
         if (statsEl) {
             statsEl.innerHTML = [
@@ -792,7 +884,9 @@ th { background-color: #059669; color: #ffffff; font-weight: bold; height: 28px;
         if (typeof window.showScreen === 'function') {
             window.showScreen('screen-sublet-claims');
         }
-        loadSubletData();
+        if (!dateFrom && !dateTo) applyDefaultDateInputs();
+        hasSearched = false;
+        renderTable();
     }
 
     if (document.readyState === 'loading') {
