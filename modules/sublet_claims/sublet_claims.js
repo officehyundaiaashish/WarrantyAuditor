@@ -1013,8 +1013,18 @@ th { background-color: #059669; color: #ffffff; font-weight: bold; height: 28px;
             window.showScreen('screen-sublet-claims');
         }
         if (!dateFrom && !dateTo) applyDefaultDateInputs();
-        hasSearched = false;
+        // Keep last search state & results in RAM until logout or full page refresh
         renderTable();
+    }
+
+    function resetSessionCache() {
+        hasSearched = false;
+        searchQuery = '';
+        dateFrom = '';
+        dateTo = '';
+        currentPage = 1;
+        const sEl = document.getElementById('sc-search');
+        if (sEl) sEl.value = '';
     }
 
     if (document.readyState === 'loading') {
@@ -1028,6 +1038,7 @@ th { background-color: #059669; color: #ffffff; font-weight: bold; height: 28px;
         version: '1.0.0',
         init: init,
         open: open,
-        refresh: loadSubletData
+        refresh: loadSubletData,
+        resetSessionCache: resetSessionCache
     };
 }));
