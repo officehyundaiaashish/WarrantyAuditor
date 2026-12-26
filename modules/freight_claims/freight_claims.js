@@ -2381,6 +2381,15 @@ ${bodyRowsHtml.join('')}
             await loadLedgerFromStorage();
             renderLedger();
         },
+        resetSessionCache: function () {
+            hasSearched = false;
+            searchQuery = '';
+            dateFrom = '';
+            dateTo = '';
+            currentPage = 1;
+            const sEl = document.getElementById('fc-search');
+            if (sEl) sEl.value = '';
+        },
         openMarkingForClaim: function (rowIndex, claimNoArg) {
             const wsActive = document.getElementById('screen-workspace') && document.getElementById('screen-workspace').classList.contains('active');
             if (!wsActive) {
