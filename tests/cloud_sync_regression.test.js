@@ -113,6 +113,19 @@ assert.match(html, /ws-exit-discard/, 'Exit warning must offer Discard with conf
 assert.match(html, /ws-exit-temp/, 'Exit warning must offer Save Temporary Draft on Device');
 assert.match(html, /fetchFreshAuditSession/, 'Opening an audit must pull fresh verified data when online');
 
+// 11. Zero user-visible "Firebase" labels, compact date ranges, Insights full month names, Sublet/Freight search bars
+['Backup to Firebase', 'Connected to Firebase', 'Disconnect Firebase', 'Firebase connection is required'].forEach(label => {
+    assert.ok(!html.includes(label), `User-visible text must not mention Firebase: ${label}`);
+});
+assert.match(html, /function formatFullMonthName/, 'Insights must show clean full month names instead of raw date ranges');
+assert.match(html, /toggleKeyboardMode\('archive-search-input'/, 'Archive search must include numpad toggle');
+assert.match(html, /function _defaultOneMonthRange/, 'Archive must default to a 1-month date range');
+const sc = fs.readFileSync(path.join(ROOT, 'modules/sublet_claims/sublet_claims.js'), 'utf8');
+assert.match(sc, /id="sc-date-from"/, 'Sublet Claims must have From/To date range');
+assert.match(sc, /id="sc-search-apply-btn"/, 'Sublet Claims must have Search button');
+assert.match(fc, /id="fc-date-from"/, 'Freight Claims must have From/To date range');
+assert.match(fc, /id="fc-search-apply-btn"/, 'Freight Claims must have Search button');
+
 // 8. Real encode/decode round-trip test
 (async () => {
     const sample = [{ 'Claim No': 'CLM001', Amount: '1250' }, { 'Claim No': 'CLM002', Amount: '4500' }];
