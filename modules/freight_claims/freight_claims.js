@@ -1545,10 +1545,16 @@
             if (colsBtn) colsBtn.disabled = true;
             if (exportBtn) exportBtn.disabled = true;
             if (clearBtn) clearBtn.disabled = true;
-            if (statsEl) statsEl.innerHTML = '';
+            if (statsEl) {
+                statsEl.innerHTML = [
+                    '<div class="fc-stat-pill">Unique Claims: <b>—</b></div>',
+                    '<div class="fc-stat-pill">Total Part Rows: <b>—</b></div>',
+                    '<div class="fc-stat-pill">Freight Batches: <b>—</b></div>'
+                ].join('');
+            }
             if (pagEl) pagEl.style.display = 'none';
             if (tableWrap) {
-                tableWrap.innerHTML = '<div style="text-align:center; padding:34px 16px; color:var(--text-muted); font-size:0.86rem;">Choose a date range above and tap <b>Search</b> to view freight claims.</div>';
+                tableWrap.innerHTML = `<table class="fc-table"><thead><tr><th>Claim No</th><th>Freight Claim No</th><th>Stage</th><th>POD / Consignment</th><th>Part No</th><th>Part Description</th><th>Audits</th></tr></thead><tbody><tr><td colspan="7" style="text-align:center; padding:28px 14px; color:var(--text-muted); font-size:0.84rem;">Choose a date range above and tap <b>Search</b> to view freight claims.</td></tr></tbody></table>`;
             }
             return;
         }
