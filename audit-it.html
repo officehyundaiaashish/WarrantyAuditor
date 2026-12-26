@@ -3484,6 +3484,10 @@
                 padding: 0 !important;
             }
 
+            #screen-menu.active {
+                animation: menuFadeIn 0.16s ease both !important;
+                transform: none !important;
+            }
             #screen-menu .app-footer {
                 margin-top: auto !important;
                 padding: 16px 0 0 !important;
@@ -4786,6 +4790,10 @@
             @keyframes menuFadeIn {
                 from { opacity: 0; }
                 to { opacity: 1; }
+            }
+            #screen-menu.active {
+                animation: menuFadeIn 0.16s ease both !important;
+                transform: none !important;
             }
             #screen-menu .app-footer {
                 position: fixed !important;
