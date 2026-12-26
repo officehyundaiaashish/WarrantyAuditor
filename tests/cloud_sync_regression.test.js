@@ -99,6 +99,18 @@ assert.equal(cloudSync.resolveLocalOwnerAction('N3235WRTY', 'DEALER2'), 'wipe_an
 assert.equal(cloudSync.resolveLocalOwnerAction('n3235wrty', 'N3235WRTY'), 'same', 'Owner check must be case-insensitive');
 assert.equal(cloudSync.resolveLocalOwnerAction('N3235WRTY', ''), 'ignore', 'Empty dealer ID must be ignored safely');
 
+// 10. Version 3 manual-save mode, dirty counter, exit guard & archive search
+assert.equal(cloudSync.MANUAL_SAVE_MODE, true, 'Version 3 manual-save mode must be enabled');
+assert.equal(cloudSync.countDirtyEntries({ A: { discrepancy_code: '0' } }, { A: { discrepancy_code: '0' } }), 0);
+assert.equal(cloudSync.countDirtyEntries({ A: { discrepancy_code: '0' } }, { A: { discrepancy_code: '3' }, B: { discrepancy_code: '1' } }), 2);
+assert.match(html, /id="ws-save-btn"/, 'Workspace must show manual Save Changes button');
+assert.match(html, /id="archive-search-input"/, 'Drafts & Previous Audits must have search bar');
+assert.match(html, /id="archive-date-from"/, 'Drafts & Previous Audits must have date range filter');
+assert.match(html, /showOfflineSaveChoiceDialog/, 'Offline save must offer temporary draft on device');
+assert.match(html, /ws-exit-discard/, 'Exit warning must offer Discard with confirmation');
+assert.match(html, /ws-exit-temp/, 'Exit warning must offer Save Temporary Draft on Device');
+assert.match(html, /fetchFreshAuditSession/, 'Opening an audit must pull fresh verified data when online');
+
 // 8. Real encode/decode round-trip test
 (async () => {
     const sample = [{ 'Claim No': 'CLM001', Amount: '1250' }, { 'Claim No': 'CLM002', Amount: '4500' }];
