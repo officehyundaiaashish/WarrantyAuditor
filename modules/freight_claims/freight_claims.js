@@ -252,6 +252,56 @@
         opacity: 0.45;
         cursor: not-allowed;
     }
+    /* Collapsible Source File Upload Card (collapsed by default) */
+    .fc-upload-toggle {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        background: transparent;
+        border: none;
+        padding: 0;
+        cursor: pointer;
+        color: var(--text-main, #0f172a);
+        text-align: left;
+    }
+    .fc-upload-toggle-title {
+        font-size: 0.84rem;
+        font-weight: 800;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+    }
+    .fc-upload-chevron {
+        flex-shrink: 0;
+        width: 18px;
+        height: 18px;
+        color: var(--text-muted, #64748b);
+        transition: transform 0.2s ease;
+    }
+    .fc-upload-card.open .fc-upload-chevron {
+        transform: rotate(180deg);
+    }
+    .fc-upload-body {
+        display: none;
+        margin-top: 12px;
+        padding-top: 12px;
+        border-top: 1px solid var(--border, #e2e8f0);
+    }
+    .fc-upload-card.open .fc-upload-body {
+        display: block;
+    }
+    .fc-ledger-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        align-items: center;
+        justify-content: flex-end;
+        width: 100%;
+        margin-top: 2px;
+    }
     .fc-toolbar-row {
         display: flex;
         flex-direction: column;
@@ -974,26 +1024,41 @@
                 <button class="btn" style="width:auto;" onclick="showScreen('screen-menu')">Back</button>
             </div>
 
-            <div class="card fc-upload-card">
-                <label style="margin-bottom:8px; display:block;">Source Excel File (Suspense P Freight Claim List)</label>
-                <div class="fc-upload-row">
-                    <div class="file-upload-wrapper">
-                        <input type="file" id="fc-file" accept=".xlsx, .xls, .csv">
-                        <label for="fc-file" class="file-upload-btn">
-                            <svg viewBox="0 0 24 24">
-                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                                <polyline points="17 8 12 3 7 8"></polyline>
-                                <line x1="12" y1="3" x2="12" y2="15"></line>
-                            </svg>
-                            <span>Browse File to Add Claims</span>
-                        </label>
+            <div class="card fc-upload-card" id="fc-upload-card">
+                <button type="button" class="fc-upload-toggle" id="fc-upload-toggle-btn" aria-expanded="false">
+                    <span class="fc-upload-toggle-title">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--primary, #1a73e8)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="17 8 12 3 7 8"></polyline>
+                            <line x1="12" y1="3" x2="12" y2="15"></line>
+                        </svg>
+                        <span>Upload Source Excel File</span>
+                    </span>
+                    <svg class="fc-upload-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="6 9 12 15 18 9"></polyline>
+                    </svg>
+                </button>
+                <div class="fc-upload-body" id="fc-upload-body">
+                    <label style="margin-bottom:8px; display:block; font-size:0.78rem; color:var(--text-muted);">Suspense P Freight Claim List (.xlsx, .xls, .csv)</label>
+                    <div class="fc-upload-row">
+                        <div class="file-upload-wrapper">
+                            <input type="file" id="fc-file" accept=".xlsx, .xls, .csv">
+                            <label for="fc-file" class="file-upload-btn">
+                                <svg viewBox="0 0 24 24">
+                                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                    <polyline points="17 8 12 3 7 8"></polyline>
+                                    <line x1="12" y1="3" x2="12" y2="15"></line>
+                                </svg>
+                                <span>Browse File to Add Claims</span>
+                            </label>
+                        </div>
+                        <div class="fc-upload-actions">
+                            <button class="btn primary" id="fc-load-btn">Import Data</button>
+                            <button class="btn" id="fc-upload-cancel-btn" type="button">Close</button>
+                        </div>
                     </div>
-                    <div class="fc-upload-actions">
-                        <button class="btn primary" id="fc-load-btn">Import Data</button>
-                        <button class="btn" onclick="showScreen('screen-menu')">Cancel</button>
-                    </div>
+                    <div id="fc-file-card" style="display: none;"></div>
                 </div>
-                <div id="fc-file-card" style="display: none;"></div>
             </div>
 
             <div class="fc-ledger-card">
@@ -1001,19 +1066,6 @@
                     <div class="fc-ledger-title-group">
                         <h4>Suspense (P) Freight Claims Ledger</h4>
                         <span class="fc-count-badge" id="fc-total-badge">0 Claims</span>
-                    </div>
-                    <div class="fc-ledger-actions">
-                        <button class="fc-btn-sm fc-btn-resync" id="fc-resync-btn" title="Re-sync Freight Ledger with all current and newly added audits" disabled>
-                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-                                <polyline points="23 4 23 10 17 10"></polyline>
-                                <polyline points="1 20 1 14 7 14"></polyline>
-                                <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
-                            </svg>
-                            Re-Sync
-                        </button>
-                        <button class="fc-btn-sm" id="fc-cols-toggle-btn">All Columns</button>
-                        <button class="fc-btn-sm" id="fc-export-btn" disabled>Export Excel</button>
-                        <button class="fc-btn-sm fc-btn-danger-solid" id="fc-clear-btn" disabled>Clear Ledger</button>
                     </div>
                 </div>
 
@@ -1067,6 +1119,21 @@
                             </div>
                         </div>
                     </div>
+
+                    <div class="fc-ledger-actions">
+                        <button class="fc-btn-sm fc-btn-resync" id="fc-resync-btn" title="Re-sync Freight Ledger with all current and newly added audits" disabled>
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="23 4 23 10 17 10"></polyline>
+                                <polyline points="1 20 1 14 7 14"></polyline>
+                                <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+                            </svg>
+                            Re-Sync
+                        </button>
+                        <button class="fc-btn-sm" id="fc-cols-toggle-btn" disabled>All Columns</button>
+                        <button class="fc-btn-sm" id="fc-export-btn" disabled>Export Excel</button>
+                        <button class="fc-btn-sm fc-btn-danger-solid" id="fc-clear-btn" disabled>Clear Ledger</button>
+                    </div>
+
                     <div class="fc-stats-row" id="fc-stats-row"></div>
                 </div>
 
@@ -1104,6 +1171,21 @@
 
         if (fileInput) fileInput.addEventListener('change', handleFileChange);
         if (loadBtn) loadBtn.addEventListener('click', handleUploadAndMerge);
+        const uploadCard = document.getElementById('fc-upload-card');
+        const uploadToggleBtn = document.getElementById('fc-upload-toggle-btn');
+        const uploadCancelBtn = document.getElementById('fc-upload-cancel-btn');
+        if (uploadToggleBtn && uploadCard) {
+            uploadToggleBtn.addEventListener('click', function () {
+                const isOpen = uploadCard.classList.toggle('open');
+                this.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+            });
+        }
+        if (uploadCancelBtn && uploadCard && uploadToggleBtn) {
+            uploadCancelBtn.addEventListener('click', function () {
+                uploadCard.classList.remove('open');
+                uploadToggleBtn.setAttribute('aria-expanded', 'false');
+            });
+        }
         if (searchApplyBtn) {
             searchApplyBtn.addEventListener('click', function () {
                 hasSearched = true;
