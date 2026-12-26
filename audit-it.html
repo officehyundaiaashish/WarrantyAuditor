@@ -8570,6 +8570,15 @@
                 Workspace</h3>
             <div style="display:flex; gap:6px; flex-shrink:0;">
                 <div id="revision-audit-container"></div>
+                <button class="ws-btn ws-btn-primary" id="ws-save-btn" onclick="saveWorkspaceChanges()" title="Save Changes" style="display:none; background:#10b981; border-color:#10b981; color:#fff;">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+                        <polyline points="17 21 17 13 7 13 7 21"></polyline>
+                        <polyline points="7 3 7 8 15 8"></polyline>
+                    </svg>
+                    <span class="ws-label" id="ws-save-label">Save</span>
+                </button>
                 <button class="ws-btn ws-btn-primary" onclick="finalizeAuditFlow()" title="Close Audit">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
                         stroke-linecap="round" stroke-linejoin="round">
@@ -8734,6 +8743,27 @@
         <div class="legend-hint">
             <span><span class="legend-dot" style="background:#10b981;"></span> <b>Cls</b> = Closed Audit</span>
             <span><span class="legend-dot" style="background:#f59e0b;"></span> <b>Drf</b> = Ongoing Draft</span>
+        </div>
+
+        <div class="card" style="padding:12px; margin-bottom:12px;">
+            <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:end;">
+                <div style="flex:2 1 160px; min-width:140px;">
+                    <label style="font-size:0.68rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:4px;">Search Month / Audit No.</label>
+                    <input type="text" id="archive-search-input" class="input" placeholder="e.g. Sep 2026 or audit no." style="margin:0; height:36px; font-size:0.82rem;" onkeydown="if(event.key==='Enter') applyArchiveSearchFilters();">
+                </div>
+                <div style="flex:1 1 120px; min-width:110px;">
+                    <label style="font-size:0.68rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:4px;">From</label>
+                    <input type="date" id="archive-date-from" class="input" style="margin:0; height:36px; font-size:0.8rem;">
+                </div>
+                <div style="flex:1 1 120px; min-width:110px;">
+                    <label style="font-size:0.68rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:4px;">To</label>
+                    <input type="date" id="archive-date-to" class="input" style="margin:0; height:36px; font-size:0.8rem;">
+                </div>
+                <div style="display:flex; gap:6px; flex:0 0 auto; margin-left:auto;">
+                    <button type="button" class="btn" style="margin:0; width:auto; height:36px; padding:0 12px; font-size:0.78rem;" onclick="clearArchiveSearchFilters()">Clear</button>
+                    <button type="button" class="btn primary" style="margin:0; width:auto; height:36px; padding:0 14px; font-size:0.78rem;" onclick="applyArchiveSearchFilters()">Search</button>
+                </div>
+            </div>
         </div>
 
         <div class="table-wrap" style="margin-bottom: 20px;">
@@ -11582,7 +11612,12 @@
                     }
                     autoMarkTmaLabourClaims(sessionToSave, filteredData, colMap);
                     currentAuditData = sessionToSave.audit_data;
+                    _sessionSnapshot = JSON.parse(JSON.stringify(currentAuditData || {}));
                     await saveSessionToDB(sessionToSave);
+                    if (window.CloudSyncModule && typeof window.CloudSyncModule.onSessionSaved === 'function') {
+                        window.CloudSyncModule.onSessionSaved(currentSessionKey, sessionToSave, { isNewAuditCreate: true });
+                    }
+                    updateWorkspaceDirtyUI();
                     showToast(`${filteredData.length} claims loaded (filtered).`, 'success', 3000);
                     { const _wt = document.getElementById('workspace-title'); _wt.innerText = formatShortMonthTitle(periodString); _wt.title = periodString; } showLoader(false); showScreen('screen-workspace'); updateStats(); renderTablePage();
 
@@ -11590,31 +11625,187 @@
             }; setTimeout(() => reader.readAsArrayBuffer(fileInput.files[0]), 50);
         }
 
-        // --- WORKSPACE ACTIVE STATE & FILTERS ---
-        function requestExitWorkspace() { showAppConfirm("Return to menu?\nYour progress is safely auto-saved as a Draft.", () => { showScreen('screen-menu'); }); }
+        // --- WORKSPACE ACTIVE STATE & FILTERS (Version 3: Manual Save / Discard / Temp Offline Draft) ---
+        function getWorkspaceDirtyCount() {
+            if (window.CloudSyncModule && typeof window.CloudSyncModule.countDirtyEntries === 'function') {
+                return window.CloudSyncModule.countDirtyEntries(_sessionSnapshot || {}, currentAuditData || {});
+            }
+            return JSON.stringify(_sessionSnapshot || {}) === JSON.stringify(currentAuditData || {}) ? 0 : 1;
+        }
+
+        function updateWorkspaceDirtyUI() {
+            const btn = document.getElementById('ws-save-btn');
+            const lbl = document.getElementById('ws-save-label');
+            if (!btn || !lbl) return;
+            const n = getWorkspaceDirtyCount();
+            if (n > 0) {
+                btn.style.display = 'inline-flex';
+                lbl.textContent = `Save (${n})`;
+                btn.title = `Save ${n} unsaved change${n === 1 ? '' : 's'}`;
+            } else {
+                btn.style.display = 'none';
+            }
+        }
+
+        async function saveWorkspaceChanges(afterSuccess) {
+            if (!currentSessionKey) return;
+            const dirtyCount = getWorkspaceDirtyCount();
+            if (dirtyCount === 0) {
+                if (typeof showToast === 'function') showToast('All changes are already saved.', 'info', 2000);
+                if (typeof afterSuccess === 'function') afterSuccess();
+                return;
+            }
+            showLoader(true);
+            try {
+                const session = await localforage.getItem(currentSessionKey);
+                if (!session) throw new Error('Could not find this audit on screen.');
+                session.audit_data = JSON.parse(JSON.stringify(currentAuditData || {}));
+                session.last_saved = new Date().toLocaleString();
+
+                if (window.CloudSyncModule && typeof window.CloudSyncModule.commitAuditChanges === 'function') {
+                    const res = await window.CloudSyncModule.commitAuditChanges(currentSessionKey, session, _sessionSnapshot || {});
+                    if (res && res.ok) {
+                        await localforage.setItem(currentSessionKey, session);
+                        _sessionSnapshot = JSON.parse(JSON.stringify(currentAuditData || {}));
+                        updateWorkspaceDirtyUI();
+                        showLoader(false);
+                        if (typeof showToast === 'function') {
+                            showToast(`Saved ${dirtyCount} change${dirtyCount === 1 ? '' : 's'}!`, 'success', 2600);
+                        }
+                        if (typeof afterSuccess === 'function') afterSuccess();
+                        return;
+                    }
+                    if (res && res.offline) {
+                        showLoader(false);
+                        showOfflineSaveChoiceDialog(dirtyCount, afterSuccess);
+                        return;
+                    }
+                    throw new Error((res && res.error) || 'Could not save right now.');
+                }
+                await localforage.setItem(currentSessionKey, session);
+                _sessionSnapshot = JSON.parse(JSON.stringify(currentAuditData || {}));
+                updateWorkspaceDirtyUI();
+                showLoader(false);
+                if (typeof afterSuccess === 'function') afterSuccess();
+            } catch (err) {
+                showLoader(false);
+                showAppAlert('Could not save your changes right now. Please try again.\n\n' + (err.message || err));
+            }
+        }
+
+        function showOfflineSaveChoiceDialog(dirtyCount, afterAction) {
+            const existing = document.getElementById('ws-unsaved-modal');
+            if (existing) existing.remove();
+            const modal = document.createElement('div');
+            modal.id = 'ws-unsaved-modal';
+            modal.style.cssText = 'position:fixed;inset:0;z-index:10060;background:rgba(15,23,42,0.58);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px;';
+            modal.innerHTML = `
+                <div style="background:var(--surface);color:var(--text-main);border:1px solid var(--border);border-radius:18px;padding:20px;width:100%;max-width:360px;box-shadow:0 24px 48px rgba(0,0,0,0.28);">
+                    <div style="font-size:1.02rem;font-weight:800;margin-bottom:6px;">No Internet Right Now</div>
+                    <p style="font-size:0.84rem;color:var(--text-muted);line-height:1.45;margin:0 0 16px;">Your <b>${dirtyCount}</b> change${dirtyCount === 1 ? '' : 's'} could not be saved yet because there is no internet connection. You can save them as a temporary draft on this phone until signal comes back.</p>
+                    <div style="display:flex;flex-direction:column;gap:8px;">
+                        <button type="button" id="ws-off-temp-btn" class="btn primary" style="margin:0;width:100%;background:#f59e0b;border-color:#f59e0b;color:#fff;">Save Temporary Draft on Device</button>
+                        <button type="button" id="ws-off-stay-btn" class="btn" style="margin:0;width:100%;">Keep Editing</button>
+                    </div>
+                </div>`;
+            document.body.appendChild(modal);
+            document.getElementById('ws-off-temp-btn').onclick = async () => {
+                modal.remove();
+                const titleEl = document.getElementById('workspace-title');
+                if (window.CloudSyncModule && typeof window.CloudSyncModule.saveTempDraft === 'function') {
+                    await window.CloudSyncModule.saveTempDraft(currentSessionKey, currentAuditData, titleEl ? titleEl.innerText : '');
+                }
+                if (typeof showToast === 'function') showToast('Saved temporary draft on this device. Open it when internet returns to save.', 'warning', 4000);
+                if (typeof afterAction === 'function') afterAction();
+            };
+            document.getElementById('ws-off-stay-btn').onclick = () => modal.remove();
+        }
+
+        function requestExitWorkspace() {
+            const dirtyCount = getWorkspaceDirtyCount();
+            if (dirtyCount === 0) {
+                showScreen('screen-menu');
+                return;
+            }
+            const existing = document.getElementById('ws-unsaved-modal');
+            if (existing) existing.remove();
+            const modal = document.createElement('div');
+            modal.id = 'ws-unsaved-modal';
+            modal.style.cssText = 'position:fixed;inset:0;z-index:10060;background:rgba(15,23,42,0.58);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px;';
+            modal.innerHTML = `
+                <div style="background:var(--surface);color:var(--text-main);border:1px solid var(--border);border-radius:18px;padding:20px;width:100%;max-width:360px;box-shadow:0 24px 48px rgba(0,0,0,0.28);">
+                    <div style="font-size:1.02rem;font-weight:800;margin-bottom:6px;">Unsaved Changes (${dirtyCount})</div>
+                    <p style="font-size:0.84rem;color:var(--text-muted);line-height:1.45;margin:0 0 16px;">You made <b>${dirtyCount}</b> change${dirtyCount === 1 ? '' : 's'} that ${dirtyCount === 1 ? 'is' : 'are'} not saved yet. What would you like to do before leaving?</p>
+                    <div style="display:flex;flex-direction:column;gap:8px;">
+                        <button type="button" id="ws-exit-save" class="btn primary" style="margin:0;width:100%;background:#10b981;border-color:#10b981;color:#fff;">Save Changes &amp; Exit</button>
+                        <button type="button" id="ws-exit-temp" class="btn" style="margin:0;width:100%;color:#b45309;border-color:rgba(245,158,11,0.45);">Save Temporary Draft on Device</button>
+                        <button type="button" id="ws-exit-discard" class="btn danger" style="margin:0;width:100%;">Discard All (${dirtyCount})</button>
+                        <button type="button" id="ws-exit-cancel" class="btn" style="margin:0;width:100%;">Keep Editing</button>
+                    </div>
+                </div>`;
+            document.body.appendChild(modal);
+
+            document.getElementById('ws-exit-save').onclick = () => {
+                modal.remove();
+                saveWorkspaceChanges(() => showScreen('screen-menu'));
+            };
+            document.getElementById('ws-exit-temp').onclick = async () => {
+                modal.remove();
+                const titleEl = document.getElementById('workspace-title');
+                if (window.CloudSyncModule && typeof window.CloudSyncModule.saveTempDraft === 'function') {
+                    await window.CloudSyncModule.saveTempDraft(currentSessionKey, currentAuditData, titleEl ? titleEl.innerText : '');
+                }
+                if (typeof showToast === 'function') showToast('Saved temporary draft on this device.', 'warning', 3000);
+                showScreen('screen-menu');
+            };
+            document.getElementById('ws-exit-discard').onclick = () => {
+                modal.remove();
+                showAppConfirm(
+                    `Are you sure?\n\nAll ${dirtyCount} unsaved change${dirtyCount === 1 ? '' : 's'} will be lost forever.`,
+                    async () => {
+                        if (window.CloudSyncModule && typeof window.CloudSyncModule.clearTempDraft === 'function') {
+                            await window.CloudSyncModule.clearTempDraft(currentSessionKey);
+                        }
+                        currentAuditData = JSON.parse(JSON.stringify(_sessionSnapshot || {}));
+                        updateWorkspaceDirtyUI();
+                        showScreen('screen-menu');
+                    }
+                );
+            };
+            document.getElementById('ws-exit-cancel').onclick = () => modal.remove();
+        }
 
         async function discardWorkspace() {
+            const dirtyCount = getWorkspaceDirtyCount();
             const msg = _isNewSession
-                ? "Discard this new audit?\n\nAre you sure? This session will be deleted completely."
-                : "Discard changes from this session?\n\nAre you sure? All edits made since you opened this draft will be reverted to the state it was in before you resumed it.";
+                ? "Discard this new audit?\n\nAre you sure? Everything entered here will be lost forever."
+                : (dirtyCount > 0
+                    ? `Discard all ${dirtyCount} unsaved change${dirtyCount === 1 ? '' : 's'}?\n\nAre you sure? Everything you edited since opening this screen will be lost forever.`
+                    : "No unsaved changes right now.\n\nReturn to the menu?");
 
             showAppConfirm(msg, async () => {
                 showLoader(true);
+                if (window.CloudSyncModule && typeof window.CloudSyncModule.clearTempDraft === 'function') {
+                    await window.CloudSyncModule.clearTempDraft(currentSessionKey);
+                }
                 if (_isNewSession) {
-                    // Brand new — delete entirely
-                    await localforage.removeItem(currentSessionKey);
-                    delete dbIndex[currentSessionKey];
+                    const delKey = currentSessionKey;
+                    await localforage.removeItem(delKey);
+                    delete dbIndex[delKey];
                     await localforage.setItem('db_index', dbIndex);
+                    if (window.CloudSyncModule && typeof window.CloudSyncModule.deleteAuditWithPin === 'function') {
+                        await window.CloudSyncModule.deleteAuditWithPin([delKey], 'Discarded new audit');
+                    }
                     currentData = []; currentAuditData = {}; currentSessionKey = null;
                 } else {
-                    // Resumed draft — restore the snapshot taken at load time, write it back to DB
+                    currentAuditData = JSON.parse(JSON.stringify(_sessionSnapshot || {}));
                     const session = await localforage.getItem(currentSessionKey);
-                    if (session && _sessionSnapshot !== null) {
-                        session.audit_data = _sessionSnapshot;
-                        session.last_saved = new Date().toLocaleString();
+                    if (session) {
+                        session.audit_data = currentAuditData;
                         await localforage.setItem(currentSessionKey, session);
                     }
                 }
+                updateWorkspaceDirtyUI();
                 showLoader(false);
                 showScreen('screen-menu');
             });
@@ -12168,14 +12359,8 @@
 
             currentAuditData[claimNo] = entry;
 
-            closeModal(); updateStats();
-
-            const session = await localforage.getItem(currentSessionKey);
-            if (session) {
-                session.audit_data = currentAuditData;
-                session.last_saved = new Date().toLocaleString();
-                await saveSessionToDB(session);
-            }
+            closeModal(); updateStats(); updateWorkspaceDirtyUI();
+            if (typeof showToast === 'function') showToast('Updated on screen — tap Save when ready.', 'info', 1800);
 
             const nextInput = document.getElementById('search-claim');
             if (nextInput) {
@@ -12236,16 +12421,10 @@
 
                     closeModal();
                     updateStats();
-
-                    const session = await localforage.getItem(currentSessionKey);
-                    if (session) {
-                        session.audit_data = currentAuditData;
-                        session.last_saved = new Date().toLocaleString();
-                        await saveSessionToDB(session);
-                    }
+                    updateWorkspaceDirtyUI();
 
                     applyWorkspaceFilters(true);
-                    if (typeof showToast === 'function') showToast(`Marking cleared for Claim ${claimNo}`, 'info', 3000);
+                    if (typeof showToast === 'function') showToast(`Marking cleared on screen — tap Save to confirm.`, 'info', 2500);
                 }
             );
         }
@@ -12482,9 +12661,15 @@
                 session.auditor_email = chosen.email || '';
                 session.auditor_dob = chosen.dob || '';
                 session.auditor_marital_status = chosen.maritalStatus || '';
+                session.audit_data = JSON.parse(JSON.stringify(currentAuditData || {}));
                 session.last_saved = new Date().toISOString();
                 if (auditRemark) session.audit_remark = auditRemark;
                 await saveSessionToDB(session);
+                if (window.CloudSyncModule && typeof window.CloudSyncModule.commitAuditChanges === 'function') {
+                    await window.CloudSyncModule.commitAuditChanges(currentSessionKey, session, _sessionSnapshot || {});
+                }
+                _sessionSnapshot = JSON.parse(JSON.stringify(currentAuditData || {}));
+                updateWorkspaceDirtyUI();
                 window._pendingDraftSessionKey = null;
                 showAppAlert(`Audit closed and saved.\nAuditor: ${chosen.name} (${chosen.auditorId})`);
                 showScreen('screen-menu');
@@ -12683,20 +12868,69 @@ Upload the correct file.`);
         const archivePageSize = 50;
         let archiveShowFinalized = false;
 
+        let _archiveAllEntries = [];
+        let _archiveTempDrafts = {};
+
         async function openArchive(showFinalized) {
             showLoader(true);
             document.getElementById('archive-title').innerText = showFinalized ? "Previous Audits" : "Drafts";
             archiveShowFinalized = showFinalized;
 
-            const sortedKeys = getSortedKeys(showFinalized);
-            const sortedEntries = sortedKeys.map(k => [k, dbIndex[k]]);
+            if (window.CloudSyncModule && typeof window.CloudSyncModule.getAllTempDrafts === 'function') {
+                _archiveTempDrafts = await window.CloudSyncModule.getAllTempDrafts();
+            } else {
+                _archiveTempDrafts = {};
+            }
 
-            currentArchiveData = sortedEntries;
+            const sortedKeys = getSortedKeys(showFinalized);
+            _archiveAllEntries = sortedKeys.map(k => [k, dbIndex[k]]);
+            currentArchiveData = _archiveAllEntries.slice();
             currentArchivePage = 1;
+
+            const qEl = document.getElementById('archive-search-input');
+            const fEl = document.getElementById('archive-date-from');
+            const tEl = document.getElementById('archive-date-to');
+            if (qEl) qEl.value = '';
+            if (fEl) fEl.value = '';
+            if (tEl) tEl.value = '';
 
             renderArchivePage();
             showLoader(false);
             showScreen('screen-archive');
+        }
+
+        function applyArchiveSearchFilters() {
+            const q = (document.getElementById('archive-search-input')?.value || '').trim().toLowerCase();
+            const fVal = document.getElementById('archive-date-from')?.value || '';
+            const tVal = document.getElementById('archive-date-to')?.value || '';
+            currentArchiveData = _archiveAllEntries.filter(([key, meta]) => {
+                if (q) {
+                    const hay = `${meta?.month || ''} ${meta?.audit_number || ''} ${meta?.audit_remark || ''} ${key}`.toLowerCase();
+                    if (!hay.includes(q)) return false;
+                }
+                if (fVal || tVal) {
+                    const km = key.match(/^audit_(\d{4}-\d{2}-\d{2})_(\d{4}-\d{2}-\d{2})/);
+                    if (km) {
+                        if (fVal && km[2] < fVal) return false;
+                        if (tVal && km[1] > tVal) return false;
+                    }
+                }
+                return true;
+            });
+            currentArchivePage = 1;
+            renderArchivePage();
+        }
+
+        function clearArchiveSearchFilters() {
+            const qEl = document.getElementById('archive-search-input');
+            const fEl = document.getElementById('archive-date-from');
+            const tEl = document.getElementById('archive-date-to');
+            if (qEl) qEl.value = '';
+            if (fEl) fEl.value = '';
+            if (tEl) tEl.value = '';
+            currentArchiveData = _archiveAllEntries.slice();
+            currentArchivePage = 1;
+            renderArchivePage();
         }
 
         async function editAuditDateTime(key) {
@@ -12880,8 +13114,9 @@ Upload the correct file.`);
                 const displayPeriod = _formatArchivePeriod(key, meta);
                 const displaySavedDate = _formatArchiveSavedDate(meta.last_saved);
                 const revBadge = meta.revision_number ? ` <span style="font-size:0.72rem;font-weight:700;color:#6366f1;background:rgba(99,102,241,0.1);padding:1px 6px;border-radius:4px;">Audit ${meta.revision_number}</span>` : '';
+                const tempDraftBadge = (_archiveTempDrafts && _archiveTempDrafts[key]) ? ` <span style="font-size:0.66rem;font-weight:700;color:#b45309;background:rgba(245,158,11,0.15);border:1px solid rgba(245,158,11,0.35);padding:1px 7px;border-radius:999px;">Unsaved draft</span>` : '';
                 tr.innerHTML = `
-                <td style="font-weight:600;">${displayPeriod}${revBadge}<br>
+                <td style="font-weight:600;">${displayPeriod}${revBadge}${tempDraftBadge}<br>
                     <span style="font-size:0.7rem; color:var(--text-muted); font-weight:normal;">${displaySavedDate}</span>
                     ${meta.audit_remark ? `<br><span style="font-size:0.7rem; color:var(--accent); font-weight:600; font-style:italic;">"${meta.audit_remark}"</span>` : ''}
                 </td>
@@ -12934,7 +13169,7 @@ Upload the correct file.`);
                         card.innerHTML = `
                             <div class="archive-card-header">
                                 <div>
-                                    <div class="archive-card-period">${displayPeriod}${meta.revision_number ? ` <span style="font-size:0.75rem;font-weight:700;color:#6366f1;background:rgba(99,102,241,0.1);padding:1px 8px;border-radius:999px;">Audit ${meta.revision_number}</span>` : ''}</div>
+                                    <div class="archive-card-period">${displayPeriod}${meta.revision_number ? ` <span style="font-size:0.75rem;font-weight:700;color:#6366f1;background:rgba(99,102,241,0.1);padding:1px 8px;border-radius:999px;">Audit ${meta.revision_number}</span>` : ''}${(_archiveTempDrafts && _archiveTempDrafts[key]) ? ` <span style="font-size:0.65rem;font-weight:700;color:#b45309;background:rgba(245,158,11,0.15);border:1px solid rgba(245,158,11,0.35);padding:1px 7px;border-radius:999px;">Unsaved draft</span>` : ''}</div>
                                     <div class="archive-card-date">${displaySavedDate}</div>
                                     ${meta.audit_remark ? `<div class="archive-card-remark">"${meta.audit_remark}"</div>` : ''}
                                 </div>
@@ -13060,7 +13295,16 @@ Upload the correct file.`);
             if (window.FreightClaimsModule && typeof window.FreightClaimsModule.whenReady === 'function') {
                 await window.FreightClaimsModule.whenReady();
             }
-            const session = await localforage.getItem(key); if (!session) { showLoader(false); return showAppAlert("Error loading session."); }
+            // Pull fresh verified audit directly from Firebase when online
+            let session = null;
+            if (navigator.onLine && window.CloudSyncModule && typeof window.CloudSyncModule.fetchFreshAuditSession === 'function') {
+                session = await window.CloudSyncModule.fetchFreshAuditSession(key);
+                if (session) {
+                    await localforage.setItem(key, session);
+                }
+            }
+            if (!session) session = await localforage.getItem(key);
+            if (!session) { showLoader(false); return showAppAlert("Could not load this audit. Please check your internet connection and try again."); }
             currentSessionKey = key;
             // Use filtered_data if available (most reliable).
             // Only re-filter from raw_data if col_map is valid AND filtered_data is absent.
@@ -13096,6 +13340,22 @@ Upload the correct file.`);
                 }
             }
             _sessionSnapshot = JSON.parse(JSON.stringify(currentAuditData || {}));
+            updateWorkspaceDirtyUI();
+            if (window.CloudSyncModule && typeof window.CloudSyncModule.getTempDraft === 'function') {
+                const td = await window.CloudSyncModule.getTempDraft(key);
+                if (td && td.audit_data) {
+                    showAppConfirm(
+                        `You have a temporary offline draft saved on this device (${td.savedAtLabel || 'earlier'}).\n\nLoad those changes now so you can save or discard them?`,
+                        () => {
+                            currentAuditData = JSON.parse(JSON.stringify(td.audit_data));
+                            updateStats();
+                            applyWorkspaceFilters(true);
+                            updateWorkspaceDirtyUI();
+                            if (typeof showToast === 'function') showToast('Offline draft loaded — tap Save to finish saving.', 'info', 3500);
+                        }
+                    );
+                }
+            }
             { const _wt = document.getElementById('workspace-title'); _wt.innerText = formatShortMonthTitle(session.month); _wt.title = session.month || ''; } document.getElementById('search-claim').value = '';
             showLoader(false);
             if (currentData.length === 0) {
