@@ -28,6 +28,7 @@
     const QUEUE_KEY = 'cloud_sync_queue_v1';
     const META_KEY = 'cloud_sync_meta_v1';
     const DEVICE_KEY = 'cloud_sync_device_id';
+    const OWNER_KEY = 'cloud_sync_local_owner_id';
     const MAX_RAW_BASE_BYTES = 750000;
     const CHUNK_SIZE = 750000;
 
@@ -464,9 +465,68 @@
         if (lbl) lbl.textContent = syncMessage;
     }
 
+    function resolveLocalOwnerAction(storedOwner, currentDealerId) {
+        const stored = String(storedOwner || '').trim().toUpperCase();
+        const cur = String(currentDealerId || '').trim().toUpperCase();
+        if (!cur) return 'ignore';
+        if (!stored) return 'claim';
+        if (stored === cur) return 'same';
+        return 'wipe_and_switch';
+    }
+
+    function getLocalOwnerId() {
+        try { return String(localStorage.getItem(OWNER_KEY) || '').trim().toUpperCase(); }
+        catch (_) { return ''; }
+    }
+
+    function setLocalOwnerId(dealerId) {
+        try { localStorage.setItem(OWNER_KEY, String(dealerId || '').trim().toUpperCase()); }
+        catch (_) {}
+    }
+
+    function isOwnerMatched(dealerId) {
+        const cur = String(dealerId || '').trim().toUpperCase();
+        const owner = getLocalOwnerId();
+        return !!cur && !!owner && owner === cur;
+    }
+
+    function getPendingCount() {
+        return Array.isArray(queueCache) ? queueCache.length : 0;
+    }
+
+    async function clearLocalWorkspaceForAccountSwitch(newDealerId) {
+        stopListeners();
+        queueCache = [];
+        metaCache = { audits: {}, ledgers: {}, tombstones: {} };
+        if (hasLocalforage()) {
+            try { await window.localforage.clear(); } catch (_) {}
+        }
+        try {
+            localStorage.removeItem('freight_claims_ledger');
+            localStorage.removeItem('auditor_custom_codes');
+            localStorage.removeItem('ndms_wc_store_v1');
+            localStorage.removeItem('gdrive_last_sync');
+            localStorage.removeItem('gist_last_sync');
+            localStorage.removeItem('gist_last_sync_iso');
+        } catch (_) {}
+        try {
+            window.dbIndex = {};
+            window.currentData = [];
+            window.currentAuditData = {};
+            window.currentSessionKey = null;
+        } catch (_) {}
+        if (window.FreightClaimsModule && typeof window.FreightClaimsModule.reloadFromStorage === 'function') {
+            try { await window.FreightClaimsModule.reloadFromStorage(); } catch (_) {}
+        }
+        setLocalOwnerId(newDealerId);
+        await saveMeta();
+        await saveQueue();
+    }
+
     // ── Cloud Write Operations ──────────────────────────────────────────────
 
     async function writeAuditBaseCreateOnly(dealerId, auditId) {
+        if (!isOwnerMatched(dealerId)) return true;
         const session = await window.localforage.getItem(auditId);
         if (!session) return true; // nothing local to upload
 
@@ -554,6 +614,7 @@
     }
 
     async function writeSingleEntry(dealerId, auditId, job) {
+        if (!isOwnerMatched(dealerId)) return true;
         if (metaCache.tombstones[auditId]) return true;
         const entryId = safeDocId(job.claimNo);
         const ref = window._fbDoc(window._fbDb, 'users', dealerId, 'audits', auditId, 'entries', entryId);
@@ -581,6 +642,7 @@
     }
 
     async function writeLedger(dealerId, ledgerId, payloadObj, count, updatedAtMs) {
+        if (!isOwnerMatched(dealerId)) return true;
         const metaRef = window._fbDoc(window._fbDb, 'users', dealerId, 'ledgers', ledgerId);
         // Protect newer cloud ledger from older offline device
         try {
@@ -653,7 +715,7 @@
         }
         if (!isFbReady()) return;
         const dealerId = getDealerId();
-        if (!dealerId) return;
+        if (!dealerId || !isOwnerMatched(dealerId)) return;
         if (queueCache.length === 0) {
             updateStatusBadge('synced');
             return;
@@ -946,6 +1008,8 @@
 
     async function migrateLocalIfNeeded(dealerId) {
         if (!isFbReady() || !hasLocalforage()) return;
+        // CRITICAL: Never upload local data unless this table strictly belongs to this exact ID!
+        if (getLocalOwnerId() !== String(dealerId || '').trim().toUpperCase()) return;
         const idx = (await window.localforage.getItem('db_index')) || window.dbIndex || {};
         const auditKeys = Object.keys(idx);
         for (let i = 0; i < auditKeys.length; i++) {
@@ -1183,6 +1247,28 @@
         if (started && activeDealerId === dealerId) return true;
         started = true;
         activeDealerId = dealerId;
+
+        // Check who owns the local copy on this device ("table owner check")
+        const ownerAction = resolveLocalOwnerAction(getLocalOwnerId(), dealerId);
+        if (ownerAction === 'wipe_and_switch') {
+            ensureStatusPill();
+            updateStatusBadge('syncing', 'Switching ID…');
+            await clearLocalWorkspaceForAccountSwitch(dealerId);
+            if (typeof window.showToast === 'function') {
+                window.showToast('New account detected — cleared previous account’s local copy and loading your own data.', 'info', 4000);
+            }
+            attachListeners(dealerId);
+            if (navigator.onLine) {
+                updateStatusBadge('synced');
+            } else {
+                updateStatusBadge('offline');
+            }
+            return true;
+        }
+        if (ownerAction === 'claim') {
+            setLocalOwnerId(dealerId);
+        }
+
         await loadInternalState();
         ensureStatusPill();
         updateStatusBadge(navigator.onLine ? 'syncing' : 'offline');
@@ -1238,7 +1324,9 @@
         queueLedgerSync,
         deleteAuditWithPin,
         manualSyncNow,
+        getPendingCount,
         // Pure helpers exported for automated regression tests
+        resolveLocalOwnerAction,
         safeDocId,
         diffAuditEntries,
         mergeEntry,
