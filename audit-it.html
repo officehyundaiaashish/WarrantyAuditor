@@ -10969,10 +10969,12 @@
             }
         }
 
-        // ── Session RAM Cache (clears on logout or page reload — stays warm while minimized) ──
-        window._sessionRamCache = { audits: {} };
+        // ── Session RAM Cache (clears on logout or page reload — stays warm while minimized or navigating back) ──
+        window._sessionRamCache = { audits: {}, lastDashKey: '', archive: { prev: null, draft: null } };
         function clearSessionRamCache() {
-            window._sessionRamCache = { audits: {} };
+            window._sessionRamCache = { audits: {}, lastDashKey: '', archive: { prev: null, draft: null } };
+            try { if (window.SubletClaimsModule && typeof window.SubletClaimsModule.resetSessionCache === 'function') window.SubletClaimsModule.resetSessionCache(); } catch (_) {}
+            try { if (window.FreightClaimsModule && typeof window.FreightClaimsModule.resetSessionCache === 'function') window.FreightClaimsModule.resetSessionCache(); } catch (_) {}
         }
 
         function buildDashboard() {
@@ -10985,8 +10987,31 @@
 
             showScreen('screen-dashboard');
 
-            // Only show the lightweight month dropdown list on open — fetch data ONLY when user selects a month!
             const wrapper = document.getElementById('wrap-dash-scope');
+            const cachedKey = window._sessionRamCache && window._sessionRamCache.lastDashKey;
+            const hasCached = cachedKey && (
+                (cachedKey === '__all__' && dashCurrentData && dashCurrentData.length > 0) ||
+                (window._sessionRamCache.audits && window._sessionRamCache.audits[cachedKey])
+            );
+            if (hasCached && (cachedKey === '__all__' || keys.includes(cachedKey))) {
+                document.getElementById('dash-scope').value = cachedKey;
+                const label = cachedKey === '__all__' ? 'All Months Combined' : formatSessionLabel(cachedKey);
+                wrapper.querySelector('.trigger-text').innerText = label;
+                wrapper.classList.add('has-value');
+                optContainer.querySelectorAll('.custom-option').forEach(o => {
+                    o.classList.toggle('selected', o.getAttribute('data-value') === cachedKey);
+                });
+                const area = document.getElementById('dash-content-area');
+                if (area) area.style.display = 'block';
+                const periodBadge = document.getElementById('dash-period-badge');
+                if (periodBadge) {
+                    periodBadge.textContent = cachedKey === '__all__' ? 'All Months Combined' : formatSessionLabel(cachedKey, { hideStatus: true });
+                    periodBadge.style.display = 'inline-flex';
+                }
+                return;
+            }
+
+            // First time this session: show lightweight month dropdown list until user selects a month
             document.getElementById('dash-content-area').style.display = 'none';
             document.getElementById('dash-scope').value = "";
             wrapper.querySelector('.trigger-text').innerText = "Select a Month to View...";
@@ -11063,6 +11088,7 @@
         async function loadDashboardMonth(sessionKey, silent) {
             if (!sessionKey) return;
             sessionStorage.setItem('dash_last_key', sessionKey);
+            if (window._sessionRamCache) window._sessionRamCache.lastDashKey = sessionKey;
             const periodBadge = document.getElementById('dash-period-badge');
             if (periodBadge) {
                 if (sessionKey === '__all__') {
@@ -13072,7 +13098,6 @@ Upload the correct file.`);
             showLoader(true);
             document.getElementById('archive-title').innerText = showFinalized ? "Previous Audits" : "Drafts";
             archiveShowFinalized = showFinalized;
-            _archiveHasSearched = false;
 
             if (window.CloudSyncModule && typeof window.CloudSyncModule.getAllTempDrafts === 'function') {
                 _archiveTempDrafts = await window.CloudSyncModule.getAllTempDrafts();
@@ -13082,13 +13107,47 @@ Upload the correct file.`);
 
             const sortedKeys = getSortedKeys(showFinalized);
             _archiveAllEntries = sortedKeys.map(k => [k, dbIndex[k]]);
+
+            const slot = showFinalized ? 'prev' : 'draft';
+            const cached = window._sessionRamCache && window._sessionRamCache.archive && window._sessionRamCache.archive[slot];
+            const qEl = document.getElementById('archive-search-input');
+            const fEl = document.getElementById('archive-date-from');
+            const tEl = document.getElementById('archive-date-to');
+
+            if (cached && cached.hasSearched) {
+                _archiveHasSearched = true;
+                if (qEl) qEl.value = cached.query || '';
+                if (fEl) fEl.value = cached.from || '';
+                if (tEl) tEl.value = cached.to || '';
+                const q = (cached.query || '').trim().toLowerCase();
+                const fVal = cached.from || '';
+                const tVal = cached.to || '';
+                currentArchiveData = _archiveAllEntries.filter(([key, meta]) => {
+                    if (q) {
+                        const hay = `${meta?.month || ''} ${formatFullMonthName(meta?.month || '')} ${meta?.audit_number || ''} ${meta?.audit_remark || ''} ${key}`.toLowerCase();
+                        if (!hay.includes(q)) return false;
+                    }
+                    if (fVal || tVal) {
+                        const b = _getAuditDateBounds(key, meta);
+                        if (b) {
+                            if (fVal && b.end < fVal) return false;
+                            if (tVal && b.start > tVal) return false;
+                        }
+                    }
+                    return true;
+                });
+                currentArchivePage = cached.page || 1;
+                renderArchivePage();
+                showLoader(false);
+                showScreen('screen-archive');
+                return;
+            }
+
+            _archiveHasSearched = false;
             currentArchiveData = [];
             currentArchivePage = 1;
 
             const defRange = _defaultSixMonthRange(_archiveAllEntries);
-            const qEl = document.getElementById('archive-search-input');
-            const fEl = document.getElementById('archive-date-from');
-            const tEl = document.getElementById('archive-date-to');
             if (qEl) qEl.value = '';
             if (fEl) fEl.value = defRange.from;
             if (tEl) tEl.value = defRange.to;
@@ -13119,6 +13178,11 @@ Upload the correct file.`);
                 return true;
             });
             currentArchivePage = 1;
+            if (window._sessionRamCache) {
+                window._sessionRamCache.archive = window._sessionRamCache.archive || { prev: null, draft: null };
+                const slot = archiveShowFinalized ? 'prev' : 'draft';
+                window._sessionRamCache.archive[slot] = { hasSearched: true, query: q, from: fVal, to: tVal, page: 1 };
+            }
             setTimeout(() => {
                 renderArchivePage();
                 showLoader(false);
@@ -13136,6 +13200,9 @@ Upload the correct file.`);
             _archiveHasSearched = false;
             currentArchiveData = [];
             currentArchivePage = 1;
+            if (window._sessionRamCache && window._sessionRamCache.archive) {
+                window._sessionRamCache.archive[archiveShowFinalized ? 'prev' : 'draft'] = null;
+            }
             renderArchivePage();
         }
 
