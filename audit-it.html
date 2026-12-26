@@ -8553,20 +8553,33 @@
             overflow-x: hidden !important;
             overflow-y: hidden !important;
         }
-        /* Keep Freight & Sublet Claims fully scrollable on PC & mobile when Upload Excel is expanded */
+        /* Adaptive Freight & Sublet Claims: fill viewport cleanly with zero wasted space when collapsed, grow & scroll naturally when expanded or filled */
         #screen-freight-claims.active,
         #screen-sublet-claims.active {
+            display: flex !important;
+            flex-direction: column !important;
+            min-height: calc(100dvh - 140px) !important;
             height: auto !important;
             max-height: none !important;
             overflow-y: visible !important;
-            padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px)) !important;
+            overflow-x: clip !important;
+            padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px)) !important;
+            box-sizing: border-box !important;
         }
         #screen-freight-claims .fc-ledger-card,
         #screen-sublet-claims .sc-card {
             overflow: visible !important;
-            flex: 0 0 auto !important;
+            flex: 1 1 auto !important;
+            display: flex !important;
+            flex-direction: column !important;
             height: auto !important;
             max-height: none !important;
+            min-height: 0 !important;
+        }
+        #screen-freight-claims .fc-table-wrap,
+        #screen-sublet-claims .sc-table-wrap {
+            flex: 1 1 auto !important;
+            min-height: 180px !important;
         }
         @media (max-width: 760px) {
             #screen-freight-claims.active,
@@ -8574,8 +8587,9 @@
                 width: 100% !important;
                 max-width: 100% !important;
                 min-width: 0 !important;
+                min-height: calc(100dvh - 120px) !important;
                 overflow-x: clip !important;
-                padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important;
+                padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)) !important;
                 box-sizing: border-box !important;
             }
             #screen-freight-claims .fc-wrap,
