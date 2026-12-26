@@ -13581,7 +13581,10 @@ Upload the correct file.`);
                             const res = await window.CloudSyncModule.commitAuditChanges(key, reopenedObj, prevAd);
                             if (!res || !res.ok) {
                                 showLoader(false);
-                                return showSaveResultDialog('error', "Couldn't Reopen Audit", "The server could not approve reopening this audit right now. Please check your connection and try again.");
+                                const friendly = (res && res.error)
+                                    ? toFriendlySaveError(res.error)
+                                    : "The server could not approve reopening this audit right now. Please check your connection and try again.";
+                                return showSaveResultDialog('error', "Couldn't Reopen Audit", friendly);
                             }
                         }
                         await saveSessionToDB(reopenedObj, key);
