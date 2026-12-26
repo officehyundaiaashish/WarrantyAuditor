@@ -348,10 +348,11 @@
         #cs-sync-pill {
             display: inline-flex;
             align-items: center;
-            gap: 6px;
-            padding: 4px 10px;
+            gap: 5px;
+            height: 28px;
+            padding: 0 9px;
             border-radius: 999px;
-            font-size: 0.7rem;
+            font-size: 0.67rem;
             font-weight: 700;
             line-height: 1;
             border: 1px solid var(--border, #dadce0);
@@ -391,8 +392,8 @@
             0%, 100% { transform: scale(1); opacity: 1; }
             50% { transform: scale(1.4); opacity: 0.5; }
         }
-        @media (max-width: 600px) {
-            #cs-sync-pill { padding: 4px 8px; font-size: 0.66rem; }
+        @media (max-width: 480px) {
+            #cs-sync-pill { height: 26px; padding: 0 7px; font-size: 0.62rem; gap: 4px; }
         }
         `;
         document.head.appendChild(st);
@@ -402,10 +403,15 @@
         if (typeof document === 'undefined') return null;
         injectStatusStyles();
         let pill = document.getElementById('cs-sync-pill');
-        if (pill) return pill;
+        const headerSlot = document.getElementById('header-sync-slot');
+        if (pill) {
+            if (headerSlot && pill.parentElement !== headerSlot) {
+                pill.style.marginRight = '0';
+                headerSlot.appendChild(pill);
+            }
+            return pill;
+        }
 
-        const mrBar = document.getElementById('mr-toolbar');
-        const menuScreen = document.getElementById('screen-menu');
         pill = document.createElement('button');
         pill.type = 'button';
         pill.id = 'cs-sync-pill';
@@ -422,14 +428,20 @@
             manualSyncNow();
         });
 
-        if (mrBar) {
-            pill.style.marginRight = 'auto';
-            mrBar.insertBefore(pill, mrBar.firstChild);
-        } else if (menuScreen) {
-            const holder = document.createElement('div');
-            holder.style.cssText = 'display:flex;justify-content:flex-end;margin-bottom:6px;';
-            holder.appendChild(pill);
-            menuScreen.insertBefore(holder, menuScreen.firstChild);
+        if (headerSlot) {
+            headerSlot.appendChild(pill);
+        } else {
+            const mrBar = document.getElementById('mr-toolbar');
+            const menuScreen = document.getElementById('screen-menu');
+            if (mrBar) {
+                pill.style.marginRight = 'auto';
+                mrBar.insertBefore(pill, mrBar.firstChild);
+            } else if (menuScreen) {
+                const holder = document.createElement('div');
+                holder.style.cssText = 'display:flex;justify-content:flex-end;margin-bottom:6px;';
+                holder.appendChild(pill);
+                menuScreen.insertBefore(holder, menuScreen.firstChild);
+            }
         }
         return pill;
     }
@@ -437,11 +449,11 @@
     function updateStatusBadge(state, label) {
         syncState = state;
         const textMap = {
-            idle: 'Live Sync',
-            syncing: queueCache.length > 0 ? `Syncing (${queueCache.length})` : 'Syncing…',
+            idle: 'Live',
+            syncing: queueCache.length > 0 ? `Syncing ${queueCache.length}` : 'Syncing…',
             synced: 'Synced',
-            offline: queueCache.length > 0 ? `Offline (${queueCache.length} saved)` : 'Offline',
-            error: 'Sync retry pending'
+            offline: queueCache.length > 0 ? `Pending ${queueCache.length}` : 'Offline',
+            error: 'Retry'
         };
         syncMessage = label || textMap[state] || 'Live Sync';
         if (typeof document === 'undefined') return;
