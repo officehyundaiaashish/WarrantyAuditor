@@ -10952,14 +10952,11 @@
             }
         }
 
-        // ── Session RAM Cache (clears on logout, minimize/hide, or reload) ──
+        // ── Session RAM Cache (clears on logout or page reload — stays warm while minimized) ──
         window._sessionRamCache = { audits: {} };
         function clearSessionRamCache() {
             window._sessionRamCache = { audits: {} };
         }
-        document.addEventListener('visibilitychange', () => {
-            if (document.hidden) clearSessionRamCache();
-        });
 
         function buildDashboard() {
             const optContainer = document.getElementById('options-dash-scope'); optContainer.innerHTML = '';
@@ -12778,15 +12775,29 @@
                 session.audit_data = JSON.parse(JSON.stringify(currentAuditData || {}));
                 session.last_saved = new Date().toISOString();
                 if (auditRemark) session.audit_remark = auditRemark;
-                await saveSessionToDB(session);
-                if (window.CloudSyncModule && typeof window.CloudSyncModule.commitAuditChanges === 'function') {
-                    await window.CloudSyncModule.commitAuditChanges(currentSessionKey, session, _sessionSnapshot || {});
+
+                // Server must verify & approve closing before marking it closed locally
+                if (!navigator.onLine) {
+                    showLoader(false);
+                    return showSaveResultDialog('error', "Internet Required to Close", "Closing an audit requires an active internet connection so the server can verify your auditor profile and save the closing time.");
                 }
+                if (window.CloudSyncModule && typeof window.CloudSyncModule.commitAuditChanges === 'function') {
+                    const res = await window.CloudSyncModule.commitAuditChanges(currentSessionKey, session, _sessionSnapshot || {});
+                    if (!res || !res.ok) {
+                        showLoader(false);
+                        const msg = (res && res.offline)
+                            ? "Please check your internet connection and try closing again."
+                            : "The server rejected closing this audit. Please confirm your Auditor Profile is registered and your session is active, then try again.";
+                        return showSaveResultDialog('error', "Couldn't Close Audit", msg);
+                    }
+                }
+                await saveSessionToDB(session);
                 _sessionSnapshot = JSON.parse(JSON.stringify(currentAuditData || {}));
                 updateWorkspaceDirtyUI();
                 window._pendingDraftSessionKey = null;
-                showAppAlert(`Audit closed and saved.\nAuditor: ${chosen.name} (${chosen.auditorId})`);
-                showScreen('screen-menu');
+                showSaveResultDialog('success', 'Audit Closed!', `This audit has been verified and closed.<br><b>Auditor:</b> ${escapeHtml(chosen.name)} (${escapeHtml(chosen.auditorId)})`, {
+                    onClose: () => showScreen('screen-menu')
+                });
             } catch (e) {
                 showAppAlert("Failed to close audit: " + (e.message || e));
             } finally {
@@ -13393,19 +13404,42 @@ Upload the correct file.`);
                 async () => {
                     showLoader(true);
                     try {
+                        if (!navigator.onLine) {
+                            showLoader(false);
+                            return showSaveResultDialog('error', "Internet Required", "Generating an audit number requires an active internet connection so the server can verify this closed audit and freeze it safely.");
+                        }
                         const session = await localforage.getItem(key);
+                        if (!session) throw new Error('missing_session');
+                        const prevAuditData = JSON.parse(JSON.stringify(session.audit_data || {}));
+                        const pendingSession = Object.assign({}, session, {
+                            finalized: true,
+                            audit_number: newNum,
+                            last_saved: new Date().toISOString(),
+                            auditor_id: session.auditor_id || meta.auditor_id || ''
+                        });
+                        if (window.CloudSyncModule && typeof window.CloudSyncModule.commitAuditChanges === 'function') {
+                            const res = await window.CloudSyncModule.commitAuditChanges(key, pendingSession, prevAuditData);
+                            if (!res || !res.ok) {
+                                showLoader(false);
+                                const msg = (res && res.offline)
+                                    ? "Please check your internet connection and try again."
+                                    : "The server could not approve this audit number. Make sure this audit is already closed with a valid Auditor Profile.";
+                                return showSaveResultDialog('error', "Couldn't Generate Audit Number", msg);
+                            }
+                        }
                         dbIndex[key].audit_number = newNum;
                         dbIndex[key].audit_number_generated_at = new Date().toISOString();
                         if (!dbIndex[key].audit_cancel_history) dbIndex[key].audit_cancel_history = [];
                         await localforage.setItem('db_index', dbIndex);
-                        if (session) { session.audit_number = newNum; await localforage.setItem(key, session); }
+                        session.audit_number = newNum;
+                        await localforage.setItem(key, session);
                         showLoader(false);
-                        // Animated success toast
-                        showToast(`Audit Number Generated: ${newNum} — Audit is now FROZEN.`, 'success', 5000);
-                        openArchive(true);
+                        showSaveResultDialog('success', 'Audit Number Generated!', `Audit is now safely frozen.<br><b>Number:</b> ${escapeHtml(newNum)}`, {
+                            onClose: () => openArchive(true)
+                        });
                     } catch (e) {
                         showLoader(false);
-                        showAppAlert("Failed: " + e.message);
+                        showSaveResultDialog('error', "Couldn't Generate Audit Number", toFriendlySaveError(e && e.message ? e.message : e));
                     }
                 }
             );
@@ -13736,14 +13770,22 @@ Upload the correct file.`);
                 const filterLabel = filterEl ? filterEl.value : 'ALL';
                 return showAppConfirm(`Export Excel report?\n\nScope: ${scopeLabel}\nFilter: ${filterLabel}`, () => executeExport('excel', true));
             }
-            const scope = document.getElementById('report-scope').value; const filter = document.getElementById('report-filter').value; showLoader(true);
+            const scope = document.getElementById('report-scope').value; const filter = document.getElementById('report-filter').value;
+            // Reports (Excel & PDF) require live server verification before downloading
+            if (!navigator.onLine || !window._fbUser) {
+                return showSaveResultDialog('error', "Internet Required for Reports", "Please connect to the internet and sign in so the server can verify your account before downloading this report.");
+            }
+            showLoader(true);
             try {
                 let combinedClear = []; let combinedUnclear = [];
                 let tAud = 0, tUnc = 0, tPen = 0;
 
                 if (scope === 'master') {
                     for (const key of Object.keys(dbIndex)) {
-                        const session = await localforage.getItem(key);
+                        let session = (window.CloudSyncModule && typeof window.CloudSyncModule.fetchFreshAuditSession === 'function')
+                            ? await window.CloudSyncModule.fetchFreshAuditSession(key)
+                            : null;
+                        if (!session) session = await localforage.getItem(key);
                         if (session) {
                             const data = generateExportData(session, filter);
                             combinedClear = combinedClear.concat(data.clearRows); combinedUnclear = combinedUnclear.concat(data.unclearRows);
@@ -13751,7 +13793,10 @@ Upload the correct file.`);
                         }
                     }
                 } else {
-                    const session = await localforage.getItem(scope);
+                    let session = (window.CloudSyncModule && typeof window.CloudSyncModule.fetchFreshAuditSession === 'function')
+                        ? await window.CloudSyncModule.fetchFreshAuditSession(scope)
+                        : null;
+                    if (!session) session = await localforage.getItem(scope);
                     if (session) {
                         const data = generateExportData(session, filter);
                         combinedClear = data.clearRows; combinedUnclear = data.unclearRows;
