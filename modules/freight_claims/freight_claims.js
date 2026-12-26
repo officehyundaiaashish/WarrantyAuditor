@@ -853,6 +853,9 @@
             if (typeof window.loadDashboardNotifications === 'function') {
                 window.loadDashboardNotifications();
             }
+            if (window.CloudSyncModule && typeof window.CloudSyncModule.queueLedgerSync === 'function') {
+                window.CloudSyncModule.queueLedgerSync('freight_claims');
+            }
         } catch (err) {
             console.error('FreightClaimsModule: Failed to save ledger:', err);
         }
@@ -2061,6 +2064,10 @@ ${bodyRowsHtml.join('')}
                 renderLedger();
             }
             return changed;
+        },
+        reloadFromStorage: async function () {
+            await loadLedgerFromStorage();
+            renderLedger();
         },
         openMarkingForClaim: function (rowIndex, claimNoArg) {
             const wsActive = document.getElementById('screen-workspace') && document.getElementById('screen-workspace').classList.contains('active');
