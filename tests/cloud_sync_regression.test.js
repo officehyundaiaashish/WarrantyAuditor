@@ -1,0 +1,99 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const ROOT = path.resolve(__dirname, '..');
+const cloudSync = require(path.join(ROOT, 'modules/cloud_sync/cloud_sync.js'));
+const rules = fs.readFileSync(path.join(ROOT, 'firestore.rules'), 'utf8');
+const html = fs.readFileSync(path.join(ROOT, 'audit-it.html'), 'utf8');
+const fc = fs.readFileSync(path.join(ROOT, 'modules/freight_claims/freight_claims.js'), 'utf8');
+
+// 1. safeDocId handles special chars & reserved Firestore patterns safely
+assert.equal(cloudSync.safeDocId('CLM/2026.01 A'), 'CLM%2F2026%2E01_A');
+assert.equal(cloudSync.safeDocId('__reserved__'), 'id___reserved__');
+assert.ok(cloudSync.safeDocId('X'.repeat(200)).length <= 120);
+assert.equal(cloudSync.safeDocId(''), 'unknown');
+
+// 2. diffAuditEntries only emits changed/cleared claims (untouched claims ignored)
+const prev = {
+    C1: { audited: true, discrepancy_code: '0', findings: ['Clean'] },
+    C2: { audited: true, discrepancy_code: '3', findings: ['Missing'] },
+    C3: { audited: true, discrepancy_code: '1', findings: ['Sent'] }
+};
+const next = {
+    C1: { audited: true, discrepancy_code: '0', findings: ['Clean'] }, // untouched
+    C2: { audited: true, discrepancy_code: '0', findings: ['Clean'] }, // edited
+    C4: { audited: true, discrepancy_code: '9', findings: ['Damaged'] } // added
+    // C3 cleared
+};
+const diffs = cloudSync.diffAuditEntries(prev, next, 5000);
+assert.equal(diffs.length, 3);
+assert.equal(diffs.find(d => d.claimNo === 'C1'), undefined, 'Untouched claim must not be rewritten');
+assert.equal(diffs.find(d => d.claimNo === 'C2').cleared, false);
+assert.equal(diffs.find(d => d.claimNo === 'C2').entry.discrepancy_code, '0');
+assert.equal(diffs.find(d => d.claimNo === 'C3').cleared, true);
+assert.equal(diffs.find(d => d.claimNo === 'C4').entry.discrepancy_code, '9');
+
+// 3. mergeEntry enforces newest-timestamp-wins (older offline device never wipes newer work)
+const olderRemote = cloudSync.mergeEntry({ discrepancy_code: '0' }, 2000, {
+    claimNo: 'C1', cleared: false, entry: { discrepancy_code: '3' }, updatedAtMs: 1000
+});
+assert.equal(olderRemote.apply, false, 'Older remote edit must NOT overwrite newer local edit');
+
+const newerRemote = cloudSync.mergeEntry({ discrepancy_code: '0' }, 1000, {
+    claimNo: 'C1', cleared: false, entry: { discrepancy_code: '4' }, updatedAtMs: 2500
+});
+assert.equal(newerRemote.apply, true);
+assert.equal(newerRemote.entry.discrepancy_code, '4');
+
+const newerClear = cloudSync.mergeEntry({ discrepancy_code: '0' }, 1000, {
+    claimNo: 'C1', cleared: true, entry: null, updatedAtMs: 3000
+});
+assert.equal(newerClear.apply, true);
+assert.equal(newerClear.cleared, true);
+
+// 4. Metadata newest-timestamp protection
+assert.equal(cloudSync.shouldApplyRemoteMeta(5000, 4000), false);
+assert.equal(cloudSync.shouldApplyRemoteMeta(5000, 5000), true);
+assert.equal(cloudSync.shouldApplyRemoteMeta(5000, 6000), true);
+
+// 5. Safe chunking under 900 KB Firestore limit
+const big = 'A'.repeat(2_000_000);
+const chunks = cloudSync.chunkString(big, 750000);
+assert.equal(chunks.length, 3);
+assert.equal(chunks.join(''), big);
+assert.ok(chunks.every(c => c.length <= 750000));
+
+// 6. Firestore rules safety assertions
+assert.match(rules, /match \/audits\/\{auditId\}/, 'audits rule block must exist');
+assert.match(rules, /areImmutableFieldsUnchanged\(\[\s*'auditId', 'dealerID', 'month', 'col_map',\s*'base_rows_json', 'base_rows_encoding', 'base_row_count',\s*'createdAt', 'createdByUid'/s, 'Uploaded base list must be strictly immutable');
+assert.match(rules, /match \/entries\/\{entryId\}/, 'per-claim entries rule block must exist');
+assert.match(rules, /match \/auditDeletes\/\{auditId\}/, 'PIN delete tombstone rule block must exist');
+assert.match(rules, /match \/ledgers\/\{ledgerId\}/, 'ledgers rule block must exist');
+assert.match(rules, /backupDoc == 'ndms_claims_latest'/, 'ndms_claims_latest must stay writable for NDMS Claims module');
+assert.match(rules, /match \/config\/\{configId\}/, 'config rules preserved');
+assert.match(rules, /match \/auditors\/\{auditorId\}/, 'auditors rules preserved');
+assert.match(rules, /match \/sessions\/\{sessionId\}/, 'sessions rules preserved');
+assert.match(rules, /match \/loginGuards\/\{userId\}/, 'loginGuards rules preserved');
+assert.ok(!rules.includes('isValidBackupDoc('), 'legacy full-overwrite backup v_* write validator must be retired');
+
+// 7. App integration hooks
+assert.match(html, /modules\/cloud_sync\/cloud_sync\.js/, 'cloud_sync.js must be loaded in audit-it.html');
+assert.match(html, /CloudSyncModule\.onSessionSaved/, 'saveSessionToDB must trigger onSessionSaved');
+assert.match(html, /CloudSyncModule\.watchActiveAudit/, 'loadSession must attach live entries listener');
+assert.match(html, /CloudSyncModule\.deleteAuditWithPin/, 'deleteSession must sync PIN-verified delete tombstone');
+assert.match(html, /CloudSyncModule\.queueLedgerSync\('mrs_ledger'\)/, 'MRS changes must queue ledger sync');
+assert.match(html, /CloudSyncModule\.queueLedgerSync\('custom_codes'\)/, 'Custom code changes must queue ledger sync');
+assert.match(fc, /CloudSyncModule\.queueLedgerSync\('freight_claims'\)/, 'Freight ledger changes must queue ledger sync');
+assert.match(fc, /reloadFromStorage/, 'Freight module must expose reloadFromStorage for live sync updates');
+
+// 8. Real encode/decode round-trip test
+(async () => {
+    const sample = [{ 'Claim No': 'CLM001', Amount: '1250' }, { 'Claim No': 'CLM002', Amount: '4500' }];
+    const enc = await cloudSync.encodeBaseRows(sample);
+    assert.equal(enc.encoding, 'json');
+    assert.equal(enc.count, 2);
+    const dec = await cloudSync.decodeBaseRows(enc.data, enc.encoding);
+    assert.deepEqual(dec, sample);
+    console.log('ALL CLOUD SYNC REGRESSION TESTS PASSED');
+})();
