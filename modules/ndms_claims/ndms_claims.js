@@ -101,6 +101,8 @@
     let statusFilter = 'ALL';
     let typeFilter = 'ALL';
     let searchQuery = '';
+    let filterDateFrom = '';
+    let filterDateTo = '';
     const SEARCH_TYPES = [
         { key: 'claim', label: 'Claim No.', placeholder: 'Claim number' },
         { key: 'ro', label: 'RO No.', placeholder: 'RO number' },
@@ -2249,6 +2251,16 @@
             </div>
 
             <div class="nc-card" style="display:flex;flex-direction:column;gap:10px;">
+                <div class="nc-date-filter-row" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%;align-items:end;">
+                    <div style="min-width:0;">
+                        <label for="ncFilterDateFrom" style="display:block;font-size:0.66rem;font-weight:700;color:var(--text-muted,#64748b);margin-bottom:3px;">From</label>
+                        <input type="date" id="ncFilterDateFrom" class="nc-input" value="${esc(filterDateFrom)}" style="width:100%;min-width:0;height:34px;padding:0 8px;font-size:0.78rem;box-sizing:border-box;">
+                    </div>
+                    <div style="min-width:0;">
+                        <label for="ncFilterDateTo" style="display:block;font-size:0.66rem;font-weight:700;color:var(--text-muted,#64748b);margin-bottom:3px;">To</label>
+                        <input type="date" id="ncFilterDateTo" class="nc-input" value="${esc(filterDateTo)}" style="width:100%;min-width:0;height:34px;padding:0 8px;font-size:0.78rem;box-sizing:border-box;">
+                    </div>
+                </div>
                 <div class="nc-search-row">
                     <div class="nc-search-field" id="ncSearchField">
                         <div class="custom-select-wrapper nc-search-type-wrap has-value" id="ncSearchTypeWrap">
@@ -2422,6 +2434,24 @@
         };
 
         const searchInput = document.getElementById('ncSearch');
+        const filterFromEl = document.getElementById('ncFilterDateFrom');
+        const filterToEl = document.getElementById('ncFilterDateTo');
+        if (filterFromEl) {
+            filterFromEl.value = filterDateFrom;
+            filterFromEl.addEventListener('change', () => {
+                filterDateFrom = filterFromEl.value || '';
+                currentPage = 1;
+                renderList();
+            });
+        }
+        if (filterToEl) {
+            filterToEl.value = filterDateTo;
+            filterToEl.addEventListener('change', () => {
+                filterDateTo = filterToEl.value || '';
+                currentPage = 1;
+                renderList();
+            });
+        }
         const searchSelector = document.getElementById('ncSearchType');
         const searchTypeWrap = document.getElementById('ncSearchTypeWrap');
         const searchTypeTrigger = document.getElementById('ncSearchTypeTrigger');
@@ -2741,6 +2771,14 @@
                 const tp = typeLabel((c.clmInfo && c.clmInfo.clmType) || (c.summary && c.summary.clmType));
                 if (typeFilter !== 'ALL' && tp !== typeFilter) return false;
                 if (statusFilter !== 'ALL' && st !== statusFilter) return false;
+                if (filterDateFrom || filterDateTo) {
+                    const rawDt = String((c.clmInfo && c.clmInfo.clmDate) || (c.summary && c.summary.clmDate) || '').trim();
+                    const isoDt = rawDt.length >= 10 ? rawDt.slice(0, 10) : '';
+                    if (isoDt && /^\d{4}-\d{2}-\d{2}$/.test(isoDt)) {
+                        if (filterDateFrom && isoDt < filterDateFrom) return false;
+                        if (filterDateTo && isoDt > filterDateTo) return false;
+                    }
+                }
                 if (!q) return true;
                 return matchesClaimSearch(c, q, searchType, st, tp);
             })
