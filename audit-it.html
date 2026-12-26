@@ -8728,6 +8728,44 @@
         #screen-backup #bpanel-local {
             padding: 18px 20px !important;
             flex: 1 1 auto !important;
+            display: flex !important;
+            flex-direction: column !important;
+            min-height: 0 !important;
+            box-sizing: border-box !important;
+        }
+        #screen-backup #bpanel-local .file-upload-wrapper {
+            flex: 1 1 auto !important;
+            display: flex !important;
+            flex-direction: column !important;
+            width: 100% !important;
+            min-height: 180px !important;
+            margin-bottom: 0 !important;
+            box-sizing: border-box !important;
+        }
+        #screen-backup #bpanel-local .file-upload-btn {
+            flex: 1 1 auto !important;
+            display: flex !important;
+            flex-direction: column !important;
+            align-items: center !important;
+            justify-content: center !important;
+            gap: 10px !important;
+            width: 100% !important;
+            min-height: 180px !important;
+            height: 100% !important;
+            margin: 0 !important;
+            box-sizing: border-box !important;
+        }
+        @media (max-width: 760px) {
+            #screen-backup.active {
+                min-height: calc(100dvh - 136px) !important;
+                padding: 10px 10px calc(20px + env(safe-area-inset-bottom, 0px)) !important;
+                overflow-x: hidden !important;
+                overflow-y: auto !important;
+                -webkit-overflow-scrolling: touch !important;
+            }
+            #screen-backup #bpanel-local {
+                padding: 16px !important;
+            }
         }
         /* New Audit / Setup Audit full clean fit on mobile matching Reports & Export (no clipping) */
         @media (max-width: 760px) {
