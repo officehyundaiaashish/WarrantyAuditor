@@ -8553,23 +8553,25 @@
             overflow-x: hidden !important;
             overflow-y: hidden !important;
         }
-        /* Adaptive Freight & Sublet Claims: fill viewport cleanly with zero wasted space when collapsed, grow & scroll naturally when expanded or filled */
+        /* Adaptive Freight & Sublet Claims: .screen.active is the scroll container (since body is overflow:hidden) */
         #screen-freight-claims.active,
         #screen-sublet-claims.active {
             display: flex !important;
             flex-direction: column !important;
-            min-height: calc(100dvh - 140px) !important;
+            flex: 1 1 0 !important;
+            min-height: 0 !important;
             height: auto !important;
             max-height: none !important;
-            overflow-y: visible !important;
-            overflow-x: clip !important;
-            padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px)) !important;
+            overflow-y: auto !important;
+            overflow-x: hidden !important;
+            -webkit-overflow-scrolling: touch !important;
+            padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px)) !important;
             box-sizing: border-box !important;
         }
         #screen-freight-claims .fc-ledger-card,
         #screen-sublet-claims .sc-card {
             overflow: visible !important;
-            flex: 1 1 auto !important;
+            flex: 1 0 auto !important;
             display: flex !important;
             flex-direction: column !important;
             height: auto !important;
@@ -8578,7 +8580,7 @@
         }
         #screen-freight-claims .fc-table-wrap,
         #screen-sublet-claims .sc-table-wrap {
-            flex: 1 1 auto !important;
+            flex: 1 0 auto !important;
             min-height: 180px !important;
         }
         @media (max-width: 760px) {
@@ -8587,9 +8589,7 @@
                 width: 100% !important;
                 max-width: 100% !important;
                 min-width: 0 !important;
-                min-height: calc(100dvh - 120px) !important;
-                overflow-x: clip !important;
-                padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)) !important;
+                padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px)) !important;
                 box-sizing: border-box !important;
             }
             #screen-freight-claims .fc-wrap,
