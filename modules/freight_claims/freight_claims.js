@@ -66,6 +66,7 @@
     let dateFrom = '';
     let dateTo = '';
     let dateFilterActive = false;
+    let hasSearched = false;
     let currentPage = 1;
     let showAllColumns = false;
     let expandedClaims = new Set(); // Multi-part claims collapsed by default
@@ -84,10 +85,10 @@
         const fmt = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
         if (latestIso) {
             const parts = latestIso.split('-').map(Number);
-            return { from: fmt(new Date(parts[0], parts[1] - 1, 1)), to: fmt(new Date(parts[0], parts[1], 0)) };
+            return { from: fmt(new Date(parts[0], parts[1] - 6, 1)), to: fmt(new Date(parts[0], parts[1], 0)) };
         }
         const to = new Date();
-        const from = new Date(to.getFullYear(), to.getMonth() - 1, to.getDate());
+        const from = new Date(to.getFullYear(), to.getMonth() - 5, 1);
         return { from: fmt(from), to: fmt(to) };
     }
 
@@ -1105,6 +1106,7 @@
         if (loadBtn) loadBtn.addEventListener('click', handleUploadAndMerge);
         if (searchApplyBtn) {
             searchApplyBtn.addEventListener('click', function () {
+                hasSearched = true;
                 dateFrom = dateFromEl ? dateFromEl.value : '';
                 dateTo = dateToEl ? dateToEl.value : '';
                 dateFilterActive = !!(dateFrom || dateTo);
@@ -1117,6 +1119,7 @@
             clearFiltersBtn.addEventListener('click', function () {
                 searchQuery = '';
                 dateFilterActive = false;
+                hasSearched = false;
                 if (searchInput) searchInput.value = '';
                 applyDefaultDateInputs();
                 currentPage = 1;
@@ -1406,6 +1409,20 @@
         const pageInd = document.getElementById('fc-page-indicator');
         const prevBtn = document.getElementById('fc-prev-btn');
         const nextBtn = document.getElementById('fc-next-btn');
+
+        if (!hasSearched) {
+            if (badgeEl) badgeEl.textContent = 'Ready to Search';
+            if (resyncBtn) resyncBtn.disabled = true;
+            if (colsBtn) colsBtn.disabled = true;
+            if (exportBtn) exportBtn.disabled = true;
+            if (clearBtn) clearBtn.disabled = true;
+            if (statsEl) statsEl.innerHTML = '';
+            if (pagEl) pagEl.style.display = 'none';
+            if (tableWrap) {
+                tableWrap.innerHTML = '<div style="text-align:center; padding:34px 16px; color:var(--text-muted); font-size:0.86rem;">Choose a date range above and tap <b>Search</b> to view freight claims.</div>';
+            }
+            return;
+        }
 
         const total = ledgerState.claims.length;
         const claimCounts = {};
