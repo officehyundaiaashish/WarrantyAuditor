@@ -7155,6 +7155,8 @@
             </div>
         </h1>
         <div style="display:flex;gap:6px;align-items:center;">
+            <!-- Real-time multi-device sync status indicator -->
+            <span id="header-sync-slot" style="display:inline-flex;align-items:center;"></span>
             <!-- Refresh button (PC installed PWA only) -->
             <button class="theme-toggle" id="header-refresh-btn" onclick="refreshInstalledApp()" title="Refresh App" aria-label="Refresh App" style="display:none;">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
@@ -7207,28 +7209,6 @@
             <button type="button" onclick="openProfileEditor()" title="Edit Avatar & Nickname" style="background:rgba(42,181,165,0.1); border:1px solid rgba(42,181,165,0.3); color:var(--accent); border-radius:8px; padding:4px 8px; font-size:0.66rem; font-weight:700; cursor:pointer; flex-shrink:0;">Edit</button>
         </div>
         <!-- Actions -->
-        <button class="dp-item" id="sheet-backup-btn" onclick="closeUserSheet();setTimeout(headerUploadNow,180);">
-            <span class="dp-icon" style="background:rgba(16,185,129,0.12);">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.2"
-                    stroke-linecap="round" stroke-linejoin="round">
-                    <polyline points="16 16 12 12 8 16" />
-                    <line x1="12" y1="12" x2="12" y2="21" />
-                    <path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3" />
-                </svg>
-            </span>
-            <span class="dp-label">Backup to Cloud</span>
-        </button>
-        <button class="dp-item" id="sheet-restore-btn" onclick="closeUserSheet();setTimeout(headerRestoreNow,180);">
-            <span class="dp-icon" style="background:rgba(59,130,246,0.12);">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2.2"
-                    stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3" />
-                    <polyline points="8 13 12 17 16 13" />
-                    <line x1="12" y1="17" x2="12" y2="9" />
-                </svg>
-            </span>
-            <span class="dp-label">Restore Latest</span>
-        </button>
         <button class="dp-item" id="sheet-ndms-sync-btn" onclick="closeUserSheet();setTimeout(function(){if(window.NdmsSyncModule)window.NdmsSyncModule.open();},180);">
             <span class="dp-icon" style="background:rgba(245,158,11,0.14);">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2.2"
@@ -8173,52 +8153,24 @@
         </div>
         <div class="card" style="max-width: 440px; margin: 0 auto; width: 100%; padding: 0; overflow: hidden;">
 
-            <!-- ◀◀ Tab Bar ◀◀ -->
-            <div class="backup-tab-bar">
-                <button class="backup-tab active" onclick="switchBackupTab('local')" id="btab-local">
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                        stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                        <polyline points="7 10 12 15 17 10" />
-                        <line x1="12" y1="15" x2="12" y2="3" />
-                    </svg>
-                    Local
-                </button>
-                <button class="backup-tab" onclick="switchBackupTab('drive')" id="btab-drive">
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                        stroke-linecap="round" stroke-linejoin="round">
-                        <polygon points="12 2 2 7 12 22 22 7 12 2" />
-                        <line x1="12" y1="22" x2="12" y2="2" />
-                        <line x1="2" y1="7" x2="22" y2="7" />
-                    </svg>
-                    Firebase
-                    <span class="btab-badge" id="btab-drive-badge"></span>
-                </button>
-                <button class="backup-tab" onclick="switchBackupTab('github')" id="btab-github">
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
-                        <path
-                            d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z" />
-                    </svg>
-                    GitHub
-                    <span class="btab-badge" id="btab-github-badge"></span>
-                </button>
-            </div>
-
-            <!-- ◀◀ Tab Panels ◀◀ -->
-            <div class="backup-tab-panel active" id="bpanel-local">
-                <p style="margin-bottom:16px;">Export and restore a full local backup of all audit data.</p>
+            <!-- Local Backup & Restore Only (Cloud syncing is now automatic!) -->
+            <div class="backup-tab-panel active" id="bpanel-local" style="display:block;">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:12px;">
+                    <span style="font-size:0.74rem; font-weight:800; text-transform:uppercase; letter-spacing:0.5px; color:var(--text-muted);">Local File Backup</span>
+                    <span style="font-size:0.7rem; font-weight:700; padding:3px 9px; border-radius:999px; background:rgba(16,185,129,0.12); color:#059669;">Auto Cloud Sync Active</span>
+                </div>
+                <p style="margin-bottom:16px; font-size:0.84rem; color:var(--text-muted); line-height:1.45;">Your audits and ledgers already sync automatically across your devices. Use Local Backup below whenever you want an extra personal copy on your device.</p>
 
                 <button class="btn primary" style="margin-bottom: 24px; padding: 14px;" onclick="backupDatabase()">
                     <svg class="menu-icon" style="width:18px;height:18px;" viewBox="0 0 24 24">
                         <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                         <polyline points="7 10 12 15 17 10"></polyline>
                         <line x1="12" y1="15" x2="12" y2="3"></line>
-                    </svg> Download Full Backup
+                    </svg> Download Local Backup
                 </button>
                 <hr style="border:none; border-top:1px solid var(--border); margin-bottom: 24px;">
-                <label>Restore Database</label>
-                <p style="font-size:0.75rem; color:var(--danger); margin-bottom: 12px; font-weight:600;">Warning: This
-                    will overwrite current data.</p>
+                <label>Restore Local Backup (Safe Merge)</label>
+                <p style="font-size:0.76rem; color:var(--text-muted); margin-bottom: 12px; font-weight:500; line-height:1.4;">Uses the same safe per-ID sync method: merges restored audits and markings without erasing newer work, then syncs automatically across all devices.</p>
                 <div class="file-upload-wrapper">
                     <input type="file" id="restore-file" accept=".json"
                         onchange="handleFileSelect(event, 'restore'); restoreDatabase(event);">
@@ -8228,14 +8180,14 @@
                             <polyline points="17 8 12 3 7 8"></polyline>
                             <line x1="12" y1="3" x2="12" y2="15"></line>
                         </svg>
-                        <span>Browse File</span>
+                        <span>Browse Backup File</span>
                     </label>
                 </div>
                 <div id="restore-file-card" style="display: none;"></div>
 
             </div>
 
-            <div class="backup-tab-panel" id="bpanel-drive">
+            <div class="backup-tab-panel" id="bpanel-drive" style="display:none !important;">
                 <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:12px;">
                     <span
                         style="font-size:0.7rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:var(--text-muted);">Firebase</span>
@@ -8343,7 +8295,7 @@
                 <!-- ═════════════════════════════════════════════ââ€¢ -->
             </div>
 
-            <div class="backup-tab-panel" id="bpanel-github">
+            <div class="backup-tab-panel" id="bpanel-github" style="display:none !important;">
                 <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:12px;">
                     <span
                         style="font-size:0.7rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:var(--text-muted);">GitHub
@@ -10227,7 +10179,7 @@
         }
         function restoreDatabase(event) {
             const file = event.target.files[0]; if (!file) return;
-            showAppConfirm("WARNING: Restoring will overwrite all existing data.\n\nAre you sure?", () => {
+            showAppConfirm("Restore will safely merge this backup file with your existing audits and automatically sync across all devices.\n\nProceed?", () => {
                 showLoader(true); const reader = new FileReader();
                 reader.onload = async (e) => {
                     try {
@@ -10245,25 +10197,96 @@
                             showLoader(false);
                             return showAppAlert("Restore aborted: backup file appears empty.\n\nLocal data is untouched.");
                         }
-                        await localforage.clear();
+                        // SAFE MERGE (same method as live sync — NEVER wipes existing local audits!)
+                        const mergedIndex = Object.assign({}, (await localforage.getItem('db_index')) || dbIndex || {});
+                        const auditsToSync = [];
                         let restoredFreightCount = 0;
+                        let restoredAuditCount = 0;
+                        let mergedEntriesCount = 0;
+
                         for (let key in data) {
                             if (key === '_secConfig') { localStorage.setItem('auditor_sec', data[key]); }
                             else if (key === '_autosync') { localStorage.setItem('gist_autosync', data[key]); }
                             else if (key === '_theme') { localStorage.setItem('auditor_theme', data[key]); applyTheme(data[key]); }
                             else if (key === '_accentId') { if (data[key]) { localStorage.setItem('auditor_accent_id', data[key]); savedAccentId = data[key]; } }
                             else if (key === '_accentMode') { if (data[key]) { localStorage.setItem('auditor_accent_mode', data[key]); savedAccentMode = data[key]; } }
-                            else if (key === '_customCodes') { localStorage.setItem('auditor_custom_codes', data[key]); }
+                            else if (key === '_customCodes') {
+                                localStorage.setItem('auditor_custom_codes', data[key]);
+                                if (window.CloudSyncModule && typeof window.CloudSyncModule.queueLedgerSync === 'function') {
+                                    window.CloudSyncModule.queueLedgerSync('custom_codes');
+                                }
+                            }
                             else if (key === '_gistTokenEnc') { if (data[key]) localStorage.setItem('gist_token_enc', data[key]); }
                             else if (key === '_gistId') { if (data[key]) localStorage.setItem('gist_id', data[key]); }
                             else if (key === '_gistLastSync') { if (data[key]) localStorage.setItem('gist_last_sync', data[key]); }
                             else if (key === '_gistLastSyncIso') { if (data[key]) localStorage.setItem('gist_last_sync_iso', data[key]); }
                             else if (key === '_gdriveLastSync') { if (data[key]) localStorage.setItem('gdrive_last_sync', data[key]); }
                             else if (key === '_supabaseConfig') { if (data[key]) { if (window.NdmsSupabaseClient) window.NdmsSupabaseClient.importConfigFromBackup(data[key]); else localStorage.setItem('supabase_config_v1', typeof data[key] === 'string' ? data[key] : JSON.stringify(data[key])); } }
-                            else if (key === 'freight_claims_ledger') { restoredFreightCount = await saveFreightLedgerFromRestore(data[key]); }
-                            else { await localforage.setItem(key, data[key]); }
+                            else if (key === 'freight_claims_ledger') {
+                                restoredFreightCount = await saveFreightLedgerFromRestore(data[key]);
+                                if (window.CloudSyncModule && typeof window.CloudSyncModule.queueLedgerSync === 'function') {
+                                    window.CloudSyncModule.queueLedgerSync('freight_claims');
+                                }
+                            }
+                            else if (key === 'mrs_ledger' || key === 'mrs_is_locked') {
+                                await localforage.setItem(key, data[key]);
+                                if (key === 'mrs_ledger' && window.CloudSyncModule && typeof window.CloudSyncModule.queueLedgerSync === 'function') {
+                                    window.CloudSyncModule.queueLedgerSync('mrs_ledger');
+                                }
+                            }
+                            else if (key === 'db_index' && data[key] && typeof data[key] === 'object') {
+                                Object.keys(data[key]).forEach(ak => {
+                                    if (!mergedIndex[ak]) mergedIndex[ak] = data[key][ak];
+                                });
+                            }
+                            else if (key.startsWith('audit_') && data[key] && typeof data[key] === 'object') {
+                                const existingAudit = await localforage.getItem(key);
+                                if (!existingAudit) {
+                                    await localforage.setItem(key, data[key]);
+                                    auditsToSync.push({ key, session: data[key] });
+                                    restoredAuditCount++;
+                                } else {
+                                    // Keep existing base list read-only; merge only missing/newer claim markings
+                                    const curAd = existingAudit.audit_data || {};
+                                    const bkAd = data[key].audit_data || {};
+                                    let changed = false;
+                                    Object.keys(bkAd).forEach(claimNo => {
+                                        const bkEntry = bkAd[claimNo];
+                                        const curEntry = curAd[claimNo];
+                                        if (!bkEntry) return;
+                                        const bkTs = bkEntry.timestamp ? new Date(bkEntry.timestamp).getTime() : 0;
+                                        const curTs = curEntry && curEntry.timestamp ? new Date(curEntry.timestamp).getTime() : 0;
+                                        if (!curEntry || bkTs > curTs) {
+                                            curAd[claimNo] = bkEntry;
+                                            mergedEntriesCount++;
+                                            changed = true;
+                                        }
+                                    });
+                                    if (changed) {
+                                        existingAudit.audit_data = curAd;
+                                        await localforage.setItem(key, existingAudit);
+                                        auditsToSync.push({ key, session: existingAudit });
+                                    }
+                                }
+                            }
+                            else {
+                                await localforage.setItem(key, data[key]);
+                            }
                         }
-                        showLoader(false); showAppAlert(`Database Restored Successfully!${restoredFreightCount ? ` (${restoredFreightCount} freight claim rows)` : ''} App will reload.`); setTimeout(() => window.location.reload(), 2000);
+
+                        dbIndex = mergedIndex;
+                        window.dbIndex = dbIndex;
+                        await localforage.setItem('db_index', dbIndex);
+
+                        // Push restored items through the exact same per-ID live sync engine
+                        if (window.CloudSyncModule && typeof window.CloudSyncModule.onSessionSaved === 'function') {
+                            for (const item of auditsToSync) {
+                                await window.CloudSyncModule.onSessionSaved(item.key, item.session);
+                            }
+                        }
+                        showLoader(false);
+                        showAppAlert(`Backup Merged Safely!\n${restoredAuditCount} new audit(s) added, ${mergedEntriesCount} newer marking(s) merged${restoredFreightCount ? `, ${restoredFreightCount} freight row(s)` : ''}.\nChanges are syncing automatically across your devices.`);
+                        setTimeout(() => window.location.reload(), 1800);
                     } catch (err) { showLoader(false); showAppAlert("Restore failed. Invalid backup."); document.getElementById('restore-file').value = ''; }
                 }; reader.readAsText(file);
             });
