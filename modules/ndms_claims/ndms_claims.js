@@ -2718,6 +2718,7 @@
         }
         if (ncApplySearchBtn) {
             ncApplySearchBtn.onclick = async () => {
+                if (ncApplySearchBtn.disabled) return;
                 searchQuery = ((searchInput && searchInput.value) || '').trim().toLowerCase();
                 filterDateFrom = (filterFromEl && filterFromEl.value) || '';
                 filterDateTo = (filterToEl && filterToEl.value) || '';
@@ -2725,29 +2726,36 @@
                 currentPage = 1;
                 const host = document.getElementById('ncListHost');
                 const isOnline = typeof navigator !== 'undefined' && navigator.onLine && !!getDealerId() && !!window._fbDb;
+                ncApplySearchBtn.disabled = true;
+                if (typeof window.showLoader === 'function') window.showLoader(true);
                 if (host) {
                     const msg = isOnline ? 'Fetching latest NDMS claims from server...' : 'Searching saved NDMS claims...';
                     host.innerHTML = `<div class="wa-table-loading nc-loading-card"><span class="wa-table-spinner"></span><span>${msg}</span></div>`;
                 }
-                await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 60)));
                 let pullOk = true;
-                if (isOnline) {
-                    pullOk = await pullFromCloud(true, true);
-                }
-                renderAll();
-                if (!pullOk && typeof window.showToast === 'function') {
-                    window.showToast(`Server fetch failed: ${lastCloudError || 'Check connection and retry.'}`, 'warning', 4000);
-                } else if (typeof window.showToast === 'function') {
-                    const matchedCount = activeTab === 'claims'
-                        ? getFilteredClaims().length
-                        : (document.querySelectorAll('#ncListHost tbody tr').length || 0);
-                    if (matchedCount === 0) {
-                        window.showToast(
-                            searchQuery ? `No NDMS claims found matching "${searchQuery}".` : 'No NDMS claims found in this date range.',
-                            'warning',
-                            3000
-                        );
+                try {
+                    await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 60)));
+                    if (isOnline) {
+                        pullOk = await pullFromCloud(true, true);
                     }
+                    renderAll();
+                    if (!pullOk && typeof window.showToast === 'function') {
+                        window.showToast(`Server fetch failed: ${lastCloudError || 'Check connection and retry.'}`, 'warning', 4000);
+                    } else if (typeof window.showToast === 'function') {
+                        const matchedCount = activeTab === 'claims'
+                            ? getFilteredClaims().length
+                            : (document.querySelectorAll('#ncListHost tbody tr').length || 0);
+                        if (matchedCount === 0) {
+                            window.showToast(
+                                searchQuery ? `No NDMS claims found matching "${searchQuery}".` : 'No NDMS claims found in this date range.',
+                                'warning',
+                                3000
+                            );
+                        }
+                    }
+                } finally {
+                    if (typeof window.showLoader === 'function') window.showLoader(false);
+                    ncApplySearchBtn.disabled = false;
                 }
             };
         }
