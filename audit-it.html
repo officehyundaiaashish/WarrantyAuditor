@@ -8851,6 +8851,44 @@
                 width: 100% !important;
                 box-sizing: border-box !important;
             }
+            /* Drafts & Previous Audits full stretch top/bottom/left/right on mobile */
+            #screen-archive.active {
+                display: flex !important;
+                flex-direction: column !important;
+                flex: 1 1 0 !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                min-width: 0 !important;
+                min-height: calc(100dvh - 136px) !important;
+                padding: 10px 10px calc(16px + env(safe-area-inset-bottom, 0px)) !important;
+                overflow-x: hidden !important;
+                overflow-y: auto !important;
+                -webkit-overflow-scrolling: touch !important;
+                box-sizing: border-box !important;
+            }
+            #screen-archive > .flex-between,
+            #screen-archive > .card,
+            #screen-archive .table-wrap,
+            #screen-archive #archive-cards {
+                width: 100% !important;
+                max-width: 100% !important;
+                min-width: 0 !important;
+                box-sizing: border-box !important;
+            }
+            #screen-archive .table-wrap {
+                flex: 1 1 auto !important;
+                min-height: 220px !important;
+                margin-bottom: 0 !important;
+            }
+            #screen-archive #archive-cards {
+                flex: 1 1 auto !important;
+                min-height: 220px !important;
+                margin-bottom: 0 !important;
+                background: var(--surface);
+                border: 1px solid var(--border);
+                border-radius: 12px;
+                padding: 10px;
+            }
         }
         /* New Audit / Setup Audit full clean fit on mobile matching Reports & Export (no clipping) */
         @media (max-width: 760px) {
