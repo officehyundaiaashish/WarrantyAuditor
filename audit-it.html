@@ -5272,10 +5272,8 @@
         #wrap-dash-scope.open .custom-select-trigger svg {
             transform: rotate(180deg);
         }
-        /* Search input + custom dropdown merged into one sleek pill control */
-        .search-with-field,
-        #screen-freight-claims .fc-search-group,
-        #screen-sublet-claims .sc-search-group {
+        /* Search input + custom dropdown merged into one sleek pill control (Dashboard & Workspace only) */
+        .search-with-field {
             display: flex !important;
             align-items: stretch !important;
             gap: 0 !important;
@@ -5289,15 +5287,11 @@
             box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04) !important;
             transition: border-color 0.18s ease, box-shadow 0.18s ease !important;
         }
-        .search-with-field:focus-within,
-        #screen-freight-claims .fc-search-group:focus-within,
-        #screen-sublet-claims .sc-search-group:focus-within {
+        .search-with-field:focus-within {
             border-color: var(--primary) !important;
             box-shadow: 0 0 0 3px rgba(52, 143, 133, 0.14) !important;
         }
-        .search-with-field .search-input-wrap,
-        #screen-freight-claims .fc-search-input-wrap,
-        #screen-sublet-claims .sc-search-group > div:last-child {
+        .search-with-field .search-input-wrap {
             position: relative !important;
             flex: 1 1 auto !important;
             min-width: 0 !important;
@@ -5306,9 +5300,7 @@
             margin: 0 !important;
         }
         .search-with-field .custom-select-wrapper,
-        html[data-compact] .search-with-field .custom-select-wrapper,
-        #screen-freight-claims #fc-search-by-wrap,
-        #screen-sublet-claims #sc-search-by-wrap {
+        html[data-compact] .search-with-field .custom-select-wrapper {
             flex: 0 0 144px !important;
             width: 144px !important;
             margin: 0 !important;
@@ -5316,9 +5308,7 @@
             z-index: 61 !important;
         }
         .search-with-field .custom-select-trigger,
-        html[data-compact] .search-with-field .custom-select-trigger,
-        #screen-freight-claims #fc-search-by-wrap .custom-select-trigger,
-        #screen-sublet-claims #sc-search-by-wrap .custom-select-trigger {
+        html[data-compact] .search-with-field .custom-select-trigger {
             height: 38px !important;
             min-height: 38px !important;
             max-height: 38px !important;
@@ -5341,11 +5331,7 @@
             transition: background 0.18s ease !important;
         }
         .search-with-field .custom-select-trigger:hover,
-        .search-with-field .custom-select-wrapper.open .custom-select-trigger,
-        #screen-freight-claims #fc-search-by-wrap .custom-select-trigger:hover,
-        #screen-freight-claims #fc-search-by-wrap.open .custom-select-trigger,
-        #screen-sublet-claims #sc-search-by-wrap .custom-select-trigger:hover,
-        #screen-sublet-claims #sc-search-by-wrap.open .custom-select-trigger {
+        .search-with-field .custom-select-wrapper.open .custom-select-trigger {
             background: rgba(52, 143, 133, 0.1) !important;
             border-color: var(--border) !important;
             box-shadow: none !important;
@@ -5353,11 +5339,7 @@
         .search-with-field #dash-search,
         .search-with-field #search-claim,
         html[data-compact] .search-with-field #dash-search,
-        html[data-compact] .search-with-field #search-claim,
-        #screen-freight-claims #fc-search,
-        html[data-compact] #screen-freight-claims #fc-search,
-        #screen-sublet-claims #sc-search,
-        html[data-compact] #screen-sublet-claims #sc-search {
+        html[data-compact] .search-with-field #search-claim {
             height: 38px !important;
             min-height: 38px !important;
             max-height: 38px !important;
@@ -6948,7 +6930,6 @@
                 justify-content: flex-end !important;
                 gap: 8px !important;
             }
-            #screen-freight-claims .fc-ledger-actions,
             #screen-freight-claims .fc-upload-actions,
             #screen-sublet-claims .sc-actions,
             #screen-ndms-claims .nc-search-row,
