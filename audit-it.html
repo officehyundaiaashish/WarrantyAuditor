@@ -13648,9 +13648,10 @@ Upload the correct file.`);
                             const res = await window.CloudSyncModule.commitAuditChanges(key, reopenedObj, prevAd);
                             if (!res || !res.ok) {
                                 showLoader(false);
+                                const refTag = (res && (res.code || res.step)) ? ` (${[res.step, res.code].filter(Boolean).join(': ')})` : '';
                                 const friendly = (res && res.error)
-                                    ? toFriendlySaveError(res.error)
-                                    : "The server could not approve reopening this audit right now. Please check your connection and try again.";
+                                    ? toFriendlySaveError(res.error) + refTag
+                                    : "The server could not approve reopening this audit right now. Please check your connection and try again." + refTag;
                                 return showSaveResultDialog('error', "Couldn't Reopen Audit", friendly);
                             }
                         }
@@ -17870,16 +17871,16 @@ Upload the correct file.`);
     <script src="modules/revision_audit/revision_audit.js"></script>
     <!-- Freight Claim Entries Module (Self-Contained Module Script) -->
     <script src="modules/freight_claims/freight_claims_seed.js"></script>
-    <script src="modules/freight_claims/freight_claims.js?v=1.1.1"></script>
+    <script src="modules/freight_claims/freight_claims.js?v=1.1.2"></script>
     <!-- Sublet Claims Module (Self-Contained Module Script) -->
-    <script src="modules/sublet_claims/sublet_claims.js"></script>
+    <script src="modules/sublet_claims/sublet_claims.js?v=1.0.2"></script>
     <!-- Home Menu Reorder Module (Self-Contained Module Script) -->
     <script src="modules/menu_reorder/menu_reorder.js"></script>
     <!-- Live Per-ID Multi-Device Cloud Sync Module (Offline-First) -->
-    <script src="modules/cloud_sync/cloud_sync.js?v=1.0.0"></script>
+    <script src="modules/cloud_sync/cloud_sync.js?v=1.0.2"></script>
     <!-- NDMS Live Sync & Diff Merge Module -->
     <script src="modules/ndms_sync/ndms_sync.js"></script>
-    <script src="modules/ndms_claims/ndms_claims.js?v=6.13.12"></script>
+    <script src="modules/ndms_claims/ndms_claims.js?v=6.13.14"></script>
     <!-- NDMS Remote Portal & Supabase Bridge Modules -->
     <script src="modules/ndms_portal/ndms_codes.js?v=1.0.1"></script>
     <script src="modules/ndms_portal/supabase_client.js?v=1.0.0"></script>
