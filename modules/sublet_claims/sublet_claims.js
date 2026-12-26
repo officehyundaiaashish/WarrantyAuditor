@@ -272,17 +272,27 @@
     }
     @media (max-width: 760px) {
         .sc-search-row {
-            grid-template-columns: minmax(0, min(40%, 145px)) minmax(0, 1fr);
+            grid-template-columns: minmax(0, min(36%, 124px)) minmax(0, 1fr);
+            gap: 6px;
         }
         .sc-filter-actions {
             grid-column: 1 / -1;
             justify-content: flex-end;
+        }
+        .sc-search-dropdown .custom-select-trigger {
+            padding: 0 7px;
+            font-size: 0.72rem;
+            gap: 4px;
+            min-width: 0;
         }
         .sc-search-dropdown .trigger-text {
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
             min-width: 0;
+        }
+        .sc-search-dropdown .arrow {
+            flex-shrink: 0;
         }
     }
     .sc-table-wrap {
