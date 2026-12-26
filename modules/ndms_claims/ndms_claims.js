@@ -2280,6 +2280,10 @@
                         </div>
                     </div>
                 </div>
+                <div style="display:flex;gap:6px;justify-content:flex-end;align-items:center;">
+                    <button type="button" class="nc-btn sm" id="ncClearFiltersBtn">Clear</button>
+                    <button type="button" class="nc-btn sm primary" id="ncApplySearchBtn">Search</button>
+                </div>
                 <div class="nc-filter-box" id="ncFilterBox">
                     <button type="button" class="nc-filter-toggle" id="ncFilterToggle" aria-expanded="false" aria-controls="ncFilterBody"><span id="ncFilterLabel">Filters</span><span class="nc-import-chevron" aria-hidden="true"></span></button>
                     <div class="nc-filter-body" id="ncFilterBody" hidden>
@@ -2436,6 +2440,33 @@
         const searchInput = document.getElementById('ncSearch');
         const filterFromEl = document.getElementById('ncFilterDateFrom');
         const filterToEl = document.getElementById('ncFilterDateTo');
+        const ncClearFiltersBtn = document.getElementById('ncClearFiltersBtn');
+        const ncApplySearchBtn = document.getElementById('ncApplySearchBtn');
+        if (ncClearFiltersBtn) {
+            ncClearFiltersBtn.onclick = () => {
+                searchQuery = '';
+                filterDateFrom = '';
+                filterDateTo = '';
+                typeFilter = 'ALL';
+                statusFilter = 'ALL';
+                currentPage = 1;
+                if (searchInput) searchInput.value = '';
+                if (filterFromEl) filterFromEl.value = '';
+                if (filterToEl) filterToEl.value = '';
+                if (searchClear) searchClear.hidden = true;
+                if (searchField) searchField.classList.remove('has-text');
+                renderAll();
+            };
+        }
+        if (ncApplySearchBtn) {
+            ncApplySearchBtn.onclick = () => {
+                searchQuery = ((searchInput && searchInput.value) || '').trim().toLowerCase();
+                filterDateFrom = (filterFromEl && filterFromEl.value) || '';
+                filterDateTo = (filterToEl && filterToEl.value) || '';
+                currentPage = 1;
+                renderList();
+            };
+        }
         if (filterFromEl) {
             filterFromEl.value = filterDateFrom;
             filterFromEl.addEventListener('change', () => {
@@ -3508,10 +3539,6 @@
         }
         renderAll();
         pingBridge();
-        // Auto-check cloud on mobile/fresh browser when local cache is empty
-        if (!Object.keys(store.claims).length && window._fbUser) {
-            pullFromCloud(true);
-        }
     }
 
     if (document.readyState === 'loading') {
