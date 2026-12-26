@@ -640,11 +640,11 @@ exception when duplicate_object then null; end $$;`;
         .supa-field .input, .supa-field input { margin:0 !important; width:100%; min-width:0; border-radius:999px !important; padding-left:14px !important; }
         .supa-key-row { display:flex; align-items:center; position:relative; width:100%; overflow:visible; }
         .supa-key-row .input, .supa-key-row input { flex:1; min-width:0; height:38px !important; min-height:38px !important; margin:0 !important; padding-left:14px !important; padding-right:42px !important; border-radius:999px !important; box-sizing:border-box !important; }
-        .supa-eye-btn { position:absolute; right:8px; top:50%; transform:translateY(-50%); width:24px; height:24px; margin:0 !important; padding:0 !important; border-radius:50% !important; border:1px solid var(--border,#cbd5e1); background:var(--bg-base,#f8fafc); color:var(--text-muted,#64748b); display:inline-flex; align-items:center; justify-content:center; cursor:pointer; flex-shrink:0; z-index:2; transition:color 0.15s ease, border-color 0.15s ease, background 0.15s ease; }
+        .supa-eye-btn { position:absolute; right:8px; top:50%; transform:translateY(-50%); width:24px !important; height:24px !important; min-width:24px !important; min-height:24px !important; aspect-ratio:1/1 !important; margin:0 !important; padding:0 !important; border-radius:50% !important; border:1px solid var(--border,#cbd5e1); background:var(--bg-base,#f8fafc); color:var(--text-muted,#64748b); display:inline-flex; align-items:center; justify-content:center; cursor:pointer; flex-shrink:0; z-index:2; transition:color 0.15s ease, border-color 0.15s ease, background 0.15s ease; }
         .supa-eye-btn svg { width:13px; height:13px; display:block; }
         @media (max-width:640px) {
             .supa-key-row .input, .supa-key-row input { height:38px !important; min-height:38px !important; padding-right:40px !important; }
-            .supa-eye-btn { right:8px !important; width:22px !important; height:22px !important; }
+            .supa-eye-btn { right:8px !important; width:22px !important; height:22px !important; min-width:22px !important; min-height:22px !important; aspect-ratio:1/1 !important; border-radius:50% !important; }
             .supa-eye-btn svg { width:12px !important; height:12px !important; }
         }
         .supa-eye-btn:hover { color:var(--primary,#348f85); border-color:var(--primary,#348f85); background:rgba(52,143,133,0.08); }

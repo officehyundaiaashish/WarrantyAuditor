@@ -14,7 +14,8 @@
         'auditor_compact_level',
         'nc_import_collapsed'
     ]);
-    const KEY_PREFIXES = ['auditor_kb_mode_'];
+    // Numpad / keyboard modes stay strictly local per device (never synced to Firebase)
+    const KEY_PREFIXES = [];
 
     let syncTimer = null;
     let applyingRemote = false;

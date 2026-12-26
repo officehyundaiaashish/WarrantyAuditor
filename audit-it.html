@@ -8572,6 +8572,34 @@
             background: var(--bg-base, #f8fafc) !important;
             box-shadow: 0 1px 0 var(--border) !important;
         }
+        /* Keep first column header & cell BOTH frozen on horizontal scroll across all tables */
+        .table-wrap thead th:first-child,
+        #dash-table thead th:first-child,
+        #claims-table thead th:first-child,
+        #screen-archive thead th:first-child,
+        .nc-table thead th:first-child,
+        .fc-table thead th:first-child,
+        .sc-table thead th:first-child {
+            position: sticky !important;
+            left: 0 !important;
+            top: 0 !important;
+            z-index: 6 !important;
+            background: var(--bg-base, #f8fafc) !important;
+            box-shadow: 1px 1px 0 var(--border) !important;
+        }
+        .table-wrap tbody td:first-child,
+        #dash-table tbody td:first-child,
+        #claims-table tbody td:first-child,
+        #screen-archive tbody td:first-child,
+        .nc-table tbody td:first-child,
+        .fc-table tbody td:first-child,
+        .sc-table tbody td:first-child {
+            position: sticky !important;
+            left: 0 !important;
+            z-index: 2 !important;
+            background: var(--surface, #ffffff) !important;
+            box-shadow: 1px 0 0 var(--border) !important;
+        }
         #screen-settings table th,
         #screen-settings table td {
             padding: 6px 8px !important;
@@ -18935,7 +18963,7 @@ Upload the correct file.`);
     <!-- Home Menu Reorder Module (Self-Contained Module Script) -->
     <script src="modules/menu_reorder/menu_reorder.js"></script>
     <!-- Per-User UI Preferences Cloud Sync Module -->
-    <script src="modules/user_prefs/user_prefs.js?v=1.0.0"></script>
+    <script src="modules/user_prefs/user_prefs.js?v=1.0.1"></script>
     <!-- Live Per-ID Multi-Device Cloud Sync Module (Offline-First) -->
     <script src="modules/cloud_sync/cloud_sync.js?v=1.0.4"></script>
     <!-- NDMS Live Sync & Diff Merge Module -->
@@ -18943,7 +18971,7 @@ Upload the correct file.`);
     <script src="modules/ndms_claims/ndms_claims.js?v=6.13.23"></script>
     <!-- NDMS Remote Portal & Supabase Bridge Modules -->
     <script src="modules/ndms_portal/ndms_codes.js?v=1.0.1"></script>
-    <script src="modules/ndms_portal/supabase_client.js?v=1.0.4"></script>
+    <script src="modules/ndms_portal/supabase_client.js?v=1.0.5"></script>
     <script src="modules/ndms_portal/ndms_portal_screens.js?v=1.0.30"></script>
     <script src="modules/ndms_portal/ndms_portal_search.js?v=1.0.1"></script>
     <script src="modules/ndms_portal/ndms_portal_ui.js?v=1.0.8"></script>
