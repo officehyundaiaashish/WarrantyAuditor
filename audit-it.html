@@ -8923,6 +8923,18 @@
                 margin-top: 8px !important;
                 padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px)) !important;
             }
+            /* Hide all scrollbars visually on mobile while keeping touch scrolling 100% active */
+            html, body, * {
+                scrollbar-width: none !important;
+                -ms-overflow-style: none !important;
+            }
+            html::-webkit-scrollbar,
+            body::-webkit-scrollbar,
+            *::-webkit-scrollbar {
+                display: none !important;
+                width: 0 !important;
+                height: 0 !important;
+            }
         }
         /* New Audit / Setup Audit full clean fit on mobile matching Reports & Export (no clipping) */
         @media (max-width: 760px) {
