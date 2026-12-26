@@ -2465,11 +2465,21 @@
             };
         }
         if (ncApplySearchBtn) {
-            ncApplySearchBtn.onclick = () => {
+            ncApplySearchBtn.onclick = async () => {
                 searchQuery = ((searchInput && searchInput.value) || '').trim().toLowerCase();
                 filterDateFrom = (filterFromEl && filterFromEl.value) || '';
                 filterDateTo = (filterToEl && filterToEl.value) || '';
                 currentPage = 1;
+                if (Object.keys((store && store.claims) || {}).length === 0 && navigator.onLine && window._fbUser) {
+                    const host = document.getElementById('ncListHost');
+                    if (host) {
+                        host.innerHTML = '<div style="text-align:center;padding:36px 16px;"><div class="wa-table-loading"><span class="wa-table-spinner"></span><span>Fetching NDMS claims from server...</span></div></div>';
+                    }
+                    await pullFromCloud(false);
+                    filterDateFrom = '';
+                    filterDateTo = '';
+                    applyDefaultFilterDates();
+                }
                 renderAll();
                 if (typeof window.showToast === 'function') {
                     const matchedCount = activeTab === 'claims'
@@ -3581,6 +3591,19 @@
         }
         applyDefaultFilterDates();
         renderAll();
+        if (Object.keys((store && store.claims) || {}).length === 0 && navigator.onLine && window._fbUser) {
+            const host = document.getElementById('ncListHost');
+            if (host) {
+                host.innerHTML = '<div style="text-align:center;padding:36px 16px;"><div class="wa-table-loading"><span class="wa-table-spinner"></span><span>Loading NDMS claims from server...</span></div></div>';
+            }
+            const ok = await pullFromCloud(false);
+            if (ok) {
+                filterDateFrom = '';
+                filterDateTo = '';
+                applyDefaultFilterDates();
+                renderAll();
+            }
+        }
         pingBridge();
     }
 
