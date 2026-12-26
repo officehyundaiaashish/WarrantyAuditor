@@ -401,7 +401,16 @@
 
     function saveCurrentOrder(wrap) {
         try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshotOrder(wrap)));
+            const json = JSON.stringify(snapshotOrder(wrap));
+            localStorage.setItem(STORAGE_KEY, json);
+            if (window.UserPrefsSync && typeof window.UserPrefsSync.pushKeys === 'function') {
+                window.UserPrefsSync.pushKeys({ [STORAGE_KEY]: json }).then(ok => {
+                    if (!ok && navigator.onLine && typeof window.showToast === 'function') {
+                        const reason = typeof window.UserPrefsSync.getLastError === 'function' ? window.UserPrefsSync.getLastError() : '';
+                        window.showToast(reason ? `Menu order sync failed: ${reason}` : 'Could not sync menu order to server.', 'warning', 3000);
+                    }
+                });
+            }
         } catch (_) {}
     }
 

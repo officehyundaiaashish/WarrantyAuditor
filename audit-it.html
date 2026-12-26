@@ -8745,6 +8745,42 @@
                 margin: 0 auto !important;
             }
         }
+        /* Google-aesthetic rounded pill inputs & date pickers across the whole app */
+        .input:not(textarea),
+        input[type="date"],
+        input[type="month"],
+        input[type="text"],
+        input[type="search"],
+        input[type="number"],
+        input[type="password"],
+        input[type="email"],
+        input[type="tel"],
+        .mp-display,
+        .fc-date-input,
+        .sc-date-input,
+        .nc-input:not(textarea) {
+            border-radius: 999px !important;
+        }
+        textarea,
+        textarea.input,
+        .nc-input[rows] {
+            border-radius: 16px !important;
+        }
+        .input:focus,
+        input[type="date"]:focus,
+        input[type="month"]:focus,
+        input[type="text"]:focus,
+        input[type="search"]:focus,
+        input[type="number"]:focus,
+        input[type="password"]:focus,
+        input[type="email"]:focus,
+        input[type="tel"]:focus,
+        .mp-display:focus,
+        .nc-input:focus {
+            border-color: var(--primary, #1a73e8) !important;
+            box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary, #1a73e8) 18%, transparent) !important;
+            outline: none !important;
+        }
         /* Always keep Workspace Save button green regardless of selected accent color */
         #screen-workspace #ws-save-btn,
         #screen-workspace #ws-save-btn.ws-btn-save {
@@ -10871,7 +10907,12 @@
             if (persist) {
                 localStorage.setItem('auditor_compact_level', String(lvl));
                 if (window.UserPrefsSync && typeof window.UserPrefsSync.pushKeys === 'function') {
-                    window.UserPrefsSync.pushKeys({ auditor_compact_level: String(lvl) });
+                    window.UserPrefsSync.pushKeys({ auditor_compact_level: String(lvl) }).then(ok => {
+                        if (!ok && navigator.onLine && typeof window.showToast === 'function') {
+                            const reason = typeof window.UserPrefsSync.getLastError === 'function' ? window.UserPrefsSync.getLastError() : '';
+                            window.showToast(reason ? `Density sync failed: ${reason}` : 'Could not sync UI density to server.', 'warning', 3000);
+                        }
+                    });
                 }
             }
             const lbl = document.getElementById('compact-level-label');
@@ -11185,8 +11226,33 @@
             }
         }
 
+        function inferSmartInputMode(el) {
+            if (!el || el.tagName !== 'INPUT') return '';
+            const t = (el.type || 'text').toLowerCase();
+            if (t === 'email') return 'email';
+            if (t === 'url') return 'url';
+            if (t === 'tel') return 'tel';
+            if (t === 'number') return 'decimal';
+            if (t === 'date' || t === 'month' || t === 'file' || t === 'checkbox' || t === 'radio' || t === 'hidden' || t === 'password') return '';
+            const hint = `${el.id || ''} ${el.name || ''} ${el.placeholder || ''}`.toLowerCase();
+            if (/(email|password|pwd|remark|reason|note|desc|comment|name|customer|cust|dealer|model|vin|reg|engine|part|labor|labour|dtc|all fields|across all)/.test(hint)) {
+                return 'text';
+            }
+            if (/(pin|otp|totp|code-id|phone|mobile|qty|amount|amt|price|claim no|claim number|r\/o no|ro no|ro number|audit no|month|numeric)/.test(hint)) {
+                return 'numeric';
+            }
+            return '';
+        }
+
         function restoreSavedKeyboardModes(rootEl) {
             const root = rootEl || document;
+            // Smart auto-adapt inputmode for inputs that don't have a manual override
+            root.querySelectorAll('input').forEach(inp => {
+                if (inp.id && getSavedKeyboardMode(inp.id)) return;
+                if (inp.dataset && inp.dataset.kbMode) return;
+                const mode = inferSmartInputMode(inp);
+                if (mode) inp.setAttribute('inputmode', mode);
+            });
             root.querySelectorAll('[onclick*="toggleKeyboardMode"]').forEach(btn => {
                 const attr = btn.getAttribute('onclick') || '';
                 const m = attr.match(/toggleKeyboardMode\(\s*['"]([^'"]+)['"]/);
@@ -19563,7 +19629,7 @@ Upload the correct file.`);
     <!-- Sublet Claims Module (Self-Contained Module Script) -->
     <script src="modules/sublet_claims/sublet_claims.js?v=1.0.8"></script>
     <!-- Home Menu Reorder Module (Self-Contained Module Script) -->
-    <script src="modules/menu_reorder/menu_reorder.js?v=1.0.1"></script>
+    <script src="modules/menu_reorder/menu_reorder.js?v=1.0.2"></script>
     <!-- Per-User UI Preferences Cloud Sync Module -->
     <script src="modules/user_prefs/user_prefs.js?v=1.0.5"></script>
     <!-- Live Per-ID Multi-Device Cloud Sync Module (Offline-First) -->
