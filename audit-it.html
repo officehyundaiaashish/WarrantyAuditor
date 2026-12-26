@@ -4933,11 +4933,7 @@
             padding-left: 40px !important;
             padding-right: 44px !important;
         }
-        /* UNIFORM SCREEN FIT (matches Insights behavior across all screens) */
-        html, body {
-            max-width: 100%;
-            overflow-x: hidden;
-        }
+        /* UNIFORM SCREEN FIT — single smooth page scroll, horizontal scroll strictly inside table box */
         #screen-dashboard.active,
         #screen-workspace.active,
         #screen-archive.active,
@@ -4949,13 +4945,10 @@
             width: 100% !important;
             max-width: 100% !important;
             min-width: 0 !important;
-            overflow: visible !important;
             min-height: calc(100dvh - 148px) !important;
-            max-height: none !important;
-            padding-bottom: 20px !important;
             box-sizing: border-box !important;
         }
-        /* Ensure ALL collapsible/expandable cards always grow around their content (never clip or open behind siblings) */
+        /* Ensure ALL collapsible/expandable cards always grow around their content */
         #screen-freight-claims #fc-upload-card,
         #screen-ndms-claims .nc-import-card,
         #screen-freight-claims .fc-upload-card,
@@ -4978,11 +4971,10 @@
         #screen-freight-claims .fc-ledger-card,
         #screen-sublet-claims .sc-card,
         #screen-ndms-claims .nc-card:not(.nc-import-card) {
-            flex: 1 1 0% !important;
+            flex: 1 1 auto !important;
             width: 100% !important;
             max-width: 100% !important;
             min-width: 0 !important;
-            min-height: 0 !important;
             display: flex !important;
             flex-direction: column !important;
             overflow: hidden !important;
@@ -5007,17 +4999,17 @@
         #screen-freight-claims .fc-table-wrap,
         #screen-sublet-claims .sc-table-wrap,
         #screen-ndms-claims .nc-table-wrap {
-            flex: 1 1 0% !important;
+            flex: 1 1 auto !important;
             width: 100% !important;
             max-width: 100% !important;
             min-width: 0 !important;
-            min-height: 220px !important;
+            min-height: 280px !important;
             height: auto !important;
             max-height: none !important;
             background: var(--surface) !important;
             border: 1px solid var(--border) !important;
             border-radius: 12px !important;
-            overflow-y: auto !important;
+            overflow-y: visible !important;
             overflow-x: auto !important;
             -webkit-overflow-scrolling: touch !important;
             box-sizing: border-box !important;
