@@ -672,8 +672,7 @@ service cloud.firestore {
       // Per-User UI Preferences (menu reorder, accent color, theme, density, keyboard modes, etc.)
       match /preferences/{prefId} {
         allow read: if isMasterAdmin() || (isActiveCaller() && isOwner(userId));
-        allow create, update: if isActiveCaller()
-          && isOwner(userId)
+        allow create, update: if (isMasterAdmin() || (isActiveCaller() && isOwner(userId)))
           && prefId == 'ui'
           && request.resource.data.keys().size() <= 40;
         allow delete: if isMasterAdmin() || (isActiveCaller() && isOwner(userId));

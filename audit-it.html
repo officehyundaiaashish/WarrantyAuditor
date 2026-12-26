@@ -10791,7 +10791,14 @@
                         auditor_accent_mode: finalMode
                     }).then(ok => {
                         if (!ok && navigator.onLine && typeof window.showToast === 'function') {
-                            window.showToast('Could not sync accent color to server.', 'warning', 2500);
+                            const reason = (window.UserPrefsSync && typeof window.UserPrefsSync.getLastError === 'function')
+                                ? window.UserPrefsSync.getLastError()
+                                : '';
+                            window.showToast(
+                                reason ? `Accent sync failed: ${reason}` : 'Could not sync accent color to server.',
+                                'warning',
+                                3500
+                            );
                         }
                     });
                 }
@@ -19558,7 +19565,7 @@ Upload the correct file.`);
     <!-- Home Menu Reorder Module (Self-Contained Module Script) -->
     <script src="modules/menu_reorder/menu_reorder.js?v=1.0.1"></script>
     <!-- Per-User UI Preferences Cloud Sync Module -->
-    <script src="modules/user_prefs/user_prefs.js?v=1.0.4"></script>
+    <script src="modules/user_prefs/user_prefs.js?v=1.0.5"></script>
     <!-- Live Per-ID Multi-Device Cloud Sync Module (Offline-First) -->
     <script src="modules/cloud_sync/cloud_sync.js?v=1.0.6"></script>
     <!-- NDMS Live Sync & Diff Merge Module -->

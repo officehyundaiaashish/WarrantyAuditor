@@ -38,17 +38,22 @@
         return String(u.email).split('@')[0].toUpperCase();
     }
 
+    let lastError = '';
+
     async function pushKeys(obj) {
         const dealerId = getDealerId();
-        if (!dealerId || !navigator.onLine) return false;
-        if (!window._fbDb || !window._fbDoc || !window._fbSetDoc) return false;
+        if (!dealerId) { lastError = 'not signed in'; return false; }
+        if (!navigator.onLine) { lastError = 'offline'; return false; }
+        if (!window._fbDb || !window._fbDoc || !window._fbSetDoc) { lastError = 'Firebase not ready'; return false; }
         try {
+            lastError = '';
             const ref = window._fbDoc(window._fbDb, 'users', dealerId, 'preferences', 'ui');
             const payload = Object.assign({ updated_at: new Date().toISOString() }, obj || {});
             await window._fbSetDoc(ref, payload, { merge: true });
             return true;
         } catch (err) {
-            console.warn('UserPrefsSync push failed:', err && err.message ? err.message : err);
+            lastError = String((err && (err.code || err.message)) || err || 'unknown error');
+            console.warn('UserPrefsSync push failed:', lastError, err);
             return false;
         }
     }
@@ -210,6 +215,7 @@
         push: pushPrefs,
         pushKeys: pushKeys,
         pull: pullPrefs,
-        onLogin: () => pullPrefs(true)
+        onLogin: () => pullPrefs(true),
+        getLastError: () => lastError
     };
 })();
