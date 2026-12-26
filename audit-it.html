@@ -37,6 +37,9 @@
             if (meta) meta.setAttribute('content', color);
             document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
             document.documentElement.style.backgroundColor = color;
+            document.documentElement.style.setProperty('--primary', acc);
+            document.documentElement.style.setProperty('--accent', acc);
+            document.documentElement.style.setProperty('--primary-hover', mix(acc, isDark ? '#ffffff' : '#000000', 0.14));
         })();
     </script>
     <script>
