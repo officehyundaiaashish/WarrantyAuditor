@@ -8806,6 +8806,51 @@
             #screen-backup #bpanel-local {
                 padding: 16px !important;
             }
+            /* Security Settings full stretch top/bottom/left/right on mobile */
+            #screen-security.active {
+                display: flex !important;
+                flex-direction: column !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                min-width: 0 !important;
+                min-height: calc(100dvh - 136px) !important;
+                padding: 10px 10px calc(20px + env(safe-area-inset-bottom, 0px)) !important;
+                overflow-x: hidden !important;
+                overflow-y: auto !important;
+                -webkit-overflow-scrolling: touch !important;
+                box-sizing: border-box !important;
+            }
+            #screen-security > .flex-between,
+            #screen-security > .card {
+                max-width: none !important;
+                width: 100% !important;
+                min-width: 0 !important;
+                margin-left: 0 !important;
+                margin-right: 0 !important;
+                box-sizing: border-box !important;
+            }
+            #screen-security > .card {
+                flex: 1 1 auto !important;
+                display: flex !important;
+                flex-direction: column !important;
+                gap: 12px !important;
+                padding: 16px !important;
+                border-radius: 16px !important;
+            }
+            #screen-security > .card > p {
+                margin: 0 !important;
+                flex: 0 0 auto !important;
+            }
+            #screen-security > .card > div {
+                flex: 1 1 auto !important;
+                display: flex !important;
+                flex-direction: column !important;
+                justify-content: center !important;
+                margin-bottom: 0 !important;
+                padding: 18px 16px !important;
+                width: 100% !important;
+                box-sizing: border-box !important;
+            }
         }
         /* New Audit / Setup Audit full clean fit on mobile matching Reports & Export (no clipping) */
         @media (max-width: 760px) {
@@ -9200,7 +9245,7 @@
                         <span id="setting-bulk-mark-clean-status" style="font-size:0.68rem; font-weight:700; padding:2px 8px; border-radius:999px; border:1px solid rgba(148,163,184,0.30); background:rgba(148,163,184,0.14); color:var(--text-muted);">Disabled</span>
                     </div>
                     <p style="margin:0; font-size:0.8rem; color:var(--text-muted); line-height:1.45;">
-                        Show a quick button in the Audit Workspace to mark all Pending and Unclear claims in the active month as Clean. Disabled by default.
+                        Quick button to mark all claims as Clean.
                     </p>
                 </div>
                 <label style="flex-shrink:0; display:inline-flex; align-items:center; gap:8px; cursor:pointer;">
