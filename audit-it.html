@@ -7155,8 +7155,6 @@
             </div>
         </h1>
         <div style="display:flex;gap:6px;align-items:center;">
-            <!-- Real-time multi-device sync status indicator -->
-            <span id="header-sync-slot" style="display:inline-flex;align-items:center;"></span>
             <!-- Refresh button (PC installed PWA only) -->
             <button class="theme-toggle" id="header-refresh-btn" onclick="refreshInstalledApp()" title="Refresh App" aria-label="Refresh App" style="display:none;">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
@@ -11647,18 +11645,80 @@
             }
         }
 
+        function toFriendlySaveError(rawErr) {
+            const msg = String(rawErr || '').toLowerCase();
+            if (!navigator.onLine || /offline|network|fetch|failed to get document|unavailable/.test(msg)) {
+                return 'Your internet connection looks unstable right now. Nothing was lost — you can save a temporary draft on this phone and try again once signal returns.';
+            }
+            if (/permission|unauthenticated|auth|expired|forbidden|401|403/.test(msg)) {
+                return 'Your login session needs a quick refresh. Please sign in again and retry — nothing was lost.';
+            }
+            if (/too large|exceed|quota|resource-exhausted|size/.test(msg)) {
+                return 'This update is a little too large to save in one go. Please try saving smaller batches or contact support.';
+            }
+            if (/timeout|deadline|aborted|busy/.test(msg)) {
+                return 'It took too long to reach the system right now. Please wait a moment and tap Save again.';
+            }
+            return 'Something unexpected interrupted saving. Your edits are still right here on screen — please try again in a moment.';
+        }
+
+        function showSaveResultDialog(type, title, message, options) {
+            const opts = options || {};
+            const existing = document.getElementById('ws-result-modal');
+            if (existing) existing.remove();
+            const isOk = type === 'success';
+            const accent = isOk ? '#10b981' : '#ef4444';
+            const bgTint = isOk ? 'rgba(16,185,129,0.14)' : 'rgba(239,68,68,0.13)';
+            const iconSvg = isOk
+                ? `<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="${accent}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`
+                : `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="${accent}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>`;
+
+            const modal = document.createElement('div');
+            modal.id = 'ws-result-modal';
+            modal.style.cssText = 'position:fixed;inset:0;z-index:10070;background:rgba(15,23,42,0.52);backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center;padding:18px;animation:waResFade 0.18s ease;';
+            modal.innerHTML = `
+                <style>
+                    @keyframes waResFade { from { opacity:0; } to { opacity:1; } }
+                    @keyframes waResPop { 0% { opacity:0; transform:scale(0.88) translateY(8px); } 100% { opacity:1; transform:scale(1) translateY(0); } }
+                </style>
+                <div style="background:var(--surface);color:var(--text-main);border:1px solid var(--border);border-radius:22px;padding:24px 22px 20px;width:100%;max-width:340px;text-align:center;box-shadow:0 24px 56px rgba(15,23,42,0.28);animation:waResPop 0.24s cubic-bezier(0.22,1,0.36,1);">
+                    <div style="width:62px;height:62px;margin:0 auto 14px;border-radius:50%;background:${bgTint};display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 6px ${isOk ? 'rgba(16,185,129,0.08)' : 'rgba(239,68,68,0.08)'};">
+                        ${iconSvg}
+                    </div>
+                    <div style="font-size:1.08rem;font-weight:800;margin-bottom:6px;letter-spacing:-0.01em;">${title}</div>
+                    <p style="font-size:0.84rem;color:var(--text-muted);line-height:1.5;margin:0 0 18px;">${message}</p>
+                    <div style="display:flex;flex-direction:column;gap:8px;">
+                        ${opts.onSaveTemp ? `<button type="button" id="ws-res-temp-btn" class="btn" style="margin:0;width:100%;color:#b45309;border-color:rgba(245,158,11,0.45);font-weight:700;">Save Temporary Draft on Device</button>` : ''}
+                        <button type="button" id="ws-res-ok-btn" class="btn primary" style="margin:0;width:100%;background:${isOk ? accent : 'var(--primary)'};border-color:${isOk ? accent : 'var(--primary)'};color:#fff;font-weight:700;padding:11px 16px;">${isOk ? 'Done' : 'Got It'}</button>
+                    </div>
+                </div>`;
+            document.body.appendChild(modal);
+
+            const close = () => {
+                modal.remove();
+                if (typeof opts.onClose === 'function') opts.onClose();
+            };
+            modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
+            document.getElementById('ws-res-ok-btn').onclick = close;
+            if (opts.onSaveTemp) {
+                document.getElementById('ws-res-temp-btn').onclick = () => {
+                    modal.remove();
+                    opts.onSaveTemp();
+                };
+            }
+        }
+
         async function saveWorkspaceChanges(afterSuccess) {
             if (!currentSessionKey) return;
             const dirtyCount = getWorkspaceDirtyCount();
             if (dirtyCount === 0) {
-                if (typeof showToast === 'function') showToast('All changes are already saved.', 'info', 2000);
-                if (typeof afterSuccess === 'function') afterSuccess();
+                showSaveResultDialog('success', 'Already Up to Date', 'There are no new changes waiting to be saved.', { onClose: afterSuccess });
                 return;
             }
             showLoader(true);
             try {
                 const session = await localforage.getItem(currentSessionKey);
-                if (!session) throw new Error('Could not find this audit on screen.');
+                if (!session) throw new Error('missing_local_session');
                 session.audit_data = JSON.parse(JSON.stringify(currentAuditData || {}));
                 session.last_saved = new Date().toLocaleString();
 
@@ -11669,10 +11729,12 @@
                         _sessionSnapshot = JSON.parse(JSON.stringify(currentAuditData || {}));
                         updateWorkspaceDirtyUI();
                         showLoader(false);
-                        if (typeof showToast === 'function') {
-                            showToast(`Saved ${dirtyCount} change${dirtyCount === 1 ? '' : 's'}!`, 'success', 2600);
-                        }
-                        if (typeof afterSuccess === 'function') afterSuccess();
+                        showSaveResultDialog(
+                            'success',
+                            'Saved Successfully!',
+                            `All <b>${dirtyCount}</b> change${dirtyCount === 1 ? '' : 's'} ${dirtyCount === 1 ? 'has' : 'have'} been updated safely.`,
+                            { onClose: afterSuccess }
+                        );
                         return;
                     }
                     if (res && res.offline) {
@@ -11680,16 +11742,31 @@
                         showOfflineSaveChoiceDialog(dirtyCount, afterSuccess);
                         return;
                     }
-                    throw new Error((res && res.error) || 'Could not save right now.');
+                    throw new Error((res && res.error) || 'save_failed');
                 }
                 await localforage.setItem(currentSessionKey, session);
                 _sessionSnapshot = JSON.parse(JSON.stringify(currentAuditData || {}));
                 updateWorkspaceDirtyUI();
                 showLoader(false);
-                if (typeof afterSuccess === 'function') afterSuccess();
+                showSaveResultDialog(
+                    'success',
+                    'Saved Successfully!',
+                    `All <b>${dirtyCount}</b> change${dirtyCount === 1 ? '' : 's'} ${dirtyCount === 1 ? 'has' : 'have'} been saved.`,
+                    { onClose: afterSuccess }
+                );
             } catch (err) {
                 showLoader(false);
-                showAppAlert('Could not save your changes right now. Please try again.\n\n' + (err.message || err));
+                const friendlyMsg = toFriendlySaveError(err && err.message ? err.message : err);
+                showSaveResultDialog('error', "Couldn't Save Changes", friendlyMsg, {
+                    onSaveTemp: async () => {
+                        const titleEl = document.getElementById('workspace-title');
+                        if (window.CloudSyncModule && typeof window.CloudSyncModule.saveTempDraft === 'function') {
+                            await window.CloudSyncModule.saveTempDraft(currentSessionKey, currentAuditData, titleEl ? titleEl.innerText : '');
+                        }
+                        if (typeof showToast === 'function') showToast('Saved temporary draft on this device.', 'warning', 3200);
+                        if (typeof afterSuccess === 'function') afterSuccess();
+                    }
+                });
             }
         }
 
@@ -17099,11 +17176,6 @@ Upload the correct file.`);
                 let avId = Number(localStorage.getItem('profile_avatar_' + dealerID) || 1);
                 let nick = localStorage.getItem('profile_nickname_' + dealerID) || '';
                 _applyProfileToSheet(avId, nick);
-
-                const backupBtn = document.getElementById('sheet-backup-btn');
-                const restoreBtn = document.getElementById('sheet-restore-btn');
-                backupBtn.classList.remove('dp-disabled');
-                restoreBtn.classList.remove('dp-disabled');
 
                 // Sync latest avatar & nickname from Firebase in background
                 if (window._fbDb && window._fbDoc && window._fbGetDoc) {
