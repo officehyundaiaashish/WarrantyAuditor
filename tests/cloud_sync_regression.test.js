@@ -125,6 +125,7 @@ assert.match(html, /window\._sessionRamCache/, 'Insights must use a session RAM 
 assert.ok(!html.includes('if (document.hidden) clearSessionRamCache()'), 'Session RAM cache must stay warm while app is minimized');
 assert.match(rules, /exists\(\/databases\/\$\(database\)\/documents\/users\/\$\(userId\)\/auditors\//, 'Server rules must verify auditor profile exists before closing or generating audit number');
 assert.match(html, /Internet Required for Reports/, 'Reports Excel/PDF must verify against server before downloading');
+assert.match(html, /window\._hideStartupLoader/, 'App must hold loading screen until account verification completes');
 const sc = fs.readFileSync(path.join(ROOT, 'modules/sublet_claims/sublet_claims.js'), 'utf8');
 assert.match(sc, /id="sc-date-from"/, 'Sublet Claims must have From/To date range');
 assert.match(sc, /id="sc-search-apply-btn"/, 'Sublet Claims must have Search button');
