@@ -11933,11 +11933,20 @@
             const existing = document.getElementById('ws-result-modal');
             if (existing) existing.remove();
             const isOk = type === 'success';
-            const accent = isOk ? '#10b981' : '#ef4444';
-            const bgTint = isOk ? 'rgba(16,185,129,0.14)' : 'rgba(239,68,68,0.13)';
+            const isWarn = type === 'warning';
+            const isInfo = type === 'info';
+            const accent = isOk ? '#10b981' : (isWarn ? '#f59e0b' : (isInfo ? 'var(--primary, #3b82f6)' : '#ef4444'));
+            const bgTint = isOk
+                ? 'rgba(16,185,129,0.14)'
+                : (isWarn ? 'rgba(245,158,11,0.15)' : (isInfo ? 'rgba(59,130,246,0.14)' : 'rgba(239,68,68,0.13)'));
+            const ringTint = isOk
+                ? 'rgba(16,185,129,0.08)'
+                : (isWarn ? 'rgba(245,158,11,0.09)' : (isInfo ? 'rgba(59,130,246,0.08)' : 'rgba(239,68,68,0.08)'));
             const iconSvg = isOk
                 ? `<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="${accent}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`
-                : `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="${accent}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>`;
+                : (isWarn
+                    ? `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="${accent}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>`
+                    : `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="${accent}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>`);
 
             const modal = document.createElement('div');
             modal.id = 'ws-result-modal';
@@ -11948,19 +11957,20 @@
                     @keyframes waResPop { 0% { opacity:0; transform:scale(0.88) translateY(8px); } 100% { opacity:1; transform:scale(1) translateY(0); } }
                 </style>
                 <div style="background:var(--surface);color:var(--text-main);border:1px solid var(--border);border-radius:22px;padding:24px 22px 20px;width:100%;max-width:340px;text-align:center;box-shadow:0 24px 56px rgba(15,23,42,0.28);animation:waResPop 0.24s cubic-bezier(0.22,1,0.36,1);">
-                    <div style="width:62px;height:62px;margin:0 auto 14px;border-radius:50%;background:${bgTint};display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 6px ${isOk ? 'rgba(16,185,129,0.08)' : 'rgba(239,68,68,0.08)'};">
+                    <div style="width:62px;height:62px;margin:0 auto 14px;border-radius:50%;background:${bgTint};display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 6px ${ringTint};">
                         ${iconSvg}
                     </div>
                     <div style="font-size:1.08rem;font-weight:800;margin-bottom:6px;letter-spacing:-0.01em;">${title}</div>
                     <p style="font-size:0.84rem;color:var(--text-muted);line-height:1.5;margin:0 0 18px;">${message}</p>
                     <div style="display:flex;flex-direction:column;gap:8px;">
                         ${opts.onSaveTemp ? `<button type="button" id="ws-res-temp-btn" class="btn" style="margin:0;width:100%;color:#b45309;border-color:rgba(245,158,11,0.45);font-weight:700;">Save Temporary Draft on Device</button>` : ''}
-                        <button type="button" id="ws-res-ok-btn" class="btn primary" style="margin:0;width:100%;background:${isOk ? accent : 'var(--primary)'};border-color:${isOk ? accent : 'var(--primary)'};color:#fff;font-weight:700;padding:11px 16px;">${isOk ? 'Done' : 'Got It'}</button>
+                        <button type="button" id="ws-res-ok-btn" class="btn primary" style="margin:0;width:100%;background:${isOk ? accent : (isWarn ? '#d97706' : 'var(--primary)')};border-color:${isOk ? accent : (isWarn ? '#d97706' : 'var(--primary)')};color:#fff;font-weight:700;padding:11px 16px;">${isOk ? 'Done' : 'Got It'}</button>
                     </div>
                 </div>`;
             document.body.appendChild(modal);
 
             const close = () => {
+                if (modal._autoTimer) clearTimeout(modal._autoTimer);
                 modal.remove();
                 if (typeof opts.onClose === 'function') opts.onClose();
             };
@@ -11968,9 +11978,13 @@
             document.getElementById('ws-res-ok-btn').onclick = close;
             if (opts.onSaveTemp) {
                 document.getElementById('ws-res-temp-btn').onclick = () => {
+                    if (modal._autoTimer) clearTimeout(modal._autoTimer);
                     modal.remove();
                     opts.onSaveTemp();
                 };
+            }
+            if (opts.autoCloseMs && Number(opts.autoCloseMs) > 0) {
+                modal._autoTimer = setTimeout(close, Number(opts.autoCloseMs));
             }
         }
 
@@ -14869,11 +14883,17 @@ Upload the correct file.`);
         // JS § 11 — TOAST NOTIFICATIONS
         // ═══════════════════════════════════════════════════════ââ€¢
         function showToast(msg, type, dur) {
-            let t = document.getElementById('gist-toast');
-            if (!t) { t = document.createElement('div'); t.id = 'gist-toast'; t.style.cssText = 'position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:9999;max-width:92vw;width:380px;padding:14px 18px;border-radius:20px;font-size:0.8rem;font-weight:600;line-height:1.5;box-shadow:0 8px 32px rgba(0,0,0,0.22);cursor:pointer;transition:opacity 0.3s;'; t.onclick = () => { t.style.opacity = '0'; setTimeout(() => { if (t.parentNode) t.remove(); }, 300); }; document.body.appendChild(t); }
-            const S = { danger: { bg: 'rgba(239,68,68,0.97)', b: '#ef4444', c: '#fff', icon: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>' }, warning: { bg: 'rgba(245,158,11,0.97)', b: '#f59e0b', c: '#111', icon: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>' }, success: { bg: 'rgba(16,185,129,0.97)', b: '#10b981', c: '#fff', icon: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>' } };
-            const s = S[type] || S.success; t.style.background = s.bg; t.style.border = '1px solid ' + s.b; t.style.color = s.c; t.style.opacity = '1'; t.style.display = 'flex'; t.style.alignItems = 'center'; t.style.gap = '10px'; t.innerHTML = s.icon + '<span>' + msg + '</span>';
-            if (t._x) clearTimeout(t._x); t._x = setTimeout(() => { t.style.opacity = '0'; setTimeout(() => { if (t.parentNode) t.remove(); }, 300); }, (dur || 5000));
+            const old = document.getElementById('gist-toast');
+            if (old) old.remove();
+            const map = {
+                success: { dlgType: 'success', title: 'Done' },
+                warning: { dlgType: 'warning', title: 'Notice' },
+                danger: { dlgType: 'error', title: 'Something Went Wrong' },
+                error: { dlgType: 'error', title: 'Something Went Wrong' },
+                info: { dlgType: 'info', title: 'Info' }
+            };
+            const cfg = map[String(type || 'info').toLowerCase()] || map.info;
+            showSaveResultDialog(cfg.dlgType, cfg.title, String(msg || ''));
         }
 
         let _syncTimer = null, _syncing = false, _syncPending = false;
