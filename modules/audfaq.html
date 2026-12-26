@@ -37,6 +37,23 @@
 
         /* ── Reset & Base ── */
         *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        /* Hide scrollbars on mobile only (keep desktop untouched) */
+        @media (max-width: 768px) {
+            html, body, html *, body * {
+                scrollbar-width: none !important;
+                -ms-overflow-style: none !important;
+            }
+            html::-webkit-scrollbar,
+            body::-webkit-scrollbar,
+            html *::-webkit-scrollbar,
+            body *::-webkit-scrollbar,
+            html *::-webkit-scrollbar:horizontal,
+            html *::-webkit-scrollbar:vertical {
+                display: none !important;
+                width: 0 !important;
+                height: 0 !important;
+            }
+        }
         body {
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
             -webkit-font-smoothing: antialiased;
@@ -1061,6 +1078,116 @@
                     </div>
                     <div class="faq-answer">
                         When starting a <strong>New Audit</strong>, the From and To date fields default to the current month. You can adjust them using the month/date pickers to match the exact claim period you are auditing.
+                    </div>
+                </div>
+            </div>
+
+            <!-- Category: Freight Claims, Sublet Claims & NDMS Claims -->
+            <div class="faq-category" data-cat="freight claims sublet claims ndms claims modify excel staging discard temporary draft">
+                <div class="faq-category-title">
+                    <svg viewBox="0 0 24 24"><rect x="1" y="3" width="15" height="13" rx="2"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
+                    Freight, Sublet &amp; NDMS Claims
+                </div>
+
+                <div class="faq-item" data-keywords="freight claims modify excel upload staging incremental merge discard temporary draft">
+                    <div class="faq-question" onclick="toggleFaq(this)">
+                        <span class="faq-question-text">How does the Freight Claims screen and Modify button work?</span>
+                        <svg class="faq-chevron" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+                    </div>
+                    <div class="faq-answer">
+                        When you upload an Excel/CSV file in <strong>Freight Claims</strong>, new and updated rows are staged in the table first — they do <strong>not</strong> blindly overwrite the server.
+                        <ul>
+                            <li>Summary pills (<strong>Unique</strong>, <strong>Parts</strong>, <strong>Freight</strong>) stay on a single line above the table.</li>
+                            <li>The big green <strong>Modify</strong> button appears right below them only when you have pending changes.</li>
+                            <li>Tapping <strong>Modify</strong> fetches the latest server ledger first and merges <strong>only the new rows and changed fields</strong>, preventing accidental overwrites from other devices.</li>
+                            <li>If you tap <strong>Back</strong> with unsaved changes, a warning dialog lets you <strong>Modify Server &amp; Exit</strong> (when online), <strong>Save Temporary Draft on Device</strong> (when offline), <strong>Discard Changes</strong>, or <strong>Stay Here</strong>.</li>
+                            <li>Refreshing or discarding without tapping Modify drops unsaved staged edits (unless saved as a temporary draft).</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="faq-item" data-keywords="sublet claims ledger import export search">
+                    <div class="faq-question" onclick="toggleFaq(this)">
+                        <span class="faq-question-text">What is the Sublet Claims screen used for?</span>
+                        <svg class="faq-chevron" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+                    </div>
+                    <div class="faq-answer">
+                        <strong>Sublet Claims</strong> manages sublet repair/service claim records in a searchable, date-filtered ledger. You can import claim spreadsheets, filter by date or claim details, export to Excel, and sync changes across devices via the cloud ledger.
+                    </div>
+                </div>
+
+                <div class="faq-item" data-keywords="ndms claims default date range one month server load filter sync">
+                    <div class="faq-question" onclick="toggleFaq(this)">
+                        <span class="faq-question-text">Why does the NDMS Claims screen default to a 1-month date range?</span>
+                        <svg class="faq-chevron" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+                    </div>
+                    <div class="faq-answer">
+                        The <strong>NDMS Claims</strong> filter defaults to a <strong>1-month date range</strong> to keep data pulling fast and prevent unnecessary load on the server. You can manually expand the From/To dates or use presets (Today, 7D, 30D) whenever you need a wider range.
+                    </div>
+                </div>
+            </div>
+
+            <!-- Category: NDMS Portal, Cloud Sync & Tech Server -->
+            <div class="faq-category" data-cat="tech server ndms portal supabase relay bridge firestore cloud sync architecture offline draft tombstones">
+                <div class="faq-category-title">
+                    <svg viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
+                    Tech Server, NDMS Portal &amp; Cloud Sync
+                </div>
+
+                <div class="faq-item" data-keywords="cloud sync firestore manual save chunked ledger gzip compression">
+                    <div class="faq-question" onclick="toggleFaq(this)">
+                        <span class="faq-question-text">How does the Cloud Sync server store and sync my data?</span>
+                        <svg class="faq-chevron" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+                    </div>
+                    <div class="faq-answer">
+                        Audit-it uses <strong>Google Firebase (Firestore)</strong> paired with local <strong>IndexedDB</strong> (<code>localforage</code>) so the app stays fast and works offline:
+                        <ul>
+                            <li><strong>Manual Save / Modify model:</strong> Changes in the Audit Workspace and Freight Claims stay local until you tap <strong>Save</strong> or <strong>Modify</strong>. No noisy background popups fire on every claim entry.</li>
+                            <li><strong>Audit entries:</strong> Stored per dealer under <code>users/{dealerId}/audits/{auditId}/entries</code> so only edited claims are written instead of replacing whole audits.</li>
+                            <li><strong>Chunked &amp; compressed ledgers:</strong> Large ledgers (<code>freight_claims</code>, <code>sublet_claims</code>, <code>mrs_ledger</code>, <code>custom_codes</code>) are gzip-compressed and split into versioned chunks for safe, reliable cloud storage.</li>
+                            <li><strong>Ownership &amp; delete safety:</strong> Local data is locked to the signed-in Dealer ID. PIN-verified deletions write <strong>tombstones</strong> so deleted audits never reappear on other devices.</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="faq-item" data-keywords="offline temporary draft device localforage restore internet">
+                    <div class="faq-question" onclick="toggleFaq(this)">
+                        <span class="faq-question-text">What happens if I lose internet while editing?</span>
+                        <svg class="faq-chevron" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+                    </div>
+                    <div class="faq-answer">
+                        If your internet drops while you have unsaved changes (in the Audit Workspace or Freight Claims), you can tap <strong>Save Temporary Draft on Device</strong>. Your pending edits are stored safely in <code>IndexedDB</code> on that device and automatically offered for <strong>Save / Modify</strong> when you come back online.
+                    </div>
+                </div>
+
+                <div class="faq-item" data-keywords="ndms portal supabase relay channel url key tech server bridge">
+                    <div class="faq-question" onclick="toggleFaq(this)">
+                        <span class="faq-question-text">What is the NDMS Portal and Supabase Relay (Tech Server)?</span>
+                        <svg class="faq-chevron" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+                    </div>
+                    <div class="faq-answer">
+                        <strong>NDMS Portal</strong> connects Warranty Auditor with live NDMS claim, vehicle, and warranty lookup screens using a <strong>Supabase Relay</strong> channel:
+                        <ul>
+                            <li>You configure the relay with your <strong>Project URL</strong>, <strong>Channel ID</strong>, and <strong>Publishable/Anon Key</strong> directly on your device.</li>
+                            <li>Credentials stay in local browser storage and are masked in the UI.</li>
+                            <li>Requests and synced claim payloads pass through your configured channel without exposing master server credentials.</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="faq-item" data-keywords="auditors management profiles ui density compact mode rounded pill scrollbar mobile keypad">
+                    <div class="faq-question" onclick="toggleFaq(this)">
+                        <span class="faq-question-text">What other screens and UI features are available?</span>
+                        <svg class="faq-chevron" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+                    </div>
+                    <div class="faq-answer">
+                        <ul>
+                            <li><strong>Auditors Management:</strong> Manage auditor profiles, DOBs, and active status.</li>
+                            <li><strong>Menu Reorder:</strong> Customize the order of home menu tiles to fit your workflow.</li>
+                            <li><strong>4 UI Density Modes:</strong> Switch between Comfortable and Compact layouts (<code>data-compact</code> 1–4) while keeping Google pill-rounded buttons, inputs, and date pickers consistent.</li>
+                            <li><strong>Mobile-friendly scrolling:</strong> Scrollbars are automatically hidden on mobile screens for a cleaner app-like view while staying available on desktop.</li>
+                            <li><strong>Per-device Keypad Mode:</strong> Your choice of Keyboard / Numeric Keypad / Custom Floating Numpad is remembered per device in <code>localStorage</code>.</li>
+                        </ul>
                     </div>
                 </div>
             </div>
