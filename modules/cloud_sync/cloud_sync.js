@@ -1,0 +1,1240 @@
+/**
+ * Warranty Auditor — Live Per-ID Multi-Device Cloud Sync (Offline-First)
+ *
+ * Design guarantees:
+ * 1. Monthly uploaded audit base list is written ONCE and locked READ-ONLY by Firestore rules.
+ * 2. Claim markings are stored individually by Claim ID under /audits/{auditId}/entries/{claimDocId}.
+ *    Different claims edited on different devices NEVER overwrite each other.
+ *    Same claim edited on two devices keeps the newest timestamp (no silent wipes).
+ * 3. Works 100% offline: changes save locally first, enter a persistent sync queue,
+ *    and quietly sync the moment internet comes back.
+ * 4. Audits are NEVER deleted silently by sync — deletion only happens when the user
+ *    explicitly confirms and verifies their PIN, writing a tombstone to /auditDeletes.
+ * 5. Existing local audits, Freight Claims, MRS Ledger, and Custom Codes auto-migrate
+ *    safely (create-only for base lists) when signed in online.
+ */
+
+(function (root, factory) {
+    if (typeof define === 'function' && define.amd) {
+        define([], factory);
+    } else if (typeof module === 'object' && module.exports) {
+        module.exports = factory();
+    } else {
+        root.CloudSyncModule = factory();
+    }
+}(typeof self !== 'undefined' ? self : this, function () {
+    'use strict';
+
+    const QUEUE_KEY = 'cloud_sync_queue_v1';
+    const META_KEY = 'cloud_sync_meta_v1';
+    const DEVICE_KEY = 'cloud_sync_device_id';
+    const MAX_RAW_BASE_BYTES = 750000;
+    const CHUNK_SIZE = 750000;
+
+    let started = false;
+    let activeDealerId = '';
+    let activeAuditListenerKey = '';
+    let unsubs = [];
+    let activeEntriesUnsub = null;
+    let flushing = false;
+    let retryTimer = null;
+    let syncState = 'idle'; // 'idle' | 'syncing' | 'synced' | 'offline' | 'error'
+    let syncMessage = '';
+    let applyingRemote = false;
+
+    // In-memory state mirror
+    let metaCache = {
+        audits: {},       // auditId -> { entriesSnap: {claimNo: {hash, updatedAtMs}}, metaUpdatedAtMs: number, uploaded: bool }
+        ledgers: {},      // ledgerId -> { updatedAtMs: number, hash: string }
+        tombstones: {}    // auditId -> deletedAtMs
+    };
+    let queueCache = [];
+
+    // ── Pure Helpers (also unit-tested directly) ────────────────────────────
+
+    function getDeviceId() {
+        try {
+            let id = localStorage.getItem(DEVICE_KEY);
+            if (!id) {
+                id = 'DEV-' + Math.random().toString(36).slice(2, 10).toUpperCase();
+                localStorage.setItem(DEVICE_KEY, id);
+            }
+            return id;
+        } catch (_) {
+            return 'DEV-LOCAL';
+        }
+    }
+
+    function safeDocId(raw) {
+        const str = String(raw || '').trim();
+        if (!str) return 'unknown';
+        // Reversible safe Firestore document ID (no slashes, max 120 chars)
+        let out = str
+            .replace(/%/g, '%25')
+            .replace(/\//g, '%2F')
+            .replace(/\./g, '%2E')
+            .replace(/\s+/g, '_')
+            .replace(/[^a-zA-Z0-9_%-]/g, '_');
+        if (out === '__' || /^__.*__$/.test(out)) out = 'id_' + out;
+        return out.slice(0, 120);
+    }
+
+    function stableStringify(val) {
+        if (val === null || val === undefined) return 'null';
+        if (typeof val !== 'object') return JSON.stringify(val);
+        if (Array.isArray(val)) return '[' + val.map(stableStringify).join(',') + ']';
+        const keys = Object.keys(val).sort();
+        return '{' + keys.map(k => JSON.stringify(k) + ':' + stableStringify(val[k])).join(',') + '}';
+    }
+
+    function simpleHash(str) {
+        const s = String(str || '');
+        let h = 2166136261;
+        for (let i = 0; i < s.length; i++) {
+            h ^= s.charCodeAt(i);
+            h = Math.imul(h, 16777619);
+        }
+        return (h >>> 0).toString(16);
+    }
+
+    function diffAuditEntries(prevAuditData, nextAuditData, nowMs) {
+        const prev = (prevAuditData && typeof prevAuditData === 'object') ? prevAuditData : {};
+        const next = (nextAuditData && typeof nextAuditData === 'object') ? nextAuditData : {};
+        const ts = nowMs || Date.now();
+        const changes = [];
+        const allKeys = new Set([...Object.keys(prev), ...Object.keys(next)]);
+        allKeys.forEach(claimNo => {
+            const p = prev[claimNo];
+            const n = next[claimNo];
+            const pStr = p ? stableStringify(p) : '';
+            const nStr = n ? stableStringify(n) : '';
+            if (pStr === nStr) return;
+            if (!n) {
+                changes.push({
+                    claimNo,
+                    cleared: true,
+                    entry: null,
+                    updatedAtMs: ts,
+                    updatedAt: new Date(ts).toISOString()
+                });
+            } else {
+                const entryTs = ts;
+                changes.push({
+                    claimNo,
+                    cleared: false,
+                    entry: JSON.parse(JSON.stringify(n)),
+                    updatedAtMs: entryTs,
+                    updatedAt: new Date(entryTs).toISOString()
+                });
+            }
+        });
+        return changes;
+    }
+
+    function mergeEntry(localEntry, localTs, remoteDoc) {
+        if (!remoteDoc || typeof remoteDoc !== 'object') return { apply: false };
+        const remoteTs = Number(remoteDoc.updatedAtMs || 0);
+        const curTs = Number(localTs || 0);
+        if (remoteTs < curTs) {
+            return { apply: false, reason: 'local_newer' };
+        }
+        if (remoteDoc.cleared === true) {
+            return { apply: true, cleared: true, entry: null, updatedAtMs: remoteTs };
+        }
+        if (remoteDoc.entry && typeof remoteDoc.entry === 'object') {
+            return { apply: true, cleared: false, entry: remoteDoc.entry, updatedAtMs: remoteTs };
+        }
+        return { apply: false };
+    }
+
+    function shouldApplyRemoteMeta(localTs, remoteTs) {
+        return Number(remoteTs || 0) >= Number(localTs || 0);
+    }
+
+    function chunkString(str, size) {
+        const s = String(str || '');
+        const max = size || CHUNK_SIZE;
+        if (!s) return [];
+        const out = [];
+        for (let i = 0; i < s.length; i += max) {
+            out.push(s.slice(i, i + max));
+        }
+        return out;
+    }
+
+    async function gzipToBase64(text) {
+        if (typeof CompressionStream === 'undefined') return null;
+        const cs = new CompressionStream('gzip');
+        const writer = cs.writable.getWriter();
+        writer.write(new TextEncoder().encode(text));
+        writer.close();
+        const ab = await new Response(cs.readable).arrayBuffer();
+        const bytes = new Uint8Array(ab);
+        let bin = '';
+        for (let i = 0; i < bytes.length; i += 0x8000) {
+            bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+        }
+        return btoa(bin);
+    }
+
+    async function gunzipFromBase64(b64) {
+        if (typeof DecompressionStream === 'undefined') {
+            throw new Error('This browser cannot decompress gzip sync data.');
+        }
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        const ds = new DecompressionStream('gzip');
+        const writer = ds.writable.getWriter();
+        writer.write(bytes);
+        writer.close();
+        const ab = await new Response(ds.readable).arrayBuffer();
+        return new TextDecoder().decode(ab);
+    }
+
+    async function encodeBaseRows(rows) {
+        const arr = Array.isArray(rows) ? rows : [];
+        const json = JSON.stringify(arr);
+        if (json.length <= MAX_RAW_BASE_BYTES) {
+            return { data: json, encoding: 'json', count: arr.length };
+        }
+        const gz = await gzipToBase64(json);
+        if (gz && gz.length <= 890000) {
+            return { data: gz, encoding: 'gzip-b64', count: arr.length };
+        }
+        throw new Error('Audit list is too large for a single read-only document.');
+    }
+
+    async function decodeBaseRows(data, encoding) {
+        if (!data) return [];
+        const txt = encoding === 'gzip-b64' ? await gunzipFromBase64(data) : data;
+        const parsed = JSON.parse(txt);
+        return Array.isArray(parsed) ? parsed : [];
+    }
+
+    function pickMutableMeta(sessionData, auditId, nowMs) {
+        const out = {
+            finalized: !!sessionData.finalized,
+            last_saved: String(sessionData.last_saved || new Date(nowMs).toLocaleString()).slice(0, 80),
+            updatedAt: new Date(nowMs).toISOString(),
+            updatedAtMs: nowMs,
+            updatedByDevice: getDeviceId()
+        };
+        const optStrings = [
+            'year', 'root_key', 'audit_remark',
+            'auditor_id', 'auditor_name', 'auditor_dealer_code', 'auditor_designation',
+            'auditor_phone', 'auditor_email', 'auditor_dob', 'auditor_marital_status',
+            'audit_number'
+        ];
+        optStrings.forEach(k => {
+            if (sessionData[k] !== undefined && sessionData[k] !== null && String(sessionData[k]) !== '') {
+                out[k] = String(sessionData[k]).slice(0, k === 'audit_remark' ? 1000 : 160);
+            }
+        });
+        const rev = Number(sessionData.revision_number || 0);
+        if (rev >= 1) out.revision_number = Math.floor(rev);
+        const cancelCount = Number(sessionData.audit_cancel_count || 0);
+        if (cancelCount >= 0) out.audit_cancel_count = Math.floor(cancelCount);
+        if (Array.isArray(sessionData.audit_cancel_history)) {
+            out.audit_cancel_history = sessionData.audit_cancel_history.slice(0, 100);
+        }
+        if (!out.root_key) {
+            out.root_key = auditId.includes('_rev_') ? auditId.split('_rev_')[0] : auditId;
+        }
+        return out;
+    }
+
+    function sanitizeColMap(cm) {
+        const out = {};
+        if (!cm || typeof cm !== 'object') return out;
+        Object.keys(cm).slice(0, 40).forEach(k => {
+            const v = cm[k];
+            if (v !== undefined && v !== null) out[k] = v;
+        });
+        return out;
+    }
+
+    // ── Firebase Context Helpers ────────────────────────────────────────────
+
+    function getDealerId() {
+        try {
+            if (window._fbUser && window._fbUser.email) {
+                return window._fbUser.email.split('@')[0].toUpperCase();
+            }
+        } catch (_) {}
+        return '';
+    }
+
+    function isFbReady() {
+        return !!(
+            typeof window !== 'undefined' &&
+            window._fbUser && window._fbDb && window._fbDoc &&
+            window._fbSetDoc && window._fbGetDoc && window._fbCollection &&
+            window._fbGetDocs && window._fbUpdateDoc && window._fbDeleteDoc &&
+            window._fbOnSnapshot && getDealerId()
+        );
+    }
+
+    function hasLocalforage() {
+        return typeof window !== 'undefined' && window.localforage;
+    }
+
+    // ── Persistence for Queue & Sync Meta ───────────────────────────────────
+
+    async function loadInternalState() {
+        if (!hasLocalforage()) return;
+        try {
+            const m = await window.localforage.getItem(META_KEY);
+            if (m && typeof m === 'object') {
+                metaCache = {
+                    audits: m.audits || {},
+                    ledgers: m.ledgers || {},
+                    tombstones: m.tombstones || {}
+                };
+            }
+        } catch (_) {}
+        try {
+            const q = await window.localforage.getItem(QUEUE_KEY);
+            if (Array.isArray(q)) queueCache = q;
+        } catch (_) {}
+    }
+
+    async function saveMeta() {
+        if (!hasLocalforage()) return;
+        try { await window.localforage.setItem(META_KEY, metaCache); } catch (_) {}
+    }
+
+    async function saveQueue() {
+        if (!hasLocalforage()) return;
+        try { await window.localforage.setItem(QUEUE_KEY, queueCache); } catch (_) {}
+    }
+
+    function enqueueJob(job) {
+        // Deduplicate identical pending jobs so offline edits stay compact
+        if (job.type === 'entry') {
+            queueCache = queueCache.filter(j => !(j.type === 'entry' && j.auditId === job.auditId && j.claimNo === job.claimNo));
+        } else if (job.type === 'audit_meta') {
+            queueCache = queueCache.filter(j => !(j.type === 'audit_meta' && j.auditId === job.auditId));
+        } else if (job.type === 'ledger') {
+            queueCache = queueCache.filter(j => !(j.type === 'ledger' && j.ledgerId === job.ledgerId));
+        } else if (job.type === 'audit_create') {
+            queueCache = queueCache.filter(j => !(j.type === 'audit_create' && j.auditId === job.auditId));
+        }
+        queueCache.push(job);
+        saveQueue();
+        updateStatusBadge(navigator.onLine ? 'syncing' : 'offline');
+        if (navigator.onLine && isFbReady()) {
+            scheduleFlush(250);
+        } else {
+            scheduleFlush(5000);
+        }
+    }
+
+    function scheduleFlush(delayMs) {
+        if (retryTimer) clearTimeout(retryTimer);
+        retryTimer = setTimeout(() => {
+            retryTimer = null;
+            flushQueue();
+        }, delayMs);
+    }
+
+    // ── Status Pill UI (Subtle, Light & Dark Safe) ──────────────────────────
+
+    function injectStatusStyles() {
+        if (typeof document === 'undefined' || document.getElementById('cs-sync-styles')) return;
+        const st = document.createElement('style');
+        st.id = 'cs-sync-styles';
+        st.textContent = `
+        #cs-sync-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            line-height: 1;
+            border: 1px solid var(--border, #dadce0);
+            background: var(--surface, #ffffff);
+            color: var(--text-muted, #5f6368);
+            cursor: pointer;
+            white-space: nowrap;
+            transition: all 0.18s ease;
+            user-select: none;
+            -webkit-user-select: none;
+            flex-shrink: 0;
+        }
+        #cs-sync-pill:hover {
+            border-color: var(--primary, #1a73e8);
+            color: var(--text-main, #1f1f1f);
+        }
+        #cs-sync-pill .cs-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #94a3b8;
+            flex-shrink: 0;
+        }
+        #cs-sync-pill[data-state="synced"] .cs-dot { background: #10b981; }
+        #cs-sync-pill[data-state="synced"] { color: #059669; border-color: rgba(16,185,129,0.35); }
+        [data-theme="dark"] #cs-sync-pill[data-state="synced"] { color: #34d399; }
+        #cs-sync-pill[data-state="syncing"] .cs-dot {
+            background: var(--primary, #1a73e8);
+            animation: csPulse 1s ease-in-out infinite;
+        }
+        #cs-sync-pill[data-state="syncing"] { color: var(--primary, #1a73e8); border-color: color-mix(in srgb, var(--primary, #1a73e8) 38%, transparent); }
+        #cs-sync-pill[data-state="offline"] .cs-dot { background: #f59e0b; }
+        #cs-sync-pill[data-state="offline"] { color: #d97706; border-color: rgba(245,158,11,0.38); }
+        #cs-sync-pill[data-state="error"] .cs-dot { background: #ef4444; }
+        #cs-sync-pill[data-state="error"] { color: #dc2626; border-color: rgba(239,68,68,0.38); }
+        @keyframes csPulse {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.4); opacity: 0.5; }
+        }
+        @media (max-width: 600px) {
+            #cs-sync-pill { padding: 4px 8px; font-size: 0.66rem; }
+        }
+        `;
+        document.head.appendChild(st);
+    }
+
+    function ensureStatusPill() {
+        if (typeof document === 'undefined') return null;
+        injectStatusStyles();
+        let pill = document.getElementById('cs-sync-pill');
+        if (pill) return pill;
+
+        const mrBar = document.getElementById('mr-toolbar');
+        const menuScreen = document.getElementById('screen-menu');
+        pill = document.createElement('button');
+        pill.type = 'button';
+        pill.id = 'cs-sync-pill';
+        pill.setAttribute('data-state', syncState);
+        pill.title = 'Live multi-device sync status — tap to check now';
+        pill.innerHTML = '<span class="cs-dot"></span><span class="cs-lbl">Sync</span>';
+        pill.addEventListener('click', () => {
+            if (!navigator.onLine) {
+                if (typeof window.showToast === 'function') {
+                    window.showToast('You are offline. Changes are saved safely on this device and will sync automatically when online.', 'warning', 3500);
+                }
+                return;
+            }
+            manualSyncNow();
+        });
+
+        if (mrBar) {
+            pill.style.marginRight = 'auto';
+            mrBar.insertBefore(pill, mrBar.firstChild);
+        } else if (menuScreen) {
+            const holder = document.createElement('div');
+            holder.style.cssText = 'display:flex;justify-content:flex-end;margin-bottom:6px;';
+            holder.appendChild(pill);
+            menuScreen.insertBefore(holder, menuScreen.firstChild);
+        }
+        return pill;
+    }
+
+    function updateStatusBadge(state, label) {
+        syncState = state;
+        const textMap = {
+            idle: 'Live Sync',
+            syncing: queueCache.length > 0 ? `Syncing (${queueCache.length})` : 'Syncing…',
+            synced: 'Synced',
+            offline: queueCache.length > 0 ? `Offline (${queueCache.length} saved)` : 'Offline',
+            error: 'Sync retry pending'
+        };
+        syncMessage = label || textMap[state] || 'Live Sync';
+        if (typeof document === 'undefined') return;
+        const pill = ensureStatusPill();
+        if (!pill) return;
+        pill.setAttribute('data-state', state);
+        const lbl = pill.querySelector('.cs-lbl');
+        if (lbl) lbl.textContent = syncMessage;
+    }
+
+    // ── Cloud Write Operations ──────────────────────────────────────────────
+
+    async function writeAuditBaseCreateOnly(dealerId, auditId) {
+        const session = await window.localforage.getItem(auditId);
+        if (!session) return true; // nothing local to upload
+
+        // Respect intentional PIN-delete tombstone — never resurrect a deleted audit
+        if (metaCache.tombstones[auditId]) return true;
+
+        const ref = window._fbDoc(window._fbDb, 'users', dealerId, 'audits', auditId);
+        const existing = await window._fbGetDoc(ref);
+        if (existing.exists()) {
+            // Base list already safely locked in cloud — NEVER overwrite it!
+            metaCache.audits[auditId] = metaCache.audits[auditId] || { entriesSnap: {}, metaUpdatedAtMs: 0 };
+            metaCache.audits[auditId].uploaded = true;
+            await saveMeta();
+            return true;
+        }
+
+        const baseRows = (Array.isArray(session.filtered_data) && session.filtered_data.length > 0)
+            ? session.filtered_data
+            : (Array.isArray(session.raw_data) ? session.raw_data : []);
+        const encoded = await encodeBaseRows(baseRows);
+        const nowMs = Date.now();
+        const meta = pickMutableMeta(session, auditId, nowMs);
+        const docData = Object.assign({
+            auditId,
+            dealerID: dealerId,
+            month: String(session.month || auditId).slice(0, 160),
+            col_map: sanitizeColMap(session.col_map),
+            base_rows_json: encoded.data,
+            base_rows_encoding: encoded.encoding,
+            base_row_count: encoded.count,
+            createdAt: String(session.created_at || new Date(nowMs).toISOString()).slice(0, 64),
+            createdByUid: String((window._fbUser && window._fbUser.uid) || dealerId).slice(0, 128)
+        }, meta);
+
+        await window._fbSetDoc(ref, docData);
+
+        metaCache.audits[auditId] = {
+            entriesSnap: {},
+            metaUpdatedAtMs: nowMs,
+            uploaded: true
+        };
+
+        // Upload any existing markings inside this audit per Claim ID
+        const ad = session.audit_data || {};
+        const claims = Object.keys(ad);
+        for (let i = 0; i < claims.length; i++) {
+            const claimNo = claims[i];
+            const entry = ad[claimNo];
+            if (!entry) continue;
+            await writeSingleEntry(dealerId, auditId, {
+                claimNo,
+                cleared: false,
+                entry,
+                updatedAtMs: nowMs,
+                updatedAt: new Date(nowMs).toISOString()
+            });
+            metaCache.audits[auditId].entriesSnap[claimNo] = {
+                hash: simpleHash(stableStringify(entry)),
+                updatedAtMs: nowMs
+            };
+        }
+        await saveMeta();
+        return true;
+    }
+
+    async function writeAuditMetaUpdate(dealerId, auditId, metaPatch) {
+        if (metaCache.tombstones[auditId]) return true;
+        const ref = window._fbDoc(window._fbDb, 'users', dealerId, 'audits', auditId);
+        const snap = await window._fbGetDoc(ref);
+        if (!snap.exists()) {
+            return writeAuditBaseCreateOnly(dealerId, auditId);
+        }
+        const safePatch = Object.assign({}, metaPatch);
+        // Double-guarantee immutable fields are never sent on update
+        ['auditId', 'dealerID', 'month', 'col_map', 'base_rows_json', 'base_rows_encoding', 'base_row_count', 'createdAt', 'createdByUid']
+            .forEach(k => delete safePatch[k]);
+        if (!safePatch.audit_number && typeof window._fbDeleteField === 'function') {
+            safePatch.audit_number = window._fbDeleteField();
+        }
+        await window._fbUpdateDoc(ref, safePatch);
+        metaCache.audits[auditId] = metaCache.audits[auditId] || { entriesSnap: {}, metaUpdatedAtMs: 0, uploaded: true };
+        metaCache.audits[auditId].metaUpdatedAtMs = Math.max(metaCache.audits[auditId].metaUpdatedAtMs || 0, safePatch.updatedAtMs || Date.now());
+        await saveMeta();
+        return true;
+    }
+
+    async function writeSingleEntry(dealerId, auditId, job) {
+        if (metaCache.tombstones[auditId]) return true;
+        const entryId = safeDocId(job.claimNo);
+        const ref = window._fbDoc(window._fbDb, 'users', dealerId, 'audits', auditId, 'entries', entryId);
+
+        // Newest-write-wins check so an older offline device never overwrites a newer claim update
+        try {
+            const cur = await window._fbGetDoc(ref);
+            if (cur.exists()) {
+                const curTs = Number((cur.data() || {}).updatedAtMs || 0);
+                if (curTs > Number(job.updatedAtMs || 0)) {
+                    return true;
+                }
+            }
+        } catch (_) {}
+
+        await window._fbSetDoc(ref, {
+            claimNo: String(job.claimNo).slice(0, 120),
+            cleared: !!job.cleared,
+            entry: job.cleared ? null : job.entry,
+            updatedAt: job.updatedAt || new Date(job.updatedAtMs || Date.now()).toISOString(),
+            updatedAtMs: Number(job.updatedAtMs || Date.now()),
+            updatedByDevice: getDeviceId()
+        });
+        return true;
+    }
+
+    async function writeLedger(dealerId, ledgerId, payloadObj, count, updatedAtMs) {
+        const metaRef = window._fbDoc(window._fbDb, 'users', dealerId, 'ledgers', ledgerId);
+        // Protect newer cloud ledger from older offline device
+        try {
+            const curMeta = await window._fbGetDoc(metaRef);
+            if (curMeta.exists()) {
+                const curTs = Number((curMeta.data() || {}).updatedAtMs || 0);
+                if (curTs > Number(updatedAtMs || 0)) return true;
+            }
+        } catch (_) {}
+
+        const rawJson = JSON.stringify(payloadObj);
+        let encoding = 'json';
+        let encoded = rawJson;
+        if (rawJson.length > CHUNK_SIZE) {
+            const gz = await gzipToBase64(rawJson);
+            if (gz) {
+                encoding = 'gzip-b64';
+                encoded = gz;
+            }
+        }
+        const chunks = chunkString(encoded, CHUNK_SIZE);
+        const batchId = Date.now();
+        const chunksCol = window._fbCollection(window._fbDb, 'users', dealerId, 'ledgers', ledgerId, 'chunks');
+
+        for (let i = 0; i < chunks.length; i++) {
+            await window._fbSetDoc(window._fbDoc(chunksCol, 'chunk_' + i), {
+                idx: i,
+                data: chunks[i],
+                batch: batchId
+            });
+        }
+        // Clean up any leftover old chunks beyond chunks.length
+        try {
+            const existing = await window._fbGetDocs(chunksCol);
+            existing.forEach(d => {
+                const idx = Number((d.data() || {}).idx);
+                if (Number.isFinite(idx) && idx >= chunks.length) {
+                    window._fbDeleteDoc(d.ref).catch(() => {});
+                }
+            });
+        } catch (_) {}
+
+        await window._fbSetDoc(metaRef, {
+            ledgerId,
+            dealerID: dealerId,
+            totalChunks: Math.max(1, chunks.length),
+            count: Number(count || 0),
+            encoding,
+            batchId,
+            updatedAt: new Date(updatedAtMs || Date.now()).toISOString(),
+            updatedAtMs: Number(updatedAtMs || Date.now()),
+            updatedByDevice: getDeviceId()
+        });
+
+        metaCache.ledgers[ledgerId] = {
+            updatedAtMs: Number(updatedAtMs || Date.now()),
+            hash: simpleHash(rawJson)
+        };
+        await saveMeta();
+        return true;
+    }
+
+    // ── Queue Flusher ───────────────────────────────────────────────────────
+
+    async function flushQueue() {
+        if (flushing) return;
+        if (!navigator.onLine) {
+            updateStatusBadge('offline');
+            return;
+        }
+        if (!isFbReady()) return;
+        const dealerId = getDealerId();
+        if (!dealerId) return;
+        if (queueCache.length === 0) {
+            updateStatusBadge('synced');
+            return;
+        }
+
+        flushing = true;
+        updateStatusBadge('syncing');
+        const remaining = [];
+        let hadError = false;
+
+        while (queueCache.length > 0) {
+            const job = queueCache.shift();
+            try {
+                if (job.type === 'audit_create') {
+                    await writeAuditBaseCreateOnly(dealerId, job.auditId);
+                } else if (job.type === 'audit_meta') {
+                    await writeAuditMetaUpdate(dealerId, job.auditId, job.meta);
+                } else if (job.type === 'entry') {
+                    await writeSingleEntry(dealerId, job.auditId, job);
+                } else if (job.type === 'ledger') {
+                    const data = await readLocalLedger(job.ledgerId);
+                    if (data) {
+                        await writeLedger(dealerId, job.ledgerId, data.payload, data.count, job.updatedAtMs);
+                    }
+                }
+            } catch (err) {
+                console.warn('[CloudSync] Job deferred:', job.type, err);
+                remaining.push(job);
+                hadError = true;
+                if (!navigator.onLine) break;
+            }
+        }
+        if (queueCache.length > 0) remaining.push(...queueCache);
+        queueCache = remaining;
+        await saveQueue();
+        flushing = false;
+
+        if (hadError) {
+            updateStatusBadge(navigator.onLine ? 'error' : 'offline');
+            scheduleFlush(10000);
+        } else {
+            updateStatusBadge('synced');
+        }
+    }
+
+    async function readLocalLedger(ledgerId) {
+        if (ledgerId === 'freight_claims') {
+            const fc = await window.localforage.getItem('freight_claims_ledger');
+            if (!fc || !Array.isArray(fc.claims)) return null;
+            return { payload: fc, count: fc.claims.length };
+        }
+        if (ledgerId === 'mrs_ledger') {
+            const mrs = await window.localforage.getItem('mrs_ledger');
+            if (!Array.isArray(mrs)) return null;
+            const locked = await window.localforage.getItem('mrs_is_locked');
+            return { payload: { rows: mrs, locked: locked === 'true' || locked === true }, count: mrs.length };
+        }
+        if (ledgerId === 'custom_codes') {
+            try {
+                const raw = localStorage.getItem('auditor_custom_codes');
+                if (!raw) return null;
+                const parsed = JSON.parse(raw);
+                return { payload: parsed, count: Object.keys(parsed || {}).length };
+            } catch (_) {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    // ── Remote Pull & Live Listeners ────────────────────────────────────────
+
+    async function applyRemoteAuditDoc(dealerId, auditId, remoteData) {
+        if (!remoteData || !hasLocalforage()) return;
+        if (metaCache.tombstones[auditId]) return;
+
+        const remoteTs = Number(remoteData.updatedAtMs || 0);
+        const localMeta = metaCache.audits[auditId] || { entriesSnap: {}, metaUpdatedAtMs: 0, uploaded: true };
+        const existingLocal = await window.localforage.getItem(auditId);
+
+        let sessionObj = existingLocal;
+        let changed = false;
+
+        if (!sessionObj) {
+            // New audit from another device — download base rows + markings safely
+            const rows = await decodeBaseRows(remoteData.base_rows_json, remoteData.base_rows_encoding);
+            const entriesSnap = await window._fbGetDocs(
+                window._fbCollection(window._fbDb, 'users', dealerId, 'audits', auditId, 'entries')
+            );
+            const auditData = {};
+            const snapMap = {};
+            entriesSnap.forEach(d => {
+                const ed = d.data() || {};
+                if (ed.claimNo && !ed.cleared && ed.entry) {
+                    auditData[ed.claimNo] = ed.entry;
+                    snapMap[ed.claimNo] = {
+                        hash: simpleHash(stableStringify(ed.entry)),
+                        updatedAtMs: Number(ed.updatedAtMs || 0)
+                    };
+                }
+            });
+            sessionObj = {
+                month: remoteData.month || '',
+                year: remoteData.year || '',
+                finalized: !!remoteData.finalized,
+                last_saved: remoteData.last_saved || '',
+                col_map: remoteData.col_map || {},
+                filtered_data: rows,
+                audit_data: auditData,
+                audit_remark: remoteData.audit_remark || '',
+                auditor_id: remoteData.auditor_id || '',
+                auditor_name: remoteData.auditor_name || '',
+                auditor_dealer_code: remoteData.auditor_dealer_code || '',
+                auditor_designation: remoteData.auditor_designation || '',
+                auditor_phone: remoteData.auditor_phone || '',
+                auditor_email: remoteData.auditor_email || '',
+                auditor_dob: remoteData.auditor_dob || '',
+                auditor_marital_status: remoteData.auditor_marital_status || '',
+                audit_number: remoteData.audit_number || undefined,
+                audit_cancel_count: remoteData.audit_cancel_count || 0,
+                audit_cancel_history: Array.isArray(remoteData.audit_cancel_history) ? remoteData.audit_cancel_history : [],
+                root_key: remoteData.root_key || auditId,
+                revision_number: remoteData.revision_number || 1,
+                created_at: remoteData.createdAt || new Date().toISOString()
+            };
+            if (!sessionObj.audit_number) delete sessionObj.audit_number;
+            localMeta.entriesSnap = snapMap;
+            localMeta.metaUpdatedAtMs = remoteTs;
+            localMeta.uploaded = true;
+            changed = true;
+        } else if (shouldApplyRemoteMeta(localMeta.metaUpdatedAtMs, remoteTs) && remoteData.updatedByDevice !== getDeviceId()) {
+            // Update mutable metadata only — NEVER touch existing base rows or markings here
+            const mutableFields = [
+                'finalized', 'last_saved', 'audit_remark', 'year', 'root_key', 'revision_number',
+                'auditor_id', 'auditor_name', 'auditor_dealer_code', 'auditor_designation',
+                'auditor_phone', 'auditor_email', 'auditor_dob', 'auditor_marital_status',
+                'audit_cancel_count', 'audit_cancel_history'
+            ];
+            mutableFields.forEach(k => {
+                if (remoteData[k] !== undefined) {
+                    sessionObj[k] = remoteData[k];
+                    changed = true;
+                }
+            });
+            if (remoteData.audit_number) {
+                sessionObj.audit_number = remoteData.audit_number;
+                changed = true;
+            } else if (sessionObj.audit_number && remoteData.audit_number === undefined) {
+                delete sessionObj.audit_number;
+                changed = true;
+            }
+            localMeta.metaUpdatedAtMs = remoteTs;
+            localMeta.uploaded = true;
+        }
+
+        if (changed && sessionObj) {
+            metaCache.audits[auditId] = localMeta;
+            await saveMeta();
+            applyingRemote = true;
+            try {
+                if (typeof window.saveSessionToDB === 'function') {
+                    await window.saveSessionToDB(sessionObj, auditId);
+                } else {
+                    await window.localforage.setItem(auditId, sessionObj);
+                }
+                if (typeof window.syncActiveWorkspaceFromDB === 'function') {
+                    window.syncActiveWorkspaceFromDB(auditId, sessionObj);
+                }
+                if (typeof window.openArchive === 'function') {
+                    const arc = document.getElementById('screen-archive');
+                    if (arc && arc.classList.contains('active')) {
+                        const t = document.getElementById('archive-title');
+                        window.openArchive(t ? t.innerText.includes('Previous') : true);
+                    }
+                }
+            } finally {
+                applyingRemote = false;
+            }
+        }
+    }
+
+    async function applyRemoteTombstone(auditId, tombData) {
+        if (!auditId || !tombData) return;
+        const delTs = Number(tombData.deletedAtMs || Date.now());
+        if (metaCache.tombstones[auditId] && metaCache.tombstones[auditId] >= delTs) return;
+        metaCache.tombstones[auditId] = delTs;
+        delete metaCache.audits[auditId];
+        queueCache = queueCache.filter(j => j.auditId !== auditId);
+        await saveMeta();
+        await saveQueue();
+
+        // Remove local copy safely only because another device intentionally PIN-deleted it
+        if (window.dbIndex && window.dbIndex[auditId]) {
+            delete window.dbIndex[auditId];
+            await window.localforage.setItem('db_index', window.dbIndex);
+        }
+        await window.localforage.removeItem(auditId);
+    }
+
+    async function applyRemoteEntries(auditId, docs) {
+        if (!auditId || !hasLocalforage()) return;
+        const sessionObj = await window.localforage.getItem(auditId);
+        if (!sessionObj) return;
+        sessionObj.audit_data = sessionObj.audit_data || {};
+        metaCache.audits[auditId] = metaCache.audits[auditId] || { entriesSnap: {}, metaUpdatedAtMs: 0, uploaded: true };
+        const snapMap = metaCache.audits[auditId].entriesSnap || {};
+        let changed = false;
+
+        docs.forEach(d => {
+            const ed = d.data() || {};
+            const claimNo = ed.claimNo;
+            if (!claimNo) return;
+            const localInfo = snapMap[claimNo];
+            const res = mergeEntry(sessionObj.audit_data[claimNo], localInfo ? localInfo.updatedAtMs : 0, ed);
+            if (!res.apply) return;
+
+            if (res.cleared) {
+                if (sessionObj.audit_data[claimNo] !== undefined) {
+                    delete sessionObj.audit_data[claimNo];
+                    changed = true;
+                }
+                snapMap[claimNo] = { hash: '', updatedAtMs: res.updatedAtMs };
+            } else {
+                const newHash = simpleHash(stableStringify(res.entry));
+                if (!localInfo || localInfo.hash !== newHash) {
+                    sessionObj.audit_data[claimNo] = res.entry;
+                    snapMap[claimNo] = { hash: newHash, updatedAtMs: res.updatedAtMs };
+                    changed = true;
+                }
+            }
+        });
+
+        if (changed) {
+            metaCache.audits[auditId].entriesSnap = snapMap;
+            await saveMeta();
+            applyingRemote = true;
+            try {
+                await window.localforage.setItem(auditId, sessionObj);
+                if (typeof window.syncActiveWorkspaceFromDB === 'function') {
+                    window.syncActiveWorkspaceFromDB(auditId, sessionObj);
+                }
+            } finally {
+                applyingRemote = false;
+            }
+        }
+    }
+
+    async function applyRemoteLedger(dealerId, ledgerId, meta) {
+        if (!meta || meta.updatedByDevice === getDeviceId()) return;
+        const remoteTs = Number(meta.updatedAtMs || 0);
+        const localInfo = metaCache.ledgers[ledgerId] || { updatedAtMs: 0 };
+        if (remoteTs <= localInfo.updatedAtMs) return;
+
+        const chunksSnap = await window._fbGetDocs(
+            window._fbCollection(window._fbDb, 'users', dealerId, 'ledgers', ledgerId, 'chunks')
+        );
+        const rows = [];
+        chunksSnap.forEach(d => rows.push(d.data() || {}));
+        rows.sort((a, b) => Number(a.idx || 0) - Number(b.idx || 0));
+        const joined = rows.map(r => r.data || '').join('');
+        if (!joined) return;
+        const text = meta.encoding === 'gzip-b64' ? await gunzipFromBase64(joined) : joined;
+        const payload = JSON.parse(text);
+
+        applyingRemote = true;
+        try {
+            if (ledgerId === 'freight_claims' && payload && Array.isArray(payload.claims)) {
+                await window.localforage.setItem('freight_claims_ledger', payload);
+                try { localStorage.setItem('freight_claims_ledger', JSON.stringify(payload)); } catch (_) {}
+                if (window.FreightClaimsModule && typeof window.FreightClaimsModule.reloadFromStorage === 'function') {
+                    window.FreightClaimsModule.reloadFromStorage();
+                }
+            } else if (ledgerId === 'mrs_ledger' && payload && Array.isArray(payload.rows)) {
+                await window.localforage.setItem('mrs_ledger', payload.rows);
+                await window.localforage.setItem('mrs_is_locked', payload.locked ? 'true' : 'false');
+            } else if (ledgerId === 'custom_codes' && payload && typeof payload === 'object') {
+                localStorage.setItem('auditor_custom_codes', JSON.stringify(payload));
+                if (typeof window.DISCREPANCY_TYPES === 'object' && window.DISCREPANCY_TYPES) {
+                    Object.assign(window.DISCREPANCY_TYPES, payload);
+                }
+            }
+            metaCache.ledgers[ledgerId] = { updatedAtMs: remoteTs, hash: simpleHash(text) };
+            await saveMeta();
+        } finally {
+            applyingRemote = false;
+        }
+    }
+
+    // ── Safe Initial Migration (Create-Only for Base Lists!) ────────────────
+
+    async function migrateLocalIfNeeded(dealerId) {
+        if (!isFbReady() || !hasLocalforage()) return;
+        const idx = (await window.localforage.getItem('db_index')) || window.dbIndex || {};
+        const auditKeys = Object.keys(idx);
+        for (let i = 0; i < auditKeys.length; i++) {
+            const key = auditKeys[i];
+            if (metaCache.tombstones[key]) continue;
+            const info = metaCache.audits[key];
+            if (info && info.uploaded) continue;
+            try {
+                await writeAuditBaseCreateOnly(dealerId, key);
+            } catch (err) {
+                console.warn('[CloudSync] Migration deferred for', key, err);
+                enqueueJob({ type: 'audit_create', auditId: key, updatedAtMs: Date.now() });
+            }
+        }
+
+        // Migrate Freight, MRS, Custom Codes only if not yet on cloud
+        const ledgerIds = ['freight_claims', 'mrs_ledger', 'custom_codes'];
+        for (let i = 0; i < ledgerIds.length; i++) {
+            const lid = ledgerIds[i];
+            try {
+                const ref = window._fbDoc(window._fbDb, 'users', dealerId, 'ledgers', lid);
+                const snap = await window._fbGetDoc(ref);
+                if (!snap.exists()) {
+                    const local = await readLocalLedger(lid);
+                    if (local && local.count > 0) {
+                        await writeLedger(dealerId, lid, local.payload, local.count, Date.now());
+                    }
+                }
+            } catch (err) {
+                console.warn('[CloudSync] Ledger migration deferred for', lid, err);
+            }
+        }
+    }
+
+    // ── Listeners Lifecycle ─────────────────────────────────────────────────
+
+    function stopListeners() {
+        unsubs.forEach(fn => { try { fn(); } catch (_) {} });
+        unsubs = [];
+        if (activeEntriesUnsub) {
+            try { activeEntriesUnsub(); } catch (_) {}
+            activeEntriesUnsub = null;
+        }
+        activeAuditListenerKey = '';
+    }
+
+    function attachListeners(dealerId) {
+        stopListeners();
+        if (!isFbReady() || !dealerId) return;
+
+        // 1. Tombstones (PIN-verified deletes across devices)
+        const tombCol = window._fbCollection(window._fbDb, 'users', dealerId, 'auditDeletes');
+        unsubs.push(window._fbOnSnapshot(tombCol, snap => {
+            snap.docChanges().forEach(ch => {
+                if (ch.type === 'added' || ch.type === 'modified') {
+                    applyRemoteTombstone(ch.doc.id, ch.doc.data());
+                }
+            });
+        }, err => console.warn('[CloudSync] Tombstone listener:', err)));
+
+        // 2. Audits list & immutable base + metadata
+        const auditsCol = window._fbCollection(window._fbDb, 'users', dealerId, 'audits');
+        unsubs.push(window._fbOnSnapshot(auditsCol, snap => {
+            snap.docChanges().forEach(ch => {
+                if (ch.type === 'added' || ch.type === 'modified') {
+                    applyRemoteAuditDoc(dealerId, ch.doc.id, ch.doc.data()).catch(e =>
+                        console.warn('[CloudSync] Apply audit error:', e)
+                    );
+                }
+            });
+            if (queueCache.length === 0 && navigator.onLine) {
+                updateStatusBadge('synced');
+            }
+        }, err => {
+            console.warn('[CloudSync] Audits listener:', err);
+            if (!navigator.onLine) updateStatusBadge('offline');
+        }));
+
+        // 3. Shared ledgers
+        const ledgersCol = window._fbCollection(window._fbDb, 'users', dealerId, 'ledgers');
+        unsubs.push(window._fbOnSnapshot(ledgersCol, snap => {
+            snap.docChanges().forEach(ch => {
+                if (ch.type === 'added' || ch.type === 'modified') {
+                    applyRemoteLedger(dealerId, ch.doc.id, ch.doc.data()).catch(e =>
+                        console.warn('[CloudSync] Apply ledger error:', e)
+                    );
+                }
+            });
+        }, err => console.warn('[CloudSync] Ledgers listener:', err)));
+    }
+
+    function watchActiveAudit(auditId) {
+        if (!isFbReady() || !auditId || activeAuditListenerKey === auditId) return;
+        if (activeEntriesUnsub) {
+            try { activeEntriesUnsub(); } catch (_) {}
+            activeEntriesUnsub = null;
+        }
+        activeAuditListenerKey = auditId;
+        const dealerId = getDealerId();
+        const col = window._fbCollection(window._fbDb, 'users', dealerId, 'audits', auditId, 'entries');
+        activeEntriesUnsub = window._fbOnSnapshot(col, snap => {
+            if (snap.empty) return;
+            applyRemoteEntries(auditId, snap.docs).catch(e =>
+                console.warn('[CloudSync] Apply entries error:', e)
+            );
+        }, err => console.warn('[CloudSync] Entries listener:', err));
+    }
+
+    // ── Public Hooks Called by App ──────────────────────────────────────────
+
+    async function onSessionSaved(auditId, sessionData) {
+        if (applyingRemote || !auditId || !sessionData) return;
+        if (!hasLocalforage()) return;
+        const nowMs = Date.now();
+        const prev = metaCache.audits[auditId];
+
+        if (!prev || !prev.uploaded) {
+            metaCache.audits[auditId] = prev || { entriesSnap: {}, metaUpdatedAtMs: nowMs, uploaded: false };
+            await saveMeta();
+            enqueueJob({ type: 'audit_create', auditId, updatedAtMs: nowMs });
+            return;
+        }
+
+        // Diff individual claim markings against last snapshot
+        const prevEntriesObj = {};
+        Object.keys(prev.entriesSnap || {}).forEach(k => {
+            if (prev.entriesSnap[k] && prev.entriesSnap[k].hash) {
+                prevEntriesObj[k] = prev.entriesSnap[k].hash;
+            }
+        });
+        const nextAd = sessionData.audit_data || {};
+        const allClaims = new Set([...Object.keys(prevEntriesObj), ...Object.keys(nextAd)]);
+        allClaims.forEach(claimNo => {
+            const pHash = prevEntriesObj[claimNo] || '';
+            const nVal = nextAd[claimNo];
+            const nHash = nVal ? simpleHash(stableStringify(nVal)) : '';
+            if (pHash === nHash) return;
+            prev.entriesSnap[claimNo] = { hash: nHash, updatedAtMs: nowMs };
+            enqueueJob({
+                type: 'entry',
+                auditId,
+                claimNo,
+                cleared: !nVal,
+                entry: nVal ? JSON.parse(JSON.stringify(nVal)) : null,
+                updatedAtMs: nowMs,
+                updatedAt: new Date(nowMs).toISOString()
+            });
+        });
+
+        // Queue metadata update (immutable fields stripped automatically before sending)
+        const meta = pickMutableMeta(sessionData, auditId, nowMs);
+        prev.metaUpdatedAtMs = nowMs;
+        await saveMeta();
+        enqueueJob({ type: 'audit_meta', auditId, meta, updatedAtMs: nowMs });
+    }
+
+    function queueLedgerSync(ledgerId) {
+        if (applyingRemote || !ledgerId) return;
+        const nowMs = Date.now();
+        metaCache.ledgers[ledgerId] = metaCache.ledgers[ledgerId] || { updatedAtMs: 0 };
+        metaCache.ledgers[ledgerId].updatedAtMs = nowMs;
+        saveMeta();
+        enqueueJob({ type: 'ledger', ledgerId, updatedAtMs: nowMs });
+    }
+
+    async function deleteAuditWithPin(auditIds, reason) {
+        const list = Array.isArray(auditIds) ? auditIds.filter(Boolean) : [auditIds].filter(Boolean);
+        if (list.length === 0) return;
+        const nowMs = Date.now();
+        list.forEach(id => {
+            metaCache.tombstones[id] = nowMs;
+            delete metaCache.audits[id];
+            queueCache = queueCache.filter(j => j.auditId !== id);
+        });
+        await saveMeta();
+        await saveQueue();
+
+        if (!navigator.onLine || !isFbReady()) return;
+        const dealerId = getDealerId();
+        for (let i = 0; i < list.length; i++) {
+            const aid = list[i];
+            try {
+                // 1. Write tombstone first so other devices never resurrect it
+                await window._fbSetDoc(
+                    window._fbDoc(window._fbDb, 'users', dealerId, 'auditDeletes', aid),
+                    {
+                        auditId: aid,
+                        dealerID: dealerId,
+                        root_key: aid.includes('_rev_') ? aid.split('_rev_')[0] : aid,
+                        deletedAt: new Date(nowMs).toISOString(),
+                        deletedAtMs: nowMs,
+                        deletedByDevice: getDeviceId(),
+                        reason: String(reason || 'PIN-verified delete').slice(0, 200)
+                    }
+                );
+                // 2. Delete individual claim entries
+                const entriesSnap = await window._fbGetDocs(
+                    window._fbCollection(window._fbDb, 'users', dealerId, 'audits', aid, 'entries')
+                );
+                const dels = [];
+                entriesSnap.forEach(d => dels.push(window._fbDeleteDoc(d.ref)));
+                await Promise.all(dels);
+                // 3. Delete base audit folder
+                await window._fbDeleteDoc(window._fbDoc(window._fbDb, 'users', dealerId, 'audits', aid));
+            } catch (err) {
+                console.warn('[CloudSync] Delete sync error for', aid, err);
+            }
+        }
+    }
+
+    async function manualSyncNow() {
+        if (!isFbReady()) {
+            if (typeof window.showToast === 'function') {
+                window.showToast('Sign in online to sync across devices.', 'warning', 3000);
+            }
+            return;
+        }
+        updateStatusBadge('syncing');
+        const dealerId = getDealerId();
+        try {
+            await migrateLocalIfNeeded(dealerId);
+            await flushQueue();
+            updateStatusBadge('synced');
+            if (typeof window.showToast === 'function') {
+                window.showToast('All devices are up to date!', 'success', 2200);
+            }
+        } catch (err) {
+            updateStatusBadge('error');
+        }
+    }
+
+    async function startIfReady() {
+        if (!isFbReady()) return false;
+        const dealerId = getDealerId();
+        if (started && activeDealerId === dealerId) return true;
+        started = true;
+        activeDealerId = dealerId;
+        await loadInternalState();
+        ensureStatusPill();
+        updateStatusBadge(navigator.onLine ? 'syncing' : 'offline');
+        attachListeners(dealerId);
+        if (navigator.onLine) {
+            await migrateLocalIfNeeded(dealerId);
+            await flushQueue();
+        }
+        return true;
+    }
+
+    function init() {
+        if (typeof window === 'undefined') return;
+        ensureStatusPill();
+        window.addEventListener('online', () => {
+            if (isFbReady()) {
+                updateStatusBadge('syncing');
+                if (!started) startIfReady();
+                else flushQueue();
+            }
+        });
+        window.addEventListener('offline', () => {
+            updateStatusBadge('offline');
+        });
+        // Poll gently until Firebase auth finishes initializing after login
+        let tries = 0;
+        const bootTimer = setInterval(() => {
+            tries++;
+            if (isFbReady()) {
+                clearInterval(bootTimer);
+                startIfReady().catch(e => console.warn('[CloudSync] Start error:', e));
+            } else if (tries > 60) {
+                clearInterval(bootTimer);
+            }
+        }, 1000);
+    }
+
+    if (typeof document !== 'undefined') {
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', init);
+        } else {
+            init();
+        }
+    }
+
+    return {
+        name: 'CloudSyncModule',
+        version: '1.0.0',
+        init,
+        startIfReady,
+        onSessionSaved,
+        watchActiveAudit,
+        queueLedgerSync,
+        deleteAuditWithPin,
+        manualSyncNow,
+        // Pure helpers exported for automated regression tests
+        safeDocId,
+        diffAuditEntries,
+        mergeEntry,
+        shouldApplyRemoteMeta,
+        chunkString,
+        simpleHash,
+        stableStringify,
+        encodeBaseRows,
+        decodeBaseRows
+    };
+}));
