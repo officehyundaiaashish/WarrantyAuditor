@@ -1112,7 +1112,11 @@
                 dateFilterActive = !!(dateFrom || dateTo);
                 searchQuery = searchInput ? searchInput.value.trim().toLowerCase() : '';
                 currentPage = 1;
-                renderLedger();
+                if (typeof window.showLoader === 'function') window.showLoader(true);
+                setTimeout(() => {
+                    renderLedger();
+                    if (typeof window.showLoader === 'function') window.showLoader(false);
+                }, 240);
             });
         }
         if (clearFiltersBtn) {
