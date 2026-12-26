@@ -4,114 +4,24 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     // ===============================================================
-    // Assumed Data Model
+    // Data Model Summary
     // ===============================================================
     //
-    // Collection: /config/{configId}
-    // Document ID: configuration key (string)
-    // Fields:
-    //   - Admin-managed configuration key/value pairs (max 20 keys)
-    //
-    // Collection: /users/{userId}
-    // Document ID: uppercase dealerID (e.g., "DEALER1")
-    // Fields:
-    //   - dealerID: string (required on create, immutable, == userId, 1..50 chars)
-    //   - email: string (required on create, immutable, == userId.lower() + "@warrantyauditor.app", <= 100 chars)
-    //   - status: string (required, "active" | "blocked")
-    //   - role: string (optional, "master" | "user", Master Admin only)
-    //   - permissions: list<string> (required on create, 1..20 valid screen IDs, Master Admin only)
-    //   - createdAt: string (required on create, immutable ISO timestamp, <= 64 chars)
-    //   - failedAttempts: int (optional, 0..100; owner may only reset to 0)
-    //   - lastLogin: string (optional, ISO timestamp, <= 64 chars)
-    //   - totpVerifiedAt: string (optional, ISO timestamp, <= 64 chars)
-    //   - sessionIp: string (optional, IP or "unknown", <= 64 chars)
-    //   - totpSecret: string (optional, Base32 secret, <= 128 chars; owner may set once when unset)
-    //   - pendingTotpSecret: string (optional, Base32 secret, <= 128 chars)
-    //   - totpDisabled: bool (optional, Master Admin only)
-    //   - masterPinHash: string (optional, SHA-256 hex or "", <= 128 chars)
-    //   - appLock: bool (optional)
-    //   - protectArchive: bool (optional)
-    //   - passwordLastChanged: string (optional, ISO timestamp, <= 64 chars)
-    //   - avatar: int (optional, 1..20)
-    //   - nickname: string (optional, <= 50 chars)
-    //   - pendingPasswordReset: bool (optional)
-    //   - pendingNewPassword: string (optional, 6..128 chars)
-    //   - pendingPasswordRequestedAt: string (optional, ISO timestamp, <= 64 chars)
-    //   - pendingPasswordApproved: bool (optional, Master Admin only)
-    //   - sessionTokenHash: string (optional legacy field, <= 128 chars)
-    //   - sessionExpiresAt: int (optional legacy field, >= 0)
-    //
-    // Subcollection: /users/{userId}/auditors/{auditorId}
-    // Document ID: auditorId (string, 1..80 chars)
-    // Fields:
-    //   - auditorId: string (required, immutable, == auditorId, 1..80 chars)
-    //   - name: string (required, 1..80 chars)
-    //   - employeeCode: string (optional, 0..40 chars)
-    //   - designation: string (optional, 0..60 chars)
-    //   - phone: string (optional, 0..20 chars)
-    //   - dob: string (required, 1..20 chars)
-    //   - dealerCode: string (required, 1..40 chars)
-    //   - maritalStatus: string (optional, 0..30 chars)
-    //   - email: string (required, 3..128 chars)
-    //   - dealerID: string (required, immutable, == userId, 1..64 chars)
-    //   - editCount: int (required, >= 0; 0 on owner create, +1 per owner edit)
-    //   - frozen: bool (required; false on owner create and while editCount < 3, true when editCount >= 3 and after approved edit)
-    //   - editApproved: bool (required; false on owner create and after approved edit)
-    //   - editRequested: bool (optional; false on owner create, true when requesting edit)
-    //   - editRequestReason: string (optional, 0..200 chars)
-    //   - editRequestedAt: string (optional, 0..64 chars)
-    //   - createdAt: string (required, immutable, 1..64 chars)
-    //   - createdByUid: string (required, immutable, == request.auth.uid on create, 1..128 chars)
-    //   - updatedAt: string (optional, 0..64 chars)
-    //
-    // Subcollection: /users/{userId}/sessions/{sessionId}
-    // Document ID: SHA-256 hex hash of session token
-    // Fields:
-    //   - tokenHash: string (required, immutable, == sessionId, 1..128 chars)
-    //   - expiresAt: int (optional, > 0 epoch ms)
-    //   - active: bool (optional)
-    //   - ip: string (optional, <= 64 chars)
-    //   - createdAt: string (optional, immutable ISO timestamp, <= 64 chars)
-    //
-    // Subcollection: /users/{userId}/backups/{backupDoc}
-    // Document ID: version ID (e.g., "v_<epochMs>")
-    // Fields (v2 metadata):
-    //   - _savedAt: string (required, ISO timestamp, 1..64 chars)
-    //   - _createdAtMs: int (required, > 0)
-    //   - _totalChunks: int (required, 1..500)
-    //   - _totalSize: int (required, 1..500000000)
-    //   - _auditCount: int (required, >= 0)
-    //   - _mrsCount: int (required, >= 0)
-    //   - _backupId: string (optional, 1..64 chars)
-    //   - _deviceId: string (optional, 1..64 chars)
-    //   - _deviceName: string (optional, 0..80 chars)
-    //   - _isSafetyBackup: bool (optional)
-    //   - _totalAuditRows: int (optional, >= 0)
-    //   - _freightCount: int (optional, >= 0)
-    //   - _customCodesCount: int (optional, >= 0)
-    //   - _manifest: map (optional, keys().size() <= 20)
-    //   - _batchId: int (required, > 0)
-    //   - _version: int (required, == 2)
-    //
-    // Subcollection: /users/{userId}/backups/{backupDoc}/chunks/{chunkId}
-    // Document ID: "chunk_<idx>"
-    // Fields:
-    //   - idx: int (required, 0..500)
-    //   - data: string (required, 1..950000 chars)
-    //   - batch: int (required, > 0)
-    //
-    // Collection: /loginGuards/{userId}
-    // Document ID: uppercase dealerID
-    // Fields:
-    //   - failedAttempts: int (required, 0..10)
-    //   - lastFailedAt: timestamp (required, == request.time on write)
-    //   - lockedUntil: int (required, >= 0)
-    //
-    // Legacy Blocked Collections:
-    //   - /backups/{uid}
-    //   - /audits/{auditId}
-    //   - /settings/{settingId}
-    //   - /{path=**}/claims/{claimId}
+    // /config/{configId}                        — Master Admin config
+    // /users/{userId}                           — Dealer profile & security settings
+    // /users/{userId}/auditors/{auditorId}      — Tamper-proof Auditor Profiles
+    // /users/{userId}/sessions/{sessionId}      — Active session tokens
+    // /users/{userId}/audits/{auditId}          — Monthly audit folder (BASE LIST IS READ-ONLY AFTER UPLOAD)
+    // /users/{userId}/audits/{auditId}/entries/{entryId}
+    //                                           — Individual writable claim markings (per-claim ID, live sync)
+    // /users/{userId}/auditDeletes/{auditId}    — Tombstone log for intentional PIN-verified deletes
+    // /users/{userId}/ledgers/{ledgerId}        — Shared ledgers (freight, mrs, settings)
+    // /users/{userId}/ledgers/{ledgerId}/chunks/{chunkId}
+    //                                           — Safe chunked ledger storage (<= 900 KB/chunk)
+    // /users/{userId}/backups/ndms_claims_latest
+    //                                           — Active NDMS Claims live sync (kept for ndms_claims.js)
+    // /users/{userId}/backups/{v_*}             — Historical snapshots (READ-ONLY — prevents accidental overwrite!)
+    // /loginGuards/{userId}                     — Brute-force login protection
     //
     // ===============================================================
 
@@ -135,8 +45,6 @@ service cloud.firestore {
       return get(callerDocPath()).data;
     }
 
-    // Verify caller is signed in, has an existing user profile, and is not blocked.
-    // Intentionally does NOT check loginGuards to avoid Catch-22 deadlock on login/reset.
     function isActiveCaller() {
       return isSignedIn()
         && exists(callerDocPath())
@@ -193,8 +101,14 @@ service cloud.firestore {
         (request.resource.data[field] is bool);
     }
 
+    function isValidOptionalInt(field, minVal) {
+      return !(field in request.resource.data) ||
+        (request.resource.data[field] is int &&
+         request.resource.data[field] >= minVal);
+    }
+
     // ===============================================================
-    // Domain Validators
+    // Existing Domain Validators (Preserved 100%)
     // ===============================================================
 
     function isValidConfig(data) {
@@ -423,49 +337,6 @@ service cloud.firestore {
         && isValidOptionalString('createdAt', 1, 64);
     }
 
-    function isValidBackupDoc(data) {
-      return hasOnlyAllowedFields([
-          '_savedAt', '_createdAtMs', '_totalChunks', '_totalSize',
-          '_auditCount', '_mrsCount', '_ndmsClaimsCount', '_rawSize',
-          '_compressed', '_batchId', '_version',
-          '_backupId', '_deviceId', '_deviceName', '_isSafetyBackup',
-          '_totalAuditRows', '_freightCount', '_customCodesCount', '_manifest'
-        ])
-        && hasRequiredFields([
-          '_savedAt', '_createdAtMs', '_totalChunks', '_totalSize',
-          '_auditCount', '_mrsCount', '_batchId', '_version'
-        ])
-        && data._savedAt is string
-        && data._savedAt.size() > 0
-        && data._savedAt.size() <= 64
-        && data._createdAtMs is int
-        && data._createdAtMs > 0
-        && data._totalChunks is int
-        && data._totalChunks >= 1
-        && data._totalChunks <= 500
-        && data._totalSize is int
-        && data._totalSize >= 1
-        && data._totalSize <= 500000000
-        && data._auditCount is int
-        && data._auditCount >= 0
-        && data._mrsCount is int
-        && data._mrsCount >= 0
-        && (!('_ndmsClaimsCount' in data) || (data._ndmsClaimsCount is int && data._ndmsClaimsCount >= 0))
-        && (!('_rawSize' in data) || (data._rawSize is int && data._rawSize >= 0 && data._rawSize <= 500000000))
-        && (!('_compressed' in data) || (data._compressed is string && data._compressed in ['', 'gzip-b64']))
-        && (!('_backupId' in data) || (data._backupId is string && data._backupId.size() >= 1 && data._backupId.size() <= 64))
-        && (!('_deviceId' in data) || (data._deviceId is string && data._deviceId.size() >= 1 && data._deviceId.size() <= 64))
-        && (!('_deviceName' in data) || (data._deviceName is string && data._deviceName.size() >= 0 && data._deviceName.size() <= 80))
-        && (!('_isSafetyBackup' in data) || data._isSafetyBackup is bool)
-        && (!('_totalAuditRows' in data) || (data._totalAuditRows is int && data._totalAuditRows >= 0))
-        && (!('_freightCount' in data) || (data._freightCount is int && data._freightCount >= 0))
-        && (!('_customCodesCount' in data) || (data._customCodesCount is int && data._customCodesCount >= 0))
-        && (!('_manifest' in data) || (data._manifest is map && data._manifest.keys().size() <= 20))
-        && data._batchId is int
-        && data._batchId > 0
-        && data._version == 2;
-    }
-
     function isValidNdmsClaimsBackupDoc(data) {
       return hasOnlyAllowedFields([
           'isNdmsClaimsSync', '_createdAtMs', '_batchId', '_totalChunks',
@@ -511,6 +382,111 @@ service cloud.firestore {
     }
 
     // ===============================================================
+    // NEW Live Multi-Device Sync Validators (Read-Only Base + Per-ID Writes)
+    // ===============================================================
+
+    function isValidAuditDoc(data, userId, auditId) {
+      let allowedKeys = [
+        'auditId', 'dealerID', 'month', 'year', 'root_key', 'revision_number',
+        'col_map', 'base_rows_json', 'base_rows_encoding', 'base_row_count',
+        'finalized', 'last_saved', 'audit_remark',
+        'auditor_id', 'auditor_name', 'auditor_dealer_code', 'auditor_designation',
+        'auditor_phone', 'auditor_email', 'auditor_dob', 'auditor_marital_status',
+        'audit_number', 'audit_cancel_count', 'audit_cancel_history',
+        'createdAt', 'createdByUid', 'updatedAt', 'updatedAtMs', 'updatedByDevice'
+      ];
+      let requiredKeys = [
+        'auditId', 'dealerID', 'month', 'col_map', 'base_rows_json',
+        'base_row_count', 'finalized', 'createdAt', 'createdByUid',
+        'updatedAt', 'updatedAtMs'
+      ];
+      return hasOnlyAllowedFields(allowedKeys)
+        && hasRequiredFields(requiredKeys)
+        && data.auditId is string && data.auditId == auditId
+        && data.auditId.size() >= 1 && data.auditId.size() <= 160
+        && data.dealerID is string && data.dealerID == userId
+        && data.month is string && data.month.size() >= 1 && data.month.size() <= 160
+        && data.col_map is map && data.col_map.keys().size() <= 40
+        && data.base_rows_json is string && data.base_rows_json.size() >= 2 && data.base_rows_json.size() <= 900000
+        && data.base_row_count is int && data.base_row_count >= 0
+        && data.finalized is bool
+        && data.createdAt is string && data.createdAt.size() >= 1 && data.createdAt.size() <= 64
+        && data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128
+        && data.updatedAt is string && data.updatedAt.size() >= 1 && data.updatedAt.size() <= 64
+        && data.updatedAtMs is int && data.updatedAtMs > 0
+        && isValidOptionalString('base_rows_encoding', 0, 24)
+        && isValidOptionalString('year', 0, 24)
+        && isValidOptionalString('root_key', 0, 160)
+        && isValidOptionalInt('revision_number', 1)
+        && isValidOptionalString('last_saved', 0, 80)
+        && isValidOptionalString('audit_remark', 0, 1000)
+        && isValidOptionalString('auditor_id', 0, 100)
+        && isValidOptionalString('auditor_name', 0, 100)
+        && isValidOptionalString('auditor_dealer_code', 0, 60)
+        && isValidOptionalString('auditor_designation', 0, 80)
+        && isValidOptionalString('auditor_phone', 0, 40)
+        && isValidOptionalString('auditor_email', 0, 140)
+        && isValidOptionalString('auditor_dob', 0, 30)
+        && isValidOptionalString('auditor_marital_status', 0, 40)
+        && isValidOptionalString('audit_number', 0, 120)
+        && isValidOptionalInt('audit_cancel_count', 0)
+        && (!('audit_cancel_history' in data) || (data.audit_cancel_history is list && data.audit_cancel_history.size() <= 100))
+        && isValidOptionalString('updatedByDevice', 0, 80);
+    }
+
+    function isValidAuditEntry(data) {
+      let allowedKeys = ['claimNo', 'cleared', 'entry', 'updatedAt', 'updatedAtMs', 'updatedByDevice'];
+      let requiredKeys = ['claimNo', 'cleared', 'updatedAt', 'updatedAtMs'];
+      return hasOnlyAllowedFields(allowedKeys)
+        && hasRequiredFields(requiredKeys)
+        && data.claimNo is string && data.claimNo.size() >= 1 && data.claimNo.size() <= 120
+        && data.cleared is bool
+        && (!('entry' in data) || data.entry == null || data.entry is map)
+        && data.updatedAt is string && data.updatedAt.size() >= 1 && data.updatedAt.size() <= 64
+        && data.updatedAtMs is int && data.updatedAtMs > 0
+        && isValidOptionalString('updatedByDevice', 0, 80);
+    }
+
+    function isValidAuditDeleteTombstone(data, userId, auditId) {
+      return hasOnlyAllowedFields(['auditId', 'dealerID', 'root_key', 'deletedAt', 'deletedAtMs', 'deletedByDevice', 'reason'])
+        && hasRequiredFields(['auditId', 'dealerID', 'deletedAt', 'deletedAtMs'])
+        && data.auditId is string && data.auditId == auditId
+        && data.dealerID is string && data.dealerID == userId
+        && isValidOptionalString('root_key', 0, 160)
+        && data.deletedAt is string && data.deletedAt.size() >= 1 && data.deletedAt.size() <= 64
+        && data.deletedAtMs is int && data.deletedAtMs > 0
+        && isValidOptionalString('deletedByDevice', 0, 80)
+        && isValidOptionalString('reason', 0, 200);
+    }
+
+    function isValidLedgerMeta(data, userId, ledgerId) {
+      return hasOnlyAllowedFields([
+          'ledgerId', 'dealerID', 'totalChunks', 'count', 'encoding',
+          'batchId', 'updatedAt', 'updatedAtMs', 'updatedByDevice'
+        ])
+        && hasRequiredFields([
+          'ledgerId', 'dealerID', 'totalChunks', 'batchId', 'updatedAt', 'updatedAtMs'
+        ])
+        && data.ledgerId is string && data.ledgerId == ledgerId
+        && data.dealerID is string && data.dealerID == userId
+        && data.totalChunks is int && data.totalChunks >= 1 && data.totalChunks <= 200
+        && isValidOptionalInt('count', 0)
+        && isValidOptionalString('encoding', 0, 24)
+        && data.batchId is int && data.batchId > 0
+        && data.updatedAt is string && data.updatedAt.size() >= 1 && data.updatedAt.size() <= 64
+        && data.updatedAtMs is int && data.updatedAtMs > 0
+        && isValidOptionalString('updatedByDevice', 0, 80);
+    }
+
+    function isValidLedgerChunk(data) {
+      return hasOnlyAllowedFields(['idx', 'data', 'batch'])
+        && hasRequiredFields(['idx', 'data', 'batch'])
+        && data.idx is int && data.idx >= 0 && data.idx <= 200
+        && data.data is string && data.data.size() >= 1 && data.data.size() <= 900000
+        && data.batch is int && data.batch > 0;
+    }
+
+    // ===============================================================
     // Default Deny
     // ===============================================================
 
@@ -533,8 +509,6 @@ service cloud.firestore {
     // ===============================================================
 
     match /users/{userId} {
-      // Never expose PII/secrets via unauthenticated reads or non-admin collection listing.
-      // Allow authenticated owner to read own profile so login.html/audit-it.html can detect status == 'blocked'.
       allow get: if isMasterAdmin() || isOwner(userId);
       allow list: if isMasterAdmin();
 
@@ -564,7 +538,7 @@ service cloud.firestore {
         allow delete: if isMasterAdmin();
       }
 
-      // Active session tokens (stored as SHA-256 hex doc IDs)
+      // Active session tokens
       match /sessions/{sessionId} {
         allow get: if isMasterAdmin() || (isActiveCaller() && isOwner(userId));
         allow list: if isMasterAdmin();
@@ -584,27 +558,95 @@ service cloud.firestore {
         allow delete: if isMasterAdmin() || (isActiveCaller() && isOwner(userId));
       }
 
-      // Versioned cloud backups & chunks (strictly owner-only)
-      match /backups/{backupDoc} {
-        allow read, delete: if isActiveCaller() && isOwner(userId);
+      // ---------------------------------------------------------------
+      // NEW: Per-ID Audits (Uploaded base list is STRICTLY READ-ONLY!)
+      // ---------------------------------------------------------------
+      match /audits/{auditId} {
+        allow read: if isMasterAdmin() || (isActiveCaller() && isOwner(userId));
+
+        allow create: if isActiveCaller()
+          && isOwner(userId)
+          && isValidAuditDoc(request.resource.data, userId, auditId)
+          && request.resource.data.createdByUid == request.auth.uid;
+
+        allow update: if isActiveCaller()
+          && isOwner(userId)
+          && isValidAuditDoc(request.resource.data, userId, auditId)
+          && areImmutableFieldsUnchanged([
+            'auditId', 'dealerID', 'month', 'col_map',
+            'base_rows_json', 'base_rows_encoding', 'base_row_count',
+            'createdAt', 'createdByUid'
+          ]);
+
+        // Only triggered after explicit user confirmation + PIN check in the app
+        allow delete: if isMasterAdmin() || (isActiveCaller() && isOwner(userId));
+
+        // Individual writable claim markings (auto-synced per claim ID)
+        match /entries/{entryId} {
+          allow read: if isMasterAdmin() || (isActiveCaller() && isOwner(userId));
+          allow create: if isActiveCaller()
+            && isOwner(userId)
+            && isValidAuditEntry(request.resource.data);
+          allow update: if isActiveCaller()
+            && isOwner(userId)
+            && isValidAuditEntry(request.resource.data)
+            && request.resource.data.claimNo == resource.data.claimNo;
+          allow delete: if isMasterAdmin() || (isActiveCaller() && isOwner(userId));
+        }
+      }
+
+      // Intentional PIN-verified deletion tombstones
+      match /auditDeletes/{auditId} {
+        allow read: if isMasterAdmin() || (isActiveCaller() && isOwner(userId));
         allow create, update: if isActiveCaller()
           && isOwner(userId)
-          && (
-            isValidBackupDoc(request.resource.data)
-            || (backupDoc == 'ndms_claims_latest' && isValidNdmsClaimsBackupDoc(request.resource.data))
-          );
+          && isValidAuditDeleteTombstone(request.resource.data, userId, auditId);
+        allow delete: if isMasterAdmin();
+      }
+
+      // Shared Live-Synced Ledgers (Freight Claims, MRS, Custom Codes)
+      match /ledgers/{ledgerId} {
+        allow read: if isMasterAdmin() || (isActiveCaller() && isOwner(userId));
+        allow create, update: if isActiveCaller()
+          && isOwner(userId)
+          && isValidLedgerMeta(request.resource.data, userId, ledgerId);
+        allow delete: if isMasterAdmin();
 
         match /chunks/{chunkId} {
-          allow read, delete: if isActiveCaller() && isOwner(userId);
+          allow read: if isMasterAdmin() || (isActiveCaller() && isOwner(userId));
           allow create, update: if isActiveCaller()
             && isOwner(userId)
+            && isValidLedgerChunk(request.resource.data);
+          allow delete: if isMasterAdmin() || (isActiveCaller() && isOwner(userId));
+        }
+      }
+
+      // Backups:
+      // - Historical v_* snapshots are now READ-ONLY (no accidental overwrite/delete!)
+      // - ndms_claims_latest remains active for NDMS Claims module sync
+      match /backups/{backupDoc} {
+        allow read: if isActiveCaller() && isOwner(userId);
+        allow create, update: if isActiveCaller()
+          && isOwner(userId)
+          && backupDoc == 'ndms_claims_latest'
+          && isValidNdmsClaimsBackupDoc(request.resource.data);
+        allow delete: if isMasterAdmin()
+          || (isActiveCaller() && isOwner(userId) && backupDoc == 'ndms_claims_latest');
+
+        match /chunks/{chunkId} {
+          allow read: if isActiveCaller() && isOwner(userId);
+          allow create, update: if isActiveCaller()
+            && isOwner(userId)
+            && backupDoc == 'ndms_claims_latest'
             && isValidBackupChunk(request.resource.data);
+          allow delete: if isMasterAdmin()
+            || (isActiveCaller() && isOwner(userId) && backupDoc == 'ndms_claims_latest');
         }
       }
     }
 
     // ===============================================================
-    // Login Guards Collection (no Catch-22 deadlock on authenticated owner reset)
+    // Login Guards Collection
     // ===============================================================
 
     match /loginGuards/{userId} {
