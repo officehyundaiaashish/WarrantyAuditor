@@ -563,12 +563,26 @@
         if (!snap.exists()) {
             return writeAuditBaseCreateOnly(dealerId, auditId);
         }
-        const safePatch = Object.assign({}, metaPatch);
-        // Double-guarantee immutable fields are never sent on update
-        ['auditId', 'dealerID', 'month', 'col_map', 'base_rows_json', 'base_rows_encoding', 'base_row_count', 'createdAt', 'createdByUid', 'job_card_no']
-            .forEach(k => delete safePatch[k]);
+        const allowedMutable = [
+            'finalized', 'last_saved', 'updatedAt', 'updatedAtMs', 'updatedByDevice',
+            'year', 'root_key', 'audit_remark',
+            'audit_status', 'status_updated_at', 'reopened_at', 'closed_at',
+            'auditor_id', 'auditor_name', 'auditor_dealer_code', 'auditor_designation',
+            'auditor_phone', 'auditor_email', 'auditor_dob', 'auditor_marital_status',
+            'audit_number', 'revision_number', 'audit_cancel_count', 'audit_cancel_history'
+        ];
+        const safePatch = {};
+        allowedMutable.forEach(k => {
+            if (metaPatch && metaPatch[k] !== undefined && metaPatch[k] !== null) {
+                safePatch[k] = metaPatch[k];
+            }
+        });
+        if (safePatch.updatedAtMs !== undefined) safePatch.updatedAtMs = Math.floor(Number(safePatch.updatedAtMs) || Date.now());
+        if (safePatch.finalized !== undefined) safePatch.finalized = !!safePatch.finalized;
+        if (safePatch.revision_number !== undefined && !(Number(safePatch.revision_number) >= 1)) delete safePatch.revision_number;
+        if (safePatch.audit_cancel_count !== undefined) safePatch.audit_cancel_count = Math.max(0, Math.floor(Number(safePatch.audit_cancel_count) || 0));
         const existingData = snap.data() || {};
-        if (!safePatch.audit_number && ('audit_number' in existingData) && typeof window._fbDeleteField === 'function') {
+        if (!safePatch.audit_number && ('audit_number' in existingData) && existingData.audit_number === '' && typeof window._fbDeleteField === 'function') {
             safePatch.audit_number = window._fbDeleteField();
         }
         await window._fbUpdateDoc(ref, safePatch);
@@ -1256,30 +1270,53 @@
         }
         const changes = diffAuditEntries(prevAuditData, sessionData.audit_data || {}, Date.now());
         updateStatusBadge('syncing');
-        try {
-            // Ensure base read-only audit exists first (create-only — never overwrites base list)
-            await writeAuditBaseCreateOnly(dealerId, auditId);
-            // Send only the edited/added/cleared claim markings
-            for (let i = 0; i < changes.length; i++) {
-                await writeSingleEntry(dealerId, auditId, changes[i]);
-                metaCache.audits[auditId] = metaCache.audits[auditId] || { entriesSnap: {}, metaUpdatedAtMs: 0, uploaded: true };
-                metaCache.audits[auditId].entriesSnap[changes[i].claimNo] = {
-                    hash: changes[i].cleared ? '' : simpleHash(stableStringify(changes[i].entry)),
-                    updatedAtMs: changes[i].updatedAtMs
-                };
+        const runOnce = async () => {
+            let step = 'base_check';
+            try {
+                // Ensure base read-only audit exists first (create-only — never overwrites base list)
+                await writeAuditBaseCreateOnly(dealerId, auditId);
+                // Send only the edited/added/cleared claim markings
+                step = 'entry_write';
+                for (let i = 0; i < changes.length; i++) {
+                    await writeSingleEntry(dealerId, auditId, changes[i]);
+                    metaCache.audits[auditId] = metaCache.audits[auditId] || { entriesSnap: {}, metaUpdatedAtMs: 0, uploaded: true };
+                    metaCache.audits[auditId].entriesSnap[changes[i].claimNo] = {
+                        hash: changes[i].cleared ? '' : simpleHash(stableStringify(changes[i].entry)),
+                        updatedAtMs: changes[i].updatedAtMs
+                    };
+                }
+                // Update mutable metadata only
+                step = 'meta_update';
+                const meta = pickMutableMeta(sessionData, auditId, Date.now());
+                await writeAuditMetaUpdate(dealerId, auditId, meta);
+                await saveMeta();
+                await clearTempDraft(auditId);
+                updateStatusBadge('synced');
+                return { ok: true, count: changes.length };
+            } catch (err) {
+                err._csStep = step;
+                throw err;
             }
-            // Update mutable metadata only
-            const meta = pickMutableMeta(sessionData, auditId, Date.now());
-            await writeAuditMetaUpdate(dealerId, auditId, meta);
-            await saveMeta();
-            await clearTempDraft(auditId);
-            updateStatusBadge('synced');
-            return { ok: true, count: changes.length };
+        };
+        try {
+            return await runOnce();
         } catch (err) {
-            console.warn('[CloudSync] Commit error:', err);
+            const code = String((err && err.code) || '').toLowerCase();
+            // Retry once after refreshing the login token if the server asked for a fresh auth check
+            if ((code === 'permission-denied' || code === 'unauthenticated') && window._fbUser && typeof window._fbUser.getIdToken === 'function') {
+                try {
+                    await window._fbUser.getIdToken(true);
+                    return await runOnce();
+                } catch (retryErr) {
+                    err = retryErr;
+                }
+            }
+            console.warn('[CloudSync] Commit error at step', err && err._csStep, err);
+            const finalCode = String((err && err.code) || '').toLowerCase();
+            const stepName = (err && err._csStep) || 'unknown';
             const offline = !navigator.onLine || /offline|network|fetch|unavailable/i.test(String(err && err.message || err));
             updateStatusBadge(offline ? 'offline' : 'error');
-            return { ok: false, offline, error: String(err && err.message || err) };
+            return { ok: false, offline, code: finalCode, step: stepName, error: String(err && err.message || err) };
         }
     }
 
