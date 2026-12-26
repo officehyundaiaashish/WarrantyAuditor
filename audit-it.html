@@ -5721,26 +5721,29 @@
                 box-sizing: border-box !important;
             }
             #screen-workspace > .flex-between {
-                flex-wrap: nowrap !important;
+                flex-wrap: wrap !important;
                 align-items: center !important;
-                gap: 6px !important;
+                gap: 6px 8px !important;
             }
             #screen-workspace > .flex-between > h3,
             #workspace-title {
                 max-width: 100% !important;
-                flex: 1 1 auto !important;
-                font-size: 0.84rem !important;
+                flex: 1 1 100% !important;
+                font-size: 0.9rem !important;
+                line-height: 1.25 !important;
                 min-width: 0 !important;
-                white-space: nowrap !important;
-                overflow: hidden !important;
-                text-overflow: ellipsis !important;
+                white-space: normal !important;
+                overflow: visible !important;
+                text-overflow: unset !important;
+                word-break: break-word !important;
             }
             #screen-workspace > .flex-between > div {
-                flex: 0 0 auto !important;
-                flex-wrap: nowrap !important;
+                flex: 1 1 100% !important;
+                width: 100% !important;
+                flex-wrap: wrap !important;
                 justify-content: flex-end !important;
-                gap: 4px !important;
-                max-width: none !important;
+                gap: 5px !important;
+                max-width: 100% !important;
             }
             .screen > .flex-between .ws-btn,
             .screen > .flex-between .btn,
@@ -6574,6 +6577,20 @@
         .filter-collapse-body > * {
             overflow: hidden;
             min-height: 0;
+        }
+        .filter-collapse-inner {
+            padding: 4px 5px 3px 5px;
+            box-sizing: border-box;
+            width: 100%;
+        }
+        #workspace-stats > div,
+        #dash-content-area > div {
+            min-width: 0;
+            box-sizing: border-box;
+        }
+        .filter-collapse-body.is-collapsed .filter-collapse-inner {
+            padding-top: 0;
+            padding-bottom: 0;
         }
         .filter-collapse-body.is-collapsed {
             grid-template-rows: 0fr;
