@@ -136,6 +136,9 @@ assert.match(sc, /id="sc-date-from"/, 'Sublet Claims must have From/To date rang
 assert.match(sc, /id="sc-search-apply-btn"/, 'Sublet Claims must have Search button');
 assert.match(fc, /id="fc-date-from"/, 'Freight Claims must have From/To date range');
 assert.match(fc, /id="fc-search-apply-btn"/, 'Freight Claims must have Search button');
+assert.match(html, /id="header-refresh-btn"[^>]*onclick="refreshCurrentScreenLive\(\)"/, 'Header refresh button must call refreshCurrentScreenLive');
+assert.match(html, /async function refreshCurrentScreenLive\(\)/, 'Live screen refresh helper must exist');
+assert.ok(!html.includes("(_isPwaStandalone() && _isPcDevice()) ? 'flex' : 'none'"), 'Header refresh button must stay visible on both PC and mobile');
 
 // 8. Real encode/decode round-trip test
 (async () => {
