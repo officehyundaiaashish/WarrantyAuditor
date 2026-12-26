@@ -2434,7 +2434,13 @@
         filterToggle.onclick = () => {
             const expanded = filterToggle.getAttribute('aria-expanded') !== 'true';
             filterToggle.setAttribute('aria-expanded', String(expanded));
-            animateDisclosure(filterBody, expanded, () => { filterBody.hidden = false; }, () => { filterBody.hidden = true; });
+            if (expanded) {
+                renderStatusChips();
+                filterBody.hidden = false;
+                animateDisclosure(filterBody, true, () => { filterBody.hidden = false; }, () => { filterBody.hidden = true; });
+            } else {
+                animateDisclosure(filterBody, false, () => { filterBody.hidden = false; }, () => { filterBody.hidden = true; });
+            }
         };
 
         const searchInput = document.getElementById('ncSearch');
@@ -2464,7 +2470,19 @@
                 filterDateFrom = (filterFromEl && filterFromEl.value) || '';
                 filterDateTo = (filterToEl && filterToEl.value) || '';
                 currentPage = 1;
-                renderList();
+                renderAll();
+                if (typeof window.showToast === 'function') {
+                    const matchedCount = activeTab === 'claims'
+                        ? getFilteredClaims().length
+                        : (document.querySelectorAll('#ncListHost tbody tr').length || 0);
+                    if (matchedCount === 0) {
+                        window.showToast(
+                            searchQuery ? `No NDMS claims found matching "${searchQuery}".` : 'No NDMS claims found in this date range.',
+                            'warning',
+                            3000
+                        );
+                    }
+                }
             };
         }
         if (filterFromEl) {
@@ -3528,6 +3546,30 @@
         renderAll();
     }
 
+    function applyDefaultFilterDates() {
+        if (filterDateFrom || filterDateTo) return;
+        let latestIso = '';
+        Object.values((store && store.claims) || {}).forEach(c => {
+            const raw = String((c.clmInfo && c.clmInfo.clmDate) || (c.summary && c.summary.clmDate) || '').trim();
+            const iso = raw.length >= 10 ? raw.slice(0, 10) : '';
+            if (/^\d{4}-\d{2}-\d{2}$/.test(iso) && iso > latestIso) latestIso = iso;
+        });
+        const fmt = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        if (latestIso) {
+            const p = latestIso.split('-').map(Number);
+            filterDateFrom = fmt(new Date(p[0], p[1] - 6, 1));
+            filterDateTo = fmt(new Date(p[0], p[1], 0));
+        } else {
+            const now = new Date();
+            filterDateFrom = fmt(new Date(now.getFullYear(), now.getMonth() - 5, 1));
+            filterDateTo = fmt(now);
+        }
+        const fEl = document.getElementById('ncFilterDateFrom');
+        const tEl = document.getElementById('ncFilterDateTo');
+        if (fEl) fEl.value = filterDateFrom;
+        if (tEl) tEl.value = filterDateTo;
+    }
+
     async function open() {
         init();
         if (typeof window.showScreen === 'function') window.showScreen('screen-ndms-claims');
@@ -3537,6 +3579,7 @@
         } catch (err) {
             setStatusText('Local storage warning: ' + (err.message || err), true);
         }
+        applyDefaultFilterDates();
         renderAll();
         pingBridge();
     }
