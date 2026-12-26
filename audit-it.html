@@ -8493,6 +8493,82 @@
         .supa-field button[onclick*="toggleKeyboardMode"] {
             display: none !important;
         }
+        /* Right-align Clear & Search buttons in Freight & Sublet Claims */
+        .fc-filter-actions,
+        .sc-filter-actions {
+            display: flex !important;
+            justify-content: flex-end !important;
+            align-items: center !important;
+            gap: 6px !important;
+            margin-left: auto !important;
+            width: auto !important;
+        }
+        /* Backup & Restore full fill on PC and mobile */
+        #screen-backup.active {
+            display: flex !important;
+            flex-direction: column !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            min-height: calc(100dvh - 148px) !important;
+            box-sizing: border-box !important;
+        }
+        #screen-backup > .flex-between,
+        #screen-backup > .card {
+            max-width: none !important;
+            width: 100% !important;
+            box-sizing: border-box !important;
+        }
+        #screen-backup > .card {
+            flex: 1 1 auto !important;
+            display: flex !important;
+            flex-direction: column !important;
+        }
+        #screen-backup #bpanel-local {
+            padding: 18px 20px !important;
+            flex: 1 1 auto !important;
+        }
+        /* New Audit / Setup Audit full clean fit on mobile (no clipping) */
+        @media (max-width: 760px) {
+            #screen-new-audit.active {
+                width: 100% !important;
+                max-width: 100% !important;
+                overflow-x: hidden !important;
+                box-sizing: border-box !important;
+            }
+            #screen-new-audit > .card {
+                max-width: none !important;
+                width: 100% !important;
+                padding: 12px !important;
+                box-sizing: border-box !important;
+            }
+            #screen-settings.active {
+                overflow-x: hidden !important;
+                max-width: 100% !important;
+            }
+            #screen-settings .table-wrap {
+                min-height: 220px !important;
+                max-height: calc(100dvh - 380px) !important;
+            }
+            #settings-bulk-mark-clean-card {
+                margin-top: 8px !important;
+                padding: 10px 12px !important;
+                max-width: 100% !important;
+                box-sizing: border-box !important;
+            }
+            #settings-bulk-mark-clean-card > div {
+                gap: 8px !important;
+            }
+            #settings-bulk-mark-clean-card > div > div {
+                min-width: 0 !important;
+            }
+            #settings-bulk-mark-clean-card h4 {
+                font-size: 0.85rem !important;
+            }
+            #settings-bulk-mark-clean-card p {
+                font-size: 0.72rem !important;
+                line-height: 1.35 !important;
+            }
+        }
         /* Compact Custom Codes (#screen-settings) to fit entirely inside one viewport on both PC and mobile */
         #screen-settings.active {
             display: flex !important;
@@ -18968,7 +19044,7 @@ Upload the correct file.`);
     <script src="modules/cloud_sync/cloud_sync.js?v=1.0.4"></script>
     <!-- NDMS Live Sync & Diff Merge Module -->
     <script src="modules/ndms_sync/ndms_sync.js"></script>
-    <script src="modules/ndms_claims/ndms_claims.js?v=6.13.23"></script>
+    <script src="modules/ndms_claims/ndms_claims.js?v=6.13.24"></script>
     <!-- NDMS Remote Portal & Supabase Bridge Modules -->
     <script src="modules/ndms_portal/ndms_codes.js?v=1.0.1"></script>
     <script src="modules/ndms_portal/supabase_client.js?v=1.0.5"></script>

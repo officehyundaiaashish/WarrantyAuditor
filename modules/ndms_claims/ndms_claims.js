@@ -2659,18 +2659,30 @@
                 ncHasSearched = true;
                 currentPage = 1;
                 const host = document.getElementById('ncListHost');
-                const needCloudFetch = Object.keys((store && store.claims) || {}).length === 0 && navigator.onLine && window._fbUser;
+                let didPull = false;
+                const localCount = Object.keys((store && store.claims) || {}).length;
+                const needCloudFetch = localCount === 0 && navigator.onLine && window._fbUser;
                 if (host) {
                     const msg = needCloudFetch ? 'Fetching NDMS claims from server...' : 'Searching NDMS claims...';
-                    host.innerHTML = `<div class="nc-table-wrap"><div style="text-align:center;padding:42px 16px;"><div class="wa-table-loading"><span class="wa-table-spinner"></span><span>${msg}</span></div></div></div>`;
+                    host.innerHTML = `<div class="nc-table-wrap"><div class="wa-table-loading"><span class="wa-table-spinner"></span><span>${msg}</span></div></div>`;
                 }
-                await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 60)));
+                await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 40)));
                 if (needCloudFetch) {
                     await pullFromCloud(false);
+                    didPull = true;
+                }
+                let matchedCount = activeTab === 'claims' ? getFilteredClaims().length : 0;
+                // If local cache exists but query matched nothing, do one fast cloud refresh automatically
+                if (matchedCount === 0 && !didPull && navigator.onLine && window._fbUser) {
+                    if (host) {
+                        host.innerHTML = `<div class="nc-table-wrap"><div class="wa-table-loading"><span class="wa-table-spinner"></span><span>Checking server for latest claims...</span></div></div>`;
+                    }
+                    await pullFromCloud(true);
+                    didPull = true;
                 }
                 renderAll();
                 if (typeof window.showToast === 'function') {
-                    const matchedCount = activeTab === 'claims'
+                    matchedCount = activeTab === 'claims'
                         ? getFilteredClaims().length
                         : (document.querySelectorAll('#ncListHost tbody tr').length || 0);
                     if (matchedCount === 0) {
