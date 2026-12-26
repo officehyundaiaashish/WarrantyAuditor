@@ -249,6 +249,8 @@
                         localStorage.setItem('auditor_sec', JSON.stringify(secConfig));
                         if (typeof updateSecurityUI === 'function') updateSecurityUI();
                     }
+                    window._fbAuthVerified = true;
+                    if (typeof window._hideStartupLoader === 'function') window._hideStartupLoader();
                 } catch (e) {
                     const errCode = String((e && e.code) || '').toLowerCase();
                     const errMsg = String((e && e.message) || e || '');
@@ -10102,11 +10104,21 @@
             }
         }
 
+        let _startupLoaderHidden = false;
+        window._hideStartupLoader = function () {
+            if (_startupLoaderHidden) return;
+            _startupLoaderHidden = true;
+            requestAnimationFrame(() => requestAnimationFrame(() => showLoader(false)));
+        };
+
         async function initApp() {
+            // Keep smooth loading screen up until full account verification & home render complete
+            showLoader(true);
             const savedIndex = await localforage.getItem('db_index');
             if (savedIndex) dbIndex = savedIndex;
             window.dbIndex = dbIndex;
             if (secConfig.appLock) {
+                window._hideStartupLoader();
                 const enforceAppLock = () => {
                     showAppPrompt("Audit-it is locked. Enter your password to continue:", true, async (attempt) => {
                         if (await sha256(attempt) === secConfig.masterHash) {
@@ -10124,6 +10136,12 @@
                 setTimeout(loadDashboardNotifications, 200);
             }
             updateSecurityUI();
+            if (window._fbAuthVerified === true || !navigator.onLine) {
+                window._hideStartupLoader();
+            } else {
+                // Safety fallback so user is never stuck forever on slow/offline networks
+                setTimeout(() => window._hideStartupLoader(), 5500);
+            }
         }
 
         window.addEventListener('DOMContentLoaded', () => {
@@ -13070,6 +13088,7 @@ Upload the correct file.`);
 
         function applyArchiveSearchFilters() {
             _archiveHasSearched = true;
+            showLoader(true);
             const q = (document.getElementById('archive-search-input')?.value || '').trim().toLowerCase();
             const fVal = document.getElementById('archive-date-from')?.value || '';
             const tVal = document.getElementById('archive-date-to')?.value || '';
@@ -13088,7 +13107,10 @@ Upload the correct file.`);
                 return true;
             });
             currentArchivePage = 1;
-            renderArchivePage();
+            setTimeout(() => {
+                renderArchivePage();
+                showLoader(false);
+            }, 240);
         }
 
         function clearArchiveSearchFilters() {
