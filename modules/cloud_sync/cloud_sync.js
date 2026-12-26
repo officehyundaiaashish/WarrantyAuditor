@@ -224,16 +224,28 @@
             updatedAtMs: nowMs,
             updatedByDevice: getDeviceId()
         };
-        const optStrings = [
-            'year', 'root_key', 'audit_remark',
-            'audit_status', 'status_updated_at', 'reopened_at', 'closed_at', 'job_card_no',
-            'auditor_id', 'auditor_name', 'auditor_dealer_code', 'auditor_designation',
-            'auditor_phone', 'auditor_email', 'auditor_dob', 'auditor_marital_status',
-            'audit_number'
-        ];
-        optStrings.forEach(k => {
+        const optMaxLen = {
+            year: 24,
+            root_key: 160,
+            audit_remark: 1000,
+            audit_status: 24,
+            status_updated_at: 64,
+            reopened_at: 64,
+            closed_at: 64,
+            job_card_no: 80,
+            auditor_id: 100,
+            auditor_name: 100,
+            auditor_dealer_code: 60,
+            auditor_designation: 80,
+            auditor_phone: 40,
+            auditor_email: 140,
+            auditor_dob: 30,
+            auditor_marital_status: 40,
+            audit_number: 120
+        };
+        Object.keys(optMaxLen).forEach(k => {
             if (sessionData[k] !== undefined && sessionData[k] !== null && String(sessionData[k]) !== '') {
-                out[k] = String(sessionData[k]).slice(0, k === 'audit_remark' ? 1000 : 160);
+                out[k] = String(sessionData[k]).slice(0, optMaxLen[k]);
             }
         });
         const rev = Number(sessionData.revision_number || 0);
@@ -582,8 +594,10 @@
         if (safePatch.revision_number !== undefined && !(Number(safePatch.revision_number) >= 1)) delete safePatch.revision_number;
         if (safePatch.audit_cancel_count !== undefined) safePatch.audit_cancel_count = Math.max(0, Math.floor(Number(safePatch.audit_cancel_count) || 0));
         const existingData = snap.data() || {};
-        if (!safePatch.audit_number && ('audit_number' in existingData) && existingData.audit_number === '' && typeof window._fbDeleteField === 'function') {
-            safePatch.audit_number = window._fbDeleteField();
+        if (!safePatch.audit_number && ('audit_number' in existingData) && typeof window._fbDeleteField === 'function') {
+            if (existingData.audit_number === '' || metaPatch._clearAuditNumber === true) {
+                safePatch.audit_number = window._fbDeleteField();
+            }
         }
         await window._fbUpdateDoc(ref, safePatch);
         metaCache.audits[auditId] = metaCache.audits[auditId] || { entriesSnap: {}, metaUpdatedAtMs: 0, uploaded: true };
@@ -1288,6 +1302,7 @@
                 // Update mutable metadata only
                 step = 'meta_update';
                 const meta = pickMutableMeta(sessionData, auditId, Date.now());
+                if (sessionData._clearAuditNumber === true) meta._clearAuditNumber = true;
                 await writeAuditMetaUpdate(dealerId, auditId, meta);
                 await saveMeta();
                 await clearTempDraft(auditId);

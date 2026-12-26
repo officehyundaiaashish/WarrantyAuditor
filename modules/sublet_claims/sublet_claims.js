@@ -100,8 +100,48 @@
     .sc-actions {
         display: flex;
         align-items: center;
-        gap: 8px;
-        flex-wrap: wrap;
+        gap: 6px;
+        flex-wrap: nowrap;
+        position: relative;
+    }
+    .sc-more-wrap {
+        position: relative;
+    }
+    .sc-more-menu {
+        display: none;
+        position: absolute;
+        right: 0;
+        top: calc(100% + 6px);
+        min-width: 165px;
+        background: var(--surface, #ffffff);
+        border: 1px solid var(--border, #e2e8f0);
+        border-radius: 12px;
+        box-shadow: 0 12px 28px rgba(15, 23, 42, 0.16);
+        padding: 6px;
+        z-index: 60;
+        flex-direction: column;
+        gap: 4px;
+    }
+    .sc-more-menu.open {
+        display: flex;
+    }
+    .sc-more-menu .sc-btn-sm {
+        width: 100%;
+        justify-content: flex-start;
+        border: none;
+        background: transparent;
+        padding: 8px 10px;
+        border-radius: 8px;
+    }
+    .sc-more-menu .sc-btn-sm:hover:not(:disabled) {
+        background: var(--bg-base, #f1f5f9);
+    }
+    @media (max-width: 640px) {
+        #screen-sublet-claims .sc-card { padding: 12px; border-radius: 12px; }
+        #screen-sublet-claims .sc-table-wrap { width: 100%; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+        #screen-sublet-claims .sc-table { font-size: 0.72rem; }
+        #screen-sublet-claims .sc-table th,
+        #screen-sublet-claims .sc-table td { padding: 6px 8px; white-space: nowrap; }
     }
     .sc-btn-sm {
         padding: 6px 12px;
@@ -452,9 +492,14 @@
                         <span class="sc-badge-green" id="sc-total-badge">0 Sublet Claims</span>
                     </div>
                     <div class="sc-actions">
-                        <button class="sc-btn-sm" id="sc-cols-toggle-btn">All Columns</button>
-                        <button class="sc-btn-sm" id="sc-refresh-btn">Refresh</button>
                         <button class="sc-btn-sm" id="sc-export-btn" disabled>Export Excel</button>
+                        <div class="sc-more-wrap">
+                            <button type="button" class="sc-btn-sm" id="sc-more-btn" aria-expanded="false" title="More options">More ▾</button>
+                            <div class="sc-more-menu" id="sc-more-menu">
+                                <button type="button" class="sc-btn-sm" id="sc-cols-toggle-btn">All Columns</button>
+                                <button type="button" class="sc-btn-sm" id="sc-refresh-btn">Refresh</button>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
@@ -532,6 +577,19 @@
         const colsBtn = document.getElementById('sc-cols-toggle-btn');
         const refreshBtn = document.getElementById('sc-refresh-btn');
         const exportBtn = document.getElementById('sc-export-btn');
+        const moreBtn = document.getElementById('sc-more-btn');
+        const moreMenu = document.getElementById('sc-more-menu');
+        if (moreBtn && moreMenu) {
+            moreBtn.addEventListener('click', function (e) {
+                e.stopPropagation();
+                const open = moreMenu.classList.toggle('open');
+                moreBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+            });
+            document.addEventListener('click', function () {
+                moreMenu.classList.remove('open');
+                moreBtn.setAttribute('aria-expanded', 'false');
+            });
+        }
         const prevBtn = document.getElementById('sc-prev-btn');
         const nextBtn = document.getElementById('sc-next-btn');
         const searchApplyBtn = document.getElementById('sc-search-apply-btn');
@@ -727,6 +785,13 @@
             extraColumnNames = Array.from(extraSet);
             currentPage = 1;
             renderTable();
+            if (typeof window.showToast === 'function' && hasSearched && getFilteredRows().length === 0) {
+                window.showToast(
+                    searchQuery ? `No Sublet claims match "${searchQuery}".` : 'No Sublet claims found in this date range.',
+                    'warning',
+                    3000
+                );
+            }
         } catch (err) {
             console.error('SubletClaimsModule: loadSubletData failed:', err);
         } finally {
@@ -854,12 +919,15 @@
         if (!tableWrap) return;
 
         if (allSubletRows.length === 0) {
-            tableWrap.innerHTML = `<div class="sc-empty-state">No Sublet claims found across your audits yet.</div>`;
+            tableWrap.innerHTML = `<table class="sc-table"><thead><tr><th>Claim No</th><th>R/O No</th><th>Audit Period</th><th>Sublet Amt</th><th>Total Amt</th><th>Status</th><th>Remark</th></tr></thead><tbody><tr><td colspan="7" style="text-align:center; padding:26px 14px; color:var(--danger, #ef4444); font-weight:700; font-size:0.84rem;">No Sublet claims found across your audits yet.</td></tr></tbody></table>`;
             if (pagEl) pagEl.style.display = 'none';
             return;
         }
         if (filtered.length === 0) {
-            tableWrap.innerHTML = `<div class="sc-empty-state">No Sublet claims match "${escapeHtml(searchQuery)}".</div>`;
+            const msg = searchQuery
+                ? `No Sublet claims match "${escapeHtml(searchQuery)}".`
+                : 'No Sublet claims found for the selected date range.';
+            tableWrap.innerHTML = `<table class="sc-table"><thead><tr><th>Claim No</th><th>R/O No</th><th>Audit Period</th><th>Sublet Amt</th><th>Total Amt</th><th>Status</th><th>Remark</th></tr></thead><tbody><tr><td colspan="7" style="text-align:center; padding:26px 14px; color:var(--danger, #ef4444); font-weight:700; font-size:0.84rem;">${msg}</td></tr></tbody></table>`;
             if (pagEl) pagEl.style.display = 'none';
             return;
         }

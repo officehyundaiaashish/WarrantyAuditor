@@ -6938,6 +6938,39 @@
             }
         }
     </style>
+    <style id="global-mobile-table-fit">
+        @media (max-width: 768px) {
+            .table-wrapper,
+            .table-wrap,
+            .table-container,
+            .archive-table-wrap,
+            .sc-table-wrap,
+            .fc-table-wrap,
+            .nc-table-wrap,
+            [class$="-table-wrap"],
+            [class*="-table-container"] {
+                width: 100% !important;
+                max-width: 100% !important;
+                overflow-x: auto !important;
+                -webkit-overflow-scrolling: touch !important;
+                box-sizing: border-box !important;
+            }
+            .table-wrapper > table,
+            .table-wrap > table,
+            .table-container > table,
+            .sc-table,
+            .fc-table,
+            .nc-table,
+            .screen table {
+                max-width: 100%;
+                font-size: 0.72rem;
+            }
+            .screen table th,
+            .screen table td {
+                padding: 6px 8px;
+            }
+        }
+    </style>
 </head>
 
 <body>
@@ -7148,6 +7181,54 @@
             </div>
         </h1>
         <div style="display:flex;gap:6px;align-items:center;">
+            <!-- NDMS Live Portal shortcut (moved from Ledgers — it is a live portal, not a ledger) -->
+            <style>
+                #header-ndms-portal-btn {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 5px;
+                    height: 36px;
+                    padding: 0 11px;
+                    border-radius: 999px;
+                    border: 1px solid color-mix(in srgb, var(--primary, #1a73e8) 38%, transparent);
+                    background: color-mix(in srgb, var(--primary, #1a73e8) 10%, var(--surface, #fff));
+                    color: var(--primary, #1a73e8);
+                    font-size: 0.74rem;
+                    font-weight: 800;
+                    cursor: pointer;
+                    white-space: nowrap;
+                    transition: all 0.16s ease;
+                    flex-shrink: 0;
+                }
+                #header-ndms-portal-btn:hover {
+                    background: color-mix(in srgb, var(--primary, #1a73e8) 18%, var(--surface, #fff));
+                }
+                #header-ndms-portal-btn .hdr-portal-dot {
+                    width: 6px;
+                    height: 6px;
+                    border-radius: 50%;
+                    background: #10b981;
+                    flex-shrink: 0;
+                }
+                @media (max-width: 480px) {
+                    #header-ndms-portal-btn {
+                        height: 32px;
+                        padding: 0 8px;
+                        font-size: 0.68rem;
+                        gap: 4px;
+                    }
+                    #header-ndms-portal-btn .hdr-portal-prefix {
+                        display: none;
+                    }
+                }
+            </style>
+            <button type="button" id="header-ndms-portal-btn" onclick="if(window.NdmsPortalModule) window.NdmsPortalModule.open(); else showScreen('screen-ndms-portal');" title="Open Live NDMS Portal" aria-label="Open Live NDMS Portal">
+                <span class="hdr-portal-dot"></span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;flex-shrink:0;">
+                    <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                </svg>
+                <span><span class="hdr-portal-prefix">NDMS </span>Portal</span>
+            </button>
             <!-- Live Refresh button (always visible on every screen, PC & mobile) -->
             <style>
                 @keyframes headerRefreshSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
@@ -7446,14 +7527,6 @@
                             <line x1="7" y1="17" x2="13" y2="17"></line>
                         </svg>
                         <span>NDMS Claims</span>
-                    </div>
-                    <div class="menu-card" data-tile-id="ndms_portal" tabindex="0" onclick="if(window.NdmsPortalModule) window.NdmsPortalModule.open(); else showScreen('screen-ndms-portal');"
-                        onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();if(window.NdmsPortalModule) window.NdmsPortalModule.open(); else showScreen('screen-ndms-portal');}">
-                        <svg class="menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
-                            stroke-linecap="round" stroke-linejoin="round">
-                            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
-                        </svg>
-                        <span>NDMS Portal</span>
                     </div>
                     <div class="menu-card" data-tile-id="sublet_claims" tabindex="0" onclick="if(window.SubletClaimsModule) window.SubletClaimsModule.open(); else showScreen('screen-sublet-claims');"
                         onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();if(window.SubletClaimsModule) window.SubletClaimsModule.open(); else showScreen('screen-sublet-claims');}">
@@ -13190,6 +13263,9 @@ Upload the correct file.`);
             }
             setTimeout(() => {
                 renderArchivePage();
+                if (currentArchiveData.length === 0) {
+                    showToast(q ? `No records found matching "${q}".` : 'No records found in this date range.', 'warning', 3000);
+                }
                 showLoader(false);
             }, 240);
         }
@@ -13353,8 +13429,20 @@ Upload the correct file.`);
                 return;
             }
             if (currentArchiveData.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; color:var(--text-muted); padding: 20px;">No records found.</td></tr>`;
-                if (cardsContainer) cardsContainer.innerHTML = `<div style="text-align:center;color:var(--text-muted);padding:20px;">No records found.</div>`;
+                const _qTxt = (document.getElementById('archive-search-input')?.value || '').trim();
+                const _noMsg = _qTxt
+                    ? `No audit records found matching "${escapeHtml(_qTxt)}".`
+                    : 'No audit records found for the selected date range.';
+                tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; color:var(--danger, #ef4444); font-weight:700; padding: 24px 14px;">${_noMsg}</td></tr>`;
+                if (cardsContainer) {
+                    cardsContainer.innerHTML = `
+                        <div style="border:1px solid rgba(239,68,68,0.35);border-radius:12px;overflow:hidden;background:var(--surface);">
+                            <div style="display:grid;grid-template-columns:1.4fr 0.9fr 0.8fr;gap:8px;padding:9px 12px;background:var(--bg-base);border-bottom:1px solid var(--border);font-size:0.68rem;font-weight:800;text-transform:uppercase;color:var(--text-muted);letter-spacing:0.3px;">
+                                <span>Audit Period</span><span>Status</span><span style="text-align:right;">Actions</span>
+                            </div>
+                            <div style="text-align:center;color:var(--danger, #ef4444);font-weight:700;padding:24px 14px;font-size:0.84rem;">${_noMsg}</div>
+                        </div>`;
+                }
                 pagination.style.display = 'none';
                 return;
             }
@@ -13374,12 +13462,17 @@ Upload the correct file.`);
                 const isFrozen = !!meta.audit_number;
                 const isClosedDisplay = archiveShowFinalized || meta.finalized;
 
+                // Determine status BEFORE buttons so Reopened shows Resume Audit (no PIN)
+                const _st = meta.audit_status || (isFrozen ? 'generated' : (isClosedDisplay ? 'closed' : 'open'));
+                const _isReopened = !isFrozen && _st === 'reopened';
+
                 // Build action buttons based on state
                 let actionBtns = '';
                 if (archiveShowFinalized) {
                     if (!isFrozen) {
+                        const _openBtnLabel = _isReopened ? 'Resume Audit' : 'Reopen';
                         actionBtns = `
-                        <button class="btn primary archive-btn" style="padding:5px 10px; width:auto; margin:0; font-size:0.75rem;" onclick="resumeSession('${key}', ${meta.finalized})">Reopen</button>
+                        <button class="btn primary archive-btn" style="padding:5px 10px; width:auto; margin:0; font-size:0.75rem;" onclick="resumeSession('${key}', ${meta.finalized})">${_openBtnLabel}</button>
                         <button class="btn archive-btn" style="padding:5px 10px; width:auto; margin:0; font-size:0.75rem; color:var(--accent); border-color:rgba(59,130,246,0.4);" onclick="generateAuditNumber('${key}')">
                             <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg> Gen No.
                         </button>
@@ -13395,7 +13488,7 @@ Upload the correct file.`);
                     }
                 } else {
                     actionBtns = `
-                    <button class="btn primary archive-btn" style="padding:5px 10px; width:auto; margin:0; font-size:0.75rem;" onclick="resumeSession('${key}', ${meta.finalized})">Open</button>
+                    <button class="btn primary archive-btn" style="padding:5px 10px; width:auto; margin:0; font-size:0.75rem;" onclick="resumeSession('${key}', ${meta.finalized})">Resume Audit</button>
                     <button class="btn danger archive-btn" style="padding:5px 10px; width:auto; margin:0; font-size:0.75rem;" onclick="deleteSession('${key}', ${meta.finalized})">Del</button>`;
                 }
 
@@ -13406,8 +13499,6 @@ Upload the correct file.`);
 
                 const displayPeriod = _formatArchivePeriod(key, meta);
                 const displaySavedDate = _formatArchiveSavedDate(meta.last_saved);
-                const _st = meta.audit_status || (isFrozen ? 'generated' : (isClosedDisplay ? 'closed' : 'open'));
-                const _isReopened = !isFrozen && _st === 'reopened';
                 const _stDateRaw = _isReopened ? (meta.reopened_at || meta.status_updated_at || '') : (_st === 'closed' ? (meta.closed_at || meta.status_updated_at || '') : '');
                 const _stDateFmt = _stDateRaw ? _formatArchiveSavedDate(_stDateRaw) : '';
                 const _jcBadge = meta.job_card_no ? ` <span style="font-family:monospace;font-size:0.65rem;color:var(--text-muted);background:var(--bg-base);border:1px solid var(--border);padding:1px 6px;border-radius:6px;">${meta.job_card_no}</span>` : '';
@@ -13463,11 +13554,14 @@ Upload the correct file.`);
                         const isClosedDisplay = archiveShowFinalized || meta.finalized;
                         const displayPeriod = _formatArchivePeriod(key, meta);
                         const displaySavedDate = _formatArchiveSavedDate(meta.last_saved);
+                        const _mSt = meta.audit_status || (isFrozen ? 'generated' : (isClosedDisplay ? 'closed' : 'open'));
+                        const _mIsReopened = !isFrozen && _mSt === 'reopened';
                         let cardActions = '';
                         if (archiveShowFinalized) {
                             if (!isFrozen) {
+                                const _mBtnLabel = _mIsReopened ? 'Resume Audit' : 'Reopen';
                                 cardActions = `
-                                <button class="btn primary archive-btn" onclick="resumeSession('${key}', ${meta.finalized})">Reopen</button>
+                                <button class="btn primary archive-btn" onclick="resumeSession('${key}', ${meta.finalized})">${_mBtnLabel}</button>
                                 <button class="btn archive-btn" style="color:var(--accent);border-color:rgba(59,130,246,0.4);" onclick="generateAuditNumber('${key}')">Gen No.</button>
                                 <button class="btn danger archive-btn" onclick="deleteSession('${key}', ${meta.finalized})">Delete</button>`;
                             } else {
@@ -13477,15 +13571,13 @@ Upload the correct file.`);
                             }
                         } else {
                             cardActions = `
-                            <button class="btn primary archive-btn" onclick="resumeSession('${key}', ${meta.finalized})">Open</button>
+                            <button class="btn primary archive-btn" onclick="resumeSession('${key}', ${meta.finalized})">Resume Audit</button>
                             <button class="btn danger archive-btn" onclick="deleteSession('${key}', ${meta.finalized})">Delete</button>`;
                         }
                         const cancelHtml = cancelCount > 0 ? `<span style="padding:2px 7px;border-radius:10px;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.3);color:var(--danger);font-size:0.68rem;font-weight:700;">${cancelCount}× cancelled</span>` : '';
                         const auditNumHtml = auditNum
                             ? `<span style="font-family:monospace;font-weight:800;color:var(--success);background:rgba(16,185,129,0.1);padding:3px 10px;border-radius:999px;border:1px solid rgba(16,185,129,0.3);">${auditNum}</span>${cancelHtml}`
                             : `<span style="color:var(--text-muted);font-size:0.75rem;">Not generated</span>`;
-                        const _mSt = meta.audit_status || (isFrozen ? 'generated' : (isClosedDisplay ? 'closed' : 'open'));
-                        const _mIsReopened = !isFrozen && _mSt === 'reopened';
                         const _mStDateRaw = _mIsReopened ? (meta.reopened_at || meta.status_updated_at || '') : (_mSt === 'closed' ? (meta.closed_at || meta.status_updated_at || '') : '');
                         const _mStDateFmt = _mStDateRaw ? _formatArchiveSavedDate(_mStDateRaw) : '';
                         const _mBadge = isFrozen
@@ -13609,21 +13701,55 @@ Upload the correct file.`);
                         showLoader(true);
                         try {
                             const session = await localforage.getItem(key);
+                            const nowIso = new Date().toISOString();
                             const cancelRecord = {
                                 cancelled_number: numToCancel,
-                                cancelled_at: new Date().toISOString(),
+                                cancelled_at: nowIso,
                                 cancelled_by: 'Master Password Verified'
                             };
-                            if (!dbIndex[key].audit_cancel_history) dbIndex[key].audit_cancel_history = [];
-                            dbIndex[key].audit_cancel_history.push(cancelRecord);
-                            dbIndex[key].audit_cancel_count = (dbIndex[key].audit_cancel_count || 0) + 1;
+                            const nextHistory = Array.isArray(session && session.audit_cancel_history)
+                                ? [...session.audit_cancel_history, cancelRecord]
+                                : [...(Array.isArray(dbIndex[key].audit_cancel_history) ? dbIndex[key].audit_cancel_history : []), cancelRecord];
+                            const nextCount = (Number((session && session.audit_cancel_count) || dbIndex[key].audit_cancel_count || 0)) + 1;
+                            if (window.CloudSyncModule && typeof window.CloudSyncModule.commitAuditChanges === 'function') {
+                                if (!navigator.onLine) {
+                                    showLoader(false);
+                                    return showSaveResultDialog('error', "Internet Required to Cancel", "Cancelling an audit number requires an active internet connection so the server can unfreeze this audit.");
+                                }
+                                const baseSession = session || { finalized: true, audit_data: {} };
+                                const prevAd = JSON.parse(JSON.stringify(baseSession.audit_data || {}));
+                                const cancelledObj = Object.assign({}, baseSession, {
+                                    audit_status: 'closed',
+                                    status_updated_at: nowIso,
+                                    audit_cancel_history: nextHistory,
+                                    audit_cancel_count: nextCount,
+                                    _clearAuditNumber: true,
+                                    last_saved: new Date().toLocaleString()
+                                });
+                                delete cancelledObj.audit_number;
+                                const res = await window.CloudSyncModule.commitAuditChanges(key, cancelledObj, prevAd);
+                                if (!res || !res.ok) {
+                                    showLoader(false);
+                                    const refTag = (res && (res.code || res.step)) ? ` (${[res.step, res.code].filter(Boolean).join(': ')})` : '';
+                                    const friendly = (res && res.error)
+                                        ? toFriendlySaveError(res.error) + refTag
+                                        : "The server could not cancel this audit number right now. Please try again." + refTag;
+                                    return showSaveResultDialog('error', "Couldn't Cancel Audit Number", friendly);
+                                }
+                            }
+                            dbIndex[key].audit_cancel_history = nextHistory;
+                            dbIndex[key].audit_cancel_count = nextCount;
+                            dbIndex[key].audit_status = 'closed';
+                            dbIndex[key].status_updated_at = nowIso;
                             delete dbIndex[key].audit_number;
                             delete dbIndex[key].audit_number_generated_at;
                             await localforage.setItem('db_index', dbIndex);
                             if (session) {
                                 delete session.audit_number;
-                                if (!session.audit_cancel_history) session.audit_cancel_history = [];
-                                session.audit_cancel_history.push(cancelRecord);
+                                session.audit_status = 'closed';
+                                session.status_updated_at = nowIso;
+                                session.audit_cancel_history = nextHistory;
+                                session.audit_cancel_count = nextCount;
                                 await localforage.setItem(key, session);
                             }
                             showLoader(false);
@@ -13642,6 +13768,10 @@ Upload the correct file.`);
             const meta = dbIndex[key];
             if (meta && meta.audit_number) {
                 return showAppAlert(`This audit is FROZEN.\nAudit Number: ${meta.audit_number}\n\nTo make changes, go to Previous Audits and cancel the audit number first.`);
+            }
+            // Already reopened audits open directly — NO repeated PIN prompt or re-reopen call!
+            if (meta && meta.audit_status === 'reopened') {
+                return loadSession(key);
             }
             const needsPassword = (secConfig.protectArchive && archiveShowFinalized) || isFinalized;
             const doOpen = async () => {
@@ -17892,13 +18022,13 @@ Upload the correct file.`);
     <script src="modules/revision_audit/revision_audit.js"></script>
     <!-- Freight Claim Entries Module (Self-Contained Module Script) -->
     <script src="modules/freight_claims/freight_claims_seed.js"></script>
-    <script src="modules/freight_claims/freight_claims.js?v=1.1.2"></script>
+    <script src="modules/freight_claims/freight_claims.js?v=1.1.3"></script>
     <!-- Sublet Claims Module (Self-Contained Module Script) -->
-    <script src="modules/sublet_claims/sublet_claims.js?v=1.0.2"></script>
+    <script src="modules/sublet_claims/sublet_claims.js?v=1.0.3"></script>
     <!-- Home Menu Reorder Module (Self-Contained Module Script) -->
     <script src="modules/menu_reorder/menu_reorder.js"></script>
     <!-- Live Per-ID Multi-Device Cloud Sync Module (Offline-First) -->
-    <script src="modules/cloud_sync/cloud_sync.js?v=1.0.2"></script>
+    <script src="modules/cloud_sync/cloud_sync.js?v=1.0.3"></script>
     <!-- NDMS Live Sync & Diff Merge Module -->
     <script src="modules/ndms_sync/ndms_sync.js"></script>
     <script src="modules/ndms_claims/ndms_claims.js?v=6.13.14"></script>

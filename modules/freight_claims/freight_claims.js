@@ -294,40 +294,70 @@
         display: block;
     }
     .fc-ledger-actions {
-        display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
+        display: flex;
+        align-items: center;
         gap: 6px;
-        align-items: stretch;
+        flex-wrap: nowrap;
+        position: relative;
+        flex-shrink: 0;
+    }
+    .fc-more-wrap {
+        position: relative;
+    }
+    .fc-more-menu {
+        display: none;
+        position: absolute;
+        right: 0;
+        top: calc(100% + 6px);
+        min-width: 175px;
+        background: var(--surface, #ffffff);
+        border: 1px solid var(--border, #e2e8f0);
+        border-radius: 12px;
+        box-shadow: 0 12px 28px rgba(15, 23, 42, 0.16);
+        padding: 6px;
+        z-index: 60;
+        flex-direction: column;
+        gap: 4px;
+    }
+    .fc-more-menu.open {
+        display: flex;
+    }
+    .fc-more-menu .fc-btn-sm {
         width: 100%;
-        margin-top: 2px;
-        box-sizing: border-box;
+        justify-content: flex-start;
+        border: none;
+        background: transparent;
+        padding: 8px 10px;
+        border-radius: 8px;
+        font-size: 0.76rem;
+    }
+    .fc-more-menu .fc-btn-sm:hover:not(:disabled) {
+        background: var(--bg-base, #f1f5f9);
+    }
+    .fc-more-menu .fc-btn-danger-solid {
+        background: transparent;
+        color: var(--danger, #ef4444);
+    }
+    .fc-more-menu .fc-btn-danger-solid:hover:not(:disabled) {
+        background: rgba(239, 68, 68, 0.1);
+        color: var(--danger, #ef4444);
     }
     .fc-ledger-actions .fc-btn-sm {
-        width: 100%;
+        width: auto;
         min-width: 0;
         justify-content: center;
         white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        padding: 7px 6px;
-        font-size: 0.72rem;
-        gap: 4px;
+        padding: 6px 11px;
+        font-size: 0.74rem;
+        gap: 5px;
         box-sizing: border-box;
     }
-    @media (max-width: 480px) {
-        .fc-ledger-actions {
-            gap: 4px;
-        }
-        .fc-ledger-actions .fc-btn-sm {
-            padding: 7px 3px;
-            font-size: 0.65rem;
-            gap: 3px;
-        }
-        .fc-ledger-actions .fc-btn-sm svg {
-            width: 11px;
-            height: 11px;
-            flex-shrink: 0;
-        }
+    @media (max-width: 640px) {
+        #screen-freight-claims .fc-ledger-card { padding: 12px; border-radius: 12px; }
+        #screen-freight-claims .fc-table-wrap { width: 100%; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+        #screen-freight-claims .fc-table { font-size: 0.72rem; }
+        #screen-freight-claims .fc-table th,
+        #screen-freight-claims .fc-table td { padding: 6px 8px; white-space: nowrap; }
     }
     .fc-toolbar-row {
         display: flex;
@@ -1110,6 +1140,24 @@
                         <h4>Suspense (P) Freight Claims Ledger</h4>
                         <span class="fc-count-badge" id="fc-total-badge">0 Claims</span>
                     </div>
+                    <div class="fc-ledger-actions">
+                        <button class="fc-btn-sm" id="fc-export-btn" disabled>Export Excel</button>
+                        <div class="fc-more-wrap">
+                            <button type="button" class="fc-btn-sm" id="fc-more-btn" aria-expanded="false" title="More options">More ▾</button>
+                            <div class="fc-more-menu" id="fc-more-menu">
+                                <button type="button" class="fc-btn-sm" id="fc-cols-toggle-btn" disabled>All Columns</button>
+                                <button type="button" class="fc-btn-sm fc-btn-resync" id="fc-resync-btn" title="Re-sync Freight Ledger with all current and newly added audits" disabled>
+                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                                        <polyline points="23 4 23 10 17 10"></polyline>
+                                        <polyline points="1 20 1 14 7 14"></polyline>
+                                        <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+                                    </svg>
+                                    Re-Sync
+                                </button>
+                                <button type="button" class="fc-btn-sm fc-btn-danger-solid" id="fc-clear-btn" disabled>Clear Ledger</button>
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="fc-toolbar-row">
@@ -1163,20 +1211,6 @@
                         </div>
                     </div>
 
-                    <div class="fc-ledger-actions">
-                        <button class="fc-btn-sm fc-btn-resync" id="fc-resync-btn" title="Re-sync Freight Ledger with all current and newly added audits" disabled>
-                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-                                <polyline points="23 4 23 10 17 10"></polyline>
-                                <polyline points="1 20 1 14 7 14"></polyline>
-                                <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
-                            </svg>
-                            Re-Sync
-                        </button>
-                        <button class="fc-btn-sm" id="fc-cols-toggle-btn" disabled>All Columns</button>
-                        <button class="fc-btn-sm" id="fc-export-btn" disabled>Export Excel</button>
-                        <button class="fc-btn-sm fc-btn-danger-solid" id="fc-clear-btn" disabled>Clear Ledger</button>
-                    </div>
-
                     <div class="fc-stats-row" id="fc-stats-row"></div>
                 </div>
 
@@ -1217,6 +1251,19 @@
         const uploadCard = document.getElementById('fc-upload-card');
         const uploadToggleBtn = document.getElementById('fc-upload-toggle-btn');
         const uploadCancelBtn = document.getElementById('fc-upload-cancel-btn');
+        const fcMoreBtn = document.getElementById('fc-more-btn');
+        const fcMoreMenu = document.getElementById('fc-more-menu');
+        if (fcMoreBtn && fcMoreMenu) {
+            fcMoreBtn.addEventListener('click', function (e) {
+                e.stopPropagation();
+                const open = fcMoreMenu.classList.toggle('open');
+                fcMoreBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+            });
+            document.addEventListener('click', function () {
+                fcMoreMenu.classList.remove('open');
+                fcMoreBtn.setAttribute('aria-expanded', 'false');
+            });
+        }
         if (uploadToggleBtn && uploadCard) {
             uploadToggleBtn.addEventListener('click', function () {
                 const isOpen = uploadCard.classList.toggle('open');
@@ -1240,6 +1287,13 @@
                 if (typeof window.showLoader === 'function') window.showLoader(true);
                 setTimeout(() => {
                     renderLedger();
+                    if (typeof window.showToast === 'function' && getFilteredClaims().length === 0) {
+                        window.showToast(
+                            searchQuery ? `No freight claims found matching "${searchQuery}".` : 'No freight claims found in this date range.',
+                            'warning',
+                            3000
+                        );
+                    }
                     if (typeof window.showLoader === 'function') window.showLoader(false);
                 }, 240);
             });
@@ -1594,14 +1648,17 @@
         if (!tableWrap) return;
 
         if (total === 0) {
-            tableWrap.innerHTML = `<div class="fc-empty-state">No freight claim entries yet. Upload an Excel file above to populate the Suspense (P) ledger.</div>`;
+            tableWrap.innerHTML = `<table class="fc-table"><thead><tr><th>Claim No</th><th>Freight Claim No</th><th>Stage</th><th>POD / Consignment</th><th>Part No</th><th>Part Description</th><th>Audits</th></tr></thead><tbody><tr><td colspan="7" style="text-align:center; padding:26px 14px; color:var(--danger, #ef4444); font-weight:700; font-size:0.84rem;">No freight claim entries yet. Upload an Excel file above to populate the Suspense (P) ledger.</td></tr></tbody></table>`;
             if (pagEl) pagEl.style.display = 'none';
             return;
         }
 
         const filtered = getFilteredClaims();
         if (filtered.length === 0) {
-            tableWrap.innerHTML = `<div class="fc-empty-state" style="color:var(--danger, #ef4444); font-weight:700;">Not Found in Freight Ledger — No sent parts match "${escapeHtml(searchQuery)}".</div>`;
+            const msg = searchQuery
+                ? `Not Found in Freight Ledger — No sent parts match "${escapeHtml(searchQuery)}".`
+                : 'No freight claims found for the selected date range.';
+            tableWrap.innerHTML = `<table class="fc-table"><thead><tr><th>Claim No</th><th>Freight Claim No</th><th>Stage</th><th>POD / Consignment</th><th>Part No</th><th>Part Description</th><th>Audits</th></tr></thead><tbody><tr><td colspan="7" style="text-align:center; padding:26px 14px; color:var(--danger, #ef4444); font-weight:700; font-size:0.84rem;">${msg}</td></tr></tbody></table>`;
             if (pagEl) pagEl.style.display = 'none';
             return;
         }
