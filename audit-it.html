@@ -10411,6 +10411,11 @@
                 finalized: sessionData.finalized || false,
                 last_saved: sessionData.last_saved,
                 audit_remark: sessionData.audit_remark || '',
+                audit_status: sessionData.audit_status || dbIndex[keyToUse]?.audit_status || (sessionData.audit_number ? 'generated' : (sessionData.finalized ? 'closed' : 'open')),
+                status_updated_at: sessionData.status_updated_at || dbIndex[keyToUse]?.status_updated_at || '',
+                reopened_at: sessionData.reopened_at || dbIndex[keyToUse]?.reopened_at || '',
+                closed_at: sessionData.closed_at || dbIndex[keyToUse]?.closed_at || '',
+                job_card_no: sessionData.job_card_no || dbIndex[keyToUse]?.job_card_no || '',
                 auditor_id: sessionData.auditor_id || dbIndex[keyToUse]?.auditor_id || '',
                 auditor_name: sessionData.auditor_name || dbIndex[keyToUse]?.auditor_name || '',
                 auditor_dealer_code: sessionData.auditor_dealer_code || dbIndex[keyToUse]?.auditor_dealer_code || '',
@@ -11647,11 +11652,20 @@
                     // Always save filtered data only — no raw/unfiltered data stored ever
                     currentData = filteredData;
                     currentSessionKey = `audit_${fromDate.value}_${toDate.value}_${Date.now()}`;
+                    const _nowIsoJC = new Date().toISOString();
+                    const _ymJC = (fromDate.value || _nowIsoJC).slice(0, 7).replace('-', '');
+                    const _randJC = Math.random().toString(36).slice(2, 6).toUpperCase();
+                    const _autoJobCardNo = `JC-${_ymJC}-${_randJC}`;
                     currentAuditData = {}; workspaceCurrentFilter = 'all'; currentFilteredData = [...currentData]; currentPage = 1; _isNewSession = true; _sessionSnapshot = null;
                     const sessionToSave = {
                         month: periodString, year: '',
                         last_saved: new Date().toLocaleString(),
-                        finalized: false, col_map: colMap, audit_data: currentAuditData,
+                        finalized: false,
+                        audit_status: 'open',
+                        status_updated_at: _nowIsoJC,
+                        job_card_no: _autoJobCardNo,
+                        created_at: _nowIsoJC,
+                        col_map: colMap, audit_data: currentAuditData,
                         filtered_data: filteredData   // Only filtered rows saved — never raw
                     };
                     if (window.FreightClaimsModule && typeof window.FreightClaimsModule.whenReady === 'function') {
@@ -12780,7 +12794,11 @@
             try {
                 const session = await localforage.getItem(currentSessionKey);
                 if (!session) throw new Error("Active audit session not found.");
+                const _closeIso = new Date().toISOString();
                 session.finalized = true;
+                session.audit_status = 'closed';
+                session.closed_at = _closeIso;
+                session.status_updated_at = _closeIso;
                 session.auditor_id = chosen.auditorId;
                 session.auditor_name = chosen.name;
                 session.auditor_emp_code = chosen.employeeCode || chosen.auditorId || '';
@@ -13314,17 +13332,29 @@ Upload the correct file.`);
 
                 const displayPeriod = _formatArchivePeriod(key, meta);
                 const displaySavedDate = _formatArchiveSavedDate(meta.last_saved);
+                const _st = meta.audit_status || (isFrozen ? 'generated' : (isClosedDisplay ? 'closed' : 'open'));
+                const _isReopened = !isFrozen && _st === 'reopened';
+                const _stDateRaw = _isReopened ? (meta.reopened_at || meta.status_updated_at || '') : (_st === 'closed' ? (meta.closed_at || meta.status_updated_at || '') : '');
+                const _stDateFmt = _stDateRaw ? _formatArchiveSavedDate(_stDateRaw) : '';
+                const _jcBadge = meta.job_card_no ? ` <span style="font-family:monospace;font-size:0.65rem;color:var(--text-muted);background:var(--bg-base);border:1px solid var(--border);padding:1px 6px;border-radius:6px;">${meta.job_card_no}</span>` : '';
                 const revBadge = meta.revision_number ? ` <span style="font-size:0.72rem;font-weight:700;color:#6366f1;background:rgba(99,102,241,0.1);padding:1px 6px;border-radius:4px;">Audit ${meta.revision_number}</span>` : '';
                 const tempDraftBadge = (_archiveTempDrafts && _archiveTempDrafts[key]) ? ` <span style="font-size:0.66rem;font-weight:700;color:#b45309;background:rgba(245,158,11,0.15);border:1px solid rgba(245,158,11,0.35);padding:1px 7px;border-radius:999px;">Unsaved draft</span>` : '';
+                const _statusPillHtml = isFrozen
+                    ? `<span class="badge" style="background:color-mix(in srgb, var(--primary) 14%, transparent);color:var(--primary);border:1px solid color-mix(in srgb, var(--primary) 35%, transparent);border-radius:999px;">Generated</span>`
+                    : (_isReopened
+                        ? `<span class="badge" style="background:rgba(245,158,11,0.15);color:#b45309;border:1px solid rgba(245,158,11,0.38);border-radius:999px;">Reopened</span>${_stDateFmt ? `<br><span style="font-size:0.64rem;color:#b45309;">${_stDateFmt}</span>` : ''}`
+                        : (isClosedDisplay
+                            ? `<span class="badge status-clear">Closed</span>${_stDateFmt ? `<br><span style="font-size:0.64rem;color:var(--text-muted);">${_stDateFmt}</span>` : ''}`
+                            : `<span class="badge status-unclear">Open</span>`));
                 tr.innerHTML = `
-                <td style="font-weight:600;">${displayPeriod}${revBadge}${tempDraftBadge}<br>
+                <td style="font-weight:600;">${displayPeriod}${revBadge}${_jcBadge}${tempDraftBadge}<br>
                     <span style="font-size:0.7rem; color:var(--text-muted); font-weight:normal;">${displaySavedDate}</span>
                     ${meta.audit_remark ? `<br><span style="font-size:0.7rem; color:var(--accent); font-weight:600; font-style:italic;">"${meta.audit_remark}"</span>` : ''}
                 </td>
                 <td style="font-size:0.8rem;">
                     ${auditNum ? `<span style="font-family:monospace;font-weight:800;color:var(--success);background:rgba(16,185,129,0.1);padding:3px 10px;border-radius:999px;border:1px solid rgba(16,185,129,0.3);">${auditNum}</span>${cancelBadge}` : '<span style="color:var(--text-muted);font-size:0.72rem;">Not generated</span>'}
                 </td>
-                <td>${isFrozen ? `<span class="badge" style="background:color-mix(in srgb, var(--primary) 14%, transparent);color:var(--primary);border:1px solid color-mix(in srgb, var(--primary) 35%, transparent);border-radius:999px;">Frz</span>` : `<span class="badge ${isClosedDisplay ? 'status-clear' : 'status-unclear'}">${isClosedDisplay ? 'Cls' : 'Drf'}</span>`}</td>
+                <td>${_statusPillHtml}</td>
                 <td><div style="display:flex; gap:5px; flex-wrap:wrap;">${actionBtns}</div></td>
                 `;
                 frag.appendChild(tr);
@@ -13372,16 +13402,28 @@ Upload the correct file.`);
                         const auditNumHtml = auditNum
                             ? `<span style="font-family:monospace;font-weight:800;color:var(--success);background:rgba(16,185,129,0.1);padding:3px 10px;border-radius:999px;border:1px solid rgba(16,185,129,0.3);">${auditNum}</span>${cancelHtml}`
                             : `<span style="color:var(--text-muted);font-size:0.75rem;">Not generated</span>`;
+                        const _mSt = meta.audit_status || (isFrozen ? 'generated' : (isClosedDisplay ? 'closed' : 'open'));
+                        const _mIsReopened = !isFrozen && _mSt === 'reopened';
+                        const _mStDateRaw = _mIsReopened ? (meta.reopened_at || meta.status_updated_at || '') : (_mSt === 'closed' ? (meta.closed_at || meta.status_updated_at || '') : '');
+                        const _mStDateFmt = _mStDateRaw ? _formatArchiveSavedDate(_mStDateRaw) : '';
+                        const _mBadge = isFrozen
+                            ? `<span class="badge" style="flex-shrink:0;background:color-mix(in srgb, var(--primary) 14%, transparent);color:var(--primary);border:1px solid color-mix(in srgb, var(--primary) 35%, transparent);border-radius:999px;">Generated</span>`
+                            : (_mIsReopened
+                                ? `<span class="badge" style="flex-shrink:0;background:rgba(245,158,11,0.15);color:#b45309;border:1px solid rgba(245,158,11,0.38);border-radius:999px;">Reopened</span>`
+                                : (isClosedDisplay
+                                    ? `<span class="badge status-clear" style="flex-shrink:0;">Closed</span>`
+                                    : `<span class="badge status-unclear" style="flex-shrink:0;">Open</span>`));
+                        const _mJc = meta.job_card_no ? ` <span style="font-family:monospace;font-size:0.64rem;color:var(--text-muted);background:var(--bg-base);border:1px solid var(--border);padding:1px 6px;border-radius:6px;">${meta.job_card_no}</span>` : '';
                         const card = document.createElement('div');
                         card.className = 'archive-card';
                         card.innerHTML = `
                             <div class="archive-card-header">
                                 <div>
-                                    <div class="archive-card-period">${displayPeriod}${meta.revision_number ? ` <span style="font-size:0.75rem;font-weight:700;color:#6366f1;background:rgba(99,102,241,0.1);padding:1px 8px;border-radius:999px;">Audit ${meta.revision_number}</span>` : ''}${(_archiveTempDrafts && _archiveTempDrafts[key]) ? ` <span style="font-size:0.65rem;font-weight:700;color:#b45309;background:rgba(245,158,11,0.15);border:1px solid rgba(245,158,11,0.35);padding:1px 7px;border-radius:999px;">Unsaved draft</span>` : ''}</div>
-                                    <div class="archive-card-date">${displaySavedDate}</div>
+                                    <div class="archive-card-period">${displayPeriod}${meta.revision_number ? ` <span style="font-size:0.75rem;font-weight:700;color:#6366f1;background:rgba(99,102,241,0.1);padding:1px 8px;border-radius:999px;">Audit ${meta.revision_number}</span>` : ''}${_mJc}${(_archiveTempDrafts && _archiveTempDrafts[key]) ? ` <span style="font-size:0.65rem;font-weight:700;color:#b45309;background:rgba(245,158,11,0.15);border:1px solid rgba(245,158,11,0.35);padding:1px 7px;border-radius:999px;">Unsaved draft</span>` : ''}</div>
+                                    <div class="archive-card-date">${_mIsReopened && _mStDateFmt ? `Reopened: ${_mStDateFmt}` : (_mSt === 'closed' && _mStDateFmt ? `Closed: ${_mStDateFmt}` : displaySavedDate)}</div>
                                     ${meta.audit_remark ? `<div class="archive-card-remark">"${meta.audit_remark}"</div>` : ''}
                                 </div>
-                                ${isFrozen ? `<span class="badge" style="flex-shrink:0;background:color-mix(in srgb, var(--primary) 14%, transparent);color:var(--primary);border:1px solid color-mix(in srgb, var(--primary) 35%, transparent);border-radius:999px;">Frozen</span>` : `<span class="badge ${isClosedDisplay ? 'status-clear' : 'status-unclear'}" style="flex-shrink:0;">${isClosedDisplay ? 'Closed' : 'Draft'}</span>`}
+                                ${_mBadge}
                             </div>
                             <div class="archive-card-meta">
                                 <span style="font-size:0.72rem;color:var(--text-muted);font-weight:600;">Audit No:</span>
@@ -13435,6 +13477,8 @@ Upload the correct file.`);
                         const prevAuditData = JSON.parse(JSON.stringify(session.audit_data || {}));
                         const pendingSession = Object.assign({}, session, {
                             finalized: true,
+                            audit_status: 'generated',
+                            status_updated_at: new Date().toISOString(),
                             audit_number: newNum,
                             last_saved: new Date().toISOString(),
                             auditor_id: session.auditor_id || meta.auditor_id || ''
@@ -13518,7 +13562,44 @@ Upload the correct file.`);
                 return showAppAlert(`This audit is FROZEN.\nAudit Number: ${meta.audit_number}\n\nTo make changes, go to Previous Audits and cancel the audit number first.`);
             }
             const needsPassword = (secConfig.protectArchive && archiveShowFinalized) || isFinalized;
-            if (needsPassword) { verifyPasswordFlow(() => loadSession(key)); } else { loadSession(key); }
+            const doOpen = async () => {
+                if (isFinalized && archiveShowFinalized) {
+                    // Record Reopen status & exact timestamp on the server FIRST
+                    if (!navigator.onLine) {
+                        return showSaveResultDialog('error', "Internet Required to Reopen", "Reopening a closed audit requires an active internet connection so the server can record the Reopened status and time.");
+                    }
+                    showLoader(true);
+                    try {
+                        const fresh = (window.CloudSyncModule && typeof window.CloudSyncModule.fetchFreshAuditSession === 'function')
+                            ? await window.CloudSyncModule.fetchFreshAuditSession(key)
+                            : null;
+                        const session = fresh || await localforage.getItem(key);
+                        if (!session) throw new Error('missing_session');
+                        const prevAd = JSON.parse(JSON.stringify(session.audit_data || {}));
+                        const nowIso = new Date().toISOString();
+                        const reopenedObj = Object.assign({}, session, {
+                            audit_status: 'reopened',
+                            reopened_at: nowIso,
+                            status_updated_at: nowIso,
+                            last_saved: new Date().toLocaleString()
+                        });
+                        if (window.CloudSyncModule && typeof window.CloudSyncModule.commitAuditChanges === 'function') {
+                            const res = await window.CloudSyncModule.commitAuditChanges(key, reopenedObj, prevAd);
+                            if (!res || !res.ok) {
+                                showLoader(false);
+                                return showSaveResultDialog('error', "Couldn't Reopen Audit", "The server could not approve reopening this audit right now. Please check your connection and try again.");
+                            }
+                        }
+                        await saveSessionToDB(reopenedObj, key);
+                        showLoader(false);
+                    } catch (err) {
+                        showLoader(false);
+                        return showSaveResultDialog('error', "Couldn't Reopen Audit", toFriendlySaveError(err && err.message ? err.message : err));
+                    }
+                }
+                loadSession(key);
+            };
+            if (needsPassword) { verifyPasswordFlow(doOpen); } else { doOpen(); }
         }
 
         async function loadSession(key) {
