@@ -2196,6 +2196,128 @@
         padding-left: 14px;
         padding-right: 14px;
     }
+    /* PC Compact Fit — match Insights (#screen-dashboard) density & viewport fit */
+    @media (min-width: 761px) {
+        #screen-ndms-claims.screen.active {
+            padding-bottom: 16px !important;
+        }
+        #screen-ndms-claims .nc-wrap {
+            max-width: 100% !important;
+            padding: 0 !important;
+            gap: 8px !important;
+        }
+        #screen-ndms-claims .nc-wrap > .flex-between {
+            min-height: 40px !important;
+            padding: 6px 14px !important;
+            margin-bottom: 0 !important;
+            border-radius: 12px !important;
+        }
+        #screen-ndms-claims .nc-wrap > .flex-between h3 {
+            font-size: 0.96rem !important;
+        }
+        #screen-ndms-claims .nc-wrap > .flex-between #ncBtnBack {
+            height: 29px !important;
+            padding: 0 12px !important;
+            font-size: 0.73rem !important;
+        }
+        #screen-ndms-claims .nc-import-card {
+            border-radius: 12px !important;
+        }
+        #screen-ndms-claims .nc-import-card .nc-import-toggle {
+            padding: 6px 12px !important;
+            min-height: 34px !important;
+            font-size: 0.75rem !important;
+        }
+        #screen-ndms-claims .nc-import-card .nc-import-body {
+            padding: 8px 12px !important;
+        }
+        #screen-ndms-claims .nc-import-card .nc-toolbar {
+            margin-top: 6px !important;
+            gap: 6px !important;
+        }
+        #screen-ndms-claims .nc-import-card .nc-input,
+        #screen-ndms-claims .nc-import-card .nc-btn {
+            height: 30px !important;
+            font-size: 0.74rem !important;
+        }
+        #screen-ndms-claims .nc-import-card .nc-btn.sm {
+            height: 26px !important;
+            padding: 0 8px !important;
+            font-size: 0.7rem !important;
+        }
+        #screen-ndms-claims .nc-card:not(.nc-import-card) {
+            display: grid !important;
+            grid-template-columns: auto minmax(260px, 1fr) auto !important;
+            align-items: end !important;
+            gap: 8px !important;
+            padding: 10px 12px !important;
+            border-radius: 12px !important;
+        }
+        #screen-ndms-claims .nc-card:not(.nc-import-card) > .nc-date-filter-row {
+            width: auto !important;
+            grid-template-columns: 148px 148px !important;
+            gap: 6px !important;
+        }
+        #screen-ndms-claims .nc-card:not(.nc-import-card) > .nc-date-filter-row label {
+            font-size: 0.62rem !important;
+            margin-bottom: 2px !important;
+        }
+        #screen-ndms-claims .nc-card:not(.nc-import-card) > .nc-date-filter-row .nc-input {
+            height: 32px !important;
+            padding: 0 8px !important;
+            font-size: 0.74rem !important;
+        }
+        #screen-ndms-claims .nc-card:not(.nc-import-card) > .nc-search-row {
+            width: 100% !important;
+            min-width: 0 !important;
+        }
+        #screen-ndms-claims .nc-card:not(.nc-import-card) > .nc-search-row .nc-search-field,
+        #screen-ndms-claims .nc-card:not(.nc-import-card) > .nc-search-row .nc-search-type-wrap .custom-select-trigger,
+        #screen-ndms-claims .nc-card:not(.nc-import-card) > .nc-search-row #ncSearch {
+            height: 32px !important;
+            font-size: 0.76rem !important;
+        }
+        #screen-ndms-claims .nc-card:not(.nc-import-card) > div[style*="justify-content:flex-end"] {
+            height: 32px !important;
+            align-items: center !important;
+            gap: 6px !important;
+        }
+        #screen-ndms-claims #ncClearFiltersBtn,
+        #screen-ndms-claims #ncApplySearchBtn {
+            height: 32px !important;
+            padding: 0 13px !important;
+            font-size: 0.74rem !important;
+        }
+        #screen-ndms-claims .nc-card:not(.nc-import-card) > #ncFilterBox,
+        #screen-ndms-claims .nc-card:not(.nc-import-card) > #ncListHost,
+        #screen-ndms-claims .nc-card:not(.nc-import-card) > #ncPager {
+            grid-column: 1 / -1 !important;
+            min-width: 0 !important;
+        }
+        #screen-ndms-claims #ncFilterBox {
+            padding: 5px 10px !important;
+            border-radius: 10px !important;
+        }
+        #screen-ndms-claims .nc-filter-toggle {
+            font-size: 0.74rem !important;
+            padding: 2px 0 !important;
+        }
+        #screen-ndms-claims .nc-table-wrap {
+            min-height: 220px !important;
+        }
+        #screen-ndms-claims .nc-table th {
+            padding: 6px 8px !important;
+            font-size: 0.66rem !important;
+        }
+        #screen-ndms-claims .nc-table td {
+            padding: 6px 8px !important;
+            font-size: 0.73rem !important;
+        }
+        #screen-ndms-claims .nc-pager {
+            font-size: 0.73rem !important;
+            padding-top: 2px !important;
+        }
+    }
     `;
 
     // ─── RENDERING ────────────────────────────────────────────────────────

@@ -9204,13 +9204,7 @@
                 onclick="showScreen('screen-menu')"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6" /></svg> Back</button>
         </div>
 
-        <div class="legend-hint">
-            <span><span class="legend-dot" style="background:var(--primary);"></span> <b>Generated</b> = Frozen with Audit No.</span>
-            <span><span class="legend-dot" style="background:#10b981;"></span> <b>Closed</b> = Closed Audit</span>
-            <span><span class="legend-dot" style="background:#b45309;"></span> <b>Reopened</b> = Reopened Audit</span>
-            <span><span class="legend-dot" style="background:#f59e0b;"></span> <b>Open</b> = Ongoing Draft</span>
-            <span><span class="legend-dot" style="background:rgba(245,158,11,0.35); border:1px solid #b45309;"></span> <b>Unsaved draft</b> = Local Temp Draft</span>
-        </div>
+        <div class="legend-hint" id="archive-legend-hint"></div>
 
         <div class="card" style="padding:10px 12px; margin-bottom:12px;">
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
@@ -13605,6 +13599,16 @@ Upload the correct file.`);
         async function openArchive(showFinalized) {
             showLoader(true);
             document.getElementById('archive-title').innerText = showFinalized ? "Previous Audits" : "Drafts";
+            const legendEl = document.getElementById('archive-legend-hint');
+            if (legendEl) {
+                legendEl.innerHTML = showFinalized
+                    ? `<span><span class="legend-dot" style="background:var(--primary);"></span> <b>Generated</b> = Frozen with Audit No.</span>
+                       <span><span class="legend-dot" style="background:#10b981;"></span> <b>Closed</b> = Closed Audit</span>
+                       <span><span class="legend-dot" style="background:#b45309;"></span> <b>Reopened</b> = Reopened Audit</span>
+                       <span><span class="legend-dot" style="background:rgba(245,158,11,0.35); border:1px solid #b45309;"></span> <b>Unsaved draft</b> = Local Temp Draft</span>`
+                    : `<span><span class="legend-dot" style="background:#f59e0b;"></span> <b>Open</b> = Ongoing Draft</span>
+                       <span><span class="legend-dot" style="background:rgba(245,158,11,0.35); border:1px solid #b45309;"></span> <b>Unsaved draft</b> = Local Temp Draft</span>`;
+            }
             archiveShowFinalized = showFinalized;
 
             if (window.CloudSyncModule && typeof window.CloudSyncModule.getAllTempDrafts === 'function') {
@@ -18467,7 +18471,7 @@ Upload the correct file.`);
     <script src="modules/cloud_sync/cloud_sync.js?v=1.0.4"></script>
     <!-- NDMS Live Sync & Diff Merge Module -->
     <script src="modules/ndms_sync/ndms_sync.js"></script>
-    <script src="modules/ndms_claims/ndms_claims.js?v=6.13.18"></script>
+    <script src="modules/ndms_claims/ndms_claims.js?v=6.13.19"></script>
     <!-- NDMS Remote Portal & Supabase Bridge Modules -->
     <script src="modules/ndms_portal/ndms_codes.js?v=1.0.1"></script>
     <script src="modules/ndms_portal/supabase_client.js?v=1.0.0"></script>
