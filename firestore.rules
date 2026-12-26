@@ -440,6 +440,23 @@ service cloud.firestore {
         && isValidOptionalString('updatedByDevice', 0, 80);
     }
 
+    function isValidAuditUpdate() {
+      let d = request.resource.data;
+      return d.finalized is bool
+        && d.updatedAt is string && d.updatedAt.size() >= 1 && d.updatedAt.size() <= 64
+        && d.updatedAtMs is int && d.updatedAtMs > 0
+        && (!('audit_status' in d) || (d.audit_status is string && d.audit_status in ['open', 'closed', 'reopened', 'generated']))
+        && (!('status_updated_at' in d) || (d.status_updated_at is string && d.status_updated_at.size() <= 64))
+        && (!('reopened_at' in d) || (d.reopened_at is string && d.reopened_at.size() <= 64))
+        && (!('closed_at' in d) || (d.closed_at is string && d.closed_at.size() <= 64))
+        && (!('last_saved' in d) || (d.last_saved is string && d.last_saved.size() <= 80))
+        && (!('audit_remark' in d) || (d.audit_remark is string && d.audit_remark.size() <= 1000))
+        && (!('audit_number' in d) || (d.audit_number is string && d.audit_number.size() <= 120))
+        && (!('auditor_id' in d) || (d.auditor_id is string && d.auditor_id.size() <= 100))
+        && (!('audit_cancel_count' in d) || (d.audit_cancel_count is int && d.audit_cancel_count >= 0))
+        && (!('audit_cancel_history' in d) || (d.audit_cancel_history is list && d.audit_cancel_history.size() <= 100));
+    }
+
     function isValidAuditEntry(data) {
       let allowedKeys = ['claimNo', 'cleared', 'entry', 'updatedAt', 'updatedAtMs', 'updatedByDevice'];
       let requiredKeys = ['claimNo', 'cleared', 'updatedAt', 'updatedAtMs'];
@@ -579,7 +596,7 @@ service cloud.firestore {
 
         allow update: if isActiveCaller()
           && isOwner(userId)
-          && isValidAuditDoc(request.resource.data, userId, auditId)
+          && isValidAuditUpdate()
           && areImmutableFieldsUnchanged([
             'auditId', 'dealerID', 'month', 'col_map',
             'base_rows_json', 'base_rows_encoding', 'base_row_count',
