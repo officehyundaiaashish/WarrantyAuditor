@@ -488,7 +488,7 @@
             <div class="sc-card">
                 <div class="sc-header-row">
                     <div class="sc-title-group">
-                        <h4>All Sublet Claims (New to Old)</h4>
+                        <h4>Sublet Claims</h4>
                         <span class="sc-badge-green" id="sc-total-badge">0 Sublet Claims</span>
                     </div>
                     <div class="sc-actions">
@@ -516,6 +516,7 @@
                             </div>
                         </div>
                         <div class="sc-search-row">
+                            <div class="sc-search-pill">
                             <div class="custom-select-wrapper sc-search-dropdown has-value" id="sc-search-by-wrap">
                                 <input type="hidden" id="sc-search-by" value="claim">
                                 <div class="custom-select-trigger" title="Select field to search">
@@ -545,6 +546,7 @@
                                         <line x1="12" y1="17" x2="12" y2="21" />
                                     </svg>
                                 </button>
+                            </div>
                             </div>
                             <div class="sc-filter-actions">
                                 <button type="button" class="btn" id="sc-clear-filters-btn">Clear</button>
@@ -628,10 +630,11 @@
         if (clearFiltersBtn) {
             clearFiltersBtn.addEventListener('click', function () {
                 searchQuery = '';
+                hasSearched = false;
                 if (searchInput) searchInput.value = '';
                 applyDefaultDateInputs();
                 currentPage = 1;
-                if (hasSearched) renderTable();
+                renderTable();
             });
         }
         if (searchByWrap) {

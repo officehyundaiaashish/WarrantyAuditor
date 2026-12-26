@@ -6939,7 +6939,108 @@
         }
     </style>
     <style id="global-mobile-table-fit">
+        /* Expand Insights, Freight, Sublet, and NDMS tables full width */
+        #screen-dashboard .table-wrap,
+        #dash-table-wrap,
+        #screen-freight-claims .fc-ledger-card,
+        #screen-freight-claims .fc-table-wrap,
+        #screen-sublet-claims .sc-card,
+        #screen-sublet-claims .sc-table-wrap {
+            width: 100% !important;
+            max-width: 100% !important;
+            box-sizing: border-box !important;
+        }
+        #dash-table,
+        #screen-freight-claims .fc-table,
+        #screen-sublet-claims .sc-table {
+            width: 100% !important;
+            min-width: 100% !important;
+        }
+        /* Match Insights (.search-with-field) fused pill search + selector on Sublet, Freight & NDMS */
+        #screen-sublet-claims .sc-search-row,
+        #screen-freight-claims .fc-search-group {
+            display: flex !important;
+            flex-wrap: nowrap !important;
+            align-items: center !important;
+            gap: 8px !important;
+        }
+        #screen-sublet-claims .sc-search-pill,
+        #screen-freight-claims .fc-search-pill {
+            display: flex !important;
+            align-items: stretch !important;
+            flex: 1 1 auto !important;
+            min-width: 0 !important;
+            background: var(--surface) !important;
+            border: 1px solid var(--border) !important;
+            border-radius: 9999px !important;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04) !important;
+            transition: border-color 0.18s ease, box-shadow 0.18s ease !important;
+            position: relative !important;
+            z-index: 40 !important;
+        }
+        #screen-sublet-claims .sc-search-pill:focus-within,
+        #screen-freight-claims .fc-search-pill:focus-within {
+            border-color: var(--primary) !important;
+            box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 16%, transparent) !important;
+        }
+        #screen-sublet-claims .sc-search-pill .sc-search-dropdown,
+        #screen-freight-claims .fc-search-pill .fc-search-dropdown {
+            flex: 0 0 132px !important;
+            width: 132px !important;
+            margin: 0 !important;
+        }
+        #screen-sublet-claims .sc-search-pill .custom-select-trigger,
+        #screen-freight-claims .fc-search-pill .custom-select-trigger {
+            height: 38px !important;
+            min-height: 38px !important;
+            max-height: 38px !important;
+            border-radius: 9999px 0 0 9999px !important;
+            background: rgba(148, 163, 184, 0.08) !important;
+            border: none !important;
+            border-right: 1px solid var(--border) !important;
+            box-shadow: none !important;
+            padding: 0 10px 0 14px !important;
+            font-size: 0.74rem !important;
+            font-weight: 700 !important;
+        }
+        #screen-sublet-claims .sc-search-pill .sc-search-input-wrap,
+        #screen-freight-claims .fc-search-pill .fc-search-input-wrap {
+            flex: 1 1 auto !important;
+            min-width: 0 !important;
+            position: relative !important;
+        }
+        #screen-sublet-claims .sc-search-pill #sc-search,
+        #screen-freight-claims .fc-search-pill #fc-search {
+            height: 38px !important;
+            min-height: 38px !important;
+            max-height: 38px !important;
+            border: none !important;
+            border-radius: 0 9999px 9999px 0 !important;
+            background: transparent !important;
+            box-shadow: none !important;
+            margin: 0 !important;
+            width: 100% !important;
+        }
         @media (max-width: 768px) {
+            #screen-sublet-claims .sc-search-row,
+            #screen-freight-claims .fc-search-group {
+                flex-wrap: wrap !important;
+            }
+            #screen-sublet-claims .sc-search-pill,
+            #screen-freight-claims .fc-search-pill {
+                flex: 1 1 100% !important;
+                width: 100% !important;
+            }
+            #screen-sublet-claims .sc-search-pill .sc-search-dropdown,
+            #screen-freight-claims .fc-search-pill .fc-search-dropdown {
+                flex: 0 0 112px !important;
+                width: 112px !important;
+            }
+            #screen-sublet-claims .sc-search-pill .custom-select-trigger,
+            #screen-freight-claims .fc-search-pill .custom-select-trigger {
+                padding: 0 8px 0 10px !important;
+                font-size: 0.68rem !important;
+            }
             .table-wrapper,
             .table-wrap,
             .table-container,
@@ -6962,7 +7063,8 @@
             .fc-table,
             .nc-table,
             .screen table {
-                max-width: 100%;
+                width: 100% !important;
+                min-width: 100% !important;
                 font-size: 0.72rem;
             }
             .screen table th,
@@ -18022,9 +18124,9 @@ Upload the correct file.`);
     <script src="modules/revision_audit/revision_audit.js"></script>
     <!-- Freight Claim Entries Module (Self-Contained Module Script) -->
     <script src="modules/freight_claims/freight_claims_seed.js"></script>
-    <script src="modules/freight_claims/freight_claims.js?v=1.1.3"></script>
+    <script src="modules/freight_claims/freight_claims.js?v=1.1.4"></script>
     <!-- Sublet Claims Module (Self-Contained Module Script) -->
-    <script src="modules/sublet_claims/sublet_claims.js?v=1.0.3"></script>
+    <script src="modules/sublet_claims/sublet_claims.js?v=1.0.4"></script>
     <!-- Home Menu Reorder Module (Self-Contained Module Script) -->
     <script src="modules/menu_reorder/menu_reorder.js"></script>
     <!-- Live Per-ID Multi-Device Cloud Sync Module (Offline-First) -->

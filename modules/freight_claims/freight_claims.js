@@ -1173,6 +1173,7 @@
                             </div>
                         </div>
                         <div class="fc-search-group">
+                            <div class="fc-search-pill">
                             <div class="custom-select-wrapper fc-search-dropdown has-value" id="fc-search-by-wrap">
                                 <input type="hidden" id="fc-search-by" value="claim">
                                 <div class="custom-select-trigger" title="Select field to search">
@@ -1203,6 +1204,7 @@
                                         <line x1="12" y1="17" x2="12" y2="21" />
                                     </svg>
                                 </button>
+                            </div>
                             </div>
                             <div class="fc-filter-actions">
                                 <button type="button" class="btn" id="fc-clear-filters-btn">Clear</button>
