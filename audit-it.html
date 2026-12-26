@@ -8851,7 +8851,7 @@
                 width: 100% !important;
                 box-sizing: border-box !important;
             }
-            /* Drafts & Previous Audits full stretch top/bottom/left/right on mobile */
+            /* Drafts & Previous Audits full stretch top/bottom/left/right on mobile without bottom clipping */
             #screen-archive.active {
                 display: flex !important;
                 flex-direction: column !important;
@@ -8859,15 +8859,23 @@
                 width: 100% !important;
                 max-width: 100% !important;
                 min-width: 0 !important;
-                min-height: calc(100dvh - 136px) !important;
-                padding: 10px 10px calc(16px + env(safe-area-inset-bottom, 0px)) !important;
+                height: 100% !important;
+                max-height: 100% !important;
+                min-height: 0 !important;
+                padding: 10px 10px calc(18px + env(safe-area-inset-bottom, 0px)) !important;
                 overflow-x: hidden !important;
                 overflow-y: auto !important;
                 -webkit-overflow-scrolling: touch !important;
                 box-sizing: border-box !important;
             }
             #screen-archive > .flex-between,
-            #screen-archive > .card,
+            #screen-archive > .card {
+                flex: 0 0 auto !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                min-width: 0 !important;
+                box-sizing: border-box !important;
+            }
             #screen-archive .table-wrap,
             #screen-archive #archive-cards {
                 width: 100% !important;
@@ -8876,18 +8884,44 @@
                 box-sizing: border-box !important;
             }
             #screen-archive .table-wrap {
-                flex: 1 1 auto !important;
-                min-height: 220px !important;
+                flex: 1 1 0 !important;
+                min-height: 200px !important;
                 margin-bottom: 0 !important;
+                overflow-x: auto !important;
+                overflow-y: auto !important;
+                -webkit-overflow-scrolling: touch !important;
             }
             #screen-archive #archive-cards {
-                flex: 1 1 auto !important;
-                min-height: 220px !important;
+                flex: 1 1 0 !important;
+                min-height: 200px !important;
                 margin-bottom: 0 !important;
-                background: var(--surface);
-                border: 1px solid var(--border);
-                border-radius: 12px;
-                padding: 10px;
+                overflow-y: auto !important;
+                overflow-x: hidden !important;
+                -webkit-overflow-scrolling: touch !important;
+                padding: 0 0 12px 0 !important;
+                background: transparent !important;
+                border: none !important;
+                border-radius: 0 !important;
+            }
+            #screen-archive #archive-cards > .archive-empty-table {
+                flex: 1 1 auto !important;
+                display: flex !important;
+                flex-direction: column !important;
+                min-height: 100% !important;
+                box-sizing: border-box !important;
+            }
+            #screen-archive #archive-cards > .archive-empty-table > .archive-empty-body {
+                flex: 1 1 auto !important;
+                display: flex !important;
+                align-items: center !important;
+                justify-content: center !important;
+                text-align: center !important;
+                padding: 24px 14px !important;
+            }
+            #screen-archive #archive-pagination {
+                flex: 0 0 auto !important;
+                margin-top: 8px !important;
+                padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px)) !important;
             }
         }
         /* New Audit / Setup Audit full clean fit on mobile matching Reports & Export (no clipping) */
@@ -14854,11 +14888,11 @@ Upload the correct file.`);
                 tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; color:var(--text-muted); padding: 28px 14px;">${promptMsg}</td></tr>`;
                 if (cardsContainer) {
                     cardsContainer.innerHTML = `
-                        <div style="border:1px solid var(--border);border-radius:12px;overflow:hidden;background:var(--surface);">
+                        <div class="archive-empty-table" style="border:1px solid var(--border);border-radius:12px;overflow:hidden;background:var(--surface);">
                             <div style="display:grid;grid-template-columns:1.4fr 0.9fr 0.8fr;gap:8px;padding:9px 12px;background:var(--bg-base);border-bottom:1px solid var(--border);font-size:0.68rem;font-weight:800;text-transform:uppercase;color:var(--text-muted);letter-spacing:0.3px;">
                                 <span>Audit Period</span><span>Status</span><span style="text-align:right;">Actions</span>
                             </div>
-                            <div style="text-align:center;color:var(--text-muted);padding:24px 14px;font-size:0.84rem;">${promptMsg}</div>
+                            <div class="archive-empty-body" style="text-align:center;color:var(--text-muted);padding:24px 14px;font-size:0.84rem;">${promptMsg}</div>
                         </div>`;
                 }
                 pagination.style.display = 'none';
@@ -14978,11 +15012,11 @@ Upload the correct file.`);
                 tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; color:var(--text-muted); padding: 28px 14px;">${promptMsg}</td></tr>`;
                 if (cardsContainer) {
                     cardsContainer.innerHTML = `
-                        <div style="border:1px solid var(--border);border-radius:12px;overflow:hidden;background:var(--surface);">
+                        <div class="archive-empty-table" style="border:1px solid var(--border);border-radius:12px;overflow:hidden;background:var(--surface);">
                             <div style="display:grid;grid-template-columns:1.4fr 0.9fr 0.8fr;gap:8px;padding:9px 12px;background:var(--bg-base);border-bottom:1px solid var(--border);font-size:0.68rem;font-weight:800;text-transform:uppercase;color:var(--text-muted);letter-spacing:0.3px;">
                                 <span>Audit Period</span><span>Status</span><span style="text-align:right;">Actions</span>
                             </div>
-                            <div style="text-align:center;color:var(--text-muted);padding:24px 14px;font-size:0.84rem;">${promptMsg}</div>
+                            <div class="archive-empty-body" style="text-align:center;color:var(--text-muted);padding:24px 14px;font-size:0.84rem;">${promptMsg}</div>
                         </div>`;
                 }
                 pagination.style.display = 'none';
