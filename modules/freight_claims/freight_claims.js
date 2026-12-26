@@ -73,10 +73,22 @@
     let initialized = false;
 
     function getDefaultMonthRange() {
+        let latestIso = '';
+        try {
+            (ledgerState.claims || []).forEach(c => {
+                const d = c && c.data ? c.data : {};
+                const iso = parseRowIsoDate(d['Claim Date'] || d['Freight Date'] || d['Consignment Date'] || '');
+                if (iso && iso > latestIso) latestIso = iso;
+            });
+        } catch (_) {}
+        const fmt = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        if (latestIso) {
+            const parts = latestIso.split('-').map(Number);
+            return { from: fmt(new Date(parts[0], parts[1] - 1, 1)), to: fmt(new Date(parts[0], parts[1], 0)) };
+        }
         const to = new Date();
         const from = new Date(to.getFullYear(), to.getMonth() - 1, to.getDate());
-        const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-        return { from: iso(from), to: iso(to) };
+        return { from: fmt(from), to: fmt(to) };
     }
 
     function applyDefaultDateInputs() {
@@ -241,10 +253,57 @@
     }
     .fc-toolbar-row {
         display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
+        flex-direction: column;
         gap: 10px;
+        width: 100%;
+        min-width: 0;
+        box-sizing: border-box;
+    }
+    .fc-filter-box {
+        background: var(--bg-base, #f8fafc);
+        border: 1px solid var(--border, #e2e8f0);
+        border-radius: 12px;
+        padding: 10px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        width: 100%;
+        min-width: 0;
+        box-sizing: border-box;
+    }
+    .fc-date-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        width: 100%;
+    }
+    .fc-date-field {
+        min-width: 0;
+    }
+    .fc-date-field label {
+        font-size: 0.66rem;
+        font-weight: 700;
+        color: var(--text-muted, #64748b);
+        display: block;
+        margin-bottom: 3px;
+    }
+    .fc-date-input {
+        width: 100%;
+        min-width: 0;
+        max-width: 100%;
+        height: 36px;
+        padding: 0 10px;
+        border-radius: 10px;
+        border: 1px solid var(--border, #e2e8f0);
+        background: var(--surface, #ffffff);
+        color: var(--text-main, #0f172a);
+        font-size: 0.8rem;
+        font-family: inherit;
+        box-sizing: border-box;
+        outline: none;
+    }
+    .fc-date-input:focus {
+        border-color: var(--primary, #1a73e8);
     }
     .fc-stats-row {
         display: flex;
@@ -266,52 +325,73 @@
         color: var(--text-main, #0f172a);
         font-weight: 800;
     }
-    .fc-search-input {
-        min-width: 240px;
-        flex: 1;
-        max-width: 360px;
-        padding: 8px 12px;
+    .fc-search-group {
+        display: grid;
+        grid-template-columns: 175px minmax(0, 1fr) auto;
+        gap: 8px;
+        align-items: center;
+        width: 100%;
+        min-width: 0;
+    }
+    .fc-search-input,
+    #screen-freight-claims #fc-search {
+        width: 100%;
+        min-width: 0;
+        max-width: 100% !important;
+        height: 38px;
+        padding: 0 44px 0 38px !important;
         border-radius: 10px;
         border: 1px solid var(--border, #e2e8f0);
-        background: var(--bg-base, #f8fafc);
+        background: var(--surface, #ffffff);
         color: var(--text-main, #0f172a);
         font-size: 0.82rem;
         outline: none;
+        margin-bottom: 0;
+        box-sizing: border-box;
     }
-    .fc-search-input:focus {
-        border-color: var(--primary, #2ab5a5);
-    }
-    .fc-search-group {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        flex: 1;
-        min-width: 280px;
-        max-width: 540px;
+    .fc-search-input:focus,
+    #screen-freight-claims #fc-search:focus {
+        border-color: var(--primary, #1a73e8);
     }
     .fc-search-input-wrap {
         position: relative;
-        flex: 1;
-        min-width: 170px;
+        width: 100%;
+        min-width: 0;
     }
     .fc-search-dropdown {
-        width: 175px !important;
+        width: 100% !important;
+        min-width: 0;
         margin-bottom: 0 !important;
-        flex-shrink: 0;
     }
     .fc-search-dropdown .custom-select-trigger {
-        padding: 8px 11px;
+        padding: 0 10px;
         font-size: 0.78rem;
         font-weight: 700;
         border-radius: 10px;
-        min-height: 36px;
+        height: 38px;
+        min-height: 38px;
+        box-sizing: border-box;
+        background: var(--surface, #ffffff);
     }
     .fc-search-dropdown .custom-options {
         min-width: 190px;
         z-index: 60;
     }
-    /* Keep the field selector and input inside the ledger on narrow phones.
-       Reset both the flex item's and input's desktop minimum widths. */
+    .fc-filter-actions {
+        display: flex;
+        gap: 6px;
+        justify-content: flex-end;
+        align-items: center;
+    }
+    .fc-filter-actions .btn {
+        width: auto !important;
+        margin: 0 !important;
+        height: 36px;
+        padding: 0 14px;
+        font-size: 0.78rem;
+        border-radius: 10px;
+    }
+    /* Keep the field selector and input inside the ledger on narrow phones. */
     @media (max-width: 760px) {
         #screen-freight-claims .fc-ledger-card,
         #screen-freight-claims .fc-toolbar-row,
@@ -325,10 +405,13 @@
             grid-template-columns: minmax(0, min(42%, 155px)) minmax(0, 1fr);
             align-items: center;
             gap: 6px;
-            flex: 1 1 100%;
             width: 100%;
             max-width: 100%;
             min-width: 0;
+        }
+        #screen-freight-claims .fc-filter-actions {
+            grid-column: 1 / -1;
+            justify-content: flex-end;
         }
         #screen-freight-claims .fc-search-dropdown {
             width: 100% !important;
@@ -934,19 +1017,18 @@
                 </div>
 
                 <div class="fc-toolbar-row">
-                    <div class="fc-stats-row" id="fc-stats-row"></div>
-                    <div class="fc-filter-box" style="width:100%; display:flex; flex-direction:column; gap:8px;">
-                        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; width:100%;">
-                            <div style="min-width:0;">
-                                <label style="font-size:0.65rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:2px;">From</label>
-                                <input type="date" id="fc-date-from" class="fc-search-input" style="width:100%; max-width:none; height:34px; margin-bottom:0; box-sizing:border-box;">
+                    <div class="fc-filter-box">
+                        <div class="fc-date-grid">
+                            <div class="fc-date-field">
+                                <label for="fc-date-from">From</label>
+                                <input type="date" id="fc-date-from" class="fc-date-input">
                             </div>
-                            <div style="min-width:0;">
-                                <label style="font-size:0.65rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:2px;">To</label>
-                                <input type="date" id="fc-date-to" class="fc-search-input" style="width:100%; max-width:none; height:34px; margin-bottom:0; box-sizing:border-box;">
+                            <div class="fc-date-field">
+                                <label for="fc-date-to">To</label>
+                                <input type="date" id="fc-date-to" class="fc-date-input">
                             </div>
                         </div>
-                        <div class="fc-search-group" style="width:100%;">
+                        <div class="fc-search-group">
                             <div class="custom-select-wrapper fc-search-dropdown has-value" id="fc-search-by-wrap">
                                 <input type="hidden" id="fc-search-by" value="claim">
                                 <div class="custom-select-trigger" title="Select field to search">
@@ -963,13 +1045,13 @@
                                 </div>
                             </div>
                             <div class="fc-search-input-wrap">
-                                <svg style="position:absolute; left:11px; top:50%; transform:translateY(-50%); width:17px; height:17px; stroke:var(--text-muted); stroke-width:2; fill:none; z-index:5; pointer-events:none;" viewBox="0 0 24 24">
+                                <svg style="position:absolute; left:12px; top:50%; transform:translateY(-50%); width:16px; height:16px; stroke:var(--text-muted); stroke-width:2; fill:none; z-index:5; pointer-events:none;" viewBox="0 0 24 24">
                                     <circle cx="11" cy="11" r="8"></circle>
                                     <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                                 </svg>
-                                <input type="text" id="fc-search" inputmode="numeric" class="fc-search-input" style="width:100%; max-width:none; padding-left:36px; padding-right:42px; margin-bottom:0;" placeholder="Search Part Claim No...">
+                                <input type="text" id="fc-search" inputmode="numeric" class="fc-search-input" placeholder="Search Part Claim No...">
                                 <button type="button" id="fc-kb-toggle" onclick="if(typeof toggleKeyboardMode==='function') toggleKeyboardMode('fc-search', this)"
-                                    style="position:absolute; right:6px; top:50%; transform:translateY(-50%); background:var(--bg-base); border:1px solid var(--border); border-radius:50%; width:26px; height:26px; display:flex; align-items:center; justify-content:center; cursor:pointer; color:var(--text-muted); transition:0.2s; padding:0;"
+                                    style="position:absolute; right:6px; top:50%; transform:translateY(-50%); background:var(--bg-base); border:1px solid var(--border); border-radius:50%; width:26px; height:26px; display:flex; align-items:center; justify-content:center; cursor:pointer; color:var(--text-muted); transition:0.2s; padding:0; z-index:5;"
                                     title="Numpad (tap for Textpad / Floating Numpad)">
                                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                         <rect x="2" y="3" width="20" height="14" rx="2" />
@@ -978,12 +1060,13 @@
                                     </svg>
                                 </button>
                             </div>
-                        </div>
-                        <div style="display:flex; gap:6px; justify-content:flex-end;">
-                            <button type="button" class="fc-btn-sm" id="fc-clear-filters-btn">Clear</button>
-                            <button type="button" class="fc-btn-sm active" id="fc-search-apply-btn">Search</button>
+                            <div class="fc-filter-actions">
+                                <button type="button" class="btn" id="fc-clear-filters-btn">Clear</button>
+                                <button type="button" class="btn primary" id="fc-search-apply-btn">Search</button>
+                            </div>
                         </div>
                     </div>
+                    <div class="fc-stats-row" id="fc-stats-row"></div>
                 </div>
 
                 <div class="fc-table-wrap" id="fc-table-wrap"></div>
