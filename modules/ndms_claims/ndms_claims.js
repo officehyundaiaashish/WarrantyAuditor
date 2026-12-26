@@ -538,12 +538,36 @@
             const count = Number(meta.chunkCount || 0);
             if (!count) return false;
             let raw = '';
-            for (let i = 0; i < count; i++) {
-                const cRef = window._fbDoc(window._fbDb, 'users', dealerId, 'backups', verId, 'chunks', `chunk_${i}`);
-                const cSnap = await window._fbGetDoc(cRef);
-                if (!cSnap.exists()) throw new Error(`Missing cloud chunk ${i}`);
-                raw += cSnap.data().data || '';
+            // Fetch all chunks in ONE fast collection read instead of 163 sequential round-trips!
+            if (window._fbGetDocs && window._fbCollection) {
+                const colRef = window._fbCollection(window._fbDb, 'users', dealerId, 'backups', verId, 'chunks');
+                const snap = await window._fbGetDocs(colRef);
+                const rows = [];
+                snap.forEach(d => rows.push({ id: d.id, ...(d.data() || {}) }));
+                rows.sort((a, b) => {
+                    const ai = Number.isFinite(Number(a.idx)) ? Number(a.idx) : Number(String(a.id).replace(/\D+/g, '') || 0);
+                    const bi = Number.isFinite(Number(b.idx)) ? Number(b.idx) : Number(String(b.id).replace(/\D+/g, '') || 0);
+                    return ai - bi;
+                });
+                raw = rows.map(r => r.data || '').join('');
+            } else {
+                const BATCH = 16;
+                const parts = new Array(count);
+                for (let start = 0; start < count; start += BATCH) {
+                    const end = Math.min(count, start + BATCH);
+                    const jobs = [];
+                    for (let i = start; i < end; i++) {
+                        const cRef = window._fbDoc(window._fbDb, 'users', dealerId, 'backups', verId, 'chunks', `chunk_${i}`);
+                        jobs.push(window._fbGetDoc(cRef).then(cSnap => {
+                            if (!cSnap.exists()) throw new Error(`Missing cloud chunk ${i}`);
+                            parts[i] = cSnap.data().data || '';
+                        }));
+                    }
+                    await Promise.all(jobs);
+                }
+                raw = parts.join('');
             }
+            if (!raw) return false;
             const remote = JSON.parse(raw);
             mergeStoreObjects(remote);
             await saveStore();
@@ -2476,9 +2500,6 @@
                         host.innerHTML = '<div style="text-align:center;padding:36px 16px;"><div class="wa-table-loading"><span class="wa-table-spinner"></span><span>Fetching NDMS claims from server...</span></div></div>';
                     }
                     await pullFromCloud(false);
-                    filterDateFrom = '';
-                    filterDateTo = '';
-                    applyDefaultFilterDates();
                 }
                 renderAll();
                 if (typeof window.showToast === 'function') {
@@ -3556,30 +3577,6 @@
         renderAll();
     }
 
-    function applyDefaultFilterDates() {
-        if (filterDateFrom || filterDateTo) return;
-        let latestIso = '';
-        Object.values((store && store.claims) || {}).forEach(c => {
-            const raw = String((c.clmInfo && c.clmInfo.clmDate) || (c.summary && c.summary.clmDate) || '').trim();
-            const iso = raw.length >= 10 ? raw.slice(0, 10) : '';
-            if (/^\d{4}-\d{2}-\d{2}$/.test(iso) && iso > latestIso) latestIso = iso;
-        });
-        const fmt = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-        if (latestIso) {
-            const p = latestIso.split('-').map(Number);
-            filterDateFrom = fmt(new Date(p[0], p[1] - 6, 1));
-            filterDateTo = fmt(new Date(p[0], p[1], 0));
-        } else {
-            const now = new Date();
-            filterDateFrom = fmt(new Date(now.getFullYear(), now.getMonth() - 5, 1));
-            filterDateTo = fmt(now);
-        }
-        const fEl = document.getElementById('ncFilterDateFrom');
-        const tEl = document.getElementById('ncFilterDateTo');
-        if (fEl) fEl.value = filterDateFrom;
-        if (tEl) tEl.value = filterDateTo;
-    }
-
     async function open() {
         init();
         if (typeof window.showScreen === 'function') window.showScreen('screen-ndms-claims');
@@ -3589,7 +3586,6 @@
         } catch (err) {
             setStatusText('Local storage warning: ' + (err.message || err), true);
         }
-        applyDefaultFilterDates();
         renderAll();
         if (Object.keys((store && store.claims) || {}).length === 0 && navigator.onLine && window._fbUser) {
             const host = document.getElementById('ncListHost');
@@ -3597,12 +3593,7 @@
                 host.innerHTML = '<div style="text-align:center;padding:36px 16px;"><div class="wa-table-loading"><span class="wa-table-spinner"></span><span>Loading NDMS claims from server...</span></div></div>';
             }
             const ok = await pullFromCloud(false);
-            if (ok) {
-                filterDateFrom = '';
-                filterDateTo = '';
-                applyDefaultFilterDates();
-                renderAll();
-            }
+            if (ok) renderAll();
         }
         pingBridge();
     }
