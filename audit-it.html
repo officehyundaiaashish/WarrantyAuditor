@@ -250,6 +250,9 @@
                         if (typeof updateSecurityUI === 'function') updateSecurityUI();
                     }
                     window._fbAuthVerified = true;
+                    if (window.UserPrefsSync && typeof window.UserPrefsSync.pull === 'function') {
+                        window.UserPrefsSync.pull(true);
+                    }
                     if (typeof window._hideStartupLoader === 'function') window._hideStartupLoader();
                 } catch (e) {
                     const errCode = String((e && e.code) || '').toLowerCase();
@@ -10565,8 +10568,13 @@
             if (persist) {
                 localStorage.setItem('auditor_accent_id', preset.id);
                 localStorage.setItem('auditor_accent_mode', finalMode);
-                if (window.UserPrefsSync && typeof window.UserPrefsSync.push === 'function') {
-                    window.UserPrefsSync.push();
+                if (window.UserPrefsSync && typeof window.UserPrefsSync.pushKeys === 'function') {
+                    window.UserPrefsSync.pushKeys({
+                        auditor_accent_id: preset.id,
+                        auditor_accent_mode: finalMode
+                    });
+                } else if (window.UserPrefsSync && typeof window.UserPrefsSync.push === 'function') {
+                    window.UserPrefsSync.push(['auditor_accent_id', 'auditor_accent_mode']);
                 }
             }
             document.querySelectorAll('.accent-swatch').forEach(btn => {
@@ -19323,7 +19331,7 @@ Upload the correct file.`);
     <!-- Home Menu Reorder Module (Self-Contained Module Script) -->
     <script src="modules/menu_reorder/menu_reorder.js?v=1.0.1"></script>
     <!-- Per-User UI Preferences Cloud Sync Module -->
-    <script src="modules/user_prefs/user_prefs.js?v=1.0.2"></script>
+    <script src="modules/user_prefs/user_prefs.js?v=1.0.3"></script>
     <!-- Live Per-ID Multi-Device Cloud Sync Module (Offline-First) -->
     <script src="modules/cloud_sync/cloud_sync.js?v=1.0.5"></script>
     <!-- NDMS Live Sync & Diff Merge Module -->
