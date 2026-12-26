@@ -5002,7 +5002,6 @@
         }
         /* Ensure ALL collapsible/expandable cards always grow around their content */
         #screen-freight-claims #fc-upload-card,
-        #screen-ndms-claims .nc-import-card,
         #screen-freight-claims .fc-upload-card,
         .card.is-collapsible,
         details.card {
@@ -5013,10 +5012,24 @@
             position: relative;
             z-index: 5;
         }
-        #screen-freight-claims #fc-upload-card.open,
+        #screen-ndms-claims .nc-import-card {
+            flex: 0 0 auto !important;
+            height: auto !important;
+            max-height: none !important;
+            overflow: hidden !important;
+            border-radius: 14px !important;
+            position: relative;
+            z-index: 5;
+        }
+        #screen-freight-claims #fc-upload-card.open {
+            overflow: visible !important;
+            height: auto !important;
+            max-height: none !important;
+        }
         #screen-ndms-claims .nc-import-card.open,
         #screen-ndms-claims .nc-import-card:has([aria-expanded="true"]) {
-            overflow: visible !important;
+            overflow: hidden !important;
+            border-radius: 14px !important;
             height: auto !important;
             max-height: none !important;
         }
@@ -8502,6 +8515,55 @@
             gap: 6px !important;
             margin-left: auto !important;
             width: auto !important;
+        }
+        /* Visually hide scrollbars on Freight & Sublet Claims (matching other screens) */
+        #screen-freight-claims .fc-table-wrap,
+        #screen-sublet-claims .sc-table-wrap,
+        #screen-freight-claims .fc-wrap,
+        #screen-sublet-claims .sc-wrap {
+            scrollbar-width: none !important;
+            -ms-overflow-style: none !important;
+        }
+        #screen-freight-claims .fc-table-wrap::-webkit-scrollbar,
+        #screen-sublet-claims .sc-table-wrap::-webkit-scrollbar,
+        #screen-freight-claims .fc-wrap::-webkit-scrollbar,
+        #screen-sublet-claims .sc-wrap::-webkit-scrollbar {
+            display: none !important;
+            width: 0 !important;
+            height: 0 !important;
+        }
+        /* Disable unnecessary scrolling when table has no records (empty placeholder) */
+        #screen-freight-claims .fc-table-wrap:has(td[colspan]):not(:has(tbody tr:nth-child(2))),
+        #screen-sublet-claims .sc-table-wrap:has(td[colspan]):not(:has(tbody tr:nth-child(2))),
+        #screen-ndms-claims .nc-table-wrap:has(td[colspan]):not(:has(tbody tr:nth-child(2))),
+        #screen-freight-claims .fc-table-wrap:has(.fc-empty),
+        #screen-sublet-claims .sc-table-wrap:has(.sc-empty),
+        #screen-ndms-claims .nc-table-wrap:has(.nc-empty) {
+            overflow-x: hidden !important;
+            overflow-y: hidden !important;
+        }
+        /* Keep Freight & Sublet Claims fully scrollable on mobile & when Import is expanded (no clipped Prev/Next) */
+        @media (max-width: 760px) {
+            #screen-freight-claims.active,
+            #screen-sublet-claims.active {
+                height: auto !important;
+                max-height: none !important;
+                overflow-y: visible !important;
+                padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important;
+            }
+            #screen-freight-claims .fc-ledger-card,
+            #screen-sublet-claims .sc-card {
+                overflow: visible !important;
+                flex: 0 0 auto !important;
+            }
+            #screen-freight-claims .fc-ledger-actions {
+                display: flex !important;
+                justify-content: flex-end !important;
+                align-items: center !important;
+                gap: 6px !important;
+                margin-left: auto !important;
+                width: 100% !important;
+            }
         }
         /* Backup & Restore full fill on PC and mobile */
         #screen-backup.active {
@@ -19044,7 +19106,7 @@ Upload the correct file.`);
     <script src="modules/cloud_sync/cloud_sync.js?v=1.0.4"></script>
     <!-- NDMS Live Sync & Diff Merge Module -->
     <script src="modules/ndms_sync/ndms_sync.js"></script>
-    <script src="modules/ndms_claims/ndms_claims.js?v=6.13.24"></script>
+    <script src="modules/ndms_claims/ndms_claims.js?v=6.13.25"></script>
     <!-- NDMS Remote Portal & Supabase Bridge Modules -->
     <script src="modules/ndms_portal/ndms_codes.js?v=1.0.1"></script>
     <script src="modules/ndms_portal/supabase_client.js?v=1.0.5"></script>

@@ -520,7 +520,7 @@
         }
     }
 
-    async function pullFromCloud(silent) {
+    async function pullFromCloud(silent, skipRender) {
         const dealerId = getDealerId();
         if (!dealerId || !window._fbDb || !window._fbGetDoc || !window._fbDoc) {
             if (!silent) setStatusText('Sign in to Warranty Auditor cloud to pull mobile data.', true);
@@ -573,7 +573,7 @@
             mergeStoreObjects(remote);
             await saveStore();
             if (!silent) setStatusText(`Loaded ${Object.keys(store.claims).length} claims from cloud.`);
-            renderAll();
+            if (!skipRender) renderAll();
             return true;
         } catch (err) {
             if (!silent) setStatusText('Cloud pull failed: ' + (err.message || err), true);
@@ -2233,12 +2233,18 @@
             font-size: 0.73rem !important;
         }
         #screen-ndms-claims .nc-import-card {
-            border-radius: 12px !important;
+            border-radius: 14px !important;
+            overflow: hidden !important;
         }
         #screen-ndms-claims .nc-import-card .nc-import-toggle {
             padding: 6px 12px !important;
             min-height: 34px !important;
             font-size: 0.75rem !important;
+            border-radius: 14px !important;
+            box-shadow: none !important;
+        }
+        #screen-ndms-claims .nc-import-card .nc-import-toggle[aria-expanded="true"] {
+            border-radius: 14px 14px 0 0 !important;
         }
         #screen-ndms-claims .nc-import-card .nc-import-body {
             padding: 8px 12px !important;
@@ -2659,30 +2665,18 @@
                 ncHasSearched = true;
                 currentPage = 1;
                 const host = document.getElementById('ncListHost');
-                let didPull = false;
-                const localCount = Object.keys((store && store.claims) || {}).length;
-                const needCloudFetch = localCount === 0 && navigator.onLine && window._fbUser;
+                const isOnline = typeof navigator !== 'undefined' && navigator.onLine && !!window._fbUser;
                 if (host) {
-                    const msg = needCloudFetch ? 'Fetching NDMS claims from server...' : 'Searching NDMS claims...';
+                    const msg = isOnline ? 'Fetching latest NDMS claims from server...' : 'Searching saved NDMS claims...';
                     host.innerHTML = `<div class="nc-table-wrap"><div class="wa-table-loading"><span class="wa-table-spinner"></span><span>${msg}</span></div></div>`;
                 }
-                await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 40)));
-                if (needCloudFetch) {
-                    await pullFromCloud(false);
-                    didPull = true;
-                }
-                let matchedCount = activeTab === 'claims' ? getFilteredClaims().length : 0;
-                // If local cache exists but query matched nothing, do one fast cloud refresh automatically
-                if (matchedCount === 0 && !didPull && navigator.onLine && window._fbUser) {
-                    if (host) {
-                        host.innerHTML = `<div class="nc-table-wrap"><div class="wa-table-loading"><span class="wa-table-spinner"></span><span>Checking server for latest claims...</span></div></div>`;
-                    }
-                    await pullFromCloud(true);
-                    didPull = true;
+                await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 60)));
+                if (isOnline) {
+                    await pullFromCloud(true, true);
                 }
                 renderAll();
                 if (typeof window.showToast === 'function') {
-                    matchedCount = activeTab === 'claims'
+                    const matchedCount = activeTab === 'claims'
                         ? getFilteredClaims().length
                         : (document.querySelectorAll('#ncListHost tbody tr').length || 0);
                     if (matchedCount === 0) {
