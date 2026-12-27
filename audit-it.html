@@ -15662,14 +15662,59 @@ Upload the correct file.`);
             renderArchivePage();
         }
 
+        async function getNextServerAuditNumber(sessionKey) {
+            let yearFull = new Date().getFullYear();
+            if (typeof sessionKey === 'string' && sessionKey) {
+                const km = sessionKey.match(/(\d{4})-\d{2}-\d{2}/);
+                if (km) yearFull = parseInt(km[1], 10);
+                else if (dbIndex[sessionKey]?.month) {
+                    const ym = String(dbIndex[sessionKey].month).match(/\b(20\d{2})\b/);
+                    if (ym) yearFull = parseInt(ym[1], 10);
+                }
+            }
+            const yy = String(yearFull).slice(-2);
+            const prefix = 'W00' + yy;
+            let seedMaxSeq = 0;
+            for (const k of Object.keys(dbIndex || {})) {
+                const num = String((dbIndex[k] && dbIndex[k].audit_number) || '').trim();
+                if (num.startsWith(prefix)) {
+                    const tail = parseInt(num.slice(prefix.length), 10);
+                    if (Number.isFinite(tail) && tail > seedMaxSeq) seedMaxSeq = tail;
+                }
+            }
+            if (!navigator.onLine || !window._fbRunTransaction || !window._fbDb || !window._fbDoc || !window._fbUser || !window._fbUser.email) {
+                throw new Error('Internet connection is required to allocate the next Audit Number from the server.');
+            }
+            const dealerId = String(window._fbUser.email).split('@')[0].toUpperCase();
+            const counterRef = window._fbDoc(window._fbDb, 'users', dealerId, 'counters', 'audit_number_' + yy);
+            const nowIso = new Date().toISOString();
+            return await window._fbRunTransaction(window._fbDb, async (tx) => {
+                const cSnap = await tx.get(counterRef);
+                const prevSeq = (cSnap && cSnap.exists())
+                    ? Number((cSnap.data() || {}).lastSeq || 0)
+                    : seedMaxSeq;
+                const nextSeq = Math.max(0, prevSeq) + 1;
+                const nextNum = prefix + String(nextSeq).padStart(3, '0');
+                const payload = {
+                    lastSeq: nextSeq,
+                    lastAuditNumber: nextNum,
+                    updatedAt: nowIso,
+                    updatedByUid: window._fbUser.uid
+                };
+                if (cSnap && cSnap.exists()) tx.update(counterRef, payload);
+                else tx.set(counterRef, payload);
+                return nextNum;
+            });
+        }
+
         async function generateAuditNumber(key) {
             const meta = dbIndex[key];
             if (!meta) return;
             if (meta.audit_number) return showAppAlert("Audit number already generated: " + meta.audit_number);
 
-            const newNum = _generateAuditNumber();
+            const previewNum = _generateAuditNumber(key);
             showAppConfirm(
-                `Generate Audit Number?\n\nAudit: ${meta.month}\nNumber: ${newNum}\n\nOnce generated, this audit will be FROZEN.\nNo changes can be made without cancelling the number.\n\nAre you sure?`,
+                `Generate Audit Number?\n\nAudit: ${meta.month}\nNext Number (server-verified): ${previewNum}\n\nOnce generated, this audit will be FROZEN.\nNo changes can be made without cancelling the number.\n\nAre you sure?`,
                 async () => {
                     showLoader(true);
                     try {
@@ -15679,6 +15724,7 @@ Upload the correct file.`);
                         }
                         const session = await localforage.getItem(key);
                         if (!session) throw new Error('missing_session');
+                        const newNum = await getNextServerAuditNumber(key);
                         const prevAuditData = JSON.parse(JSON.stringify(session.audit_data || {}));
                         const pendingSession = Object.assign({}, session, {
                             finalized: true,

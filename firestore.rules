@@ -676,35 +676,71 @@ service cloud.firestore {
         allow delete: if isMasterAdmin();
       }
 
-      // Strict server-enforced sequential Job Card counter
+      // Strict server-enforced sequential counters (Job Card & per-year Audit Number)
       match /counters/{counterId} {
         allow read: if isMasterAdmin() || (isActiveCaller() && isOwner(userId));
 
         allow create: if isActiveCaller()
           && isOwner(userId)
-          && counterId == 'job_card'
-          && hasOnlyAllowedFields(['lastSeq', 'lastJobCardNo', 'updatedAt', 'updatedByUid'])
-          && hasRequiredFields(['lastSeq', 'lastJobCardNo', 'updatedAt', 'updatedByUid'])
-          && request.resource.data.lastSeq is int
-          && request.resource.data.lastSeq >= 0
-          && request.resource.data.lastJobCardNo is string
-          && request.resource.data.lastJobCardNo.matches('^JC-[0-9]{6}-[0-9]{4,}$')
-          && request.resource.data.updatedAt is string
-          && request.resource.data.updatedAt.size() <= 64
-          && request.resource.data.updatedByUid == request.auth.uid;
+          && (
+            (
+              counterId == 'job_card'
+              && hasOnlyAllowedFields(['lastSeq', 'lastJobCardNo', 'updatedAt', 'updatedByUid'])
+              && hasRequiredFields(['lastSeq', 'lastJobCardNo', 'updatedAt', 'updatedByUid'])
+              && request.resource.data.lastSeq is int
+              && request.resource.data.lastSeq >= 0
+              && request.resource.data.lastJobCardNo is string
+              && request.resource.data.lastJobCardNo.matches('^JC-[0-9]{6}-[0-9]{4,}$')
+              && request.resource.data.updatedAt is string
+              && request.resource.data.updatedAt.size() <= 64
+              && request.resource.data.updatedByUid == request.auth.uid
+            )
+            || (
+              counterId.matches('^audit_number_[0-9]{2}$')
+              && hasOnlyAllowedFields(['lastSeq', 'lastAuditNumber', 'updatedAt', 'updatedByUid'])
+              && hasRequiredFields(['lastSeq', 'lastAuditNumber', 'updatedAt', 'updatedByUid'])
+              && request.resource.data.lastSeq is int
+              && request.resource.data.lastSeq >= 0
+              && request.resource.data.lastAuditNumber is string
+              && request.resource.data.lastAuditNumber.matches('^W00[0-9]{2}[0-9]{3,}$')
+              && request.resource.data.lastAuditNumber.size() <= 32
+              && request.resource.data.updatedAt is string
+              && request.resource.data.updatedAt.size() >= 1
+              && request.resource.data.updatedAt.size() <= 64
+              && request.resource.data.updatedByUid == request.auth.uid
+            )
+          );
 
         allow update: if isActiveCaller()
           && isOwner(userId)
-          && counterId == 'job_card'
-          && hasOnlyAllowedFields(['lastSeq', 'lastJobCardNo', 'updatedAt', 'updatedByUid'])
-          && hasRequiredFields(['lastSeq', 'lastJobCardNo', 'updatedAt', 'updatedByUid'])
-          && request.resource.data.lastSeq is int
-          && request.resource.data.lastSeq == resource.data.lastSeq + 1
-          && request.resource.data.lastJobCardNo is string
-          && request.resource.data.lastJobCardNo.matches('^JC-[0-9]{6}-[0-9]{4,}$')
-          && request.resource.data.updatedAt is string
-          && request.resource.data.updatedAt.size() <= 64
-          && request.resource.data.updatedByUid == request.auth.uid;
+          && (
+            (
+              counterId == 'job_card'
+              && hasOnlyAllowedFields(['lastSeq', 'lastJobCardNo', 'updatedAt', 'updatedByUid'])
+              && hasRequiredFields(['lastSeq', 'lastJobCardNo', 'updatedAt', 'updatedByUid'])
+              && request.resource.data.lastSeq is int
+              && request.resource.data.lastSeq == resource.data.lastSeq + 1
+              && request.resource.data.lastJobCardNo is string
+              && request.resource.data.lastJobCardNo.matches('^JC-[0-9]{6}-[0-9]{4,}$')
+              && request.resource.data.updatedAt is string
+              && request.resource.data.updatedAt.size() <= 64
+              && request.resource.data.updatedByUid == request.auth.uid
+            )
+            || (
+              counterId.matches('^audit_number_[0-9]{2}$')
+              && hasOnlyAllowedFields(['lastSeq', 'lastAuditNumber', 'updatedAt', 'updatedByUid'])
+              && hasRequiredFields(['lastSeq', 'lastAuditNumber', 'updatedAt', 'updatedByUid'])
+              && request.resource.data.lastSeq is int
+              && request.resource.data.lastSeq == resource.data.lastSeq + 1
+              && request.resource.data.lastAuditNumber is string
+              && request.resource.data.lastAuditNumber.matches('^W00[0-9]{2}[0-9]{3,}$')
+              && request.resource.data.lastAuditNumber.size() <= 32
+              && request.resource.data.updatedAt is string
+              && request.resource.data.updatedAt.size() >= 1
+              && request.resource.data.updatedAt.size() <= 64
+              && request.resource.data.updatedByUid == request.auth.uid
+            )
+          );
 
         allow delete: if isMasterAdmin();
       }
