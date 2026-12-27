@@ -167,13 +167,140 @@
         }
         .cp-status {
             margin-top: 8px;
-            font-size: 0.74rem;
+            font-size: 0.76rem;
             color: var(--text-muted, #64748b);
             min-height: 16px;
         }
         .cp-status.error {
             color: var(--danger, #ef4444);
             font-weight: 600;
+        }
+        .cp-upload-anim {
+            display: none;
+            margin-top: 10px;
+            padding: 12px 14px;
+            border-radius: 16px;
+            background: var(--surface, #ffffff);
+            border: 1px solid var(--border, #e2e8f0);
+            align-items: center;
+            gap: 12px;
+        }
+        .cp-upload-anim.active {
+            display: flex;
+            animation: cpFadeIn 0.2s ease;
+        }
+        .cp-spinner {
+            width: 26px;
+            height: 26px;
+            border-radius: 9999px;
+            border: 3px solid color-mix(in srgb, var(--primary, #1a73e8) 18%, transparent);
+            border-top-color: var(--primary, #1a73e8);
+            animation: cpSpin 0.75s linear infinite;
+            flex-shrink: 0;
+        }
+        .cp-upload-body {
+            flex: 1;
+            min-width: 0;
+        }
+        .cp-upload-label {
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: var(--text-main, #0f172a);
+            margin-bottom: 6px;
+        }
+        .cp-prog-track {
+            width: 100%;
+            height: 6px;
+            border-radius: 9999px;
+            background: color-mix(in srgb, var(--primary, #1a73e8) 14%, transparent);
+            overflow: hidden;
+        }
+        .cp-prog-fill {
+            height: 100%;
+            width: 12%;
+            border-radius: 9999px;
+            background: linear-gradient(90deg, var(--primary, #1a73e8), var(--accent, #10b981), var(--primary, #1a73e8));
+            background-size: 200% 100%;
+            animation: cpShimmer 1.4s ease infinite;
+            transition: width 0.28s ease;
+        }
+        @keyframes cpSpin { to { transform: rotate(360deg); } }
+        @keyframes cpShimmer { 0% { background-position: 100% 0; } 100% { background-position: -100% 0; } }
+        @keyframes cpFadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+        .cp-confirm-backdrop {
+            position: fixed;
+            inset: 0;
+            z-index: 100000;
+            background: rgba(15, 23, 42, 0.78);
+            backdrop-filter: blur(6px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 14px;
+            animation: cpFadeIn 0.18s ease;
+        }
+        .cp-confirm-card {
+            width: min(94vw, 480px);
+            background: var(--surface, #ffffff);
+            color: var(--text-main, #0f172a);
+            border: 1px solid var(--border, #e2e8f0);
+            border-radius: 22px;
+            overflow: hidden;
+            box-shadow: 0 24px 64px rgba(0, 0, 0, 0.42);
+            display: flex;
+            flex-direction: column;
+        }
+        .cp-confirm-head {
+            padding: 14px 16px;
+            font-size: 0.95rem;
+            font-weight: 800;
+            border-bottom: 1px solid var(--border, #e2e8f0);
+        }
+        .cp-confirm-preview {
+            padding: 12px;
+            background: #0b1220;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            max-height: 54vh;
+            overflow-y: auto;
+        }
+        .cp-confirm-preview img {
+            max-width: 100%;
+            max-height: 46vh;
+            border-radius: 14px;
+            object-fit: contain;
+        }
+        .cp-confirm-preview.multi img {
+            width: calc(50% - 4px);
+            aspect-ratio: 1 / 1;
+            max-height: 180px;
+            object-fit: cover;
+        }
+        .cp-confirm-actions {
+            display: grid;
+            grid-template-columns: 1fr 1.35fr;
+            gap: 10px;
+            padding: 12px 14px;
+            background: var(--surface, #ffffff);
+            border-top: 1px solid var(--border, #e2e8f0);
+        }
+        .cp-confirm-btn {
+            min-height: 42px;
+            border-radius: 9999px;
+            border: 1px solid var(--border, #cbd5e1);
+            background: var(--bg-base, #f1f5f9);
+            color: var(--text-main, #0f172a);
+            font-size: 0.85rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .cp-confirm-btn.primary {
+            background: var(--primary, #1a73e8);
+            border-color: var(--primary, #1a73e8);
+            color: #ffffff;
         }
         .cp-grid {
             display: grid;
@@ -522,6 +649,13 @@
             </div>
             <input type="file" id="cp-input-camera" accept="image/*" capture="environment" style="display:none;">
             <input type="file" id="cp-input-upload" accept="image/*" multiple style="display:none;">
+            <div class="cp-upload-anim" id="cp-upload-anim">
+                <div class="cp-spinner"></div>
+                <div class="cp-upload-body">
+                    <div class="cp-upload-label" id="cp-upload-label">Saving photo...</div>
+                    <div class="cp-prog-track"><div class="cp-prog-fill" id="cp-prog-fill"></div></div>
+                </div>
+            </div>
             <div class="cp-status" id="cp-status"></div>
             <div class="cp-grid" id="cp-grid"></div>
         `;
@@ -547,12 +681,18 @@
         el.className = isError ? 'cp-status error' : 'cp-status';
     }
 
-    function setBusy(busy) {
+    function setBusy(busy, label, pct) {
         isUploading = busy;
         const camBtn = document.getElementById('cp-btn-camera');
         const uplBtn = document.getElementById('cp-btn-upload');
+        const anim = document.getElementById('cp-upload-anim');
+        const lbl = document.getElementById('cp-upload-label');
+        const fill = document.getElementById('cp-prog-fill');
         if (camBtn) camBtn.disabled = busy;
         if (uplBtn) uplBtn.disabled = busy;
+        if (anim) anim.classList.toggle('active', Boolean(busy));
+        if (lbl && label) lbl.textContent = label;
+        if (fill && typeof pct === 'number') fill.style.width = `${Math.max(10, Math.min(100, pct))}%`;
     }
 
     function compressImage(file) {
@@ -626,6 +766,39 @@
         };
     }
 
+    function showPreUploadPreview(files) {
+        return new Promise((resolve) => {
+            const urls = files.map(f => URL.createObjectURL(f));
+            const existing = document.getElementById('cp-confirm-backdrop');
+            if (existing) existing.remove();
+
+            const bd = document.createElement('div');
+            bd.id = 'cp-confirm-backdrop';
+            bd.className = 'cp-confirm-backdrop';
+            bd.innerHTML = `
+                <div class="cp-confirm-card">
+                    <div class="cp-confirm-head">${files.length > 1 ? `Preview ${files.length} Photos` : 'Preview Photo'}</div>
+                    <div class="cp-confirm-preview${files.length > 1 ? ' multi' : ''}">
+                        ${urls.map(u => `<img src="${u}" alt="Preview">`).join('')}
+                    </div>
+                    <div class="cp-confirm-actions">
+                        <button type="button" class="cp-confirm-btn" id="cp-confirm-cancel">Cancel</button>
+                        <button type="button" class="cp-confirm-btn primary" id="cp-confirm-save">${files.length > 1 ? `Save ${files.length} Photos` : 'Save Photo'}</button>
+                    </div>
+                </div>
+            `;
+            const finish = (accepted) => {
+                urls.forEach(u => { try { URL.revokeObjectURL(u); } catch (_) {} });
+                bd.remove();
+                resolve(accepted);
+            };
+            bd.querySelector('#cp-confirm-cancel').addEventListener('click', () => finish(false));
+            bd.querySelector('#cp-confirm-save').addEventListener('click', () => finish(true));
+            bd.addEventListener('click', (e) => { if (e.target === bd) finish(false); });
+            document.body.appendChild(bd);
+        });
+    }
+
     async function handleFiles(fileList, inputEl) {
         const list = Array.from(fileList || []).filter(f => f && f.type && f.type.startsWith('image/'));
         if (inputEl) inputEl.value = '';
@@ -636,22 +809,29 @@
             return;
         }
 
-        setBusy(true);
+        const confirmed = await showPreUploadPreview(list);
+        if (!confirmed) return;
+
+        setStatus('', false);
+        setBusy(true, list.length > 1 ? `Saving 1 of ${list.length}...` : 'Saving photo...', 15);
         let done = 0;
         try {
             for (let i = 0; i < list.length; i++) {
-                setStatus(`Compressing & uploading ${i + 1} / ${list.length}...`, false);
+                const startPct = Math.round((i / list.length) * 100) + 12;
+                setBusy(true, list.length > 1 ? `Saving ${i + 1} of ${list.length}...` : 'Saving photo...', startPct);
                 const blob = await compressImage(list[i]);
+                setBusy(true, list.length > 1 ? `Saving ${i + 1} of ${list.length}...` : 'Almost done...', Math.min(92, startPct + Math.round(65 / list.length)));
                 const uploaded = await uploadToCloudinary(blob, list[i].name);
                 photos.push(uploaded);
                 recordActivity('write', 1);
                 done++;
                 renderGrid();
             }
-            const kb = photos.length ? Math.round((photos[photos.length - 1].bytes || 0) / 1024) : 0;
-            setStatus(`Uploaded ${done} photo${done > 1 ? 's' : ''}${kb ? ` (~${kb} KB)` : ''}. Tap Save Audit Entry to link.`, false);
-        } catch (err) {
-            setStatus(err && err.message ? err.message : 'Upload failed.', true);
+            setBusy(true, 'Saved!', 100);
+            await new Promise(r => setTimeout(r, 380));
+            setStatus(done > 1 ? `${done} photos saved.` : 'Photo saved.', false);
+        } catch (_) {
+            setStatus('Couldn\'t save photo. Please try again.', true);
         } finally {
             setBusy(false);
         }
@@ -1011,7 +1191,7 @@
 
     return {
         name: 'ClaimPhotosModule',
-        version: '1.3.0',
+        version: '1.4.0',
         config,
         init,
         loadEntry,
