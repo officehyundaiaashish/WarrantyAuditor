@@ -17,6 +17,8 @@
     const TOTAL_CAPACITY_BYTES = 25 * 1024 * 1024 * 1024; // 25 GB pool
     const USAGE_ENDPOINT = 'https://warranty-auditor.vercel.app/api/cloudinary-usage';
     const SNAPSHOT_KEY = 'wa_media_usage_snapshot_v1';
+    const DATA_USAGE_KEY = 'wa_cloud_data_usage_v1';
+    const DATA_LIMITS = { reads: 50000, writes: 20000, deletes: 20000 };
     const WARN_THRESHOLD_PCT = 80;
     const POLL_INTERVAL_MS = 5 * 60 * 1000;
     let initialized = false;
@@ -25,6 +27,114 @@
     let liveUsage = null;
     let pollTimer = null;
     let dismissedWarnKey = '';
+    let dataHooksInstalled = false;
+
+    function getTodayUtc() {
+        return new Date().toISOString().slice(0, 10);
+    }
+
+    function getDataUsage() {
+        const day = getTodayUtc();
+        try {
+            const raw = JSON.parse(localStorage.getItem(DATA_USAGE_KEY) || '{}');
+            if (raw && raw.day === day) {
+                return {
+                    day,
+                    reads: Number(raw.reads || 0),
+                    writes: Number(raw.writes || 0),
+                    deletes: Number(raw.deletes || 0)
+                };
+            }
+        } catch (_) {}
+        return { day, reads: 0, writes: 0, deletes: 0 };
+    }
+
+    function bumpDataUsage(kind, delta) {
+        const d = getDataUsage();
+        const inc = Math.max(1, Number(delta) || 1);
+        if (kind === 'read') d.reads += inc;
+        else if (kind === 'write') d.writes += inc;
+        else if (kind === 'delete') d.deletes += inc;
+        try { localStorage.setItem(DATA_USAGE_KEY, JSON.stringify(d)); } catch (_) {}
+        renderHeaderPill();
+        updateGlobalWarningBanner(liveUsage);
+    }
+
+    function installDataUsageHooks() {
+        if (dataHooksInstalled) return;
+        let hookedAny = false;
+        const wrapFn = (name, onDone) => {
+            const orig = window[name];
+            if (typeof orig !== 'function' || orig.__waUsageWrapped) return false;
+            const wrapped = function (...args) {
+                const res = orig.apply(this, args);
+                if (res && typeof res.then === 'function') {
+                    return res.then((val) => {
+                        try { onDone(val); } catch (_) {}
+                        return val;
+                    });
+                }
+                try { onDone(res); } catch (_) {}
+                return res;
+            };
+            wrapped.__waUsageWrapped = true;
+            window[name] = wrapped;
+            return true;
+        };
+
+        if (wrapFn('_fbGetDoc', () => bumpDataUsage('read', 1))) hookedAny = true;
+        if (wrapFn('_fbGetDocs', (snap) => {
+            const n = snap && typeof snap.size === 'number' ? Math.max(1, snap.size) : 1;
+            bumpDataUsage('read', n);
+        })) hookedAny = true;
+        if (wrapFn('_fbSetDoc', () => bumpDataUsage('write', 1))) hookedAny = true;
+        if (wrapFn('_fbUpdateDoc', () => bumpDataUsage('write', 1))) hookedAny = true;
+        if (wrapFn('_fbDeleteDoc', () => bumpDataUsage('delete', 1))) hookedAny = true;
+
+        if (hookedAny) dataHooksInstalled = true;
+    }
+
+    function getQuotaSummary() {
+        const mediaCreditPct = liveUsage && liveUsage.credits ? Number(liveUsage.credits.pct || 0) : 0;
+        const mediaApiPct = liveUsage && liveUsage.api ? Number(liveUsage.api.pct || 0) : 0;
+        const mediaPct = Math.max(mediaCreditPct, mediaApiPct);
+
+        const du = getDataUsage();
+        const dataReadPct = Math.min(100, (du.reads / DATA_LIMITS.reads) * 100);
+        const dataWritePct = Math.min(100, (du.writes / DATA_LIMITS.writes) * 100);
+        const dataDelPct = Math.min(100, (du.deletes / DATA_LIMITS.deletes) * 100);
+        const dataPct = Math.max(dataReadPct, dataWritePct, dataDelPct);
+
+        return {
+            mediaCreditPct, mediaApiPct, mediaPct,
+            dataReadPct, dataWritePct, dataDelPct, dataPct,
+            du
+        };
+    }
+
+    function renderHeaderPill() {
+        const header = document.querySelector('#screen-menu .header, .app-header, header');
+        if (!header) return;
+        let pill = document.getElementById('ps-header-quota-pill');
+        if (!pill) {
+            pill = document.createElement('button');
+            pill.type = 'button';
+            pill.id = 'ps-header-quota-pill';
+            pill.className = 'ps-header-pill';
+            pill.title = 'Open Storage & Quota';
+            pill.addEventListener('click', (e) => {
+                e.stopPropagation();
+                open();
+            });
+            header.appendChild(pill);
+        }
+        const q = getQuotaSummary();
+        const mTxt = liveUsage ? `${Math.round(q.mediaPct)}%` : '—';
+        const dTxt = `${Math.round(q.dataPct)}%`;
+        const isWarn = q.mediaPct >= WARN_THRESHOLD_PCT || q.dataPct >= WARN_THRESHOLD_PCT;
+        pill.classList.toggle('warn', isWarn);
+        pill.innerHTML = `<span class="ps-hp-dot"></span><span>Media ${mTxt}</span><span class="ps-hp-sep">•</span><span>Data ${dTxt}</span>`;
+    }
 
     function loadCachedUsage() {
         try {
@@ -40,13 +150,15 @@
 
     function updateGlobalWarningBanner(usage) {
         const existing = document.getElementById('ps-global-warn');
-        if (!usage || !usage.ok) { if (existing) existing.remove(); return; }
-
-        const creditPct = Number((usage.credits && usage.credits.pct) || 0);
-        const apiPct = Number((usage.api && usage.api.pct) || 0);
+        const q = getQuotaSummary();
         const warnings = [];
-        if (creditPct >= WARN_THRESHOLD_PCT) warnings.push(`Storage Credits at ${creditPct.toFixed(1)}%`);
-        if (apiPct >= WARN_THRESHOLD_PCT) warnings.push(`API Usage at ${apiPct.toFixed(1)}%`);
+        if (usage && usage.ok) {
+            if (q.mediaCreditPct >= WARN_THRESHOLD_PCT) warnings.push(`Media Credits ${q.mediaCreditPct.toFixed(0)}%`);
+            if (q.mediaApiPct >= WARN_THRESHOLD_PCT) warnings.push(`Media API ${q.mediaApiPct.toFixed(0)}%`);
+        }
+        if (q.dataReadPct >= WARN_THRESHOLD_PCT) warnings.push(`Data Reads ${q.dataReadPct.toFixed(0)}%`);
+        if (q.dataWritePct >= WARN_THRESHOLD_PCT) warnings.push(`Data Writes ${q.dataWritePct.toFixed(0)}%`);
+        if (q.dataDelPct >= WARN_THRESHOLD_PCT) warnings.push(`Data Deletes ${q.dataDelPct.toFixed(0)}%`);
 
         if (!warnings.length) {
             if (existing) existing.remove();
@@ -64,7 +176,7 @@
             document.body.appendChild(bar);
         }
         bar.innerHTML = `
-            <span class="ps-warn-text"><strong>Quota Alert:</strong> ${escHtml(warnings.join(' • '))}. Please review Photo Storage.</span>
+            <span class="ps-warn-text"><strong>Quota Alert:</strong> ${escHtml(warnings.join(' • '))}</span>
             <div class="ps-warn-actions">
                 <button type="button" class="ps-warn-btn primary" id="ps-warn-open">Open</button>
                 <button type="button" class="ps-warn-btn" id="ps-warn-dismiss">Dismiss</button>
@@ -92,6 +204,7 @@
                 liveUsage = data;
                 saveCachedUsage(data);
                 renderStats();
+                renderHeaderPill();
                 updateGlobalWarningBanner(data);
                 return data;
             }
@@ -362,6 +475,39 @@
             color: var(--text-muted, #64748b);
             margin-top: 6px;
         }
+        .ps-header-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            height: 28px;
+            padding: 0 11px;
+            margin-left: auto;
+            border-radius: 9999px;
+            border: 1px solid var(--border, #cbd5e1);
+            background: var(--surface, #ffffff);
+            color: var(--text-main, #0f172a);
+            font-size: 0.72rem;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+            cursor: pointer;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+        }
+        .ps-header-pill:hover { border-color: var(--primary, #1a73e8); }
+        .ps-hp-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 9999px;
+            background: #10b981;
+            flex-shrink: 0;
+        }
+        .ps-hp-sep { opacity: 0.45; }
+        .ps-header-pill.warn {
+            background: rgba(239, 68, 68, 0.12);
+            border-color: rgba(239, 68, 68, 0.42);
+            color: #b91c1c;
+        }
+        .ps-header-pill.warn .ps-hp-dot { background: #ef4444; }
         .ps-global-warn {
             position: fixed;
             left: 50%;
@@ -403,7 +549,40 @@
         }
         @media (max-width: 768px) {
             .ps-quota-grid { grid-template-columns: 1fr; }
-            .ps-global-warn { border-radius: 18px; }
+            .ps-header-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            height: 28px;
+            padding: 0 11px;
+            margin-left: auto;
+            border-radius: 9999px;
+            border: 1px solid var(--border, #cbd5e1);
+            background: var(--surface, #ffffff);
+            color: var(--text-main, #0f172a);
+            font-size: 0.72rem;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+            cursor: pointer;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+        }
+        .ps-header-pill:hover { border-color: var(--primary, #1a73e8); }
+        .ps-hp-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 9999px;
+            background: #10b981;
+            flex-shrink: 0;
+        }
+        .ps-hp-sep { opacity: 0.45; }
+        .ps-header-pill.warn {
+            background: rgba(239, 68, 68, 0.12);
+            border-color: rgba(239, 68, 68, 0.42);
+            color: #b91c1c;
+        }
+        .ps-header-pill.warn .ps-hp-dot { background: #ef4444; }
+        .ps-global-warn { border-radius: 18px; }
             .ps-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
             .ps-ops-grid { grid-template-columns: 1fr; }
             .ps-gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
@@ -502,6 +681,39 @@
                             <p class="ps-op-count" id="ps-op-del-cnt">0 deletes recorded</p>
                         </div>
                         <span class="ps-status-pill">Active</span>
+                    </div>
+                </div>
+
+                <div class="ps-ops-grid">
+                    <div class="ps-card">
+                        <div class="ps-meter-head">
+                            <span class="ps-meter-main" id="ps-db-read-main">Data Reads: 0 / 50k</span>
+                            <span class="ps-meter-sub" id="ps-db-read-pct">0%</span>
+                        </div>
+                        <div class="ps-bar-track">
+                            <div class="ps-bar-fill" id="ps-db-read-bar" style="width:0%;"></div>
+                        </div>
+                        <div class="ps-sync-note">Daily quota</div>
+                    </div>
+                    <div class="ps-card">
+                        <div class="ps-meter-head">
+                            <span class="ps-meter-main" id="ps-db-write-main">Data Writes: 0 / 20k</span>
+                            <span class="ps-meter-sub" id="ps-db-write-pct">0%</span>
+                        </div>
+                        <div class="ps-bar-track">
+                            <div class="ps-bar-fill" id="ps-db-write-bar" style="width:0%;"></div>
+                        </div>
+                        <div class="ps-sync-note">Daily quota</div>
+                    </div>
+                    <div class="ps-card">
+                        <div class="ps-meter-head">
+                            <span class="ps-meter-main" id="ps-db-del-main">Data Deletes: 0 / 20k</span>
+                            <span class="ps-meter-sub" id="ps-db-del-pct">0%</span>
+                        </div>
+                        <div class="ps-bar-track">
+                            <div class="ps-bar-fill" id="ps-db-del-bar" style="width:0%;"></div>
+                        </div>
+                        <div class="ps-sync-note">Daily quota</div>
                     </div>
                 </div>
 
@@ -642,6 +854,21 @@
                 kCount.textContent = String(liveUsage.objects);
             }
         }
+
+        // Daily Cloud Data (Read / Write / Delete) quota bars
+        const q = getQuotaSummary();
+        const updDb = (prefix, label, used, limit, pct) => {
+            const m = document.getElementById(`ps-db-${prefix}-main`);
+            const p = document.getElementById(`ps-db-${prefix}-pct`);
+            const b = document.getElementById(`ps-db-${prefix}-bar`);
+            if (m) m.textContent = `${label}: ${used.toLocaleString()} / ${limit / 1000}k`;
+            if (p) p.textContent = `${pct.toFixed(1)}%`;
+            if (b) { b.style.width = `${pct > 0 ? Math.max(1, pct) : 0}%`; b.classList.toggle('warn', pct >= WARN_THRESHOLD_PCT); }
+        };
+        updDb('read', 'Data Reads', q.du.reads, DATA_LIMITS.reads, q.dataReadPct);
+        updDb('write', 'Data Writes', q.du.writes, DATA_LIMITS.writes, q.dataWritePct);
+        updDb('del', 'Data Deletes', q.du.deletes, DATA_LIMITS.deletes, q.dataDelPct);
+        renderHeaderPill();
     }
 
     async function deletePhotoItem(item) {
@@ -749,7 +976,11 @@
         initialized = true;
         injectStyles();
         ensureScreenShell();
+        installDataUsageHooks();
+        setTimeout(installDataUsageHooks, 1500);
+        setTimeout(installDataUsageHooks, 4000);
         liveUsage = loadCachedUsage();
+        renderHeaderPill();
         if (liveUsage) updateGlobalWarningBanner(liveUsage);
         // Background real-time check after auth initializes + every 5 min
         setTimeout(() => fetchLiveUsage(), 3500);
@@ -772,7 +1003,7 @@
 
     return {
         name: 'PhotoStorageModule',
-        version: '1.1.0',
+        version: '1.2.0',
         init,
         open,
         refresh,
