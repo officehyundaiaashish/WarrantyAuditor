@@ -3,7 +3,7 @@ const CORE_ASSETS = [
   './audit-it.html',
   './login.html',
   './manifest.json',
-  './manifest.json?v=2',
+  './manifest.json?v=3',
   './icon-192.png',
   './icon-192.png?v=2',
   './icon-maskable-192.png?v=2',

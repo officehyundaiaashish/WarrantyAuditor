@@ -5,7 +5,7 @@
   "start_url": "./audit-it.html",
   "scope": "./",
   "display": "standalone",
-  "orientation": "any",
+  "orientation": "portrait",
   "background_color": "#f0f4f9",
   "theme_color": "#f0f4f9",
   "icons": [

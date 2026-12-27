@@ -346,7 +346,8 @@ service cloud.firestore {
     function isValidNdmsClaimsBackupDoc(data) {
       return hasOnlyAllowedFields([
           'isNdmsClaimsSync', '_createdAtMs', '_batchId', '_totalChunks',
-          'chunkCount', 'claimsCount', 'vehiclesCount', 'rosCount', 'updatedAt'
+          'chunkCount', 'claimsCount', 'vehiclesCount', 'rosCount', 'updatedAt',
+          'encoding'
         ])
         && hasRequiredFields([
           'isNdmsClaimsSync', '_createdAtMs', '_batchId', '_totalChunks',
@@ -360,7 +361,8 @@ service cloud.firestore {
         && data.claimsCount is int && data.claimsCount >= 0
         && data.vehiclesCount is int && data.vehiclesCount >= 0
         && data.rosCount is int && data.rosCount >= 0
-        && data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 64;
+        && data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 64
+        && isValidOptionalString('encoding', 0, 24);
     }
 
     function isValidBackupChunk(data) {
