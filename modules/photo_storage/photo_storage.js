@@ -16,8 +16,6 @@
 
     const TOTAL_CAPACITY_BYTES = 25 * 1024 * 1024 * 1024; // 25 GB pool
     const USAGE_ENDPOINT = 'https://warranty-auditor.vercel.app/api/cloudinary-usage';
-    const SNAPSHOT_KEY = 'wa_media_usage_snapshot_v1';
-    const DATA_USAGE_KEY = 'wa_cloud_data_usage_v1';
     const DATA_LIMITS = { reads: 50000, writes: 20000, deletes: 20000 };
     const WARN_THRESHOLD_PCT = 80;
     const POLL_INTERVAL_MS = 5 * 60 * 1000;
@@ -28,34 +26,21 @@
     let pollTimer = null;
     let dismissedWarnKey = '';
     let dataHooksInstalled = false;
-
-    function getTodayUtc() {
-        return new Date().toISOString().slice(0, 10);
-    }
+    let sessionDataUsage = { reads: 0, writes: 0, deletes: 0 }; // RAM only (cleared on refresh/logout)
+    try {
+        localStorage.removeItem('wa_media_usage_snapshot_v1');
+        localStorage.removeItem('wa_cloud_data_usage_v1');
+    } catch (_) {}
 
     function getDataUsage() {
-        const day = getTodayUtc();
-        try {
-            const raw = JSON.parse(localStorage.getItem(DATA_USAGE_KEY) || '{}');
-            if (raw && raw.day === day) {
-                return {
-                    day,
-                    reads: Number(raw.reads || 0),
-                    writes: Number(raw.writes || 0),
-                    deletes: Number(raw.deletes || 0)
-                };
-            }
-        } catch (_) {}
-        return { day, reads: 0, writes: 0, deletes: 0 };
+        return { ...sessionDataUsage };
     }
 
     function bumpDataUsage(kind, delta) {
-        const d = getDataUsage();
         const inc = Math.max(1, Number(delta) || 1);
-        if (kind === 'read') d.reads += inc;
-        else if (kind === 'write') d.writes += inc;
-        else if (kind === 'delete') d.deletes += inc;
-        try { localStorage.setItem(DATA_USAGE_KEY, JSON.stringify(d)); } catch (_) {}
+        if (kind === 'read') sessionDataUsage.reads += inc;
+        else if (kind === 'write') sessionDataUsage.writes += inc;
+        else if (kind === 'delete') sessionDataUsage.deletes += inc;
         renderHeaderPill();
         updateGlobalWarningBanner(liveUsage);
     }
@@ -209,7 +194,6 @@
             const data = await res.json();
             if (data && data.ok) {
                 liveUsage = data;
-                saveCachedUsage(data);
                 renderStats();
                 renderHeaderPill();
                 updateGlobalWarningBanner(data);
@@ -915,10 +899,18 @@
         return el;
     }
 
+    function getDealerId() {
+        try {
+            if (window._fbUser && window._fbUser.email) {
+                return window._fbUser.email.split('@')[0].toUpperCase();
+            }
+        } catch (_) {}
+        return '';
+    }
+
     async function collectAllPhotos() {
         const items = [];
         const seen = new Set();
-        const dbIdx = window.dbIndex || {};
 
         const buildRowMap = (rows, map) => {
             const m = {};
@@ -930,80 +922,76 @@
             return m;
         };
 
-        const pushFromSession = (auditKey, session) => {
-            if (!session || typeof session !== 'object') return;
-            const auditMap = session.audit_data || session.auditData;
-            if (!auditMap || typeof auditMap !== 'object') return;
-            const meta = dbIdx[auditKey] || {};
-            const month = meta.month || session.month || 'General';
-            const rows = (Array.isArray(session.filtered_data) && session.filtered_data.length)
-                ? session.filtered_data
-                : (Array.isArray(session.raw_data) ? session.raw_data : []);
-            const cmap = session.col_map || {};
-            const rowByClaim = buildRowMap(rows, cmap);
-
-            Object.keys(auditMap).forEach(claimNo => {
-                const entry = auditMap[claimNo];
-                if (!entry || !Array.isArray(entry.photos)) return;
-                const row = rowByClaim[String(claimNo).trim()] || null;
-                const regNo = (row && typeof window.getNdmsRegNo === 'function')
-                    ? (window.getNdmsRegNo(row, cmap) || '')
-                    : '';
-                entry.photos.forEach((p, idx) => {
-                    if (!p || !p.url) return;
-                    const dedupeKey = `${auditKey}|${claimNo}|${p.publicId || p.url}`;
-                    if (seen.has(dedupeKey)) return;
-                    seen.add(dedupeKey);
-                    items.push({
-                        auditKey,
-                        month,
-                        claimNo,
-                        regNo,
-                        roNo: row ? (row[cmap.ro_no] || row['R/O No'] || '') : '',
-                        claimType: row ? (row[cmap.claim_type] || row['Claim Type'] || '') : '',
-                        causalPart: row ? (row[cmap.causal_part] || row['Causal Part'] || '') : '',
-                        partDesc: row ? (row[cmap.part_desc] || row['Part Desc'] || '') : '',
-                        prodDate: row ? (row[cmap.prod_date] || row['Pdctn Date'] || '') : '',
-                        amount: row ? (row[cmap.amount] || row['Total Amt'] || '') : '',
-                        remark: entry.optional_remark || '',
-                        findings: (Array.isArray(entry.findings) ? entry.findings : []).join('; '),
-                        photo: p,
-                        photoIndex: idx
-                    });
+        const addPhotoEntry = (auditKey, month, claimNo, entry, row, cmap) => {
+            if (!entry || !Array.isArray(entry.photos)) return;
+            const regNo = (row && typeof window.getNdmsRegNo === 'function')
+                ? (window.getNdmsRegNo(row, cmap) || '')
+                : '';
+            entry.photos.forEach((p, idx) => {
+                if (!p || !p.url) return;
+                const dedupeKey = `${auditKey}|${claimNo}|${p.publicId || p.url}`;
+                if (seen.has(dedupeKey)) return;
+                seen.add(dedupeKey);
+                items.push({
+                    auditKey,
+                    month: month || 'General',
+                    claimNo,
+                    regNo,
+                    roNo: row ? (row[cmap.ro_no] || row['R/O No'] || '') : '',
+                    claimType: row ? (row[cmap.claim_type] || row['Claim Type'] || '') : '',
+                    causalPart: row ? (row[cmap.causal_part] || row['Causal Part'] || '') : '',
+                    partDesc: row ? (row[cmap.part_desc] || row['Part Desc'] || '') : '',
+                    prodDate: row ? (row[cmap.prod_date] || row['Pdctn Date'] || '') : '',
+                    amount: row ? (row[cmap.amount] || row['Total Amt'] || '') : '',
+                    remark: entry.optional_remark || '',
+                    findings: (Array.isArray(entry.findings) ? entry.findings : []).join('; '),
+                    photo: p,
+                    photoIndex: idx
                 });
             });
         };
 
-        // 1. Live active workspace (includes unsaved photos immediately!)
+        // 1. Fetch fresh directly from server (no permanent local cache)
+        const dealerId = getDealerId();
+        if (dealerId && window._fbDb && typeof window._fbCollection === 'function' && typeof window._fbGetDocs === 'function') {
+            try {
+                const auditsSnap = await window._fbGetDocs(window._fbCollection(window._fbDb, 'users', dealerId, 'audits'));
+                const auditDocs = [];
+                auditsSnap.forEach(d => auditDocs.push({ id: d.id, data: d.data() || {} }));
+
+                await Promise.all(auditDocs.map(async ({ id, data }) => {
+                    const month = data.month || 'General';
+                    const cmap = data.col_map || {};
+                    let rows = [];
+                    if (data.base_rows_json) {
+                        try { rows = JSON.parse(data.base_rows_json); } catch (_) {}
+                    }
+                    const rowByClaim = buildRowMap(rows, cmap);
+                    const entriesSnap = await window._fbGetDocs(window._fbCollection(window._fbDb, 'users', dealerId, 'audits', id, 'entries'));
+                    entriesSnap.forEach(ed => {
+                        const edata = ed.data() || {};
+                        if (edata.cleared || !edata.entry) return;
+                        const claimNo = edata.claimNo || ed.id;
+                        addPhotoEntry(id, month, claimNo, edata.entry, rowByClaim[String(claimNo).trim()] || null, cmap);
+                    });
+                }));
+            } catch (_) {}
+        }
+
+        // 2. Include unsaved live edits from active workspace RAM only
         try {
             if (typeof window.getActiveAuditSnapshot === 'function') {
                 const snap = window.getActiveAuditSnapshot();
                 if (snap && snap.key && snap.auditData) {
-                    pushFromSession(snap.key, {
-                        audit_data: snap.auditData,
-                        filtered_data: snap.rows,
-                        col_map: snap.colMap
+                    const meta = (window.dbIndex && window.dbIndex[snap.key]) || {};
+                    const cmap = snap.colMap || {};
+                    const rowByClaim = buildRowMap(snap.rows, cmap);
+                    Object.keys(snap.auditData).forEach(claimNo => {
+                        addPhotoEntry(snap.key, meta.month || 'Current Audit', claimNo, snap.auditData[claimNo], rowByClaim[String(claimNo).trim()] || null, cmap);
                     });
                 }
             }
         } catch (_) {}
-
-        // 2. All saved audit sessions in localforage (scan both dbIndex & keys())
-        if (window.localforage) {
-            const keySet = new Set(Object.keys(dbIdx).filter(k => String(k).startsWith('audit_')));
-            try {
-                const allKeys = await window.localforage.keys();
-                (allKeys || []).forEach(k => {
-                    if (String(k).startsWith('audit_')) keySet.add(k);
-                });
-            } catch (_) {}
-            for (const k of keySet) {
-                try {
-                    const sess = await window.localforage.getItem(k);
-                    pushFromSession(k, sess);
-                } catch (_) {}
-            }
-        }
 
         items.sort((a, b) => String((b.photo && b.photo.uploadedAt) || '').localeCompare(String((a.photo && a.photo.uploadedAt) || '')));
         return items;
@@ -1098,23 +1086,31 @@
         if (!item || !item.photo) return;
         const doRemove = async () => {
             try {
+                const targetId = item.photo.publicId || item.photo.url;
                 if (item.photo.publicId && window.ClaimPhotosModule && typeof window.ClaimPhotosModule.remoteDelete === 'function') {
                     await window.ClaimPhotosModule.remoteDelete(item.photo.publicId);
                 }
-                const targetId = item.photo.publicId || item.photo.url;
-                if (window.localforage && item.auditKey) {
-                    const sess = await window.localforage.getItem(item.auditKey);
-                    const auditMap = sess && (sess.audit_data || sess.auditData);
-                    if (auditMap && auditMap[item.claimNo] && Array.isArray(auditMap[item.claimNo].photos)) {
-                        const updated = auditMap[item.claimNo].photos.filter(p => (p.publicId || p.url) !== targetId);
-                        if (updated.length) auditMap[item.claimNo].photos = updated;
-                        else delete auditMap[item.claimNo].photos;
-                        await window.localforage.setItem(item.auditKey, sess);
-                        if (typeof window.syncActiveWorkspaceFromDB === 'function') {
-                            window.syncActiveWorkspaceFromDB(item.auditKey, sess);
-                        }
+                // Update directly on server
+                const dealerId = getDealerId();
+                if (dealerId && window._fbDb && typeof window._fbDoc === 'function' && typeof window._fbGetDoc === 'function' && typeof window._fbSetDoc === 'function') {
+                    const ref = window._fbDoc(window._fbDb, 'users', dealerId, 'audits', item.auditKey, 'entries', item.claimNo);
+                    const snap = await window._fbGetDoc(ref);
+                    if (snap && snap.exists()) {
+                        const docData = snap.data() || {};
+                        const entry = docData.entry || {};
+                        const updated = (Array.isArray(entry.photos) ? entry.photos : []).filter(p => (p.publicId || p.url) !== targetId);
+                        if (updated.length) entry.photos = updated;
+                        else delete entry.photos;
+                        const nowMs = Date.now();
+                        await window._fbSetDoc(ref, {
+                            ...docData,
+                            entry,
+                            updatedAt: new Date(nowMs).toISOString(),
+                            updatedAtMs: nowMs
+                        }, { merge: false });
                     }
                 }
+                // Mirror update in active workspace RAM if currently open
                 if (typeof window.getActiveAuditSnapshot === 'function') {
                     const snap = window.getActiveAuditSnapshot();
                     if (snap && snap.key === item.auditKey && snap.auditData && snap.auditData[item.claimNo]) {
@@ -1266,12 +1262,25 @@
         installDataUsageHooks();
         setTimeout(installDataUsageHooks, 1500);
         setTimeout(installDataUsageHooks, 4000);
-        liveUsage = loadCachedUsage();
         renderHeaderPill();
-        if (liveUsage) updateGlobalWarningBanner(liveUsage);
-        // Background real-time check after auth initializes + every 5 min
+        // Server-only real-time check after auth initializes + every 5 min (RAM only)
         setTimeout(() => fetchLiveUsage(), 3500);
         if (!pollTimer) pollTimer = setInterval(() => fetchLiveUsage(), POLL_INTERVAL_MS);
+    }
+
+    function resetSessionCache() {
+        allItems = [];
+        liveUsage = null;
+        searchTerm = '';
+        dismissedWarnKey = '';
+        sessionDataUsage = { reads: 0, writes: 0, deletes: 0 };
+        const sEl = document.getElementById('ps-search');
+        if (sEl) sEl.value = '';
+        const warn = document.getElementById('ps-global-warn');
+        if (warn) warn.remove();
+        const wrap = document.getElementById('ps-gallery-wrap');
+        if (wrap) wrap.innerHTML = '';
+        renderHeaderPill();
     }
 
     async function open() {
@@ -1290,10 +1299,11 @@
 
     return {
         name: 'PhotoStorageModule',
-        version: '1.4.0',
+        version: '1.5.0',
         init,
         open,
         refresh,
-        fetchLiveUsage
+        fetchLiveUsage,
+        resetSessionCache
     };
 }));

@@ -26,29 +26,27 @@
 
     let config = { ...DEFAULT_CONFIG };
     let currentClaimNo = '';
-    let photos = []; // [{ url, publicId, name, bytes, uploadedAt }]
+    let photos = []; // [{ url, publicId, name, bytes, uploadedAt }] — RAM only
     let initialized = false;
     let isUploading = false;
-    const ACTIVITY_KEY = 'wa_photo_storage_activity_v1';
+    let sessionActivity = { reads: 0, writes: 0, deletes: 0 }; // RAM only (resets on refresh/logout)
+    try { localStorage.removeItem('wa_photo_storage_activity_v1'); } catch (_) {}
+
     function getActivity() {
-        try {
-            const raw = JSON.parse(localStorage.getItem(ACTIVITY_KEY) || '{}');
-            return {
-                reads: Number(raw.reads || 0),
-                writes: Number(raw.writes || 0),
-                deletes: Number(raw.deletes || 0)
-            };
-        } catch (_) {
-            return { reads: 0, writes: 0, deletes: 0 };
-        }
+        return { ...sessionActivity };
     }
     function recordActivity(kind, count) {
-        const a = getActivity();
         const inc = Math.max(1, Number(count) || 1);
-        if (kind === 'read') a.reads += inc;
-        else if (kind === 'write') a.writes += inc;
-        else if (kind === 'delete') a.deletes += inc;
-        try { localStorage.setItem(ACTIVITY_KEY, JSON.stringify(a)); } catch (_) {}
+        if (kind === 'read') sessionActivity.reads += inc;
+        else if (kind === 'write') sessionActivity.writes += inc;
+        else if (kind === 'delete') sessionActivity.deletes += inc;
+    }
+    function resetSessionCache() {
+        currentClaimNo = '';
+        photos = [];
+        sessionActivity = { reads: 0, writes: 0, deletes: 0 };
+        setStatus('', false);
+        renderGrid();
     }
 
     function escHtml(v) {
@@ -1212,7 +1210,7 @@
 
     return {
         name: 'ClaimPhotosModule',
-        version: '1.4.1',
+        version: '1.5.0',
         config,
         init,
         loadEntry,
@@ -1221,6 +1219,7 @@
         appendPhotoBadge,
         getActivity,
         recordActivity,
-        remoteDelete
+        remoteDelete,
+        resetSessionCache
     };
 }));
