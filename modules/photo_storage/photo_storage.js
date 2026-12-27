@@ -241,12 +241,15 @@
         style.id = 'photo-storage-styles';
         style.textContent = `
         #screen-photo-storage .ps-wrap {
-            max-width: 1120px;
-            margin: 0 auto;
-            padding: 14px;
+            width: 100%;
             display: flex;
             flex-direction: column;
             gap: 14px;
+        }
+        #screen-photo-storage .ps-sub-desc {
+            margin: -6px 0 0 0;
+            font-size: 0.78rem;
+            color: var(--text-muted, #64748b);
         }
         .ps-topbar {
             display: flex;
@@ -774,16 +777,14 @@
         el.dataset.psReady = '1';
         el.innerHTML = `
             <div class="ps-wrap">
-                <div class="ps-topbar">
-                    <div class="ps-title-group">
-                        <h2>Media &amp; Quota</h2>
-                        <p>Claim photos grouped by audit, plus real-time usage &amp; daily limits</p>
-                    </div>
-                    <div class="ps-btn-row">
-                        <button type="button" class="ps-pill-btn" id="ps-btn-refresh">Refresh</button>
-                        <button type="button" class="ps-pill-btn" id="ps-btn-back">Back</button>
+                <div class="flex-between">
+                    <h3 style="margin:0;">Media &amp; Quota</h3>
+                    <div style="display:flex; gap:8px; align-items:center;">
+                        <button type="button" class="btn" style="width:auto;" id="ps-btn-refresh">Refresh</button>
+                        <button type="button" class="btn" style="width:auto;" id="ps-btn-back"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6" /></svg> Back</button>
                     </div>
                 </div>
+                <p class="ps-sub-desc">Claim photos grouped by audit, plus real-time usage &amp; daily limits</p>
 
                 <div class="ps-quota-grid">
                     <div class="ps-card">
@@ -1229,7 +1230,7 @@
 
     return {
         name: 'PhotoStorageModule',
-        version: '1.3.0',
+        version: '1.3.1',
         init,
         open,
         refresh,
