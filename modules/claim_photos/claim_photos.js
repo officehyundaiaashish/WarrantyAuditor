@@ -675,6 +675,12 @@
             word-break: break-word;
         }
         @media (max-width: 768px) {
+            .cp-lightbox,
+            .cp-confirm-backdrop {
+                backdrop-filter: none !important;
+                -webkit-backdrop-filter: none !important;
+                background: rgba(15, 23, 42, 0.92) !important;
+            }
             .cp-lightbox { padding: 8px; }
             .cp-card {
                 grid-template-columns: 1fr;
@@ -823,45 +829,61 @@
         if (fill && typeof pct === 'number') fill.style.width = `${Math.max(10, Math.min(100, pct))}%`;
     }
 
-    function compressImage(file) {
-        return new Promise((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onerror = () => reject(new Error('Could not read image file.'));
-            reader.onload = () => {
-                const img = new Image();
-                img.onerror = () => reject(new Error('Invalid image file.'));
-                img.onload = () => {
-                    let w = img.naturalWidth || img.width;
-                    let h = img.naturalHeight || img.height;
-                    const maxDim = config.maxDimension;
-                    if (w > maxDim || h > maxDim) {
-                        if (w >= h) {
-                            h = Math.round((h * maxDim) / w);
-                            w = maxDim;
-                        } else {
-                            w = Math.round((w * maxDim) / h);
-                            h = maxDim;
-                        }
-                    }
-                    const canvas = document.createElement('canvas');
-                    canvas.width = w;
-                    canvas.height = h;
-                    const ctx = canvas.getContext('2d');
-                    ctx.fillStyle = '#ffffff';
-                    ctx.fillRect(0, 0, w, h);
-                    ctx.imageSmoothingEnabled = true;
-                    ctx.imageSmoothingQuality = 'high';
-                    ctx.drawImage(img, 0, 0, w, h);
-                    canvas.toBlob(
-                        blob => (blob ? resolve(blob) : reject(new Error('Image compression failed.'))),
-                        'image/jpeg',
-                        config.jpegQuality
-                    );
-                };
-                img.src = reader.result;
-            };
-            reader.readAsDataURL(file);
+    function decodeToBlob(file, maxDim, quality) {
+        const drawAndEncode = (src, w0, h0) => new Promise((resolve, reject) => {
+            let w = w0;
+            let h = h0;
+            if (w > maxDim || h > maxDim) {
+                if (w >= h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+                else { w = Math.round((w * maxDim) / h); h = maxDim; }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, w, h);
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(src, 0, 0, w, h);
+            if (src && typeof src.close === 'function') { try { src.close(); } catch (_) {} }
+            canvas.toBlob(
+                blob => {
+                    canvas.width = 0; canvas.height = 0;
+                    blob ? resolve(blob) : reject(new Error('encode_failed'));
+                },
+                'image/jpeg',
+                quality
+            );
         });
+
+        // Fast native off-main-thread decode on modern mobile/desktop browsers (zero base64 lag!)
+        if (typeof createImageBitmap === 'function') {
+            return createImageBitmap(file, { resizeWidth: maxDim, resizeQuality: 'high' })
+                .then(bmp => drawAndEncode(bmp, bmp.width, bmp.height))
+                .catch(() => createImageBitmap(file).then(bmp => drawAndEncode(bmp, bmp.width, bmp.height)));
+        }
+
+        // Zero-copy ObjectURL fallback (avoids huge base64 FileReader memory spikes)
+        return new Promise((resolve, reject) => {
+            const objUrl = URL.createObjectURL(file);
+            const img = new Image();
+            img.decoding = 'async';
+            img.onload = () => {
+                drawAndEncode(img, img.naturalWidth || img.width, img.naturalHeight || img.height)
+                    .then(resolve, reject)
+                    .finally(() => { try { URL.revokeObjectURL(objUrl); } catch (_) {} });
+            };
+            img.onerror = () => {
+                try { URL.revokeObjectURL(objUrl); } catch (_) {}
+                reject(new Error('invalid_image'));
+            };
+            img.src = objUrl;
+        });
+    }
+
+    function compressImage(file) {
+        return decodeToBlob(file, config.maxDimension, config.jpegQuality);
     }
 
     function buildDownloadUrl(url) {
@@ -937,9 +959,18 @@
         };
     }
 
-    function showPreUploadPreview(files) {
+    async function showPreUploadPreview(files) {
+        // Compress once upfront (off main thread!) so preview is lightweight & smooth AND Save is instant!
+        const preparedBlobs = [];
+        for (let i = 0; i < files.length; i++) {
+            try {
+                preparedBlobs.push(await compressImage(files[i]));
+            } catch (_) {
+                preparedBlobs.push(files[i]);
+            }
+        }
         return new Promise((resolve) => {
-            const urls = files.map(f => URL.createObjectURL(f));
+            const urls = preparedBlobs.map(b => URL.createObjectURL(b));
             const existing = document.getElementById('cp-confirm-backdrop');
             if (existing) existing.remove();
 
@@ -950,7 +981,7 @@
                 <div class="cp-confirm-card">
                     <div class="cp-confirm-head">${files.length > 1 ? `Preview ${files.length} Photos` : 'Preview Photo'}</div>
                     <div class="cp-confirm-preview${files.length > 1 ? ' multi' : ''}">
-                        ${urls.map(u => `<img src="${u}" alt="Preview">`).join('')}
+                        ${urls.map(u => `<img src="${u}" alt="Preview" decoding="async">`).join('')}
                     </div>
                     <div class="cp-confirm-actions">
                         <button type="button" class="cp-confirm-btn" id="cp-confirm-cancel">Cancel</button>
@@ -961,7 +992,7 @@
             const finish = (accepted) => {
                 urls.forEach(u => { try { URL.revokeObjectURL(u); } catch (_) {} });
                 bd.remove();
-                resolve(accepted);
+                resolve(accepted ? preparedBlobs : null);
             };
             bd.querySelector('#cp-confirm-cancel').addEventListener('click', () => finish(false));
             bd.querySelector('#cp-confirm-save').addEventListener('click', () => finish(true));
@@ -990,8 +1021,8 @@
             return;
         }
 
-        const confirmed = await showPreUploadPreview(list);
-        if (!confirmed) return;
+        const prepared = await showPreUploadPreview(list);
+        if (!prepared || !prepared.length) return;
 
         if (!navigator.onLine) {
             setStatus('No internet connection. Please try again online.', true);
@@ -1000,15 +1031,14 @@
         }
 
         setStatus('', false);
-        setBusy(true, list.length > 1 ? `Saving 1 of ${list.length}...` : 'Saving photo...', 15);
+        setBusy(true, prepared.length > 1 ? `Saving 1 of ${prepared.length}...` : 'Saving photo...', 15);
+        await new Promise(r => requestAnimationFrame(() => setTimeout(r, 20)));
         let done = 0;
         try {
-            for (let i = 0; i < list.length; i++) {
-                const startPct = Math.round((i / list.length) * 100) + 12;
-                setBusy(true, list.length > 1 ? `Saving ${i + 1} of ${list.length}...` : 'Saving photo...', startPct);
-                const blob = await compressImage(list[i]);
-                setBusy(true, list.length > 1 ? `Saving ${i + 1} of ${list.length}...` : 'Almost done...', Math.min(92, startPct + Math.round(65 / list.length)));
-                const uploaded = await uploadToCloudinary(blob, list[i].name);
+            for (let i = 0; i < prepared.length; i++) {
+                const startPct = Math.round((i / prepared.length) * 100) + 18;
+                setBusy(true, prepared.length > 1 ? `Saving ${i + 1} of ${prepared.length}...` : 'Saving photo...', startPct);
+                const uploaded = await uploadToCloudinary(prepared[i], list[i].name);
                 photos.push(uploaded);
                 recordActivity('write', 1);
                 done++;
@@ -1551,7 +1581,7 @@
 
     return {
         name: 'ClaimPhotosModule',
-        version: '1.7.1',
+        version: '1.8.0',
         config,
         init,
         loadEntry,
