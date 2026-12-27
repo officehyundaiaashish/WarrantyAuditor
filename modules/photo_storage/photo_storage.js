@@ -776,15 +776,15 @@
         if (!el || el.dataset.psReady === '1') return el;
         el.dataset.psReady = '1';
         el.innerHTML = `
-            <div class="ps-wrap">
-                <div class="flex-between">
-                    <h3 style="margin:0;">Media &amp; Quota</h3>
-                    <div style="display:flex; gap:8px; align-items:center;">
-                        <button type="button" class="btn" style="width:auto;" id="ps-btn-refresh">Refresh</button>
-                        <button type="button" class="btn" style="width:auto;" id="ps-btn-back"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6" /></svg> Back</button>
-                    </div>
+            <div class="flex-between">
+                <h3>Media &amp; Quota</h3>
+                <div style="display:flex; gap:8px; align-items:center;">
+                    <button type="button" class="btn" style="width:auto;" id="ps-btn-refresh">Refresh</button>
+                    <button type="button" class="btn" style="width:auto;" id="ps-btn-back"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6" /></svg> Back</button>
                 </div>
-                <p class="ps-sub-desc">Claim photos grouped by audit, plus real-time usage &amp; daily limits</p>
+            </div>
+            <div class="ps-wrap">
+                <p class="ps-sub-desc" style="margin:0;">Claim photos grouped by audit, plus real-time usage &amp; daily limits</p>
 
                 <div class="ps-quota-grid">
                     <div class="ps-card">
@@ -920,12 +920,35 @@
         const seen = new Set();
         const dbIdx = window.dbIndex || {};
 
+        const buildRowMap = (rows, map) => {
+            const m = {};
+            if (!Array.isArray(rows)) return m;
+            const cKey = (map && map.claim_no) || 'Claim No';
+            rows.forEach(r => {
+                if (r && r[cKey]) m[String(r[cKey]).trim()] = r;
+            });
+            return m;
+        };
+
         const pushFromSession = (auditKey, session) => {
-            if (!session || !session.auditData || typeof session.auditData !== 'object') return;
-            const month = (dbIdx[auditKey] && dbIdx[auditKey].month) || session.month || 'General';
-            Object.keys(session.auditData).forEach(claimNo => {
-                const entry = session.auditData[claimNo];
+            if (!session || typeof session !== 'object') return;
+            const auditMap = session.audit_data || session.auditData;
+            if (!auditMap || typeof auditMap !== 'object') return;
+            const meta = dbIdx[auditKey] || {};
+            const month = meta.month || session.month || 'General';
+            const rows = (Array.isArray(session.filtered_data) && session.filtered_data.length)
+                ? session.filtered_data
+                : (Array.isArray(session.raw_data) ? session.raw_data : []);
+            const cmap = session.col_map || {};
+            const rowByClaim = buildRowMap(rows, cmap);
+
+            Object.keys(auditMap).forEach(claimNo => {
+                const entry = auditMap[claimNo];
                 if (!entry || !Array.isArray(entry.photos)) return;
+                const row = rowByClaim[String(claimNo).trim()] || null;
+                const regNo = (row && typeof window.getNdmsRegNo === 'function')
+                    ? (window.getNdmsRegNo(row, cmap) || '')
+                    : '';
                 entry.photos.forEach((p, idx) => {
                     if (!p || !p.url) return;
                     const dedupeKey = `${auditKey}|${claimNo}|${p.publicId || p.url}`;
@@ -935,6 +958,13 @@
                         auditKey,
                         month,
                         claimNo,
+                        regNo,
+                        roNo: row ? (row[cmap.ro_no] || row['R/O No'] || '') : '',
+                        claimType: row ? (row[cmap.claim_type] || row['Claim Type'] || '') : '',
+                        causalPart: row ? (row[cmap.causal_part] || row['Causal Part'] || '') : '',
+                        partDesc: row ? (row[cmap.part_desc] || row['Part Desc'] || '') : '',
+                        prodDate: row ? (row[cmap.prod_date] || row['Pdctn Date'] || '') : '',
+                        amount: row ? (row[cmap.amount] || row['Total Amt'] || '') : '',
                         remark: entry.optional_remark || '',
                         findings: (Array.isArray(entry.findings) ? entry.findings : []).join('; '),
                         photo: p,
@@ -944,15 +974,30 @@
             });
         };
 
+        // 1. Live active workspace (includes unsaved photos immediately!)
         try {
-            if (typeof window.currentSessionKey === 'string' && window.currentSessionKey && window.currentAuditData) {
-                pushFromSession(window.currentSessionKey, { auditData: window.currentAuditData });
+            if (typeof window.getActiveAuditSnapshot === 'function') {
+                const snap = window.getActiveAuditSnapshot();
+                if (snap && snap.key && snap.auditData) {
+                    pushFromSession(snap.key, {
+                        audit_data: snap.auditData,
+                        filtered_data: snap.rows,
+                        col_map: snap.colMap
+                    });
+                }
             }
         } catch (_) {}
 
+        // 2. All saved audit sessions in localforage (scan both dbIndex & keys())
         if (window.localforage) {
-            const keys = Object.keys(dbIdx);
-            for (const k of keys) {
+            const keySet = new Set(Object.keys(dbIdx).filter(k => String(k).startsWith('audit_')));
+            try {
+                const allKeys = await window.localforage.keys();
+                (allKeys || []).forEach(k => {
+                    if (String(k).startsWith('audit_')) keySet.add(k);
+                });
+            } catch (_) {}
+            for (const k of keySet) {
                 try {
                     const sess = await window.localforage.getItem(k);
                     pushFromSession(k, sess);
@@ -1056,20 +1101,28 @@
                 if (item.photo.publicId && window.ClaimPhotosModule && typeof window.ClaimPhotosModule.remoteDelete === 'function') {
                     await window.ClaimPhotosModule.remoteDelete(item.photo.publicId);
                 }
+                const targetId = item.photo.publicId || item.photo.url;
                 if (window.localforage && item.auditKey) {
                     const sess = await window.localforage.getItem(item.auditKey);
-                    if (sess && sess.auditData && sess.auditData[item.claimNo] && Array.isArray(sess.auditData[item.claimNo].photos)) {
-                        const updated = sess.auditData[item.claimNo].photos.filter(p => (p.publicId || p.url) !== (item.photo.publicId || item.photo.url));
-                        if (updated.length) sess.auditData[item.claimNo].photos = updated;
-                        else delete sess.auditData[item.claimNo].photos;
+                    const auditMap = sess && (sess.audit_data || sess.auditData);
+                    if (auditMap && auditMap[item.claimNo] && Array.isArray(auditMap[item.claimNo].photos)) {
+                        const updated = auditMap[item.claimNo].photos.filter(p => (p.publicId || p.url) !== targetId);
+                        if (updated.length) auditMap[item.claimNo].photos = updated;
+                        else delete auditMap[item.claimNo].photos;
                         await window.localforage.setItem(item.auditKey, sess);
+                        if (typeof window.syncActiveWorkspaceFromDB === 'function') {
+                            window.syncActiveWorkspaceFromDB(item.auditKey, sess);
+                        }
                     }
                 }
-                if (window.currentSessionKey === item.auditKey && window.currentAuditData && window.currentAuditData[item.claimNo]) {
-                    const cur = (window.currentAuditData[item.claimNo].photos || []).filter(p => (p.publicId || p.url) !== (item.photo.publicId || item.photo.url));
-                    if (cur.length) window.currentAuditData[item.claimNo].photos = cur;
-                    else delete window.currentAuditData[item.claimNo].photos;
-                    if (typeof window.updateWorkspaceDirtyUI === 'function') window.updateWorkspaceDirtyUI();
+                if (typeof window.getActiveAuditSnapshot === 'function') {
+                    const snap = window.getActiveAuditSnapshot();
+                    if (snap && snap.key === item.auditKey && snap.auditData && snap.auditData[item.claimNo]) {
+                        const cur = (snap.auditData[item.claimNo].photos || []).filter(p => (p.publicId || p.url) !== targetId);
+                        if (cur.length) snap.auditData[item.claimNo].photos = cur;
+                        else delete snap.auditData[item.claimNo].photos;
+                        if (typeof window.updateWorkspaceDirtyUI === 'function') window.updateWorkspaceDirtyUI();
+                    }
                 }
                 await refresh();
             } catch (_) {}
@@ -1129,11 +1182,11 @@
                 const first = claimItems[0];
                 const claimEl = document.createElement('div');
                 claimEl.className = 'ps-claim-group';
-                const metaLine = [first.findings, first.remark].filter(Boolean).join(' — ');
+                const metaLine = [first.regNo, first.findings, first.remark].filter(Boolean).join(' • ');
                 claimEl.innerHTML = `
                     <div class="ps-claim-head">
                         <div>
-                            <div class="ps-claim-id">${escHtml(claimNo)}</div>
+                            <div class="ps-claim-id">${escHtml(claimNo)}${first.partDesc ? ` <span style="font-weight:500;color:var(--text-muted,#64748b);font-size:0.74rem;">— ${escHtml(first.partDesc)}</span>` : ''}</div>
                             ${metaLine ? `<div class="ps-claim-meta">${escHtml(metaLine)}</div>` : ''}
                         </div>
                         <span class="ps-group-pill">${claimItems.length}</span>
@@ -1166,6 +1219,13 @@
                                 details: {
                                     claimNo,
                                     statusLabel: monthLabel,
+                                    regNo: first.regNo || '-',
+                                    roNo: first.roNo || '-',
+                                    claimType: first.claimType || '-',
+                                    causalPart: first.causalPart || '-',
+                                    partDesc: first.partDesc || '-',
+                                    prodDate: first.prodDate || '-',
+                                    amount: first.amount || '-',
                                     findings: first.findings || '-',
                                     remark: first.remark || '-'
                                 },
@@ -1230,7 +1290,7 @@
 
     return {
         name: 'PhotoStorageModule',
-        version: '1.3.1',
+        version: '1.4.0',
         init,
         open,
         refresh,
