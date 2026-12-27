@@ -506,6 +506,27 @@
             background: var(--primary, #1a73e8);
             border-color: var(--primary, #1a73e8);
         }
+        .cp-lb-btn.downloading {
+            pointer-events: none;
+            opacity: 0.9;
+        }
+        .cp-mini-spin {
+            width: 13px;
+            height: 13px;
+            border-radius: 9999px;
+            border: 2px solid rgba(255, 255, 255, 0.35);
+            border-top-color: #ffffff;
+            animation: cpSpin 0.65s linear infinite;
+            display: inline-block;
+            flex-shrink: 0;
+        }
+        .cp-mini-spin.dark {
+            border-color: rgba(15, 23, 42, 0.22);
+            border-top-color: var(--primary, #1a73e8);
+        }
+        .cp-icon-btn.downloading {
+            pointer-events: none;
+        }
         .cp-lb-btn.danger {
             background: #dc2626;
             border-color: #dc2626;
@@ -751,6 +772,43 @@
         return url.replace('/upload/', '/upload/fl_attachment/');
     }
 
+    async function triggerAnimatedDownload(photo, triggerEl, isDarkSpin) {
+        if (!photo || !photo.url || !triggerEl) return;
+        const origHtml = triggerEl.innerHTML;
+        triggerEl.classList.add('downloading');
+        if (triggerEl.classList.contains('cp-icon-btn')) {
+            triggerEl.innerHTML = `<span class="cp-mini-spin dark"></span>`;
+        } else {
+            triggerEl.innerHTML = `<span class="cp-mini-spin${isDarkSpin ? ' dark' : ''}"></span><span>Downloading...</span>`;
+        }
+        try {
+            const res = await fetch(photo.url);
+            if (!res.ok) throw new Error('download failed');
+            const blob = await res.blob();
+            const objUrl = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = objUrl;
+            a.download = photo.name || 'claim-photo.jpg';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => { try { URL.revokeObjectURL(objUrl); } catch (_) {} }, 2500);
+            if (triggerEl.classList.contains('cp-icon-btn')) {
+                triggerEl.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
+            } else {
+                triggerEl.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg><span>Saved</span>`;
+            }
+            setTimeout(() => {
+                triggerEl.innerHTML = origHtml;
+                triggerEl.classList.remove('downloading');
+            }, 1100);
+        } catch (_) {
+            triggerEl.innerHTML = origHtml;
+            triggerEl.classList.remove('downloading');
+            window.open(buildDownloadUrl(photo.url), '_blank', 'noopener');
+        }
+    }
+
     async function uploadToCloudinary(blob, originalName) {
         const endpoint = `https://api.cloudinary.com/v1_1/${encodeURIComponent(config.cloudName)}/image/upload`;
         const form = new FormData();
@@ -928,7 +986,7 @@
                         </div>
                         <div class="cp-stage-footer">
                             ${list.length > 1 ? `<button type="button" class="cp-lb-btn" id="cp-lb-prev">← Prev</button>` : ''}
-                            <a class="cp-lb-btn primary" href="${escHtml(buildDownloadUrl(p.url))}" download="${escHtml(p.name || 'claim-photo.jpg')}" target="_blank" rel="noopener">Download</a>
+                            <button type="button" class="cp-lb-btn primary" id="cp-lb-dl">Download</button>
                             ${allowDelete ? `<button type="button" class="cp-lb-btn danger" id="cp-lb-del">Delete</button>` : ''}
                             ${list.length > 1 ? `<button type="button" class="cp-lb-btn" id="cp-lb-next">Next →</button>` : ''}
                             ${!details ? `<button type="button" class="cp-lb-btn" id="cp-lb-close">Close</button>` : ''}
@@ -1039,8 +1097,11 @@
 
             const prevBtn = wrap.querySelector('#cp-lb-prev');
             const nextBtn = wrap.querySelector('#cp-lb-next');
+            const dlBtn = wrap.querySelector('#cp-lb-dl');
             const delBtn = wrap.querySelector('#cp-lb-del');
             const closeBtn = wrap.querySelector('#cp-lb-close');
+
+            if (dlBtn) dlBtn.addEventListener('click', (e) => { e.stopPropagation(); triggerAnimatedDownload(p, dlBtn, false); });
 
             if (prevBtn) prevBtn.addEventListener('click', (e) => { e.stopPropagation(); cleanupListeners(); idx = (idx - 1 + list.length) % list.length; renderCard(); });
             if (nextBtn) nextBtn.addEventListener('click', (e) => { e.stopPropagation(); cleanupListeners(); idx = (idx + 1) % list.length; renderCard(); });
@@ -1150,13 +1211,13 @@
             card.innerHTML = `
                 <img src="${escHtml(p.url)}" alt="Photo ${idx + 1}" loading="lazy">
                 <div class="cp-thumb-bar">
-                    <a class="cp-icon-btn" title="Download" href="${escHtml(buildDownloadUrl(p.url))}" download="${escHtml(p.name || 'claim-photo.jpg')}" target="_blank" rel="noopener">
+                    <button type="button" class="cp-icon-btn dl" title="Download">
                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                             <polyline points="7 10 12 15 17 10"></polyline>
                             <line x1="12" y1="15" x2="12" y2="3"></line>
                         </svg>
-                    </a>
+                    </button>
                     <button type="button" class="cp-icon-btn del" title="Remove">
                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
                             <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -1166,6 +1227,10 @@
                 </div>
             `;
             card.querySelector('img').addEventListener('click', () => openLightbox(p));
+            card.querySelector('.dl').addEventListener('click', (e) => {
+                e.stopPropagation();
+                triggerAnimatedDownload(p, e.currentTarget, true);
+            });
             card.querySelector('.del').addEventListener('click', (e) => {
                 e.stopPropagation();
                 const removed = photos[idx];
@@ -1210,7 +1275,7 @@
 
     return {
         name: 'ClaimPhotosModule',
-        version: '1.5.0',
+        version: '1.5.1',
         config,
         init,
         loadEntry,
@@ -1220,6 +1285,7 @@
         getActivity,
         recordActivity,
         remoteDelete,
-        resetSessionCache
+        resetSessionCache,
+        triggerAnimatedDownload
     };
 }));

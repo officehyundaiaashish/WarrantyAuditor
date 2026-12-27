@@ -1255,7 +1255,7 @@
                             <div class="ps-item-meta">${escHtml(fmtBytes(p.bytes))}</div>
                             <div class="ps-item-actions">
                                 <button type="button" class="ps-mini-btn view">View</button>
-                                <a class="ps-mini-btn" href="${escHtml(dlUrl)}" download="${escHtml(p.name || 'claim-photo.jpg')}" target="_blank" rel="noopener">Save</a>
+                                <button type="button" class="ps-mini-btn save">Save</button>
                                 <button type="button" class="ps-mini-btn del">Del</button>
                             </div>
                         </div>
@@ -1284,6 +1284,12 @@
                     };
                     card.querySelector('img').addEventListener('click', openView);
                     card.querySelector('.view').addEventListener('click', openView);
+                    card.querySelector('.save').addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        if (window.ClaimPhotosModule && typeof window.ClaimPhotosModule.triggerAnimatedDownload === 'function') {
+                            window.ClaimPhotosModule.triggerAnimatedDownload(p, e.currentTarget, true);
+                        }
+                    });
                     card.querySelector('.del').addEventListener('click', () => deletePhotoItem(item));
                     thumbsEl.appendChild(card);
                 });
@@ -1348,7 +1354,7 @@
 
     return {
         name: 'PhotoStorageModule',
-        version: '1.6.1',
+        version: '1.6.2',
         init,
         open,
         refresh,
