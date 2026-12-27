@@ -8055,15 +8055,77 @@
                 #wa-side-tabs-toggle,
                 html[data-compact] #wa-side-tabs-toggle {
                     width: auto !important;
-                    min-width: 44px !important;
+                    min-width: 46px !important;
                     max-width: none !important;
-                    padding: 0 10px !important;
+                    padding: 0 9px !important;
                     gap: 5px !important;
                     flex-shrink: 0 !important;
                     border-radius: 999px !important;
                     align-items: center !important;
                     justify-content: center !important;
                     white-space: nowrap !important;
+                }
+                #wa-side-tabs-toggle svg {
+                    position: static !important;
+                    transform: none !important;
+                    opacity: 1 !important;
+                    width: 14px !important;
+                    height: 14px !important;
+                    flex-shrink: 0 !important;
+                    display: block !important;
+                }
+                #wa-side-tabs-toggle #wa-st-count {
+                    position: static !important;
+                    display: inline-block !important;
+                    line-height: 1 !important;
+                    font-weight: 800 !important;
+                    font-size: 11px !important;
+                }
+                @media (max-width: 640px) {
+                    .app-header {
+                        gap: 4px !important;
+                        padding: 5px 8px !important;
+                        overflow: hidden !important;
+                    }
+                    #header-ndms-portal-btn {
+                        height: 28px !important;
+                        padding: 0 7px !important;
+                        gap: 3px !important;
+                        font-size: 10.5px !important;
+                        flex-shrink: 0 !important;
+                    }
+                    #session-ops-pill {
+                        height: 26px !important;
+                        padding: 0 6px !important;
+                        gap: 3px !important;
+                        font-size: 9.5px !important;
+                        flex-shrink: 0 !important;
+                    }
+                    .app-header .theme-toggle,
+                    html[data-compact] .app-header .theme-toggle {
+                        width: 28px !important;
+                        height: 28px !important;
+                        min-width: 28px !important;
+                        flex-shrink: 0 !important;
+                    }
+                    #wa-side-tabs-toggle,
+                    html[data-compact] #wa-side-tabs-toggle {
+                        height: 28px !important;
+                        min-width: 40px !important;
+                        padding: 0 7px !important;
+                        gap: 4px !important;
+                    }
+                    #wa-side-tabs-toggle svg {
+                        width: 12px !important;
+                        height: 12px !important;
+                    }
+                    #wa-side-tabs-toggle #wa-st-count {
+                        font-size: 10px !important;
+                    }
+                    #header-menu-btn {
+                        margin-right: 0 !important;
+                        flex-shrink: 0 !important;
+                    }
                 }
             </style>
             <button class="theme-toggle" id="wa-side-tabs-toggle" type="button" title="Active Tabs" aria-label="Active Tabs"
@@ -13885,9 +13947,21 @@
                 if (window.CloudSyncModule && typeof window.CloudSyncModule.commitAuditChanges === 'function') {
                     const res = await window.CloudSyncModule.commitAuditChanges(currentSessionKey, session, _sessionSnapshot || {});
                     if (res && res.ok) {
+                        session._entriesLoaded = true;
                         await localforage.setItem(currentSessionKey, session);
+                        if (window._sessionRamCache && window._sessionRamCache.audits) {
+                            window._sessionRamCache.audits[currentSessionKey] = session;
+                        }
+                        if (dbIndex && dbIndex[currentSessionKey]) {
+                            dbIndex[currentSessionKey].last_saved = session.last_saved;
+                            await localforage.setItem('db_index', dbIndex);
+                        }
                         _sessionSnapshot = JSON.parse(JSON.stringify(currentAuditData || {}));
                         updateWorkspaceDirtyUI();
+                        if (typeof updateStats === 'function') updateStats();
+                        if (typeof loadDashboardNotifications === 'function') loadDashboardNotifications();
+                        if (typeof window._trackActiveScreenTab === 'function') window._trackActiveScreenTab('screen-workspace');
+                        if (typeof window._updateSessionOpsUI === 'function') window._updateSessionOpsUI();
                         showLoader(false);
                         showSaveResultDialog(
                             'success',
@@ -13904,9 +13978,16 @@
                     }
                     throw new Error((res && res.error) || 'save_failed');
                 }
+                session._entriesLoaded = true;
                 await localforage.setItem(currentSessionKey, session);
+                if (window._sessionRamCache && window._sessionRamCache.audits) {
+                    window._sessionRamCache.audits[currentSessionKey] = session;
+                }
                 _sessionSnapshot = JSON.parse(JSON.stringify(currentAuditData || {}));
                 updateWorkspaceDirtyUI();
+                if (typeof updateStats === 'function') updateStats();
+                if (typeof loadDashboardNotifications === 'function') loadDashboardNotifications();
+                if (typeof window._trackActiveScreenTab === 'function') window._trackActiveScreenTab('screen-workspace');
                 showLoader(false);
                 showSaveResultDialog(
                     'success',
@@ -21007,6 +21088,13 @@ Upload the correct file.`);
             <span>Active Tabs</span>
             <button id="wa-st-hide-btn" type="button" class="wa-st-close" title="Collapse" aria-label="Collapse"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
         </div>
+        <div style="padding:10px 10px 4px;border-bottom:1px solid var(--border,#e2e8f0);">
+            <button id="wa-st-new-screen-btn" type="button"
+                style="width:100%;display:flex;align-items:center;justify-content:center;gap:6px;padding:8px 12px;border-radius:999px;border:1px solid color-mix(in srgb,var(--primary,#1a73e8) 38%,transparent);background:color-mix(in srgb,var(--primary,#1a73e8) 12%,var(--surface,#fff));color:var(--primary,#1a73e8);font:700 0.76rem/1 system-ui,-apple-system,sans-serif;cursor:pointer;">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                <span>Open New Screen (Menu)</span>
+            </button>
+        </div>
         <div class="wa-st-list" id="wa-st-list"></div>
     </aside>
 
@@ -21234,6 +21322,14 @@ Upload the correct file.`);
             }
             if (hideBtn) hideBtn.addEventListener('click', () => setPanelOpen(false));
             if (backdrop) backdrop.addEventListener('click', () => setPanelOpen(false));
+            const newScreenBtn = document.getElementById('wa-st-new-screen-btn');
+            if (newScreenBtn) {
+                newScreenBtn.addEventListener('click', () => {
+                    window._waPendingCloseTabId = null;
+                    setPanelOpen(false);
+                    if (typeof window.showScreen === 'function') window.showScreen('screen-menu');
+                });
+            }
         })();
     </script>
 </body>
