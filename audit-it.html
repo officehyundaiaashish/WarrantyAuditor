@@ -7414,24 +7414,27 @@
             100% { transform: scale(1); }
         }
         input[type="checkbox"]:not([data-native-checkbox]) {
-            appearance: none;
-            -webkit-appearance: none;
+            appearance: none !important;
+            -webkit-appearance: none !important;
             position: relative;
-            display: inline-grid;
-            place-content: center;
-            width: 18px;
-            height: 18px;
-            min-width: 18px;
-            min-height: 18px;
-            margin: 0;
-            padding: 0;
-            flex-shrink: 0;
+            display: inline-grid !important;
+            place-content: center !important;
+            width: 18px !important;
+            height: 18px !important;
+            min-width: 18px !important;
+            min-height: 18px !important;
+            max-width: 18px !important;
+            max-height: 18px !important;
+            aspect-ratio: 1 / 1 !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            flex: 0 0 18px !important;
             vertical-align: middle;
             border: 2px solid color-mix(in srgb, var(--text-muted) 55%, var(--border));
-            border-radius: 999px !important;
+            border-radius: 50% !important;
             background: var(--surface);
             cursor: pointer;
-            box-sizing: border-box;
+            box-sizing: border-box !important;
             transition: background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, transform 0.14s ease;
         }
         [data-theme="dark"] input[type="checkbox"]:not([data-native-checkbox]) {
@@ -8039,8 +8042,23 @@
                 </svg>
             </button>
             <!-- Active Tabs button (right side beside hamburger menu on PC & mobile) -->
+            <style>
+                #wa-side-tabs-toggle,
+                html[data-compact] #wa-side-tabs-toggle {
+                    width: auto !important;
+                    min-width: 44px !important;
+                    max-width: none !important;
+                    padding: 0 10px !important;
+                    gap: 5px !important;
+                    flex-shrink: 0 !important;
+                    border-radius: 999px !important;
+                    align-items: center !important;
+                    justify-content: center !important;
+                    white-space: nowrap !important;
+                }
+            </style>
             <button class="theme-toggle" id="wa-side-tabs-toggle" type="button" title="Active Tabs" aria-label="Active Tabs"
-                style="display:none;position:relative;width:auto;padding:0 9px;gap:5px;border-radius:999px;font:700 11px/1 system-ui,-apple-system,sans-serif;">
+                style="display:none;position:relative;font:700 11px/1 system-ui,-apple-system,sans-serif;">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;flex-shrink:0;">
                     <rect x="3" y="4" width="18" height="16" rx="2"></rect>
                     <line x1="9" y1="4" x2="9" y2="20"></line>
@@ -8442,9 +8460,12 @@
                 onclick="showScreen('screen-menu')"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6" /></svg> Back</button>
         </div>
 
-        <div class="dash-period-action-card">
-            <div class="dash-period-action-head">
-                <label for="dash-scope" class="dash-period-action-label">
+        <div class="dash-period-action-card" id="dash-period-card">
+            <div class="dash-period-action-head" id="dash-period-toggle" role="button" tabindex="0" aria-expanded="false"
+                onclick="toggleDashPeriodPanel()"
+                onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleDashPeriodPanel();}"
+                style="cursor:pointer; margin-bottom:0; user-select:none;">
+                <label class="dash-period-action-label" style="cursor:pointer; pointer-events:none;">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
                         <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
                         <line x1="16" y1="2" x2="16" y2="6"></line>
@@ -8453,8 +8474,12 @@
                     </svg>
                     <span>Select Audit Period</span>
                 </label>
-                <span class="dash-period-action-pill">Select Month</span>
+                <span style="display:inline-flex; align-items:center; gap:6px; min-width:0;">
+                    <span class="dash-period-action-pill" id="dash-period-action-pill" style="max-width:52vw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Select Month</span>
+                    <svg id="dash-period-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="transition:transform 0.2s ease; flex-shrink:0;"><polyline points="6 9 12 15 18 9"/></svg>
+                </span>
             </div>
+            <div id="dash-period-body" style="display:none; margin-top:10px; padding-top:10px; border-top:1px solid var(--border);">
             <div id="dash-range-bar" style="display:none; margin-bottom:10px; padding:10px 12px; border-radius:12px; border:1px solid var(--border); background:var(--bg-base);">
                 <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px; flex-wrap:wrap;">
                     <span style="font-size:0.72rem; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.4px;">Filter Combined Months</span>
@@ -8523,6 +8548,7 @@
                         <polyline points="6 9 12 15 18 9"></polyline>
                     </svg></div>
                 <div class="custom-options" id="options-dash-scope"></div>
+            </div>
             </div>
         </div>
 
@@ -12975,6 +13001,17 @@
             }, 80);
         }
 
+        function toggleDashPeriodPanel(forceOpen) {
+            const body = document.getElementById('dash-period-body');
+            const head = document.getElementById('dash-period-toggle');
+            const chev = document.getElementById('dash-period-chevron');
+            if (!body) return;
+            const willOpen = typeof forceOpen === 'boolean' ? forceOpen : (body.style.display === 'none');
+            body.style.display = willOpen ? 'block' : 'none';
+            if (head) head.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+            if (chev) chev.style.transform = willOpen ? 'rotate(180deg)' : 'rotate(0deg)';
+        }
+
         async function loadDashboardMonth(sessionKey, silent) {
             if (!sessionKey) return;
             sessionStorage.setItem('dash_last_key', sessionKey);
@@ -12983,19 +13020,22 @@
             const rangeBar = document.getElementById('dash-range-bar');
             if (rangeBar) rangeBar.style.display = sessionKey === '__all__' ? 'block' : 'none';
             if (periodBadge) {
+                let badgeText = '';
                 if (sessionKey === '__all__') {
                     const _fl = document.getElementById('mp-dash-from-label')?.innerText || '';
                     const _tl = document.getElementById('mp-dash-to-label')?.innerText || '';
                     const _hasF = _fl && _fl !== 'Select month';
                     const _hasT = _tl && _tl !== 'Select month';
-                    periodBadge.textContent = (_hasF || _hasT)
+                    badgeText = (_hasF || _hasT)
                         ? `Combined (${_hasF ? _fl : 'Start'} → ${_hasT ? _tl : 'Latest'})`
                         : 'All Months Combined';
+                    periodBadge.textContent = badgeText;
                     periodBadge.style.display = 'inline-flex';
                 } else {
                     const label = (typeof formatSessionLabel === 'function')
                         ? formatSessionLabel(sessionKey, { hideStatus: true })
                         : ((dbIndex[sessionKey] && dbIndex[sessionKey].month) || '');
+                    badgeText = label || '';
                     if (label) {
                         periodBadge.textContent = label;
                         periodBadge.style.display = 'inline-flex';
@@ -13003,6 +13043,8 @@
                         periodBadge.style.display = 'none';
                     }
                 }
+                const actionPill = document.getElementById('dash-period-action-pill');
+                if (actionPill) actionPill.textContent = badgeText || 'Select Month';
             }
             if (!silent) showLoader(true);
             if (window.FreightClaimsModule && typeof window.FreightClaimsModule.whenReady === 'function') {
