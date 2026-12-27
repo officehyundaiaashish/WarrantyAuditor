@@ -1029,6 +1029,87 @@
         }
     }
 
+    function getDealerIdLocal() {
+        try {
+            if (window._fbUser && window._fbUser.email) {
+                return window._fbUser.email.split('@')[0].toUpperCase();
+            }
+        } catch (_) {}
+        return '';
+    }
+
+    async function removePhotoLinkFromFirestore(claimNo, targetId, preferredAuditKey) {
+        const cn = String(claimNo || '').trim().toUpperCase();
+        if (!cn || !targetId) return false;
+        const dealerId = getDealerIdLocal();
+        let cleanedAny = false;
+
+        const candidateKeys = [];
+        if (preferredAuditKey) candidateKeys.push(preferredAuditKey);
+        if (typeof window.getActiveAuditSnapshot === 'function') {
+            try {
+                const snap = window.getActiveAuditSnapshot();
+                if (snap && snap.key && !candidateKeys.includes(snap.key)) candidateKeys.push(snap.key);
+            } catch (_) {}
+        }
+        // Only scan other audit doc IDs if no preferred key was given
+        if (!preferredAuditKey && window.dbIndex) {
+            Object.keys(window.dbIndex).forEach(k => {
+                if (String(k).startsWith('audit_') && !candidateKeys.includes(k)) candidateKeys.push(k);
+            });
+        }
+
+        // 1. Clean Firestore entry doc directly (so refresh never brings back dead link)
+        if (dealerId && window._fbDb && typeof window._fbDoc === 'function' && typeof window._fbGetDoc === 'function' && typeof window._fbSetDoc === 'function') {
+            for (const auditId of candidateKeys) {
+                try {
+                    const ref = window._fbDoc(window._fbDb, 'users', dealerId, 'audits', auditId, 'entries', cn);
+                    const snap = await window._fbGetDoc(ref);
+                    if (!snap || !snap.exists()) continue;
+                    const docData = snap.data() || {};
+                    const entry = docData.entry || {};
+                    if (!Array.isArray(entry.photos)) continue;
+                    const updated = entry.photos.filter(p => (p && (p.publicId || p.url)) !== targetId);
+                    if (updated.length === entry.photos.length) continue;
+                    if (updated.length) entry.photos = updated;
+                    else delete entry.photos;
+                    const nowMs = Date.now();
+                    await window._fbSetDoc(ref, {
+                        ...docData,
+                        entry,
+                        updatedAt: new Date(nowMs).toISOString(),
+                        updatedAtMs: nowMs
+                    }, { merge: false });
+                    cleanedAny = true;
+                    if (preferredAuditKey) break;
+                } catch (_) {}
+            }
+        }
+
+        // 2. Clean localforage cache if present (prevents stale ghost badge on table)
+        if (window.localforage) {
+            const lfKeys = candidateKeys.length ? candidateKeys : [];
+            for (const k of lfKeys) {
+                try {
+                    const sess = await window.localforage.getItem(k);
+                    const auditMap = sess && (sess.audit_data || sess.auditData);
+                    if (!auditMap || !auditMap[cn] || !Array.isArray(auditMap[cn].photos)) continue;
+                    const updated = auditMap[cn].photos.filter(p => (p && (p.publicId || p.url)) !== targetId);
+                    if (updated.length === auditMap[cn].photos.length) continue;
+                    if (updated.length) auditMap[cn].photos = updated;
+                    else delete auditMap[cn].photos;
+                    await window.localforage.setItem(k, sess);
+                    if (typeof window.syncActiveWorkspaceFromDB === 'function') {
+                        window.syncActiveWorkspaceFromDB(k, sess);
+                    }
+                    cleanedAny = true;
+                } catch (_) {}
+            }
+        }
+
+        return cleanedAny;
+    }
+
     async function remoteDelete(publicId) {
         if (!config.deleteEndpoint || !publicId) return { ok: true };
         if (!navigator.onLine) return { ok: false, error: 'No internet connection.' };
@@ -1269,6 +1350,7 @@
                         img.style.transition = 'opacity 0.24s ease, transform 0.24s ease';
                         img.style.opacity = '0';
                         img.style.transform = 'scale(0.86)';
+                        const targetId = removed.publicId || removed.url;
                         if (removed.publicId && config.deleteEndpoint) {
                             const delRes = await remoteDelete(removed.publicId);
                             if (!delRes || !delRes.ok) {
@@ -1280,6 +1362,12 @@
                                 return;
                             }
                         }
+                        // Always strip the link from Firestore & local cache too
+                        await removePhotoLinkFromFirestore(
+                            (details && details.claimNo) || currentClaimNo,
+                            targetId,
+                            (opts && opts.auditKey) || ''
+                        );
                         await new Promise(r => setTimeout(r, 220));
                         list.splice(idx, 1);
                         if (onDelete) onDelete(removed, list.slice());
@@ -1406,6 +1494,7 @@
                 const origDelHtml = delEl.innerHTML;
                 const removed = photos[idx];
                 delEl.innerHTML = `<span class="cp-mini-spin"></span>`;
+                const targetId = removed && (removed.publicId || removed.url);
                 if (removed && removed.publicId && config.deleteEndpoint) {
                     const delRes = await remoteDelete(removed.publicId);
                     if (!delRes || !delRes.ok) {
@@ -1416,13 +1505,14 @@
                         return;
                     }
                 }
+                await removePhotoLinkFromFirestore(currentClaimNo, targetId, '');
                 card.classList.add('removing');
                 await new Promise(r => setTimeout(r, 240));
                 photos.splice(idx, 1);
                 renderGrid();
                 if (typeof onChangedCallback === 'function') onChangedCallback(currentClaimNo, photos.slice());
                 showPhotoToast('Photo deleted');
-                setStatus('Photo deleted. Tap Save Audit Entry to update.', false);
+                setStatus('Photo deleted.', false);
             });
             grid.appendChild(card);
         });
@@ -1459,7 +1549,7 @@
 
     return {
         name: 'ClaimPhotosModule',
-        version: '1.6.2',
+        version: '1.7.0',
         config,
         init,
         loadEntry,
@@ -1469,6 +1559,7 @@
         getActivity,
         recordActivity,
         remoteDelete,
+        removePhotoLinkFromFirestore,
         resetSessionCache,
         triggerAnimatedDownload,
         showPhotoToast

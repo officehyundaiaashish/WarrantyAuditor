@@ -1190,12 +1190,12 @@
         renderHeaderPill();
     }
 
-    async function deletePhotoItem(item) {
+    async function deletePhotoItem(item, skipRemote) {
         if (!item || !item.photo) return;
         const doRemove = async () => {
             try {
                 const targetId = item.photo.publicId || item.photo.url;
-                if (item.photo.publicId && window.ClaimPhotosModule && typeof window.ClaimPhotosModule.remoteDelete === 'function') {
+                if (!skipRemote && item.photo.publicId && window.ClaimPhotosModule && typeof window.ClaimPhotosModule.remoteDelete === 'function') {
                     const delRes = await window.ClaimPhotosModule.remoteDelete(item.photo.publicId);
                     if (delRes && delRes.ok === false) {
                         if (typeof window.ClaimPhotosModule.showPhotoToast === 'function') {
@@ -1204,30 +1204,14 @@
                         return;
                     }
                 }
-                // Update directly on server
-                const dealerId = getDealerId();
-                if (dealerId && window._fbDb && typeof window._fbDoc === 'function' && typeof window._fbGetDoc === 'function' && typeof window._fbSetDoc === 'function') {
-                    const ref = window._fbDoc(window._fbDb, 'users', dealerId, 'audits', item.auditKey, 'entries', item.claimNo);
-                    const snap = await window._fbGetDoc(ref);
-                    if (snap && snap.exists()) {
-                        const docData = snap.data() || {};
-                        const entry = docData.entry || {};
-                        const updated = (Array.isArray(entry.photos) ? entry.photos : []).filter(p => (p.publicId || p.url) !== targetId);
-                        if (updated.length) entry.photos = updated;
-                        else delete entry.photos;
-                        const nowMs = Date.now();
-                        await window._fbSetDoc(ref, {
-                            ...docData,
-                            entry,
-                            updatedAt: new Date(nowMs).toISOString(),
-                            updatedAtMs: nowMs
-                        }, { merge: false });
-                    }
+                // Always strip link from Firestore + localforage even if auditKey wasn't open in RAM
+                if (window.ClaimPhotosModule && typeof window.ClaimPhotosModule.removePhotoLinkFromFirestore === 'function') {
+                    await window.ClaimPhotosModule.removePhotoLinkFromFirestore(item.claimNo, targetId, item.auditKey || '');
                 }
                 // Mirror update in active workspace RAM if currently open & auto-refresh tables
                 if (typeof window.getActiveAuditSnapshot === 'function') {
                     const snap = window.getActiveAuditSnapshot();
-                    if (snap && snap.key === item.auditKey && snap.auditData && snap.auditData[item.claimNo]) {
+                    if (snap && snap.auditData && snap.auditData[item.claimNo]) {
                         const cur = (snap.auditData[item.claimNo].photos || []).filter(p => (p.publicId || p.url) !== targetId);
                         if (cur.length) snap.auditData[item.claimNo].photos = cur;
                         else delete snap.auditData[item.claimNo].photos;
@@ -1238,7 +1222,7 @@
                 if (typeof window.dashRenderTable === 'function') {
                     try { window.dashRenderTable(); } catch (_) {}
                 }
-                await refresh();
+                await refresh(true);
                 if (window.ClaimPhotosModule && typeof window.ClaimPhotosModule.showPhotoToast === 'function') {
                     window.ClaimPhotosModule.showPhotoToast('Photo deleted');
                 }
@@ -1248,9 +1232,11 @@
                 }
             }
         };
-        if (typeof window.showAppConfirm === 'function') {
+        if (!skipRemote && typeof window.showAppConfirm === 'function') {
             window.showAppConfirm(`Delete this photo from claim ${item.claimNo}?`, doRemove);
-        } else if (confirm(`Delete this photo from claim ${item.claimNo}?`)) {
+        } else if (!skipRemote && confirm(`Delete this photo from claim ${item.claimNo}?`)) {
+            await doRemove();
+        } else if (skipRemote) {
             await doRemove();
         }
     }
@@ -1337,6 +1323,7 @@
                         if (window.ClaimPhotosModule && typeof window.ClaimPhotosModule.openGallery === 'function') {
                             window.ClaimPhotosModule.openGallery(claimPhotos, idx, {
                                 allowDelete: true,
+                                auditKey: item.auditKey || '',
                                 details: {
                                     claimNo,
                                     statusLabel: monthLabel,
@@ -1350,7 +1337,9 @@
                                     findings: first.findings || '-',
                                     remark: first.remark || '-'
                                 },
-                                onDelete: () => deletePhotoItem(item)
+                                onDelete: async () => {
+                                    await deletePhotoItem(item, true);
+                                }
                             });
                             renderStats();
                         }
@@ -1429,7 +1418,7 @@
 
     return {
         name: 'PhotoStorageModule',
-        version: '1.7.1',
+        version: '1.8.0',
         init,
         open,
         refresh,
