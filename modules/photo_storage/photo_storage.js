@@ -16,6 +16,7 @@
 
     const TOTAL_CAPACITY_BYTES = 25 * 1024 * 1024 * 1024; // 25 GB pool
     const USAGE_ENDPOINT = 'https://warranty-auditor.vercel.app/api/cloudinary-usage';
+    const LIST_ENDPOINT = 'https://warranty-auditor.vercel.app/api/cloudinary-list';
     const DATA_LIMITS = { reads: 50000, writes: 20000, deletes: 20000 };
     const WARN_THRESHOLD_PCT = 80;
     let initialized = false;
@@ -953,129 +954,109 @@
     }
 
     async function collectAllPhotos(forceServer) {
-        const items = [];
-        const seen = new Set();
-
-        const buildRowMap = (rows, map) => {
-            const m = {};
-            if (!Array.isArray(rows)) return m;
-            const cKey = (map && map.claim_no) || 'Claim No';
-            rows.forEach(r => {
-                if (r && r[cKey]) m[String(r[cKey]).trim()] = r;
-            });
-            return m;
-        };
-
-        const addPhotoEntry = (auditKey, month, claimNo, entry, row, cmap) => {
-            if (!entry || !Array.isArray(entry.photos)) return;
-            const regNo = (row && typeof window.getNdmsRegNo === 'function')
-                ? (window.getNdmsRegNo(row, cmap) || '')
-                : '';
-            entry.photos.forEach((p, idx) => {
-                if (!p || !p.url) return;
-                const dedupeKey = `${auditKey}|${claimNo}|${p.publicId || p.url}`;
-                if (seen.has(dedupeKey)) return;
-                seen.add(dedupeKey);
-                items.push({
-                    auditKey,
+        if (!forceServer && hasLoadedServerOnce && allItems.length) {
+            return allItems;
+        }
+        // Build read-only metadata lookup strictly from already-open RAM sessions (0 database reads!)
+        const metaByClaim = {};
+        const dbIdx = window.dbIndex || {};
+        const indexRows = (auditKey, month, rows, cmap, auditMap) => {
+            const cKey = (cmap && cmap.claim_no) || 'Claim No';
+            (Array.isArray(rows) ? rows : []).forEach(r => {
+                const cn = r && r[cKey] ? String(r[cKey]).trim().toUpperCase() : '';
+                if (!cn) return;
+                const entry = (auditMap && auditMap[cn]) || {};
+                const regNo = (typeof window.getNdmsRegNo === 'function') ? (window.getNdmsRegNo(r, cmap) || '') : '';
+                metaByClaim[cn] = {
+                    auditKey: auditKey || '',
                     month: month || 'General',
-                    claimNo,
                     regNo,
-                    roNo: row ? (row[cmap.ro_no] || row['R/O No'] || '') : '',
-                    claimType: row ? (row[cmap.claim_type] || row['Claim Type'] || '') : '',
-                    causalPart: row ? (row[cmap.causal_part] || row['Causal Part'] || '') : '',
-                    partDesc: row ? (row[cmap.part_desc] || row['Part Desc'] || '') : '',
-                    prodDate: row ? (row[cmap.prod_date] || row['Pdctn Date'] || '') : '',
-                    amount: row ? (row[cmap.amount] || row['Total Amt'] || '') : '',
+                    roNo: r[cmap.ro_no] || r['R/O No'] || '',
+                    claimType: r[cmap.claim_type] || r['Claim Type'] || '',
+                    causalPart: r[cmap.causal_part] || r['Causal Part'] || '',
+                    partDesc: r[cmap.part_desc] || r['Part Desc'] || '',
+                    prodDate: r[cmap.prod_date] || r['Pdctn Date'] || '',
+                    amount: r[cmap.amount] || r['Total Amt'] || '',
                     remark: entry.optional_remark || '',
-                    findings: (Array.isArray(entry.findings) ? entry.findings : []).join('; '),
-                    photo: p,
-                    photoIndex: idx
-                });
+                    findings: (Array.isArray(entry.findings) ? entry.findings : []).join('; ')
+                };
             });
         };
-
-        // 1. Live active workspace RAM (0 reads)
         try {
             if (typeof window.getActiveAuditSnapshot === 'function') {
                 const snap = window.getActiveAuditSnapshot();
-                if (snap && snap.key && snap.auditData) {
-                    const meta = (window.dbIndex && window.dbIndex[snap.key]) || {};
-                    const cmap = snap.colMap || {};
-                    const rowByClaim = buildRowMap(snap.rows, cmap);
-                    Object.keys(snap.auditData).forEach(claimNo => {
-                        addPhotoEntry(snap.key, meta.month || 'Current Audit', claimNo, snap.auditData[claimNo], rowByClaim[String(claimNo).trim()] || null, cmap);
-                    });
+                if (snap && snap.key) {
+                    indexRows(snap.key, (dbIdx[snap.key] && dbIdx[snap.key].month) || 'Current Audit', snap.rows, snap.colMap || {}, snap.auditData || {});
                 }
             }
+            const ramAudits = (window._sessionRamCache && window._sessionRamCache.audits) || {};
+            Object.keys(ramAudits).forEach(k => {
+                const s = ramAudits[k];
+                if (!s) return;
+                const rows = (Array.isArray(s.filtered_data) && s.filtered_data.length) ? s.filtered_data : (s.raw_data || []);
+                indexRows(k, (dbIdx[k] && dbIdx[k].month) || s.month || 'General', rows, s.col_map || {}, s.audit_data || s.auditData || {});
+            });
         } catch (_) {}
 
-        // 2. Cached sessions in memory / IndexedDB (0 server reads!)
-        const ramAudits = (window._sessionRamCache && window._sessionRamCache.audits) || {};
-        const dbIdx = window.dbIndex || {};
-        Object.keys(ramAudits).forEach(id => {
-            const s = ramAudits[id];
-            if (!s) return;
-            const auditMap = s.audit_data || s.auditData || {};
-            const cmap = s.col_map || {};
-            const rows = (Array.isArray(s.filtered_data) && s.filtered_data.length) ? s.filtered_data : (s.raw_data || []);
-            const rowByClaim = buildRowMap(rows, cmap);
-            const month = (dbIdx[id] && dbIdx[id].month) || s.month || 'General';
-            Object.keys(auditMap).forEach(claimNo => {
-                addPhotoEntry(id, month, claimNo, auditMap[claimNo], rowByClaim[String(claimNo).trim()] || null, cmap);
-            });
-        });
-
-        if (!forceServer && window.localforage) {
-            const keySet = new Set(Object.keys(dbIdx).filter(k => String(k).startsWith('audit_')));
-            try {
-                const allKeys = await window.localforage.keys();
-                (allKeys || []).forEach(k => { if (String(k).startsWith('audit_')) keySet.add(k); });
-            } catch (_) {}
-            for (const k of keySet) {
-                try {
-                    const s = await window.localforage.getItem(k);
-                    if (!s) continue;
-                    const auditMap = s.audit_data || s.auditData || {};
-                    const cmap = s.col_map || {};
-                    const rows = (Array.isArray(s.filtered_data) && s.filtered_data.length) ? s.filtered_data : (s.raw_data || []);
-                    const rowByClaim = buildRowMap(rows, cmap);
-                    const month = (dbIdx[k] && dbIdx[k].month) || s.month || 'General';
-                    Object.keys(auditMap).forEach(claimNo => {
-                        addPhotoEntry(k, month, claimNo, auditMap[claimNo], rowByClaim[String(claimNo).trim()] || null, cmap);
-                    });
-                } catch (_) {}
+        // Fetch strictly the REAL existing images directly from the media server (0 database reads!)
+        const items = [];
+        if (!navigator.onLine) {
+            if (window.ClaimPhotosModule && typeof window.ClaimPhotosModule.showPhotoToast === 'function') {
+                window.ClaimPhotosModule.showPhotoToast('No internet connection.', true);
             }
+            return items;
         }
-
-        // 3. Full server scan ONLY when explicitly requested via Refresh button
-        if (forceServer) {
-            const dealerId = getDealerId();
-            if (dealerId && window._fbDb && typeof window._fbCollection === 'function' && typeof window._fbGetDocs === 'function') {
-                try {
-                    const auditsSnap = await window._fbGetDocs(window._fbCollection(window._fbDb, 'users', dealerId, 'audits'));
-                    const auditDocs = [];
-                    auditsSnap.forEach(d => auditDocs.push({ id: d.id, data: d.data() || {} }));
-
-                    await Promise.all(auditDocs.map(async ({ id, data }) => {
-                        const month = data.month || 'General';
-                        const cmap = data.col_map || {};
-                        let rows = [];
-                        if (data.base_rows_json) {
-                            try { rows = JSON.parse(data.base_rows_json); } catch (_) {}
-                        }
-                        const rowByClaim = buildRowMap(rows, cmap);
-                        const entriesSnap = await window._fbGetDocs(window._fbCollection(window._fbDb, 'users', dealerId, 'audits', id, 'entries'));
-                        entriesSnap.forEach(ed => {
-                            const edata = ed.data() || {};
-                            if (edata.cleared || !edata.entry) return;
-                            const claimNo = edata.claimNo || ed.id;
-                            addPhotoEntry(id, month, claimNo, edata.entry, rowByClaim[String(claimNo).trim()] || null, cmap);
-                        });
-                    }));
-                    hasLoadedServerOnce = true;
-                } catch (_) {}
+        const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+        const timer = ctrl ? setTimeout(() => ctrl.abort(), 15000) : null;
+        try {
+            const fbUser = window._fbUser;
+            const idToken = (fbUser && typeof fbUser.getIdToken === 'function') ? await fbUser.getIdToken() : '';
+            if (!idToken) return items;
+            const res = await fetch(LIST_ENDPOINT, {
+                method: 'GET',
+                headers: { 'Authorization': `Bearer ${idToken}` },
+                ...(ctrl ? { signal: ctrl.signal } : {})
+            });
+            if (!res.ok) throw new Error('list_failed');
+            const data = await res.json();
+            const rawList = (data && data.ok && Array.isArray(data.items)) ? data.items : [];
+            rawList.forEach(r => {
+                const cn = String(r.claimNo || 'Unassigned').trim().toUpperCase();
+                if (cn.startsWith('_')) return; // hide internal test folders like _verify
+                const m = metaByClaim[cn] || {};
+                items.push({
+                    auditKey: m.auditKey || '',
+                    month: m.month || 'Server Library',
+                    claimNo: r.claimNo || cn,
+                    regNo: m.regNo || '',
+                    roNo: m.roNo || '',
+                    claimType: m.claimType || '',
+                    causalPart: m.causalPart || '',
+                    partDesc: m.partDesc || '',
+                    prodDate: m.prodDate || '',
+                    amount: m.amount || '',
+                    remark: m.remark || '',
+                    findings: m.findings || '',
+                    photo: {
+                        url: r.url,
+                        publicId: r.publicId,
+                        name: r.name,
+                        bytes: r.bytes,
+                        uploadedAt: r.uploadedAt
+                    },
+                    photoIndex: 0
+                });
+            });
+            hasLoadedServerOnce = true;
+        } catch (err) {
+            if (window.ClaimPhotosModule && typeof window.ClaimPhotosModule.showPhotoToast === 'function') {
+                window.ClaimPhotosModule.showPhotoToast(
+                    (err && err.name === 'AbortError') ? 'Request timed out. Please try again.' : 'Unable to load media list right now.',
+                    true
+                );
             }
+        } finally {
+            if (timer) clearTimeout(timer);
         }
 
         items.sort((a, b) => String((b.photo && b.photo.uploadedAt) || '').localeCompare(String((a.photo && a.photo.uploadedAt) || '')));
@@ -1393,7 +1374,7 @@
         if (typeof window.showScreen === 'function') {
             window.showScreen('screen-photo-storage');
         }
-        await refresh();
+        await refresh(!hasLoadedServerOnce);
     }
 
     if (document.readyState === 'loading') {
@@ -1404,7 +1385,7 @@
 
     return {
         name: 'PhotoStorageModule',
-        version: '1.6.5',
+        version: '1.7.0',
         init,
         open,
         refresh,
