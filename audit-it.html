@@ -7428,7 +7428,7 @@
             flex-shrink: 0;
             vertical-align: middle;
             border: 2px solid color-mix(in srgb, var(--text-muted) 55%, var(--border));
-            border-radius: 6px;
+            border-radius: 999px !important;
             background: var(--surface);
             cursor: pointer;
             box-sizing: border-box;
@@ -20724,60 +20724,6 @@ Upload the correct file.`);
             background: rgba(15, 23, 42, 0.85) !important;
             border: 1px solid rgba(255, 255, 255, 0.16) !important;
             color: #f8fafc !important;
-        }
-        /* Global modern checkboxes (smooth rounded square, accent fill, crisp white checkmark) */
-        input[type="checkbox"] {
-            -webkit-appearance: none !important;
-            appearance: none !important;
-            width: 17px !important;
-            height: 17px !important;
-            min-width: 17px !important;
-            min-height: 17px !important;
-            margin: 0 !important;
-            padding: 0 !important;
-            border-radius: 5.5px !important;
-            border: 1.8px solid color-mix(in srgb, var(--text-muted, #64748b) 55%, transparent) !important;
-            background-color: var(--surface, #ffffff) !important;
-            background-repeat: no-repeat !important;
-            background-position: center !important;
-            background-size: 11px 11px !important;
-            cursor: pointer !important;
-            display: inline-grid !important;
-            place-content: center !important;
-            vertical-align: middle !important;
-            flex-shrink: 0 !important;
-            box-sizing: border-box !important;
-            transition: background-color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease, transform 0.1s ease !important;
-        }
-        [data-theme="dark"] input[type="checkbox"] {
-            background-color: rgba(255, 255, 255, 0.05) !important;
-            border-color: rgba(232, 234, 237, 0.34) !important;
-        }
-        input[type="checkbox"]:hover:not(:disabled) {
-            border-color: var(--primary, #1a73e8) !important;
-            box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary, #1a73e8) 16%, transparent) !important;
-        }
-        input[type="checkbox"]:focus-visible {
-            outline: none !important;
-            border-color: var(--primary, #1a73e8) !important;
-            box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary, #1a73e8) 26%, transparent) !important;
-        }
-        input[type="checkbox"]:checked {
-            background-color: var(--primary, #1a73e8) !important;
-            border-color: var(--primary, #1a73e8) !important;
-            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23ffffff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='3.2 8.4 6.5 11.7 12.8 4.6'/%3E%3C/svg%3E") !important;
-        }
-        input[type="checkbox"]:indeterminate {
-            background-color: var(--primary, #1a73e8) !important;
-            border-color: var(--primary, #1a73e8) !important;
-            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23ffffff' stroke-width='2.6' stroke-linecap='round'%3E%3Cline x1='3.5' y1='8' x2='12.5' y2='8'/%3E%3C/svg%3E") !important;
-        }
-        input[type="checkbox"]:active:not(:disabled) {
-            transform: scale(0.92) !important;
-        }
-        input[type="checkbox"]:disabled {
-            opacity: 0.45 !important;
-            cursor: not-allowed !important;
         }
     </style>
 
