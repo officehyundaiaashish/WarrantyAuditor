@@ -1371,11 +1371,13 @@
                         await new Promise(r => setTimeout(r, 220));
                         list.splice(idx, 1);
                         if (onDelete) onDelete(removed, list.slice());
-                        showPhotoToast('Photo deleted');
                         cleanupListeners();
-                        if (!list.length) { wrap.remove(); return; }
-                        if (idx >= list.length) idx = list.length - 1;
-                        renderCard();
+                        wrap.remove();
+                        if (typeof window.showAppAlert === 'function') {
+                            window.showAppAlert('Photo deleted successfully.');
+                        } else {
+                            showPhotoToast('Photo deleted successfully');
+                        }
                     };
                     if (typeof window.showAppConfirm === 'function') {
                         window.showAppConfirm('Delete this photo from the claim?', doDelete);
@@ -1549,7 +1551,7 @@
 
     return {
         name: 'ClaimPhotosModule',
-        version: '1.7.0',
+        version: '1.7.1',
         config,
         init,
         loadEntry,
