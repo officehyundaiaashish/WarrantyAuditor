@@ -29,21 +29,10 @@
     let initialized = false;
 
     function getDefaultMonthRange() {
-        let latestEnd = '';
-        try {
-            const idx = window.dbIndex || {};
-            Object.keys(idx).forEach(k => {
-                const km = String(k).match(/^audit_(\d{4}-\d{2}-\d{2})_(\d{4}-\d{2}-\d{2})/);
-                if (km && km[2] > latestEnd) latestEnd = km[2];
-            });
-        } catch (_) {}
         const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-        if (latestEnd) {
-            const parts = latestEnd.split('-').map(Number);
-            return { from: iso(new Date(parts[0], parts[1] - 6, 1)), to: iso(new Date(parts[0], parts[1], 0)) };
-        }
         const to = new Date();
-        const from = new Date(to.getFullYear(), to.getMonth() - 5, 1);
+        const from = new Date(to.getFullYear(), to.getMonth() - 6, 1);
+        from.setDate(Math.min(to.getDate(), new Date(from.getFullYear(), from.getMonth() + 1, 0).getDate()));
         return { from: iso(from), to: iso(to) };
     }
 
@@ -267,7 +256,6 @@
     .sc-search-dropdown .custom-select-trigger {
         width: 100%;
         min-width: 0;
-        margin: 0 !important;
         padding: 0 8px 0 10px !important;
         font-size: 0.74rem !important;
         font-weight: 700;
@@ -284,10 +272,6 @@
         background: var(--surface, #ffffff) !important;
         overflow: hidden;
     }
-    html[data-compact="4"] .sc-search-dropdown .custom-select-trigger {
-        margin-bottom: 0 !important;
-        padding: 0 8px !important;
-    }
     .sc-search-dropdown .trigger-text {
         overflow: hidden;
         text-overflow: ellipsis;
@@ -298,11 +282,8 @@
         flex-shrink: 0;
     }
     .sc-search-dropdown .custom-options {
-        top: calc(100% + 4px) !important;
-        left: 0 !important;
-        right: auto !important;
         min-width: 165px;
-        z-index: 9999 !important;
+        z-index: 60;
     }
     .sc-search-input-wrap {
         position: relative;

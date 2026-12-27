@@ -94,21 +94,10 @@
     }
 
     function getDefaultMonthRange() {
-        let latestIso = '';
-        try {
-            (ledgerState.claims || []).forEach(c => {
-                const d = c && c.data ? c.data : {};
-                const iso = parseRowIsoDate(d['Claim Date'] || d['Freight Date'] || d['Consignment Date'] || '');
-                if (iso && iso > latestIso) latestIso = iso;
-            });
-        } catch (_) {}
         const fmt = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-        if (latestIso) {
-            const parts = latestIso.split('-').map(Number);
-            return { from: fmt(new Date(parts[0], parts[1] - 6, 1)), to: fmt(new Date(parts[0], parts[1], 0)) };
-        }
         const to = new Date();
-        const from = new Date(to.getFullYear(), to.getMonth() - 5, 1);
+        const from = new Date(to.getFullYear(), to.getMonth() - 6, 1);
+        from.setDate(Math.min(to.getDate(), new Date(from.getFullYear(), from.getMonth() + 1, 0).getDate()));
         return { from: fmt(from), to: fmt(to) };
     }
 
@@ -569,7 +558,6 @@
     .fc-search-dropdown .custom-select-trigger {
         width: 100%;
         min-width: 0;
-        margin: 0 !important;
         padding: 0 8px 0 10px !important;
         font-size: 0.74rem !important;
         font-weight: 700;
@@ -586,16 +574,9 @@
         background: var(--surface, #ffffff) !important;
         overflow: hidden;
     }
-    html[data-compact="4"] .fc-search-dropdown .custom-select-trigger {
-        margin-bottom: 0 !important;
-        padding: 0 8px !important;
-    }
     .fc-search-dropdown .custom-options {
-        top: calc(100% + 4px) !important;
-        left: 0 !important;
-        right: auto !important;
         min-width: 175px;
-        z-index: 9999 !important;
+        z-index: 60;
     }
     .fc-filter-actions {
         display: flex;
@@ -1316,7 +1297,13 @@
                     partCol: savedPartCol,
                     lastUpdated: saved.lastUpdated || null
                 };
-                // Keep saved claims exactly as they are — never re-seed deleted claims back from FREIGHT_CLAIMS_SEED!
+                // Merge any missing multi-part rows from initial seed if ledger was imported before multi-part fix
+                if (window.FREIGHT_CLAIMS_SEED && Array.isArray(window.FREIGHT_CLAIMS_SEED.rows) &&
+                    ledgerState.claims.length > 0 && ledgerState.claims.length < window.FREIGHT_CLAIMS_SEED.rows.length &&
+                    ledgerState.claims.some(c => c._sourceFile === window.FREIGHT_CLAIMS_SEED.sourceFile)) {
+                    mergeRowsIntoLedger(window.FREIGHT_CLAIMS_SEED.rows, window.FREIGHT_CLAIMS_SEED.sourceFile, { trackDelta: false });
+                    await saveLedgerToStorage();
+                }
                 await loadTempDraftIfAny();
                 return;
             }
@@ -2163,14 +2150,7 @@
         const claimCol = ledgerState.claimCol;
         const partCol = ledgerState.partCol || 'Part No';
 
-        let html = `<div id="fc-bulk-del-bar" style="display:none;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;margin-bottom:8px;border-radius:10px;border:1px solid rgba(220,38,38,0.3);background:rgba(220,38,38,0.08);font-size:0.78rem;font-weight:700;">
-            <span id="fc-bulk-del-count">0 selected</span>
-            <span style="display:flex;gap:6px;">
-                <button type="button" class="btn" id="fc-bulk-del-clear" style="width:auto;margin:0;padding:4px 10px;font-size:0.72rem;">Clear</button>
-                <button type="button" class="btn" id="fc-bulk-del-btn" style="width:auto;margin:0;padding:4px 10px;font-size:0.72rem;background:#dc2626;color:#fff;border-color:#dc2626;">Delete Selected</button>
-            </span>
-        </div>`;
-        html += `<table class="fc-table"><thead><tr><th style="width:42px;min-width:42px;padding:6px 4px;text-align:center;"><input type="checkbox" id="fc-select-all-page" title="Select all on page"></th><th>#</th>`;
+        let html = `<table class="fc-table"><thead><tr><th>#</th>`;
         for (const col of cols) {
             html += `<th>${escapeHtml(col)}</th>`;
         }
@@ -2183,7 +2163,7 @@
 
             if (entries.length === 1) {
                 const entry = entries[0];
-                html += `<tr><td style="width:42px;min-width:42px;padding:6px 4px;text-align:center;"><input type="checkbox" class="fc-claim-chk" data-claim-key="${escapeHtml(grp.claimKey)}" title="Select claim"></td><td>${rowNum}</td>`;
+                html += `<tr><td>${rowNum}</td>`;
                 for (const col of cols) {
                     const val = entry.data && entry.data[col] !== undefined ? entry.data[col] : '';
                     const safeVal = escapeHtml(val);
@@ -2203,7 +2183,7 @@
             const isExpanded = expandedClaims.has(grp.claimKey);
             const first = entries[0];
             html += `<tr class="fc-group-row${isExpanded ? ' expanded' : ''}" data-group-claim="${escapeHtml(grp.claimKey)}" title="Click to ${isExpanded ? 'collapse' : 'expand'} ${entries.length} parts">`;
-            html += `<td style="width:42px;min-width:42px;padding:6px 4px;text-align:center;"><input type="checkbox" class="fc-claim-chk" data-claim-key="${escapeHtml(grp.claimKey)}" title="Select claim"></td><td>${rowNum}</td>`;
+            html += `<td>${rowNum}</td>`;
             for (const col of cols) {
                 if (col === claimCol) {
                     const safeVal = escapeHtml(first.data && first.data[col] !== undefined ? first.data[col] : grp.claimKey);
@@ -2221,7 +2201,7 @@
                     html += `<td title="${safeVal}">${safeVal}</td>`;
                 }
             }
-            html += `<td><button class="fc-del-group-btn" data-claim-key="${escapeHtml(grp.claimKey)}" title="Remove all ${entries.length} parts of this claim">&#10005;</button></td></tr>`;
+            html += `<td></td></tr>`;
 
             if (isExpanded) {
                 entries.forEach((entry, subIdx) => {
@@ -2263,50 +2243,6 @@
             });
         });
 
-        tableWrap.querySelectorAll('.fc-del-group-btn').forEach(btn => {
-            btn.addEventListener('click', function (e) {
-                e.stopPropagation();
-                const claimKey = this.getAttribute('data-claim-key');
-                removeMultipleClaims([claimKey]);
-            });
-        });
-
-        // Bulk multi-claim selection bar
-        const bulkBar = tableWrap.querySelector('#fc-bulk-del-bar');
-        const bulkCount = tableWrap.querySelector('#fc-bulk-del-count');
-        const bulkBtn = tableWrap.querySelector('#fc-bulk-del-btn');
-        const bulkClear = tableWrap.querySelector('#fc-bulk-del-clear');
-        const selectAll = tableWrap.querySelector('#fc-select-all-page');
-        const chks = Array.from(tableWrap.querySelectorAll('.fc-claim-chk'));
-        const updateBulkUI = () => {
-            const chosen = chks.filter(c => c.checked).map(c => c.getAttribute('data-claim-key')).filter(Boolean);
-            if (bulkBar) bulkBar.style.display = chosen.length ? 'flex' : 'none';
-            if (bulkCount) bulkCount.textContent = `${chosen.length} claim(s) selected`;
-            if (selectAll) selectAll.checked = chks.length > 0 && chosen.length === chks.length;
-        };
-        chks.forEach(c => {
-            c.addEventListener('click', e => e.stopPropagation());
-            c.addEventListener('change', updateBulkUI);
-        });
-        if (selectAll) {
-            selectAll.addEventListener('change', () => {
-                chks.forEach(c => { c.checked = selectAll.checked; });
-                updateBulkUI();
-            });
-        }
-        if (bulkClear) {
-            bulkClear.addEventListener('click', () => {
-                chks.forEach(c => { c.checked = false; });
-                updateBulkUI();
-            });
-        }
-        if (bulkBtn) {
-            bulkBtn.addEventListener('click', () => {
-                const chosen = chks.filter(c => c.checked).map(c => c.getAttribute('data-claim-key')).filter(Boolean);
-                if (chosen.length) removeMultipleClaims(chosen);
-            });
-        }
-
         if (pagEl) {
             pagEl.style.display = 'flex';
             if (pageInd) pageInd.textContent = `Page ${currentPage} / ${maxPage} (${groups.length} claims · ${filtered.length} parts · ${PAGE_SIZE}/page)`;
@@ -2323,72 +2259,21 @@
         }
     }
 
-    async function syncFreightDeleteToServer() {
-        await saveLedgerToStorage();
-        if (typeof navigator !== 'undefined' && !navigator.onLine) return false;
-        if (!window.CloudSyncModule) return false;
-        if (ledgerState.claims.length === 0 && typeof window.CloudSyncModule.deleteLedger === 'function') {
-            return await window.CloudSyncModule.deleteLedger('freight_claims');
-        }
-        if (typeof window.CloudSyncModule.commitLedgerPayload === 'function') {
-            const res = await window.CloudSyncModule.commitLedgerPayload('freight_claims', ledgerState, ledgerState.claims.length);
-            return !!(res && res.ok);
-        }
-        return false;
-    }
-
     async function removeEntryByKey(entryKey, claimKey) {
         const doDelete = async () => {
             ledgerState.claims = ledgerState.claims.filter(c => (c._entryKey || c._claimKey) !== entryKey);
-            const synced = await syncFreightDeleteToServer();
+            await saveLedgerToStorage();
             renderLedger();
             if (typeof window.showToast === 'function') {
-                window.showToast(
-                    synced ? `Removed entry for ${claimKey} from ledger & server.` : `Removed entry for ${claimKey} locally.`,
-                    'info',
-                    2500
-                );
+                window.showToast(`Removed entry for ${claimKey} from ledger.`, 'info', 2500);
             }
         };
 
         const proceedWithPin = () => requireMasterPin(doDelete);
 
         if (typeof window.showAppConfirm === 'function') {
-            window.showAppConfirm(`Remove this part entry for claim "${claimKey}" from the Freight Claims Ledger & server?`, proceedWithPin);
-        } else if (confirm(`Remove this part entry for claim "${claimKey}" from the Freight Claims Ledger & server?`)) {
-            proceedWithPin();
-        }
-    }
-
-    async function removeMultipleClaims(claimKeys) {
-        const uniqueKeys = Array.from(new Set((claimKeys || []).filter(Boolean)));
-        if (!uniqueKeys.length) return;
-        const keySet = new Set(uniqueKeys);
-        const doDelete = async () => {
-            const before = ledgerState.claims.length;
-            ledgerState.claims = ledgerState.claims.filter(c => !keySet.has(c._claimKey));
-            const removedCount = before - ledgerState.claims.length;
-            const synced = await syncFreightDeleteToServer();
-            renderLedger();
-            if (typeof window.showToast === 'function') {
-                window.showToast(
-                    synced
-                        ? `Deleted ${uniqueKeys.length} claim(s) (${removedCount} part row(s)) from ledger & server.`
-                        : `Deleted ${uniqueKeys.length} claim(s) locally.`,
-                    'info',
-                    3000
-                );
-            }
-        };
-
-        const proceedWithPin = () => requireMasterPin(doDelete);
-        const msg = uniqueKeys.length === 1
-            ? `Delete claim "${uniqueKeys[0]}" (all parts) from the Freight Claims Ledger & server?`
-            : `Delete ${uniqueKeys.length} selected claims from the Freight Claims Ledger & server?`;
-
-        if (typeof window.showAppConfirm === 'function') {
-            window.showAppConfirm(msg, proceedWithPin);
-        } else if (confirm(msg)) {
+            window.showAppConfirm(`Remove this part entry for claim "${claimKey}" from the Freight Claims Ledger?`, proceedWithPin);
+        } else if (confirm(`Remove this part entry for claim "${claimKey}" from the Freight Claims Ledger?`)) {
             proceedWithPin();
         }
     }
