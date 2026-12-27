@@ -13218,7 +13218,11 @@
                     <td class="claim-remarks"></td>`;
                 tr.title = dTooltip;
                 tr.querySelector('.audit-month').textContent = auditMonthLabel;
-                tr.querySelector('.claim-findings').textContent = formatEntryFindings(entry);
+                const findCell = tr.querySelector('.claim-findings');
+                findCell.textContent = formatEntryFindings(entry);
+                if (window.ClaimPhotosModule && typeof window.ClaimPhotosModule.appendPhotoBadge === 'function') {
+                    window.ClaimPhotosModule.appendPhotoBadge(findCell, entry);
+                }
                 tr.querySelector('.claim-remarks').textContent = entry.optional_remark || '-';
                 frag.appendChild(tr);
             }); tbody.appendChild(frag);
@@ -13924,7 +13928,11 @@
                     <td class="claim-findings"></td>
                     <td class="claim-remarks"></td>`;
                 tr.title = tooltipText;
-                tr.querySelector('.claim-findings').textContent = formatEntryFindings(entry);
+                const findCell = tr.querySelector('.claim-findings');
+                findCell.textContent = formatEntryFindings(entry);
+                if (window.ClaimPhotosModule && typeof window.ClaimPhotosModule.appendPhotoBadge === 'function') {
+                    window.ClaimPhotosModule.appendPhotoBadge(findCell, entry);
+                }
                 tr.querySelector('.claim-remarks').textContent = entry.optional_remark || '-';
                 frag.appendChild(tr);
             }); tbody.appendChild(frag);
@@ -14070,6 +14078,9 @@
             document.getElementById('modal-all-details').innerHTML = detailsHtml;
 
             const entry = currentAuditData[claimNo];
+            if (window.ClaimPhotosModule && typeof window.ClaimPhotosModule.loadEntry === 'function') {
+                window.ClaimPhotosModule.loadEntry(claimNo, entry);
+            }
 
             document.getElementById('modal-extra-inputs').style.display = 'none';
             document.getElementById('modal-extra-text').value = '';
@@ -14252,6 +14263,12 @@
             if (bCode && bCode.value.trim()) {
                 entry.batch_code = bCode.value.trim().toUpperCase();
                 entry.decoded_prod_date = bDecoded.value;
+            }
+
+            // Save Claim Photos (Cloudinary URLs)
+            if (window.ClaimPhotosModule && typeof window.ClaimPhotosModule.getEntryPhotos === 'function') {
+                const cpPhotos = window.ClaimPhotosModule.getEntryPhotos();
+                if (cpPhotos && cpPhotos.length > 0) entry.photos = cpPhotos;
             }
 
             // Save Suspense(P) tracking data
@@ -19737,6 +19754,7 @@ Upload the correct file.`);
     <script src="modules/freight_claims/freight_claims.js?v=1.2.2"></script>
     <!-- Sublet Claims Module (Self-Contained Module Script) -->
     <script src="modules/sublet_claims/sublet_claims.js?v=1.0.9"></script>
+    <script src="modules/claim_photos/claim_photos.js?v=1.1.0"></script>
     <!-- Home Menu Reorder Module (Self-Contained Module Script) -->
     <script src="modules/menu_reorder/menu_reorder.js?v=1.0.2"></script>
     <!-- Per-User UI Preferences Cloud Sync Module -->
