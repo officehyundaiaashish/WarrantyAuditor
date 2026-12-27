@@ -475,34 +475,6 @@
 
     let lastCloudError = '';
 
-    async function gzipStringToBase64(text) {
-        if (typeof CompressionStream === 'undefined' || typeof Response === 'undefined') return null;
-        try {
-            const stream = new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'));
-            const buf = await new Response(stream).arrayBuffer();
-            const bytes = new Uint8Array(buf);
-            let bin = '';
-            const STEP = 0x8000;
-            for (let i = 0; i < bytes.length; i += STEP) {
-                bin += String.fromCharCode.apply(null, bytes.subarray(i, i + STEP));
-            }
-            return btoa(bin);
-        } catch (_) {
-            return null;
-        }
-    }
-
-    async function gunzipBase64ToString(b64) {
-        if (typeof DecompressionStream === 'undefined' || typeof Response === 'undefined') {
-            throw new Error('This browser cannot decompress gzip cloud backup.');
-        }
-        const bin = atob(b64);
-        const bytes = new Uint8Array(bin.length);
-        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-        const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
-        return await new Response(stream).text();
-    }
-
     async function pushToCloud() {
         const dealerId = getDealerId();
         if (!dealerId || !window._fbDb || !window._fbSetDoc || !window._fbDoc) {
@@ -514,32 +486,12 @@
             lastCloudError = '';
             setStatusText('Syncing to cloud for mobile access...');
             const jsonStr = JSON.stringify(store);
-            let encoding = 'json';
-            let payloadStr = jsonStr;
-            if (jsonStr.length > CHUNK_CHAR_LIMIT) {
-                const gz = await gzipStringToBase64(jsonStr);
-                if (gz && gz.length < jsonStr.length) {
-                    encoding = 'gzip-b64';
-                    payloadStr = gz;
-                }
-            }
             const chunks = [];
-            for (let i = 0; i < payloadStr.length; i += CHUNK_CHAR_LIMIT) {
-                chunks.push(payloadStr.slice(i, i + CHUNK_CHAR_LIMIT));
+            for (let i = 0; i < jsonStr.length; i += CHUNK_CHAR_LIMIT) {
+                chunks.push(jsonStr.slice(i, i + CHUNK_CHAR_LIMIT));
             }
             const batchId = Date.now();
             const verId = 'ndms_claims_latest';
-            const mRef = window._fbDoc(window._fbDb, 'users', dealerId, 'backups', verId);
-            let prevChunkCount = 0;
-            try {
-                if (window._fbGetDoc) {
-                    const prevMeta = await window._fbGetDoc(mRef);
-                    if (prevMeta && prevMeta.exists()) {
-                        const pm = prevMeta.data() || {};
-                        prevChunkCount = Number(pm.chunkCount || pm._totalChunks || 0);
-                    }
-                }
-            } catch (_) {}
             const UPLOAD_BATCH = 6;
             for (let start = 0; start < chunks.length; start += UPLOAD_BATCH) {
                 const end = Math.min(chunks.length, start + UPLOAD_BATCH);
@@ -551,21 +503,20 @@
                 await Promise.all(jobs);
             }
             store.meta.cloudUpdatedAt = new Date().toISOString();
+            const mRef = window._fbDoc(window._fbDb, 'users', dealerId, 'backups', verId);
             await window._fbSetDoc(mRef, {
                 isNdmsClaimsSync: true,
                 _createdAtMs: batchId,
                 _batchId: batchId,
                 _totalChunks: chunks.length,
                 chunkCount: chunks.length,
-                encoding,
                 claimsCount: Object.keys(store.claims).length,
                 vehiclesCount: Object.keys(store.vehicles).length,
                 rosCount: Object.keys(store.ros).length,
                 updatedAt: store.meta.cloudUpdatedAt
             });
-            // Only scan & delete stale tail chunks when the new upload has FEWER chunks than before
-            // (avoids reading all N chunks back on every single push!)
-            if (prevChunkCount > chunks.length && window._fbGetDocs && window._fbCollection && window._fbDeleteDoc) {
+            // Clean up any stale chunks from older larger uploads so pulls stay spotless
+            if (window._fbGetDocs && window._fbCollection && window._fbDeleteDoc) {
                 try {
                     const colRef = window._fbCollection(window._fbDb, 'users', dealerId, 'backups', verId, 'chunks');
                     const snap = await window._fbGetDocs(colRef);
@@ -573,7 +524,7 @@
                     snap.forEach(d => {
                         const row = d.data() || {};
                         const idx = Number.isFinite(Number(row.idx)) ? Number(row.idx) : Number(String(d.id).replace(/\D+/g, '') || 0);
-                        if (idx >= chunks.length) {
+                        if (idx >= chunks.length || Number(row.batch) !== batchId) {
                             staleDeletes.push(window._fbDeleteDoc(d.ref).catch(() => {}));
                         }
                     });
@@ -618,13 +569,6 @@
             const count = Number(meta.chunkCount || 0);
             const expectedBatch = Number(meta._batchId || 0);
             if (!count) return false;
-            // Skip re-downloading all chunks if this device already holds the exact same cloud snapshot
-            const localCloudTs = store.meta && store.meta.cloudUpdatedAt;
-            const localHasClaims = Object.keys(store.claims || {}).length > 0;
-            if (localHasClaims && meta.updatedAt && localCloudTs === meta.updatedAt) {
-                if (!silent) setStatusText(`Already up to date (${Object.keys(store.claims).length} claims).`);
-                return true;
-            }
             let raw = '';
             // Fetch all chunks in ONE fast read, strictly ignoring stale chunks from older uploads!
             if (window._fbGetDocs && window._fbCollection) {
@@ -666,8 +610,7 @@
                 raw = parts.join('');
             }
             if (!raw) return false;
-            const decodedRaw = meta.encoding === 'gzip-b64' ? await gunzipBase64ToString(raw) : raw;
-            const remote = JSON.parse(decodedRaw);
+            const remote = JSON.parse(raw);
             mergeStoreObjects(remote);
             await saveStore();
             if (!silent) setStatusText(`Loaded ${Object.keys(store.claims).length} claims from cloud.`);
@@ -1709,7 +1652,7 @@
             padding: 8px;
             gap: 8px;
             max-width: 100%;
-            overflow: visible;
+            overflow-x: hidden;
         }
         .nc-card {
             padding: 10px 11px;
@@ -2119,26 +2062,8 @@
         outline: 2px solid var(--primary, #2ab5a5); outline-offset: -2px;
     }
     #screen-ndms-claims .nc-search-type-wrap .custom-options {
-        right: auto; left: 0 !important; top: calc(100% + 6px) !important;
-        width: 190px; max-width: calc(100vw - 44px);
+        right: auto; width: 190px; max-width: calc(100vw - 44px);
         white-space: normal; overscroll-behavior: contain;
-        border-radius: 14px !important;
-        z-index: 99999 !important;
-    }
-    #screen-ndms-claims .nc-search-row:has(.nc-search-type-wrap.open),
-    #screen-ndms-claims .nc-search-field:has(.nc-search-type-wrap.open),
-    #screen-ndms-claims .nc-search-type-wrap.open {
-        position: relative !important;
-        z-index: 600 !important;
-    }
-    #screen-ndms-claims .nc-card:not(.nc-import-card) {
-        position: relative;
-        z-index: 5;
-        overflow: visible !important;
-    }
-    #screen-ndms-claims .nc-card:not(.nc-import-card):has(.nc-search-type-wrap.open) {
-        position: relative !important;
-        z-index: 500 !important;
     }
     @media (prefers-reduced-motion: reduce) {
         #screen-ndms-claims .nc-search-type-wrap .arrow,
@@ -2246,7 +2171,7 @@
     .nc-claim-total b, .nc-table .nc-claim-total { font-size: .84rem; font-weight: 850; color: var(--text-main, #0f172a); white-space: nowrap; font-variant-numeric: tabular-nums; }
     .nc-table .nc-claim-customer { min-width: 120px; max-width: 200px; }
     .nc-import-symbol svg { display: block; width: 19px; height: 19px; flex: 0 0 19px; overflow: visible; }
-    #screen-ndms-claims .nc-search-type-wrap .custom-options { border-radius: 14px !important; overflow-y: auto !important; }
+    #screen-ndms-claims .nc-search-type-wrap .custom-options { clip-path: inset(0 round 14px); }
     #ncDrawerBg .nc-overview-summary {
         display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;
         background: var(--surface, #fff); border: 1px solid var(--border, #e2e8f0);
@@ -3903,12 +3828,27 @@
 
     function applyDefaultFilterDates() {
         if (filterDateFrom || filterDateTo) return;
+        let latestIso = '';
+        Object.values((store && store.claims) || {}).forEach(c => {
+            const raw = String((c.clmInfo && c.clmInfo.clmDate) || (c.summary && c.summary.clmDate) || '').trim();
+            const iso = raw.length >= 10 ? raw.slice(0, 10) : '';
+            if (/^\d{4}-\d{2}-\d{2}$/.test(iso) && iso > latestIso) latestIso = iso;
+        });
         const fmt = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-        const now = new Date();
-        const fromDate = new Date(now);
-        fromDate.setMonth(fromDate.getMonth() - 1);
-        filterDateFrom = fmt(fromDate);
-        filterDateTo = fmt(now);
+        if (latestIso) {
+            const p = latestIso.split('-').map(Number);
+            const toDate = new Date(p[0], p[1] - 1, p[2]);
+            const fromDate = new Date(toDate);
+            fromDate.setMonth(fromDate.getMonth() - 1);
+            filterDateFrom = fmt(fromDate);
+            filterDateTo = fmt(toDate);
+        } else {
+            const now = new Date();
+            const fromDate = new Date(now);
+            fromDate.setMonth(fromDate.getMonth() - 1);
+            filterDateFrom = fmt(fromDate);
+            filterDateTo = fmt(now);
+        }
         const fEl = document.getElementById('ncFilterDateFrom');
         const tEl = document.getElementById('ncFilterDateTo');
         if (fEl) fEl.value = filterDateFrom;
@@ -3930,6 +3870,42 @@
         pingBridge();
     }
 
+    let _ensureLoadedPromise = null;
+    async function ensureLoaded() {
+        if (store && ((store.claims && Object.keys(store.claims).length) || (store.vehicles && Object.keys(store.vehicles).length))) {
+            return true;
+        }
+        if (!_ensureLoadedPromise) {
+            _ensureLoadedPromise = loadStore().then(() => true).catch(() => false);
+        }
+        return _ensureLoadedPromise;
+    }
+
+    function lookupRegNo({ claimNo, vinNo, roNo } = {}) {
+        const clean = v => String(v || '').trim().toUpperCase();
+        const cKey = clean(claimNo);
+        const vKey = clean(vinNo);
+        const rKey = clean(roNo);
+        if (store && store.claims && cKey) {
+            const c = store.claims[cKey];
+            if (c) {
+                const veh = (c.vinNo && store.vehicles && store.vehicles[clean(c.vinNo)]) || {};
+                const ro = (c.roNo && store.ros && store.ros[clean(c.roNo)]) || {};
+                const reg = c.regNo || veh.regNo || ro.regNo
+                    || (c.detail && c.detail.claimInfo && c.detail.claimInfo.regNo)
+                    || (c.summary && c.summary.regNo) || '';
+                if (reg) return String(reg).trim().toUpperCase();
+            }
+        }
+        if (store && store.vehicles && vKey && store.vehicles[vKey] && store.vehicles[vKey].regNo) {
+            return String(store.vehicles[vKey].regNo).trim().toUpperCase();
+        }
+        if (store && store.ros && rKey && store.ros[rKey] && store.ros[rKey].regNo) {
+            return String(store.ros[rKey].regNo).trim().toUpperCase();
+        }
+        return '';
+    }
+
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', init);
     } else {
@@ -3945,6 +3921,8 @@
         open,
         pingBridge,
         pullFromCloud,
-        pushToCloud
+        pushToCloud,
+        ensureLoaded,
+        lookupRegNo
     };
 }));

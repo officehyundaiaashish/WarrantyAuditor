@@ -8470,11 +8470,12 @@
                             <th style="cursor:pointer;" onclick="dashSortTable(1)">Status ↕</th>
                             <th class="claim-status">Claim Status</th>
                             <th>R/O No</th>
+                            <th class="claim-reg-no">Reg No</th>
                             <th>Type</th>
                             <th>Causal Part</th>
                             <th>Part Desc</th>
-                            <th style="cursor:pointer;" onclick="dashSortTable(7)">Prod Date ↕</th>
-                            <th style="cursor:pointer;" onclick="dashSortTable(8)">Amount ↕</th>
+                            <th style="cursor:pointer;" onclick="dashSortTable(8)">Prod Date ↕</th>
+                            <th style="cursor:pointer;" onclick="dashSortTable(9)">Amount ↕</th>
                             <th class="claim-findings">Findings</th>
                             <th class="claim-remarks">Remarks</th>
                         </tr>
@@ -10237,6 +10238,7 @@
                         <th>Status</th>
                         <th class="claim-status">Claim Status</th>
                         <th>R/O No</th>
+                        <th class="claim-reg-no">Reg No</th>
                         <th>Type</th>
                         <th>Causal Part</th>
                         <th>Part Desc</th>
@@ -12071,6 +12073,23 @@
             return base ? `${base} ${tag}` : tag;
         }
 
+        function getNdmsRegNo(row, map) {
+            if (!row || !window.NdmsClaimsModule || typeof window.NdmsClaimsModule.lookupRegNo !== 'function') return '';
+            const claimNo = (map && map.claim_no && row[map.claim_no]) || row['Claim No'] || '';
+            const roNo = (map && map.ro_no && row[map.ro_no]) || row['R/O No'] || '';
+            const vinNo = (map && map.vin && row[map.vin]) || row['VIN'] || row['Vin'] || row['vin'] || row['VIN No'] || '';
+            return window.NdmsClaimsModule.lookupRegNo({ claimNo, vinNo, roNo }) || '';
+        }
+
+        let _ndmsRegPreloadStarted = false;
+        function ensureNdmsRegLoaded(rerenderFn) {
+            if (_ndmsRegPreloadStarted || !window.NdmsClaimsModule || typeof window.NdmsClaimsModule.ensureLoaded !== 'function') return;
+            _ndmsRegPreloadStarted = true;
+            window.NdmsClaimsModule.ensureLoaded().then(ok => {
+                if (ok && typeof rerenderFn === 'function') rerenderFn();
+            }).catch(() => {});
+        }
+
         function isCode1Claim(entry) {
             if (!entry || !entry.audited) return false;
             if (entry.discrepancy_code === '1') return true;
@@ -13075,7 +13094,7 @@
         let dashSortCol = -1; let dashSortAsc = true;
         function dashSortTable(colIdx) {
             if (dashSortCol === colIdx) { dashSortAsc = !dashSortAsc; } else { dashSortCol = colIdx; dashSortAsc = true; }
-            const colKeys = [dashColMap.claim_no, null, null, null, dashColMap.ro_no, dashColMap.claim_type, dashColMap.causal_part, dashColMap.part_desc, dashColMap.prod_date, dashColMap.amount];
+            const colKeys = [dashColMap.claim_no, null, null, null, dashColMap.ro_no, null, dashColMap.claim_type, dashColMap.causal_part, dashColMap.part_desc, dashColMap.prod_date, dashColMap.amount];
 
             dashFilteredData.sort((a, b) => {
                 let va, vb;
@@ -13189,6 +13208,7 @@
                     <td><div class="audit-status">${statusHtml}</div></td>
                     <td class="claim-status">${dashClaimStatusHtml}</td>
                     <td>${row[dashColMap.ro_no] || '-'}</td>
+                    <td class="claim-reg-no">${getNdmsRegNo(row, dashColMap) || '-'}</td>
                     <td>${row[dashColMap.claim_type] || '-'}</td>
                     <td>${row[dashColMap.causal_part] || '-'}</td>
                     <td class="claim-part-desc" style="color:var(--text-muted);">${row[dashColMap.part_desc] || '-'}</td>
@@ -13202,6 +13222,7 @@
                 tr.querySelector('.claim-remarks').textContent = entry.optional_remark || '-';
                 frag.appendChild(tr);
             }); tbody.appendChild(frag);
+            ensureNdmsRegLoaded(() => { if (typeof dashRenderTable === 'function') dashRenderTable(); });
 
             const maxPage = Math.ceil(dashFilteredData.length / pageSize) || 1; document.getElementById('dash-page-indicator').innerText = `${dashCurrentPage} / ${maxPage}`;
             document.getElementById('dash-btn-prev').disabled = dashCurrentPage === 1; document.getElementById('dash-btn-next').disabled = dashCurrentPage === maxPage;
@@ -13894,6 +13915,7 @@
                     <td><div class="audit-status">${statusHtml}</div></td>
                     <td class="claim-status">${wsClaimStatusHtml}</td>
                     <td>${row[colMap.ro_no] || '-'}</td>
+                    <td class="claim-reg-no">${getNdmsRegNo(row, colMap) || '-'}</td>
                     <td>${row[colMap.claim_type] || '-'}</td>
                     <td>${row[colMap.causal_part] || '-'}</td>
                     <td class="claim-part-desc" style="color:var(--text-muted);">${row[colMap.part_desc] || '-'}</td>
@@ -13906,6 +13928,7 @@
                 tr.querySelector('.claim-remarks').textContent = entry.optional_remark || '-';
                 frag.appendChild(tr);
             }); tbody.appendChild(frag);
+            ensureNdmsRegLoaded(() => { if (typeof renderTable === 'function') renderTable(); });
             const maxPage = Math.ceil(currentFilteredData.length / pageSize) || 1; document.getElementById('page-indicator').innerText = `${currentPage} / ${maxPage}`;
             document.getElementById('btn-prev').disabled = currentPage === 1; document.getElementById('btn-next').disabled = currentPage === maxPage;
         }
@@ -14035,6 +14058,10 @@
             const partDesc = colMap.part_desc ? (row[colMap.part_desc] || '') : ''; const partSubtitle = document.getElementById('modal-part-subtitle'); if (partSubtitle) partSubtitle.innerText = partDesc;
 
             const displayKeys = ["ro_no", "claim_type", "causal_part", "part_desc", "prod_date", "amount"]; let detailsHtml = '';
+            const modalRegNo = getNdmsRegNo(row, colMap);
+            if (modalRegNo) {
+                detailsHtml += `<div class="detail-item"><span class="detail-lbl">Reg No</span><span class="detail-val" style="color:var(--primary);font-weight:800;">${modalRegNo}</span></div>`;
+            }
             displayKeys.forEach(k => { if (colMap[k]) { let val = row[colMap[k]] || "-"; let lbl = colMap[k].replace(/_/g, " "); detailsHtml += `<div class="detail-item"><span class="detail-lbl">${lbl}</span><span class="detail-val">${val}</span></div>`; } });
             const modalSubletAmt = getSubletAmount(row, colMap);
             if (modalSubletAmt > 0) {
