@@ -127,6 +127,7 @@ service cloud.firestore {
         'screen-freight-claims',
         'screen-reports',
         'screen-backup',
+        'screen-photo-storage',
         'screen-settings',
         'screen-security',
         'screen-users',

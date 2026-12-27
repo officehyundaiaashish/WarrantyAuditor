@@ -128,6 +128,52 @@
         };
     }
 
+    const OPS_PILL_KEY = 'wa_show_ops_pill';
+    function isOpsPillEnabled() {
+        try {
+            const v = localStorage.getItem(OPS_PILL_KEY);
+            return v === null ? true : v !== '0';
+        } catch (_) {
+            return true;
+        }
+    }
+    function applyOpsPillVisibility(enabled) {
+        const hostPill = document.getElementById('session-ops-pill');
+        if (hostPill) hostPill.style.display = enabled ? 'inline-flex' : 'none';
+        const chk = document.getElementById('ps-toggle-ops-pill');
+        if (chk) chk.checked = Boolean(enabled);
+    }
+    async function setOpsPillEnabled(enabled) {
+        const flag = Boolean(enabled);
+        try { localStorage.setItem(OPS_PILL_KEY, flag ? '1' : '0'); } catch (_) {}
+        applyOpsPillVisibility(flag);
+        try {
+            const dealerId = getDealerId();
+            if (dealerId && window._fbDb && typeof window._fbDoc === 'function' && typeof window._fbSetDoc === 'function') {
+                await window._fbSetDoc(
+                    window._fbDoc(window._fbDb, 'users', dealerId, 'preferences', 'ui'),
+                    { showOpsPill: flag },
+                    { merge: true }
+                );
+            }
+        } catch (_) {}
+    }
+    async function pullOpsPillPref() {
+        try {
+            const dealerId = getDealerId();
+            if (dealerId && window._fbDb && typeof window._fbDoc === 'function' && typeof window._fbGetDoc === 'function') {
+                const snap = await window._fbGetDoc(window._fbDoc(window._fbDb, 'users', dealerId, 'preferences', 'ui'));
+                if (snap && snap.exists()) {
+                    const data = snap.data() || {};
+                    if (typeof data.showOpsPill === 'boolean') {
+                        localStorage.setItem(OPS_PILL_KEY, data.showOpsPill ? '1' : '0');
+                        applyOpsPillVisibility(data.showOpsPill);
+                    }
+                }
+            }
+        } catch (_) {}
+    }
+
     function renderHeaderPill() {
         // Remove legacy standalone pill if ever present — now merged into #session-ops-pill
         const oldPill = document.getElementById('ps-header-quota-pill');
@@ -144,6 +190,7 @@
         if (hostPill) {
             const isWarn = q.mediaPct >= WARN_THRESHOLD_PCT || q.dataPct >= WARN_THRESHOLD_PCT;
             hostPill.classList.toggle('ops-warn', isWarn);
+            hostPill.style.display = isOpsPillEnabled() ? 'inline-flex' : 'none';
         }
     }
 
@@ -593,6 +640,68 @@
             color: var(--text-muted, #64748b);
             margin-top: 6px;
         }
+        .ps-toggle-card {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            background: var(--surface, #ffffff);
+            border: 1px solid var(--border, #e2e8f0);
+            border-radius: 18px;
+            padding: 12px 16px;
+        }
+        .ps-toggle-info {
+            min-width: 0;
+        }
+        .ps-toggle-title {
+            font-size: 0.84rem;
+            font-weight: 700;
+            color: var(--text-main, #0f172a);
+            margin: 0;
+        }
+        .ps-toggle-sub {
+            font-size: 0.72rem;
+            color: var(--text-muted, #64748b);
+            margin: 2px 0 0 0;
+        }
+        .ps-switch {
+            position: relative;
+            display: inline-block;
+            width: 44px;
+            height: 24px;
+            flex-shrink: 0;
+        }
+        .ps-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        .ps-slider {
+            position: absolute;
+            inset: 0;
+            cursor: pointer;
+            background: #cbd5e1;
+            border-radius: 9999px;
+            transition: background 0.18s ease;
+        }
+        .ps-slider::before {
+            content: '';
+            position: absolute;
+            width: 18px;
+            height: 18px;
+            left: 3px;
+            bottom: 3px;
+            border-radius: 9999px;
+            background: #ffffff;
+            transition: transform 0.18s ease;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+        }
+        .ps-switch input:checked + .ps-slider {
+            background: var(--primary, #1a73e8);
+        }
+        .ps-switch input:checked + .ps-slider::before {
+            transform: translateX(20px);
+        }
         .ps-header-pill {
             display: inline-flex;
             align-items: center;
@@ -625,7 +734,69 @@
         .ps-hp-short { display: none; }
         .ps-hp-full { display: inline; }
         @media (max-width: 640px) {
-            .ps-header-pill {
+            .ps-toggle-card {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            background: var(--surface, #ffffff);
+            border: 1px solid var(--border, #e2e8f0);
+            border-radius: 18px;
+            padding: 12px 16px;
+        }
+        .ps-toggle-info {
+            min-width: 0;
+        }
+        .ps-toggle-title {
+            font-size: 0.84rem;
+            font-weight: 700;
+            color: var(--text-main, #0f172a);
+            margin: 0;
+        }
+        .ps-toggle-sub {
+            font-size: 0.72rem;
+            color: var(--text-muted, #64748b);
+            margin: 2px 0 0 0;
+        }
+        .ps-switch {
+            position: relative;
+            display: inline-block;
+            width: 44px;
+            height: 24px;
+            flex-shrink: 0;
+        }
+        .ps-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        .ps-slider {
+            position: absolute;
+            inset: 0;
+            cursor: pointer;
+            background: #cbd5e1;
+            border-radius: 9999px;
+            transition: background 0.18s ease;
+        }
+        .ps-slider::before {
+            content: '';
+            position: absolute;
+            width: 18px;
+            height: 18px;
+            left: 3px;
+            bottom: 3px;
+            border-radius: 9999px;
+            background: #ffffff;
+            transition: transform 0.18s ease;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+        }
+        .ps-switch input:checked + .ps-slider {
+            background: var(--primary, #1a73e8);
+        }
+        .ps-switch input:checked + .ps-slider::before {
+            transform: translateX(20px);
+        }
+        .ps-header-pill {
                 height: 20px;
                 padding: 0 6px;
                 margin-left: 6px;
@@ -683,7 +854,69 @@
         }
         @media (max-width: 768px) {
             .ps-quota-grid { grid-template-columns: 1fr; }
-            .ps-header-pill {
+            .ps-toggle-card {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            background: var(--surface, #ffffff);
+            border: 1px solid var(--border, #e2e8f0);
+            border-radius: 18px;
+            padding: 12px 16px;
+        }
+        .ps-toggle-info {
+            min-width: 0;
+        }
+        .ps-toggle-title {
+            font-size: 0.84rem;
+            font-weight: 700;
+            color: var(--text-main, #0f172a);
+            margin: 0;
+        }
+        .ps-toggle-sub {
+            font-size: 0.72rem;
+            color: var(--text-muted, #64748b);
+            margin: 2px 0 0 0;
+        }
+        .ps-switch {
+            position: relative;
+            display: inline-block;
+            width: 44px;
+            height: 24px;
+            flex-shrink: 0;
+        }
+        .ps-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        .ps-slider {
+            position: absolute;
+            inset: 0;
+            cursor: pointer;
+            background: #cbd5e1;
+            border-radius: 9999px;
+            transition: background 0.18s ease;
+        }
+        .ps-slider::before {
+            content: '';
+            position: absolute;
+            width: 18px;
+            height: 18px;
+            left: 3px;
+            bottom: 3px;
+            border-radius: 9999px;
+            background: #ffffff;
+            transition: transform 0.18s ease;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+        }
+        .ps-switch input:checked + .ps-slider {
+            background: var(--primary, #1a73e8);
+        }
+        .ps-switch input:checked + .ps-slider::before {
+            transform: translateX(20px);
+        }
+        .ps-header-pill {
             display: inline-flex;
             align-items: center;
             gap: 5px;
@@ -715,7 +948,69 @@
         .ps-hp-short { display: none; }
         .ps-hp-full { display: inline; }
         @media (max-width: 640px) {
-            .ps-header-pill {
+            .ps-toggle-card {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            background: var(--surface, #ffffff);
+            border: 1px solid var(--border, #e2e8f0);
+            border-radius: 18px;
+            padding: 12px 16px;
+        }
+        .ps-toggle-info {
+            min-width: 0;
+        }
+        .ps-toggle-title {
+            font-size: 0.84rem;
+            font-weight: 700;
+            color: var(--text-main, #0f172a);
+            margin: 0;
+        }
+        .ps-toggle-sub {
+            font-size: 0.72rem;
+            color: var(--text-muted, #64748b);
+            margin: 2px 0 0 0;
+        }
+        .ps-switch {
+            position: relative;
+            display: inline-block;
+            width: 44px;
+            height: 24px;
+            flex-shrink: 0;
+        }
+        .ps-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        .ps-slider {
+            position: absolute;
+            inset: 0;
+            cursor: pointer;
+            background: #cbd5e1;
+            border-radius: 9999px;
+            transition: background 0.18s ease;
+        }
+        .ps-slider::before {
+            content: '';
+            position: absolute;
+            width: 18px;
+            height: 18px;
+            left: 3px;
+            bottom: 3px;
+            border-radius: 9999px;
+            background: #ffffff;
+            transition: transform 0.18s ease;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+        }
+        .ps-switch input:checked + .ps-slider {
+            background: var(--primary, #1a73e8);
+        }
+        .ps-switch input:checked + .ps-slider::before {
+            transform: translateX(20px);
+        }
+        .ps-header-pill {
                 height: 20px;
                 padding: 0 6px;
                 margin-left: 6px;
@@ -824,6 +1119,16 @@
                 </div>
             </div>
             <div class="ps-wrap">
+                <div class="ps-toggle-card">
+                    <div class="ps-toggle-info">
+                        <p class="ps-toggle-title">Show Header Usage Pill</p>
+                        <p class="ps-toggle-sub">Displays live R/W/D &amp; quota percentages in the top bar</p>
+                    </div>
+                    <label class="ps-switch" title="Show or hide header usage pill">
+                        <input type="checkbox" id="ps-toggle-ops-pill" ${isOpsPillEnabled() ? 'checked' : ''}>
+                        <span class="ps-slider"></span>
+                    </label>
+                </div>
 
                 <div class="ps-quota-grid">
                     <div class="ps-card">
@@ -946,6 +1251,15 @@
         el.querySelector('#ps-btn-back').addEventListener('click', () => {
             if (typeof window.showScreen === 'function') window.showScreen('screen-menu');
         });
+        const pillToggle = el.querySelector('#ps-toggle-ops-pill');
+        if (pillToggle) {
+            pillToggle.addEventListener('change', (e) => {
+                setOpsPillEnabled(e.target.checked);
+                if (window.ClaimPhotosModule && typeof window.ClaimPhotosModule.showPhotoToast === 'function') {
+                    window.ClaimPhotosModule.showPhotoToast(e.target.checked ? 'Header pill enabled' : 'Header pill hidden');
+                }
+            });
+        }
         el.querySelector('#ps-btn-refresh').addEventListener('click', () => refresh(true));
         el.querySelector('#ps-btn-fetch-usage').addEventListener('click', async (e) => {
             const btn = e.currentTarget;
@@ -1369,6 +1683,8 @@
         installDataUsageHooks();
         setTimeout(installDataUsageHooks, 1500);
         setTimeout(installDataUsageHooks, 4000);
+        applyOpsPillVisibility(isOpsPillEnabled());
+        setTimeout(pullOpsPillPref, 2200);
         renderHeaderPill();
     }
 
@@ -1406,7 +1722,7 @@
 
     return {
         name: 'PhotoStorageModule',
-        version: '1.9.0',
+        version: '2.0.0',
         init,
         open,
         refresh,

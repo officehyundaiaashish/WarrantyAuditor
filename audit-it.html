@@ -8007,13 +8007,6 @@
                     }
                 }
             </style>
-            <button type="button" id="header-ndms-portal-btn" onclick="if(window.NdmsPortalModule) window.NdmsPortalModule.open(); else showScreen('screen-ndms-portal');" title="Open Live NDMS Portal" aria-label="Open Live NDMS Portal">
-                <span class="hdr-portal-dot"></span>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;flex-shrink:0;">
-                    <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
-                </svg>
-                <span><span class="hdr-portal-prefix">NDMS </span>Portal</span>
-            </button>
             <!-- Live Refresh button (always visible on every screen, PC & mobile) -->
             <style>
                 @keyframes headerRefreshSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
@@ -8028,6 +8021,13 @@
                 <span class="ops-sep" style="opacity:0.35;margin:0 1px;">|</span>
                 <span id="ops-pill-m-wrap" style="color:var(--primary,#1a73e8);">M<span class="ops-colon">:</span><b id="ops-pill-m">—</b></span>
                 <span id="ops-pill-q-wrap" style="color:var(--text-muted,#64748b);">Q<span class="ops-colon">:</span><b id="ops-pill-q">0%</b></span>
+            </button>
+            <button type="button" id="header-ndms-portal-btn" onclick="if(window.NdmsPortalModule) window.NdmsPortalModule.open(); else showScreen('screen-ndms-portal');" title="Open Live NDMS Portal" aria-label="Open Live NDMS Portal">
+                <span class="hdr-portal-dot"></span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;flex-shrink:0;">
+                    <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                </svg>
+                <span><span class="hdr-portal-prefix">NDMS </span>Portal</span>
             </button>
             <button class="theme-toggle" id="header-refresh-btn" onclick="refreshCurrentScreenLive()" title="Refresh latest data" aria-label="Refresh latest data" style="display:flex;">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
@@ -9926,6 +9926,7 @@
                     <label class="perm-box"><input type="checkbox" value="screen-reports"> Reports Export</label>
                     <label class="perm-box"><input type="checkbox" value="screen-backup"> Backup &amp; Restore</label>
                     <label class="perm-box"><input type="checkbox" value="screen-settings"> Custom Codes</label>
+                    <label class="perm-box"><input type="checkbox" value="screen-photo-storage"> Media &amp; Quota</label>
                     <label class="perm-box"><input type="checkbox" value="screen-faq"> FAQ's</label>
                     <label class="perm-box"><input type="checkbox" value="screen-security"> Security Settings</label>
                     <label class="perm-box" style="border-color:var(--danger);"><input type="checkbox"
@@ -17825,7 +17826,7 @@ Upload the correct file.`);
             if (e.key === 'Escape') {
                 e.preventDefault();
                 if (workspaceActive) { requestExitWorkspace(); return; } // #8
-                const screens = ['screen-dashboard', 'screen-archive', 'screen-reports', 'screen-security', 'screen-backup', 'screen-settings', 'screen-new-audit', 'screen-freight-claims', 'screen-sublet-claims', 'screen-ndms-claims', 'screen-ndms-portal'];
+                const screens = ['screen-dashboard', 'screen-archive', 'screen-reports', 'screen-security', 'screen-backup', 'screen-settings', 'screen-new-audit', 'screen-freight-claims', 'screen-sublet-claims', 'screen-ndms-claims', 'screen-ndms-portal', 'screen-photo-storage'];
                 for (const sid of screens) {
                     if (document.getElementById(sid).classList.contains('active')) {
                         showScreen('screen-menu'); return;
@@ -19450,6 +19451,7 @@ Upload the correct file.`);
                         { id: 'screen-reports', label: 'Reports Export' },
                         { id: 'screen-backup', label: 'Backup & Restore' },
                         { id: 'screen-settings', label: 'Custom Codes' },
+                        { id: 'screen-photo-storage', label: 'Media & Quota' },
                         { id: 'screen-faq', label: "FAQ's" },
                         { id: 'screen-security', label: 'Security Settings' },
                         { id: 'screen-users', label: 'User Management' },
@@ -20434,7 +20436,7 @@ Upload the correct file.`);
     <!-- Sublet Claims Module (Self-Contained Module Script) -->
     <script src="modules/sublet_claims/sublet_claims.js?v=1.0.9"></script>
     <script src="modules/claim_photos/claim_photos.js?v=1.8.0"></script>
-    <script src="modules/photo_storage/photo_storage.js?v=1.9.0"></script>
+    <script src="modules/photo_storage/photo_storage.js?v=2.0.0"></script>
     <!-- Home Menu Reorder Module (Self-Contained Module Script) -->
     <script src="modules/menu_reorder/menu_reorder.js?v=1.0.2"></script>
     <!-- Per-User UI Preferences Cloud Sync Module -->
@@ -21326,6 +21328,7 @@ Upload the correct file.`);
                 'screen-new-audit': 'New Audit',
                 'screen-reports': 'Reports',
                 'screen-settings': 'Settings',
+                'screen-photo-storage': 'Media & Quota',
                 'screen-security': 'Security',
                 'screen-users': 'Users',
                 'screen-backup': 'Backup',
@@ -21334,7 +21337,7 @@ Upload the correct file.`);
             const GROUPS = [
                 { name: 'Audit', ids: ['screen-workspace', 'screen-new-audit', 'screen-archive', 'screen-dashboard', 'screen-reports'] },
                 { name: 'Claims & Ledgers', ids: ['screen-ndms-portal', 'screen-ndms-claims', 'screen-freight-claims', 'screen-sublet-claims', 'screen-mrs-assigner'] },
-                { name: 'System', ids: ['screen-settings', 'screen-security', 'screen-users', 'screen-backup', 'screen-faq'] }
+                { name: 'System', ids: ['screen-photo-storage', 'screen-settings', 'screen-security', 'screen-users', 'screen-backup', 'screen-faq'] }
             ];
             const openTabs = [];
             const tabPositions = {};
