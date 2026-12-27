@@ -104,26 +104,38 @@
         .cp-actions.cp-pc-only {
             grid-template-columns: 1fr;
         }
+        .cp-find-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            width: 100%;
+        }
+        .cp-find-text {
+            flex: 1 1 auto;
+            min-width: 0;
+        }
         .cp-table-badge {
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            gap: 5px;
-            margin-left: 6px;
+            gap: 4px;
+            margin-left: auto;
             height: 24px;
             min-width: 44px;
             padding: 0 9px;
             border-radius: 9999px;
-            border: 1px solid color-mix(in srgb, var(--primary, #1a73e8) 34%, transparent);
+            border: 1px solid color-mix(in srgb, var(--primary, #1a73e8) 32%, transparent);
             background: color-mix(in srgb, var(--primary, #1a73e8) 10%, var(--surface, #ffffff));
             color: var(--primary, #1a73e8);
-            font-size: 0.72rem;
+            font-size: 0.7rem;
             font-weight: 700;
             font-variant-numeric: tabular-nums;
             line-height: 1;
             cursor: pointer;
             vertical-align: middle;
             white-space: nowrap;
+            flex-shrink: 0;
             box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
             transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
         }
@@ -1104,6 +1116,12 @@
         if (!cell || !entry || !Array.isArray(entry.photos)) return;
         const valid = entry.photos.filter(p => p && p.url);
         if (!valid.length) return;
+        const existingText = cell.textContent || '';
+        const rowWrap = document.createElement('div');
+        rowWrap.className = 'cp-find-row';
+        const textSpan = document.createElement('span');
+        textSpan.className = 'cp-find-text';
+        textSpan.textContent = existingText;
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'cp-table-badge';
@@ -1115,7 +1133,10 @@
             injectStyles();
             openGallery(valid, 0, options || { allowDelete: false });
         });
-        cell.appendChild(btn);
+        rowWrap.appendChild(textSpan);
+        rowWrap.appendChild(btn);
+        cell.textContent = '';
+        cell.appendChild(rowWrap);
     }
 
     function renderGrid() {
@@ -1191,7 +1212,7 @@
 
     return {
         name: 'ClaimPhotosModule',
-        version: '1.4.0',
+        version: '1.4.1',
         config,
         init,
         loadEntry,

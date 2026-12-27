@@ -404,6 +404,75 @@
             font-size: 0.84rem;
             outline: none;
         }
+        .ps-group-list {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+        .ps-group-card {
+            border: 1px solid var(--border, #e2e8f0);
+            border-radius: 18px;
+            overflow: hidden;
+            background: var(--bg-base, #f8fafc);
+        }
+        .ps-group-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 11px 14px;
+            background: var(--surface, #ffffff);
+            border-bottom: 1px solid var(--border, #e2e8f0);
+        }
+        .ps-group-title {
+            font-size: 0.88rem;
+            font-weight: 800;
+            color: var(--text-main, #0f172a);
+        }
+        .ps-group-pill {
+            padding: 3px 10px;
+            border-radius: 9999px;
+            background: color-mix(in srgb, var(--primary, #1a73e8) 10%, transparent);
+            color: var(--primary, #1a73e8);
+            font-size: 0.7rem;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+        .ps-claim-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            padding: 12px;
+        }
+        .ps-claim-group {
+            background: var(--surface, #ffffff);
+            border: 1px solid var(--border, #e2e8f0);
+            border-radius: 14px;
+            padding: 11px 12px;
+        }
+        .ps-claim-head {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 8px;
+            flex-wrap: wrap;
+        }
+        .ps-claim-id {
+            font-size: 0.84rem;
+            font-weight: 800;
+            color: var(--text-main, #0f172a);
+        }
+        .ps-claim-meta {
+            font-size: 0.72rem;
+            color: var(--text-muted, #64748b);
+            margin-top: 2px;
+        }
+        .ps-claim-thumbs {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+            gap: 8px;
+        }
         .ps-gallery {
             display: grid;
             grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
@@ -624,7 +693,76 @@
         .ps-global-warn { border-radius: 18px; }
             .ps-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
             .ps-ops-grid { grid-template-columns: 1fr; }
-            .ps-gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+            .ps-group-list {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+        .ps-group-card {
+            border: 1px solid var(--border, #e2e8f0);
+            border-radius: 18px;
+            overflow: hidden;
+            background: var(--bg-base, #f8fafc);
+        }
+        .ps-group-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 11px 14px;
+            background: var(--surface, #ffffff);
+            border-bottom: 1px solid var(--border, #e2e8f0);
+        }
+        .ps-group-title {
+            font-size: 0.88rem;
+            font-weight: 800;
+            color: var(--text-main, #0f172a);
+        }
+        .ps-group-pill {
+            padding: 3px 10px;
+            border-radius: 9999px;
+            background: color-mix(in srgb, var(--primary, #1a73e8) 10%, transparent);
+            color: var(--primary, #1a73e8);
+            font-size: 0.7rem;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+        .ps-claim-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            padding: 12px;
+        }
+        .ps-claim-group {
+            background: var(--surface, #ffffff);
+            border: 1px solid var(--border, #e2e8f0);
+            border-radius: 14px;
+            padding: 11px 12px;
+        }
+        .ps-claim-head {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 8px;
+            flex-wrap: wrap;
+        }
+        .ps-claim-id {
+            font-size: 0.84rem;
+            font-weight: 800;
+            color: var(--text-main, #0f172a);
+        }
+        .ps-claim-meta {
+            font-size: 0.72rem;
+            color: var(--text-muted, #64748b);
+            margin-top: 2px;
+        }
+        .ps-claim-thumbs {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+            gap: 8px;
+        }
+        .ps-gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
         }
         `;
         document.head.appendChild(style);
@@ -638,8 +776,8 @@
             <div class="ps-wrap">
                 <div class="ps-topbar">
                     <div class="ps-title-group">
-                        <h2>Photo Storage</h2>
-                        <p>Claim media usage, access activity, and uploaded image library</p>
+                        <h2>Media &amp; Quota</h2>
+                        <p>Claim photos grouped by audit, plus real-time usage &amp; daily limits</p>
                     </div>
                     <div class="ps-btn-row">
                         <button type="button" class="ps-pill-btn" id="ps-btn-refresh">Refresh</button>
@@ -783,7 +921,7 @@
 
         const pushFromSession = (auditKey, session) => {
             if (!session || !session.auditData || typeof session.auditData !== 'object') return;
-            const month = (dbIdx[auditKey] && dbIdx[auditKey].month) || session.month || '';
+            const month = (dbIdx[auditKey] && dbIdx[auditKey].month) || session.month || 'General';
             Object.keys(session.auditData).forEach(claimNo => {
                 const entry = session.auditData[claimNo];
                 if (!entry || !Array.isArray(entry.photos)) return;
@@ -958,48 +1096,97 @@
             return;
         }
 
-        const grid = document.createElement('div');
-        grid.className = 'ps-gallery';
+        // Group by Audit Month → Claim No
+        const monthMap = new Map();
         filtered.forEach(item => {
-            const p = item.photo;
-            const dateTxt = p.uploadedAt ? new Date(p.uploadedAt).toLocaleDateString() : '';
-            const card = document.createElement('div');
-            card.className = 'ps-item';
-            const dlUrl = p.url && p.url.includes('/upload/') ? p.url.replace('/upload/', '/upload/fl_attachment/') : p.url;
-            card.innerHTML = `
-                <img src="${escHtml(p.url)}" alt="${escHtml(item.claimNo)}" loading="lazy">
-                <div class="ps-item-body">
-                    <div class="ps-item-claim">${escHtml(item.claimNo)}</div>
-                    <div class="ps-item-meta">${escHtml([item.month, fmtBytes(p.bytes), dateTxt].filter(Boolean).join(' • '))}</div>
-                    <div class="ps-item-actions">
-                        <button type="button" class="ps-mini-btn view">View</button>
-                        <a class="ps-mini-btn" href="${escHtml(dlUrl)}" download="${escHtml(p.name || 'claim-photo.jpg')}" target="_blank" rel="noopener">Save</a>
-                        <button type="button" class="ps-mini-btn del">Delete</button>
-                    </div>
-                </div>
-            `;
-            const openView = () => {
-                if (window.ClaimPhotosModule && typeof window.ClaimPhotosModule.openGallery === 'function') {
-                    window.ClaimPhotosModule.openGallery([p], 0, {
-                        allowDelete: true,
-                        details: {
-                            claimNo: item.claimNo,
-                            statusLabel: item.month || 'Photo Storage',
-                            findings: item.findings || '-',
-                            remark: item.remark || '-'
-                        },
-                        onDelete: () => deletePhotoItem(item)
-                    });
-                    renderStats();
-                }
-            };
-            card.querySelector('img').addEventListener('click', openView);
-            card.querySelector('.view').addEventListener('click', openView);
-            card.querySelector('.del').addEventListener('click', () => deletePhotoItem(item));
-            grid.appendChild(card);
+            const mKey = item.month || 'General';
+            if (!monthMap.has(mKey)) monthMap.set(mKey, new Map());
+            const claimMap = monthMap.get(mKey);
+            if (!claimMap.has(item.claimNo)) claimMap.set(item.claimNo, []);
+            claimMap.get(item.claimNo).push(item);
         });
+
+        const listEl = document.createElement('div');
+        listEl.className = 'ps-group-list';
+
+        monthMap.forEach((claimMap, monthLabel) => {
+            const monthItems = Array.from(claimMap.values()).flat();
+            const monthBytes = monthItems.reduce((s, x) => s + (Number(x.photo && x.photo.bytes) || 0), 0);
+
+            const groupCard = document.createElement('div');
+            groupCard.className = 'ps-group-card';
+            groupCard.innerHTML = `
+                <div class="ps-group-head">
+                    <span class="ps-group-title">${escHtml(monthLabel)}</span>
+                    <span class="ps-group-pill">${monthItems.length} photo${monthItems.length === 1 ? '' : 's'} • ${escHtml(fmtBytes(monthBytes))}</span>
+                </div>
+                <div class="ps-claim-list"></div>
+            `;
+            const claimListEl = groupCard.querySelector('.ps-claim-list');
+
+            claimMap.forEach((claimItems, claimNo) => {
+                const first = claimItems[0];
+                const claimEl = document.createElement('div');
+                claimEl.className = 'ps-claim-group';
+                const metaLine = [first.findings, first.remark].filter(Boolean).join(' — ');
+                claimEl.innerHTML = `
+                    <div class="ps-claim-head">
+                        <div>
+                            <div class="ps-claim-id">${escHtml(claimNo)}</div>
+                            ${metaLine ? `<div class="ps-claim-meta">${escHtml(metaLine)}</div>` : ''}
+                        </div>
+                        <span class="ps-group-pill">${claimItems.length}</span>
+                    </div>
+                    <div class="ps-claim-thumbs"></div>
+                `;
+                const thumbsEl = claimEl.querySelector('.ps-claim-thumbs');
+                const claimPhotos = claimItems.map(ci => ci.photo);
+
+                claimItems.forEach((item, idx) => {
+                    const p = item.photo;
+                    const dlUrl = p.url && p.url.includes('/upload/') ? p.url.replace('/upload/', '/upload/fl_attachment/') : p.url;
+                    const card = document.createElement('div');
+                    card.className = 'ps-item';
+                    card.innerHTML = `
+                        <img src="${escHtml(p.url)}" alt="${escHtml(claimNo)}" loading="lazy">
+                        <div class="ps-item-body">
+                            <div class="ps-item-meta">${escHtml(fmtBytes(p.bytes))}</div>
+                            <div class="ps-item-actions">
+                                <button type="button" class="ps-mini-btn view">View</button>
+                                <a class="ps-mini-btn" href="${escHtml(dlUrl)}" download="${escHtml(p.name || 'claim-photo.jpg')}" target="_blank" rel="noopener">Save</a>
+                                <button type="button" class="ps-mini-btn del">Del</button>
+                            </div>
+                        </div>
+                    `;
+                    const openView = () => {
+                        if (window.ClaimPhotosModule && typeof window.ClaimPhotosModule.openGallery === 'function') {
+                            window.ClaimPhotosModule.openGallery(claimPhotos, idx, {
+                                allowDelete: true,
+                                details: {
+                                    claimNo,
+                                    statusLabel: monthLabel,
+                                    findings: first.findings || '-',
+                                    remark: first.remark || '-'
+                                },
+                                onDelete: () => deletePhotoItem(item)
+                            });
+                            renderStats();
+                        }
+                    };
+                    card.querySelector('img').addEventListener('click', openView);
+                    card.querySelector('.view').addEventListener('click', openView);
+                    card.querySelector('.del').addEventListener('click', () => deletePhotoItem(item));
+                    thumbsEl.appendChild(card);
+                });
+
+                claimListEl.appendChild(claimEl);
+            });
+
+            listEl.appendChild(groupCard);
+        });
+
         wrap.innerHTML = '';
-        wrap.appendChild(grid);
+        wrap.appendChild(listEl);
     }
 
     async function refresh() {
@@ -1042,7 +1229,7 @@
 
     return {
         name: 'PhotoStorageModule',
-        version: '1.2.1',
+        version: '1.3.0',
         init,
         open,
         refresh,
