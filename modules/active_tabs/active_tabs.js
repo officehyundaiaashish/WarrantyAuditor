@@ -79,7 +79,6 @@
     const pinnedSet = new Set();
 
     let activeId = HOME_ID;
-    let viewMode = 'hierarchy'; // 'hierarchy' | 'grouped'
     let searchTerm = '';
     let pendingCloseId = null;
     let pendingCloseAll = false;
@@ -89,8 +88,7 @@
 
     function loadPrefs() {
         try {
-            const m = localStorage.getItem(PREF_MODE_KEY);
-            if (m === 'hierarchy' || m === 'grouped') viewMode = m;
+            localStorage.removeItem(PREF_MODE_KEY);
             const pins = JSON.parse(localStorage.getItem(PREF_PINS_KEY) || '[]');
             if (Array.isArray(pins)) pins.forEach(id => { if (LABELS[id] && id !== HOME_ID) pinnedSet.add(id); });
         } catch (_) {}
@@ -98,7 +96,6 @@
 
     function savePrefs() {
         try {
-            localStorage.setItem(PREF_MODE_KEY, viewMode);
             localStorage.setItem(PREF_PINS_KEY, JSON.stringify(Array.from(pinnedSet)));
         } catch (_) {}
     }
@@ -629,13 +626,6 @@
             <div class="wa-st-crumb-bar" id="wa-st-crumb-bar"></div>
             <div class="wa-st-tools">
                 <input type="search" id="wa-st-search" class="wa-st-search" placeholder="Search tabs or jump to screen..." autocomplete="off">
-                <div class="wa-st-seg-row">
-                    <div class="wa-st-seg" role="tablist" aria-label="View mode">
-                        <button type="button" class="wa-st-seg-btn" data-mode="hierarchy">Hierarchy</button>
-                        <button type="button" class="wa-st-seg-btn" data-mode="grouped">Grouped</button>
-                    </div>
-                    <span class="wa-st-hint">Alt+T • Alt+←</span>
-                </div>
             </div>
             <div class="wa-st-list" id="wa-st-list"></div>
             <div id="wa-st-bulk-warn"></div>
@@ -663,16 +653,6 @@
         panel.querySelector('#wa-st-search').addEventListener('input', (e) => {
             searchTerm = String(e.target.value || '').trim().toLowerCase();
             render();
-        });
-        panel.querySelectorAll('.wa-st-seg-btn').forEach(btn => {
-            btn.addEventListener('click', () => {
-                const mode = btn.getAttribute('data-mode');
-                if (mode === 'hierarchy' || mode === 'grouped') {
-                    viewMode = mode;
-                    savePrefs();
-                    render();
-                }
-            });
         });
         panel.querySelector('#wa-st-close-others').addEventListener('click', closeOthers);
         panel.querySelector('#wa-st-close-all').addEventListener('click', requestCloseAll);
@@ -960,11 +940,6 @@
             });
         }
 
-        // View mode toggle state
-        panel.querySelectorAll('.wa-st-seg-btn').forEach(btn => {
-            btn.classList.toggle('active', btn.getAttribute('data-mode') === viewMode);
-        });
-
         // Bulk warning banner
         const bulkWarn = panel.querySelector('#wa-st-bulk-warn');
         if (bulkWarn) {
@@ -995,23 +970,22 @@
 
         let html = '';
         if (matchingOpen.length) {
-            if (viewMode === 'hierarchy' && !q) {
-                buildHierarchyRows(matchingOpen).forEach(r => {
-                    html += renderTabRow(r.id, r.depth);
-                });
-            } else {
-                const rendered = new Set();
-                GROUPS.forEach(g => {
-                    const inGroup = g.ids.filter(id => matchingOpen.includes(id));
-                    if (!inGroup.length) return;
-                    html += `<div class="wa-st-group-title">${esc(g.name)}</div>`;
-                    inGroup.forEach(id => { rendered.add(id); html += renderTabRow(id, 0); });
-                });
-                const others = matchingOpen.filter(id => !rendered.has(id));
-                if (others.length) {
-                    html += `<div class="wa-st-group-title">Other</div>`;
-                    others.forEach(id => { html += renderTabRow(id, 0); });
-                }
+            const pinned = matchingOpen.filter(id => pinnedSet.has(id));
+            if (pinned.length) {
+                html += `<div class="wa-st-group-title">Pinned</div>`;
+                pinned.forEach(id => { html += renderTabRow(id, 0); });
+            }
+            const rendered = new Set(pinned);
+            GROUPS.forEach(g => {
+                const inGroup = g.ids.filter(id => matchingOpen.includes(id) && !rendered.has(id));
+                if (!inGroup.length) return;
+                html += `<div class="wa-st-group-title">${esc(g.name)}</div>`;
+                inGroup.forEach(id => { rendered.add(id); html += renderTabRow(id, 0); });
+            });
+            const others = matchingOpen.filter(id => !rendered.has(id));
+            if (others.length) {
+                html += `<div class="wa-st-group-title">Other</div>`;
+                others.forEach(id => { html += renderTabRow(id, 0); });
             }
         } else if (!q) {
             html = `<div class="wa-st-empty">No open tabs yet.<br>Search below or pick a screen from Home.</div>`;
@@ -1247,7 +1221,7 @@
 
     return {
         name: 'ActiveTabsModule',
-        version: '1.0.0',
+        version: '1.1.0',
         init,
         trackScreen,
         goBack,
