@@ -13221,7 +13221,22 @@
                 const findCell = tr.querySelector('.claim-findings');
                 findCell.textContent = formatEntryFindings(entry);
                 if (window.ClaimPhotosModule && typeof window.ClaimPhotosModule.appendPhotoBadge === 'function') {
-                    window.ClaimPhotosModule.appendPhotoBadge(findCell, entry);
+                    window.ClaimPhotosModule.appendPhotoBadge(findCell, entry, {
+                        allowDelete: false,
+                        details: {
+                            claimNo: claimNo,
+                            statusLabel: auditMonthLabel ? `Audit Month: ${auditMonthLabel}` : '',
+                            regNo: getNdmsRegNo(row, dashColMap) || '-',
+                            roNo: row[dashColMap.ro_no] || '-',
+                            claimType: row[dashColMap.claim_type] || '-',
+                            causalPart: row[dashColMap.causal_part] || '-',
+                            partDesc: row[dashColMap.part_desc] || '-',
+                            prodDate: row[dashColMap.prod_date] || '-',
+                            amount: row[dashColMap.amount] || '-',
+                            findings: formatEntryFindings(entry) || '-',
+                            remark: entry.optional_remark || '-'
+                        }
+                    });
                 }
                 tr.querySelector('.claim-remarks').textContent = entry.optional_remark || '-';
                 frag.appendChild(tr);
@@ -13931,7 +13946,33 @@
                 const findCell = tr.querySelector('.claim-findings');
                 findCell.textContent = formatEntryFindings(entry);
                 if (window.ClaimPhotosModule && typeof window.ClaimPhotosModule.appendPhotoBadge === 'function') {
-                    window.ClaimPhotosModule.appendPhotoBadge(findCell, entry);
+                    window.ClaimPhotosModule.appendPhotoBadge(findCell, entry, {
+                        allowDelete: true,
+                        details: {
+                            claimNo: claimNo,
+                            statusLabel: 'Audit Workspace',
+                            regNo: getNdmsRegNo(row, colMap) || '-',
+                            roNo: row[colMap.ro_no] || '-',
+                            claimType: row[colMap.claim_type] || '-',
+                            causalPart: row[colMap.causal_part] || '-',
+                            partDesc: row[colMap.part_desc] || '-',
+                            prodDate: row[colMap.prod_date] || '-',
+                            amount: row[colMap.amount] || '-',
+                            findings: formatEntryFindings(entry) || '-',
+                            remark: entry.optional_remark || '-'
+                        },
+                        onDelete: (removed, remaining) => {
+                            if (currentAuditData[claimNo]) {
+                                if (remaining.length > 0) currentAuditData[claimNo].photos = remaining;
+                                else delete currentAuditData[claimNo].photos;
+                                updateWorkspaceDirtyUI();
+                                renderTable();
+                                if (typeof showToast === 'function') {
+                                    showToast('Photo deleted. Tap Save to sync.', 'info', 2500);
+                                }
+                            }
+                        }
+                    });
                 }
                 tr.querySelector('.claim-remarks').textContent = entry.optional_remark || '-';
                 frag.appendChild(tr);
@@ -19754,7 +19795,7 @@ Upload the correct file.`);
     <script src="modules/freight_claims/freight_claims.js?v=1.2.2"></script>
     <!-- Sublet Claims Module (Self-Contained Module Script) -->
     <script src="modules/sublet_claims/sublet_claims.js?v=1.0.9"></script>
-    <script src="modules/claim_photos/claim_photos.js?v=1.1.0"></script>
+    <script src="modules/claim_photos/claim_photos.js?v=1.2.0"></script>
     <!-- Home Menu Reorder Module (Self-Contained Module Script) -->
     <script src="modules/menu_reorder/menu_reorder.js?v=1.0.2"></script>
     <!-- Per-User UI Preferences Cloud Sync Module -->

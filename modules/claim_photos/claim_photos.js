@@ -1,7 +1,7 @@
 /**
- * WarrantyAuditor — Claim Photos Module (Cloudinary Unsigned Upload)
+ * WarrantyAuditor — Claim Photos Module (Cloudinary Unsigned Upload + Vercel Delete)
  * Standalone UMD module mounted inside #audit-modal (Entry Maker).
- * Compresses photos client-side before upload to stay well within Cloudinary's free tier.
+ * Compresses photos aggressively like WhatsApp (~45–95 KB JPEG) while keeping tags crisp.
  */
 (function (root, factory) {
     if (typeof define === 'function' && define.amd) {
@@ -19,8 +19,8 @@
         uploadPreset: 'warranty-auditor',
         folder: 'warranty-auditor',
         deleteEndpoint: 'https://warranty-auditor.vercel.app/api/cloudinary-delete',
-        maxDimension: 1280,
-        jpegQuality: 0.68,
+        maxDimension: 1024,
+        jpegQuality: 0.58,
         maxPhotos: 10
     };
 
@@ -29,6 +29,14 @@
     let photos = []; // [{ url, publicId, name, bytes, uploadedAt }]
     let initialized = false;
     let isUploading = false;
+
+    function escHtml(v) {
+        return String(v == null ? '' : v)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
 
     function injectStyles() {
         if (document.getElementById('claim-photos-styles')) return;
@@ -181,45 +189,246 @@
             background: rgba(239, 68, 68, 0.92);
             color: #ffffff;
         }
+
+        /* ── Card Lightbox with Zoom & Claim Details ── */
         .cp-lightbox {
             position: fixed;
             inset: 0;
             z-index: 99999;
-            background: rgba(0, 0, 0, 0.88);
+            background: rgba(15, 23, 42, 0.82);
+            backdrop-filter: blur(6px);
             display: flex;
-            flex-direction: column;
             align-items: center;
             justify-content: center;
-            padding: 16px;
-            gap: 12px;
+            padding: 14px;
         }
-        .cp-lightbox img {
-            max-width: 100%;
-            max-height: 78vh;
-            border-radius: 14px;
-            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+        .cp-card {
+            width: 100%;
+            max-width: 980px;
+            max-height: 92vh;
+            background: var(--surface, #ffffff);
+            color: var(--text-main, #0f172a);
+            border: 1px solid var(--border, #e2e8f0);
+            border-radius: 22px;
+            overflow: hidden;
+            display: grid;
+            grid-template-columns: minmax(0, 1.45fr) minmax(260px, 0.85fr);
+            box-shadow: 0 24px 70px rgba(0, 0, 0, 0.45);
         }
-        .cp-lightbox-bar {
+        .cp-card.cp-no-details {
+            grid-template-columns: 1fr;
+            max-width: 820px;
+        }
+        .cp-stage-col {
             display: flex;
-            gap: 10px;
+            flex-direction: column;
+            min-width: 0;
+            min-height: 0;
+            background: #0b1220;
+        }
+        .cp-stage {
+            position: relative;
+            flex: 1 1 auto;
+            min-height: 300px;
+            max-height: 76vh;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            touch-action: none;
+            user-select: none;
+        }
+        .cp-stage img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+            transform-origin: center center;
+            transition: transform 0.14s ease-out;
+            cursor: zoom-in;
+            will-change: transform;
+        }
+        .cp-stage img.zoomed {
+            cursor: grab;
+        }
+        .cp-stage img.dragging {
+            cursor: grabbing;
+            transition: none;
+        }
+        .cp-counter-pill {
+            position: absolute;
+            top: 12px;
+            left: 12px;
+            padding: 4px 10px;
+            border-radius: 9999px;
+            background: rgba(15, 23, 42, 0.72);
+            color: #fff;
+            font-size: 0.72rem;
+            font-weight: 700;
+            backdrop-filter: blur(4px);
+        }
+        .cp-zoom-bar {
+            position: absolute;
+            bottom: 12px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 4px 6px;
+            border-radius: 9999px;
+            background: rgba(15, 23, 42, 0.78);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            backdrop-filter: blur(6px);
+        }
+        .cp-z-btn {
+            min-width: 32px;
+            height: 30px;
+            padding: 0 9px;
+            border: none;
+            border-radius: 9999px;
+            background: transparent;
+            color: #ffffff;
+            font-size: 0.85rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .cp-z-btn:hover {
+            background: rgba(255, 255, 255, 0.18);
+        }
+        .cp-z-val {
+            color: #e2e8f0;
+            font-size: 0.72rem;
+            font-weight: 700;
+            min-width: 40px;
+            text-align: center;
+        }
+        .cp-stage-footer {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 10px 12px;
+            background: #111827;
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
         }
         .cp-lb-btn {
-            padding: 9px 18px;
+            padding: 8px 15px;
             border-radius: 9999px;
-            border: 1px solid rgba(255, 255, 255, 0.25);
-            background: rgba(255, 255, 255, 0.14);
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            background: rgba(255, 255, 255, 0.12);
             color: #ffffff;
-            font-size: 0.84rem;
+            font-size: 0.8rem;
             font-weight: 600;
             cursor: pointer;
             text-decoration: none;
             display: inline-flex;
             align-items: center;
-            gap: 6px;
+            gap: 5px;
         }
+        .cp-lb-btn:hover { background: rgba(255, 255, 255, 0.2); }
         .cp-lb-btn.primary {
             background: var(--primary, #1a73e8);
             border-color: var(--primary, #1a73e8);
+        }
+        .cp-lb-btn.danger {
+            background: #dc2626;
+            border-color: #dc2626;
+        }
+        .cp-details-col {
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+            overflow-y: auto;
+            padding: 16px;
+            background: var(--surface, #ffffff);
+            border-left: 1px solid var(--border, #e2e8f0);
+        }
+        .cp-details-head {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 12px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--border, #e2e8f0);
+        }
+        .cp-details-claim {
+            font-size: 1rem;
+            font-weight: 800;
+            color: var(--text-main, #0f172a);
+            margin: 0;
+            word-break: break-all;
+        }
+        .cp-details-sub {
+            font-size: 0.75rem;
+            color: var(--text-muted, #64748b);
+            margin: 2px 0 0 0;
+        }
+        .cp-close-x {
+            width: 32px;
+            height: 32px;
+            border: 1px solid var(--border, #e2e8f0);
+            border-radius: 9999px;
+            background: var(--bg-base, #f1f5f9);
+            color: var(--text-main, #0f172a);
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            font-weight: 700;
+        }
+        .cp-detail-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+        .cp-detail-item {
+            padding: 8px 10px;
+            border-radius: 12px;
+            background: var(--bg-base, #f8fafc);
+            border: 1px solid var(--border, #e2e8f0);
+        }
+        .cp-detail-item.full {
+            grid-column: 1 / -1;
+        }
+        .cp-d-lbl {
+            display: block;
+            font-size: 0.64rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            color: var(--text-muted, #64748b);
+            margin-bottom: 2px;
+        }
+        .cp-d-val {
+            display: block;
+            font-size: 0.79rem;
+            font-weight: 600;
+            color: var(--text-main, #0f172a);
+            word-break: break-word;
+        }
+        @media (max-width: 768px) {
+            .cp-lightbox { padding: 8px; }
+            .cp-card {
+                grid-template-columns: 1fr;
+                max-height: 94vh;
+                overflow-y: auto;
+                border-radius: 20px;
+            }
+            .cp-stage {
+                min-height: 260px;
+                height: 46vh;
+            }
+            .cp-details-col {
+                border-left: none;
+                border-top: 1px solid var(--border, #e2e8f0);
+                padding: 14px;
+            }
         }
         `;
         document.head.appendChild(style);
@@ -337,6 +546,8 @@
                     const ctx = canvas.getContext('2d');
                     ctx.fillStyle = '#ffffff';
                     ctx.fillRect(0, 0, w, h);
+                    ctx.imageSmoothingEnabled = true;
+                    ctx.imageSmoothingQuality = 'high';
                     ctx.drawImage(img, 0, 0, w, h);
                     canvas.toBlob(
                         blob => (blob ? resolve(blob) : reject(new Error('Image compression failed.'))),
@@ -401,7 +612,8 @@
                 done++;
                 renderGrid();
             }
-            setStatus(`Uploaded ${done} photo${done > 1 ? 's' : ''}. Tap Save Audit Entry to link.`, false);
+            const kb = photos.length ? Math.round((photos[photos.length - 1].bytes || 0) / 1024) : 0;
+            setStatus(`Uploaded ${done} photo${done > 1 ? 's' : ''}${kb ? ` (~${kb} KB)` : ''}. Tap Save Audit Entry to link.`, false);
         } catch (err) {
             setStatus(err && err.message ? err.message : 'Upload failed.', true);
         } finally {
@@ -426,10 +638,26 @@
         } catch (_) {}
     }
 
-    function openGallery(photoList, startIndex) {
-        const list = (Array.isArray(photoList) ? photoList : []).filter(p => p && p.url);
+    function openGallery(photoList, startIndex, options) {
+        injectStyles();
+        const opts = options || {};
+        const list = (Array.isArray(photoList) ? photoList : []).filter(p => p && p.url).slice();
         if (!list.length) return;
+
+        const details = opts.details || null;
+        const allowDelete = Boolean(opts.allowDelete);
+        const onDelete = typeof opts.onDelete === 'function' ? opts.onDelete : null;
+
         let idx = Math.max(0, Math.min(list.length - 1, Number(startIndex) || 0));
+        let zoom = 1;
+        let panX = 0;
+        let panY = 0;
+        let dragging = false;
+        let dragStartX = 0;
+        let dragStartY = 0;
+        let pinchStartDist = 0;
+        let pinchStartZoom = 1;
+        let lastTapTime = 0;
 
         const existing = document.getElementById('cp-lightbox');
         if (existing) existing.remove();
@@ -438,40 +666,223 @@
         wrap.id = 'cp-lightbox';
         wrap.className = 'cp-lightbox';
 
-        const renderLb = () => {
+        const detailItemsHtml = details ? [
+            { lbl: 'Reg No', val: details.regNo, full: false },
+            { lbl: 'R/O No', val: details.roNo, full: false },
+            { lbl: 'Claim Type', val: details.claimType, full: false },
+            { lbl: 'Amount', val: details.amount, full: false },
+            { lbl: 'Causal Part', val: details.causalPart, full: false },
+            { lbl: 'Prod Date', val: details.prodDate, full: false },
+            { lbl: 'Part Desc', val: details.partDesc, full: true },
+            { lbl: 'Findings', val: details.findings, full: true },
+            { lbl: 'Optional Remark', val: details.remark, full: true }
+        ].filter(x => x.val && x.val !== '-').map(x =>
+            `<div class="cp-detail-item${x.full ? ' full' : ''}"><span class="cp-d-lbl">${escHtml(x.lbl)}</span><span class="cp-d-val">${escHtml(x.val)}</span></div>`
+        ).join('') : '';
+
+        function renderCard() {
             const p = list[idx];
-            const counter = list.length > 1 ? `<span style="color:#fff;font-size:0.8rem;font-weight:700;">${idx + 1} / ${list.length}</span>` : '';
+            if (!p) { wrap.remove(); return; }
+            zoom = 1; panX = 0; panY = 0;
+
             wrap.innerHTML = `
-                <img src="${p.url}" alt="${p.name || 'Claim photo'}">
-                ${counter}
-                <div class="cp-lightbox-bar">
-                    ${list.length > 1 ? `<button type="button" class="cp-lb-btn" id="cp-lb-prev">Prev</button>` : ''}
-                    <a class="cp-lb-btn primary" href="${buildDownloadUrl(p.url)}" download="${p.name || 'claim-photo.jpg'}" target="_blank" rel="noopener">
-                        Download
-                    </a>
-                    ${list.length > 1 ? `<button type="button" class="cp-lb-btn" id="cp-lb-next">Next</button>` : ''}
-                    <button type="button" class="cp-lb-btn" id="cp-lb-close">Close</button>
+                <div class="cp-card${details ? '' : ' cp-no-details'}">
+                    <div class="cp-stage-col">
+                        <div class="cp-stage" id="cp-stage">
+                            <span class="cp-counter-pill">${idx + 1} / ${list.length}</span>
+                            <img id="cp-stage-img" src="${escHtml(p.url)}" alt="${escHtml(p.name || 'Claim photo')}" draggable="false">
+                            <div class="cp-zoom-bar">
+                                <button type="button" class="cp-z-btn" id="cp-z-out" title="Zoom out">−</button>
+                                <span class="cp-z-val" id="cp-z-val">100%</span>
+                                <button type="button" class="cp-z-btn" id="cp-z-in" title="Zoom in">+</button>
+                                <button type="button" class="cp-z-btn" id="cp-z-reset" title="Reset zoom">↺</button>
+                            </div>
+                        </div>
+                        <div class="cp-stage-footer">
+                            ${list.length > 1 ? `<button type="button" class="cp-lb-btn" id="cp-lb-prev">← Prev</button>` : ''}
+                            <a class="cp-lb-btn primary" href="${escHtml(buildDownloadUrl(p.url))}" download="${escHtml(p.name || 'claim-photo.jpg')}" target="_blank" rel="noopener">Download</a>
+                            ${allowDelete ? `<button type="button" class="cp-lb-btn danger" id="cp-lb-del">Delete</button>` : ''}
+                            ${list.length > 1 ? `<button type="button" class="cp-lb-btn" id="cp-lb-next">Next →</button>` : ''}
+                            ${!details ? `<button type="button" class="cp-lb-btn" id="cp-lb-close">Close</button>` : ''}
+                        </div>
+                    </div>
+                    ${details ? `
+                    <div class="cp-details-col">
+                        <div class="cp-details-head">
+                            <div>
+                                <h3 class="cp-details-claim">${escHtml(details.claimNo || 'Claim Details')}</h3>
+                                ${details.statusLabel ? `<p class="cp-details-sub">${escHtml(details.statusLabel)}</p>` : ''}
+                            </div>
+                            <button type="button" class="cp-close-x" id="cp-lb-close" title="Close">✕</button>
+                        </div>
+                        <div class="cp-detail-grid">${detailItemsHtml || '<div class="cp-detail-item full"><span class="cp-d-val">No details available.</span></div>'}</div>
+                    </div>` : ''}
                 </div>
             `;
+
+            const img = wrap.querySelector('#cp-stage-img');
+            const stage = wrap.querySelector('#cp-stage');
+            const zVal = wrap.querySelector('#cp-z-val');
+
+            const applyZoom = () => {
+                if (zoom <= 1) { zoom = 1; panX = 0; panY = 0; }
+                if (zoom > 4) zoom = 4;
+                img.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`;
+                img.classList.toggle('zoomed', zoom > 1);
+                zVal.textContent = `${Math.round(zoom * 100)}%`;
+            };
+
+            wrap.querySelector('#cp-z-in').addEventListener('click', (e) => { e.stopPropagation(); zoom = Math.min(4, zoom + 0.5); applyZoom(); });
+            wrap.querySelector('#cp-z-out').addEventListener('click', (e) => { e.stopPropagation(); zoom = Math.max(1, zoom - 0.5); applyZoom(); });
+            wrap.querySelector('#cp-z-reset').addEventListener('click', (e) => { e.stopPropagation(); zoom = 1; panX = 0; panY = 0; applyZoom(); });
+
+            // PC wheel zoom
+            stage.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                zoom = e.deltaY < 0 ? Math.min(4, zoom + 0.25) : Math.max(1, zoom - 0.25);
+                applyZoom();
+            }, { passive: false });
+
+            // Double click zoom (PC)
+            img.addEventListener('dblclick', (e) => {
+                e.stopPropagation();
+                zoom = zoom > 1 ? 1 : 2.2;
+                panX = 0; panY = 0;
+                applyZoom();
+            });
+
+            // PC drag to pan
+            img.addEventListener('mousedown', (e) => {
+                if (zoom <= 1) return;
+                e.preventDefault();
+                dragging = true;
+                dragStartX = e.clientX - panX;
+                dragStartY = e.clientY - panY;
+                img.classList.add('dragging');
+            });
+            window.addEventListener('mousemove', onMouseMove);
+            window.addEventListener('mouseup', onMouseUp);
+
+            // Mobile pinch & double-tap zoom + drag pan
+            stage.addEventListener('touchstart', (e) => {
+                if (e.touches.length === 2) {
+                    const dx = e.touches[0].clientX - e.touches[1].clientX;
+                    const dy = e.touches[0].clientY - e.touches[1].clientY;
+                    pinchStartDist = Math.hypot(dx, dy);
+                    pinchStartZoom = zoom;
+                } else if (e.touches.length === 1) {
+                    const now = Date.now();
+                    if (now - lastTapTime < 280) {
+                        zoom = zoom > 1 ? 1 : 2.2;
+                        panX = 0; panY = 0;
+                        applyZoom();
+                        lastTapTime = 0;
+                        return;
+                    }
+                    lastTapTime = now;
+                    if (zoom > 1) {
+                        dragging = true;
+                        dragStartX = e.touches[0].clientX - panX;
+                        dragStartY = e.touches[0].clientY - panY;
+                        img.classList.add('dragging');
+                    }
+                }
+            }, { passive: true });
+            stage.addEventListener('touchmove', (e) => {
+                if (e.touches.length === 2 && pinchStartDist > 0) {
+                    e.preventDefault();
+                    const dx = e.touches[0].clientX - e.touches[1].clientX;
+                    const dy = e.touches[0].clientY - e.touches[1].clientY;
+                    const dist = Math.hypot(dx, dy);
+                    zoom = Math.max(1, Math.min(4, pinchStartZoom * (dist / pinchStartDist)));
+                    applyZoom();
+                } else if (e.touches.length === 1 && dragging && zoom > 1) {
+                    e.preventDefault();
+                    panX = e.touches[0].clientX - dragStartX;
+                    panY = e.touches[0].clientY - dragStartY;
+                    applyZoom();
+                }
+            }, { passive: false });
+            stage.addEventListener('touchend', () => {
+                dragging = false;
+                pinchStartDist = 0;
+                img.classList.remove('dragging');
+            });
+
             const prevBtn = wrap.querySelector('#cp-lb-prev');
             const nextBtn = wrap.querySelector('#cp-lb-next');
-            if (prevBtn) prevBtn.addEventListener('click', (e) => { e.stopPropagation(); idx = (idx - 1 + list.length) % list.length; renderLb(); });
-            if (nextBtn) nextBtn.addEventListener('click', (e) => { e.stopPropagation(); idx = (idx + 1) % list.length; renderLb(); });
-        };
+            const delBtn = wrap.querySelector('#cp-lb-del');
+            const closeBtn = wrap.querySelector('#cp-lb-close');
 
-        renderLb();
+            if (prevBtn) prevBtn.addEventListener('click', (e) => { e.stopPropagation(); cleanupListeners(); idx = (idx - 1 + list.length) % list.length; renderCard(); });
+            if (nextBtn) nextBtn.addEventListener('click', (e) => { e.stopPropagation(); cleanupListeners(); idx = (idx + 1) % list.length; renderCard(); });
+            if (closeBtn) closeBtn.addEventListener('click', (e) => { e.stopPropagation(); cleanupListeners(); wrap.remove(); });
+
+            if (delBtn) {
+                delBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const removed = list[idx];
+                    if (!removed) return;
+                    const doDelete = () => {
+                        list.splice(idx, 1);
+                        if (removed.publicId && config.deleteEndpoint) remoteDelete(removed.publicId);
+                        if (onDelete) onDelete(removed, list.slice());
+                        cleanupListeners();
+                        if (!list.length) { wrap.remove(); return; }
+                        if (idx >= list.length) idx = list.length - 1;
+                        renderCard();
+                    };
+                    if (typeof window.showAppConfirm === 'function') {
+                        window.showAppConfirm('Delete this photo from the claim and Cloudinary?', doDelete);
+                    } else if (confirm('Delete this photo from the claim and Cloudinary?')) {
+                        doDelete();
+                    }
+                });
+            }
+
+            function onMouseMove(e) {
+                if (!dragging || zoom <= 1) return;
+                panX = e.clientX - dragStartX;
+                panY = e.clientY - dragStartY;
+                applyZoom();
+            }
+            function onMouseUp() {
+                if (!dragging) return;
+                dragging = false;
+                img.classList.remove('dragging');
+            }
+            function cleanupListeners() {
+                window.removeEventListener('mousemove', onMouseMove);
+                window.removeEventListener('mouseup', onMouseUp);
+            }
+            wrap._cleanup = cleanupListeners;
+        }
+
         wrap.addEventListener('click', (e) => {
-            if (e.target === wrap || e.target.id === 'cp-lb-close') wrap.remove();
+            if (e.target === wrap) {
+                if (wrap._cleanup) wrap._cleanup();
+                wrap.remove();
+            }
         });
+
+        renderCard();
         document.body.appendChild(wrap);
     }
 
     function openLightbox(photo) {
         const i = photos.indexOf(photo);
-        openGallery(photos, i >= 0 ? i : 0);
+        openGallery(photos, i >= 0 ? i : 0, {
+            allowDelete: true,
+            details: { claimNo: currentClaimNo },
+            onDelete: (removed, remaining) => {
+                photos = remaining;
+                renderGrid();
+                setStatus('Photo deleted. Tap Save Audit Entry to update claim.', false);
+            }
+        });
     }
 
-    function appendPhotoBadge(cell, entry) {
+    function appendPhotoBadge(cell, entry, options) {
         if (!cell || !entry || !Array.isArray(entry.photos)) return;
         const valid = entry.photos.filter(p => p && p.url);
         if (!valid.length) return;
@@ -484,7 +895,7 @@
             e.preventDefault();
             e.stopPropagation();
             injectStyles();
-            openGallery(valid, 0);
+            openGallery(valid, 0, options || { allowDelete: false });
         });
         cell.appendChild(btn);
     }
@@ -500,9 +911,9 @@
             const card = document.createElement('div');
             card.className = 'cp-thumb';
             card.innerHTML = `
-                <img src="${p.url}" alt="Photo ${idx + 1}" loading="lazy">
+                <img src="${escHtml(p.url)}" alt="Photo ${idx + 1}" loading="lazy">
                 <div class="cp-thumb-bar">
-                    <a class="cp-icon-btn" title="Download" href="${buildDownloadUrl(p.url)}" download="${p.name || 'claim-photo.jpg'}" target="_blank" rel="noopener">
+                    <a class="cp-icon-btn" title="Download" href="${escHtml(buildDownloadUrl(p.url))}" download="${escHtml(p.name || 'claim-photo.jpg')}" target="_blank" rel="noopener">
                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                             <polyline points="7 10 12 15 17 10"></polyline>
@@ -562,7 +973,7 @@
 
     return {
         name: 'ClaimPhotosModule',
-        version: '1.1.0',
+        version: '1.2.0',
         config,
         init,
         loadEntry,
