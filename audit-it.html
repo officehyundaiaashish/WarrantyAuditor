@@ -12074,6 +12074,11 @@
 
         function isClaimClean(findings) { if (!findings || findings.length === 0) return true; return findings[0].includes("None Found") || findings[0].includes("Sent HMIL Suspense") || findings[0].includes("[CLN]"); }
 
+        function isSuspenseUrgentEntry(entry) {
+            if (!entry || !entry.audited) return false;
+            return entry.suspense_sent === 'no' || (entry.suspense_pending === true && entry.suspense_sent !== 'done');
+        }
+
         function formatEntryFindings(entry) {
             if (!entry) return '';
             const base = (Array.isArray(entry.findings) ? entry.findings : []).join('; ');
@@ -12561,8 +12566,14 @@
                     : !isRevision; // Audit 1 = true, revisions = false by default
 
                 if (dbIndex[key].finalized && notifyOn) {
-                    const session = await localforage.getItem(key);
+                    let session = (window._sessionRamCache && window._sessionRamCache.audits && window._sessionRamCache.audits[key]) || await localforage.getItem(key);
+                    if (!session && navigator.onLine && window.CloudSyncModule && typeof window.CloudSyncModule.fetchFreshAuditSession === 'function') {
+                        try { session = await window.CloudSyncModule.fetchFreshAuditSession(key); } catch (_) {}
+                    }
                     if (session) {
+                        if (window._sessionRamCache && window._sessionRamCache.audits && !window._sessionRamCache.audits[key]) {
+                            window._sessionRamCache.audits[key] = session;
+                        }
                         // Always use filtered data — never raw
                         const notifRows = session.filtered_data && session.filtered_data.length > 0
                             ? session.filtered_data
@@ -12577,13 +12588,14 @@
                             await saveSessionToDB(session, key);
                         }
                         let aud = 0; let clr = 0; let susp = 0;
+                        const auditMap = session.audit_data || {};
                         notifRows.forEach(row => {
-                            const entry = session.audit_data[row[session.col_map.claim_no]];
+                            const entry = auditMap[row[session.col_map.claim_no]];
                             if (entry && entry.audited) {
                                 aud++;
                                 if (isClaimClean(entry.findings)) clr++;
                                 // Count urgent suspense items
-                                if (entry.suspense_pending && entry.suspense_sent === 'no') {
+                                if (isSuspenseUrgentEntry(entry)) {
                                     susp++;
                                 }
                             }
@@ -12854,8 +12866,14 @@
                 dashCurrentData = []; dashAuditData = {}; dashColMap = null; dashCurrentPage = 1;
                 const keys = Object.keys(dbIndex);
                 for (const k of keys) {
-                    const s = await localforage.getItem(k);
+                    let s = (window._sessionRamCache && window._sessionRamCache.audits && window._sessionRamCache.audits[k]) || await localforage.getItem(k);
+                    if (!s && navigator.onLine && window.CloudSyncModule && typeof window.CloudSyncModule.fetchFreshAuditSession === 'function') {
+                        try { s = await window.CloudSyncModule.fetchFreshAuditSession(k); } catch (_) {}
+                    }
                     if (!s) continue;
+                    if (window._sessionRamCache && window._sessionRamCache.audits && !window._sessionRamCache.audits[k]) {
+                        window._sessionRamCache.audits[k] = s;
+                    }
                     if (!dashColMap) dashColMap = { ...(s.col_map || {}) };
                     else Object.assign(dashColMap, s.col_map || {});
                     // Use filtered_data; fallback: apply filter to raw_data; never use raw_data directly
@@ -12934,7 +12952,7 @@
                     amtAudited += amt;
                     if (isClaimClean(entry.findings)) { clr++; } else { amtUnclear += amt; }
                     // Count urgent suspense items
-                    if (entry.suspense_pending && entry.suspense_sent === 'no') {
+                    if (isSuspenseUrgentEntry(entry)) {
                         suspenseUrgent++;
                     }
                 } else {
@@ -13179,7 +13197,7 @@
                 if (dashCurrentFilter === 'clean_sent_hmil') return isCode1Claim(entry);
                 if (dashCurrentFilter === 'unclear') return isAudited && !isClear;
                 if (dashCurrentFilter === 'pending') return !isAudited;
-                if (dashCurrentFilter === 'suspense') return entry.suspense_pending && entry.suspense_sent === 'no';
+                if (dashCurrentFilter === 'suspense') return isSuspenseUrgentEntry(entry);
                 if (dashCurrentFilter === 'send_to_hmi') return !!(window.FreightClaimsModule && typeof window.FreightClaimsModule.isSendToHmi === 'function' && window.FreightClaimsModule.isSendToHmi(claimNo));
                 if (dashCurrentFilter === 'sublet') return isSubletRow(row, dashColMap);
                 return true;
@@ -13197,7 +13215,7 @@
             pageData.forEach((row, i) => {
                 const claimNo = row[dashColMap.claim_no]; const entry = dashAuditData[claimNo] || {}; const isClear = entry.audited && isClaimClean(entry.findings);
                 const isCode1 = isCode1Claim(entry);
-                const isSuspensePending = entry.suspense_pending && entry.suspense_sent === 'no';
+                const isSuspensePending = isSuspenseUrgentEntry(entry);
                 let statusHtml = '<span class="status-pending">Pen</span>';
                 if (isCode1) statusHtml = '<span class="status-clear" style="background:rgba(99,102,241,0.15); color:#6366f1; border:1px solid rgba(99,102,241,0.35);" title="Part is clean (Sent HMIL Suspense)">Cln (HMIL)</span>';
                 else if (isClear) statusHtml = '<span class="status-clear">Cln</span>';
@@ -13814,7 +13832,7 @@
                 if (workspaceCurrentFilter === 'clean_sent_hmil') return isCode1Claim(entry);
                 if (workspaceCurrentFilter === 'unclear') return isAudited && !isClear;
                 if (workspaceCurrentFilter === 'pending') return !isAudited;
-                if (workspaceCurrentFilter === 'suspense') { const e2 = currentAuditData[claimNo] || {}; return e2.suspense_pending && e2.suspense_sent === 'no'; }
+                if (workspaceCurrentFilter === 'suspense') { const e2 = currentAuditData[claimNo] || {}; return isSuspenseUrgentEntry(e2); }
                 if (workspaceCurrentFilter === 'send_to_hmi') return !!(window.FreightClaimsModule && window.FreightClaimsModule.isSendToHmi && window.FreightClaimsModule.isSendToHmi(claimNo));
                 if (workspaceCurrentFilter === 'sublet') return isSubletRow(row, colMap);
                 return true;
@@ -13855,7 +13873,7 @@
                     amtAudited += amt;
                     if (isClaimClean(entry.findings)) { clear++; } else { amtUnclear += amt; }
                     // Count urgent suspense items
-                    if (entry.suspense_pending && entry.suspense_sent === 'no') {
+                    if (isSuspenseUrgentEntry(entry)) {
                         suspenseUrgent++;
                     }
                 } else {
@@ -13925,7 +13943,7 @@
             pageData.forEach((row, i) => {
                 const claimNo = row[colMap.claim_no]; const entry = currentAuditData[claimNo] || {}; const isClear = entry.audited && isClaimClean(entry.findings);
                 const isCode1 = isCode1Claim(entry);
-                const isSuspensePending = entry.suspense_pending && entry.suspense_sent === 'no';
+                const isSuspensePending = isSuspenseUrgentEntry(entry);
                 let statusHtml = '<span class="status-pending">Pen</span>';
                 if (isCode1) statusHtml = '<span class="status-clear" style="background:rgba(99,102,241,0.15); color:#6366f1; border:1px solid rgba(99,102,241,0.35);" title="Part is clean (Sent HMIL Suspense)">Cln (HMIL)</span>';
                 else if (isClear) statusHtml = '<span class="status-clear">Cln</span>';
