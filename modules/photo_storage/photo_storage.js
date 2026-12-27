@@ -768,7 +768,6 @@
                 </div>
             </div>
             <div class="ps-wrap">
-                <p class="ps-sub-desc" style="margin:0;">Claim photos grouped by audit, plus real-time usage &amp; daily limits</p>
 
                 <div class="ps-quota-grid">
                     <div class="ps-card">
@@ -1299,7 +1298,7 @@
 
     return {
         name: 'PhotoStorageModule',
-        version: '1.5.0',
+        version: '1.5.1',
         init,
         open,
         refresh,
