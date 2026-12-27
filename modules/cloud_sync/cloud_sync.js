@@ -637,12 +637,15 @@
     async function writeLedger(dealerId, ledgerId, payloadObj, count, updatedAtMs, forceOverwrite) {
         if (!isOwnerMatched(dealerId)) return true;
         const metaRef = window._fbDoc(window._fbDb, 'users', dealerId, 'ledgers', ledgerId);
+        let prevTotalChunks = 0;
         let writeTs = Number(updatedAtMs || Date.now());
         // Protect newer cloud ledger from older offline device; explicit user commits always win (guards clock skew!)
         try {
             const curMeta = await window._fbGetDoc(metaRef);
             if (curMeta.exists()) {
-                const curTs = Number((curMeta.data() || {}).updatedAtMs || 0);
+                const curData = curMeta.data() || {};
+                const curTs = Number(curData.updatedAtMs || 0);
+                prevTotalChunks = Number(curData.totalChunks || 0);
                 if (curTs >= writeTs) {
                     if (forceOverwrite) writeTs = curTs + 1;
                     else return true;
@@ -671,17 +674,19 @@
                 batch: batchId
             });
         }
-        // Clean up any leftover/stale old chunks beyond chunks.length or from an older batch
-        try {
-            const existing = await window._fbGetDocs(chunksCol);
-            existing.forEach(d => {
-                const row = d.data() || {};
-                const idx = Number.isFinite(Number(row.idx)) ? Number(row.idx) : Number(String(d.id).replace(/\D+/g, '') || 0);
-                if (idx >= chunks.length || Number(row.batch || 0) !== batchId) {
-                    window._fbDeleteDoc(d.ref).catch(() => {});
-                }
-            });
-        } catch (_) {}
+        // Clean up leftover/stale old chunks only when the new ledger has fewer chunks than before
+        if (prevTotalChunks > chunks.length) {
+            try {
+                const existing = await window._fbGetDocs(chunksCol);
+                existing.forEach(d => {
+                    const row = d.data() || {};
+                    const idx = Number.isFinite(Number(row.idx)) ? Number(row.idx) : Number(String(d.id).replace(/\D+/g, '') || 0);
+                    if (idx >= chunks.length || Number(row.batch || 0) !== batchId) {
+                        window._fbDeleteDoc(d.ref).catch(() => {});
+                    }
+                });
+            } catch (_) {}
+        }
 
         await window._fbSetDoc(metaRef, {
             ledgerId,
@@ -803,23 +808,11 @@
         let changed = false;
 
         if (!sessionObj) {
-            // New audit from another device — download base rows + markings safely
+            // New audit from another device — store lightweight summary/base metadata only.
+            // Full claim entries are fetched on demand by fetchFreshAuditSession() when the user opens this audit.
             const rows = await decodeBaseRows(remoteData.base_rows_json, remoteData.base_rows_encoding);
-            const entriesSnap = await window._fbGetDocs(
-                window._fbCollection(window._fbDb, 'users', dealerId, 'audits', auditId, 'entries')
-            );
             const auditData = {};
             const snapMap = {};
-            entriesSnap.forEach(d => {
-                const ed = d.data() || {};
-                if (ed.claimNo && !ed.cleared && ed.entry) {
-                    auditData[ed.claimNo] = ed.entry;
-                    snapMap[ed.claimNo] = {
-                        hash: simpleHash(stableStringify(ed.entry)),
-                        updatedAtMs: Number(ed.updatedAtMs || 0)
-                    };
-                }
-            });
             sessionObj = {
                 month: remoteData.month || '',
                 year: remoteData.year || '',
@@ -828,6 +821,7 @@
                 col_map: remoteData.col_map || {},
                 filtered_data: rows,
                 audit_data: auditData,
+                _entriesLoaded: false,
                 audit_remark: remoteData.audit_remark || '',
                 audit_status: remoteData.audit_status || (remoteData.audit_number ? 'generated' : (remoteData.finalized ? 'closed' : 'open')),
                 status_updated_at: remoteData.status_updated_at || '',
@@ -1100,18 +1094,22 @@
             }
         }
 
-        // Migrate Freight, Sublet, MRS, Custom Codes only if not yet on cloud
+        // Migrate Freight, Sublet, MRS, Custom Codes only if we have local data AND it isn't known to be on cloud yet
         const ledgerIds = ['freight_claims', 'sublet_claims', 'mrs_ledger', 'custom_codes'];
         for (let i = 0; i < ledgerIds.length; i++) {
             const lid = ledgerIds[i];
+            if (metaCache.ledgers[lid] && metaCache.ledgers[lid].updatedAtMs > 0) continue;
             try {
+                const local = await readLocalLedger(lid);
+                if (!local || !local.count) continue;
                 const ref = window._fbDoc(window._fbDb, 'users', dealerId, 'ledgers', lid);
                 const snap = await window._fbGetDoc(ref);
                 if (!snap.exists()) {
-                    const local = await readLocalLedger(lid);
-                    if (local && local.count > 0) {
-                        await writeLedger(dealerId, lid, local.payload, local.count, Date.now());
-                    }
+                    await writeLedger(dealerId, lid, local.payload, local.count, Date.now());
+                } else {
+                    const rd = snap.data() || {};
+                    metaCache.ledgers[lid] = { updatedAtMs: Number(rd.updatedAtMs || Date.now()), hash: '' };
+                    await saveMeta();
                 }
             } catch (err) {
                 console.warn('[CloudSync] Ledger migration deferred for', lid, err);
@@ -1163,14 +1161,17 @@
             if (!navigator.onLine) updateStatusBadge('offline');
         }));
 
-        // 3. Shared ledgers
+        // 3. Shared ledgers — lazy-load heavy ledger chunks on demand instead of on every login/refresh
         const ledgersCol = window._fbCollection(window._fbDb, 'users', dealerId, 'ledgers');
         unsubs.push(window._fbOnSnapshot(ledgersCol, snap => {
             snap.docChanges().forEach(ch => {
                 if (ch.type === 'added' || ch.type === 'modified') {
-                    applyRemoteLedger(dealerId, ch.doc.id, ch.doc.data()).catch(e =>
-                        console.warn('[CloudSync] Apply ledger error:', e)
-                    );
+                    // Only auto-pull tiny custom_codes; heavy ledgers (freight, sublet, mrs) fetch on demand when queried/refreshed
+                    if (ch.doc.id === 'custom_codes') {
+                        applyRemoteLedger(dealerId, ch.doc.id, ch.doc.data()).catch(e =>
+                            console.warn('[CloudSync] Apply ledger error:', e)
+                        );
+                    }
                 } else if (ch.type === 'removed' && ch.doc.id === 'freight_claims') {
                     applyingRemote = true;
                     Promise.resolve()
@@ -1195,15 +1196,9 @@
             try { activeEntriesUnsub(); } catch (_) {}
             activeEntriesUnsub = null;
         }
+        // Opening an audit already pulls fresh entries once via fetchFreshAuditSession().
+        // Avoid attaching a duplicate full-collection onSnapshot listener that re-reads every claim.
         activeAuditListenerKey = auditId;
-        const dealerId = getDealerId();
-        const col = window._fbCollection(window._fbDb, 'users', dealerId, 'audits', auditId, 'entries');
-        activeEntriesUnsub = window._fbOnSnapshot(col, snap => {
-            if (snap.empty) return;
-            applyRemoteEntries(auditId, snap.docs).catch(e =>
-                console.warn('[CloudSync] Apply entries error:', e)
-            );
-        }, err => console.warn('[CloudSync] Entries listener:', err));
     }
 
     // ── Public Hooks Called by App ──────────────────────────────────────────
@@ -1489,6 +1484,7 @@
                 col_map: rd.col_map || {},
                 filtered_data: rows,
                 audit_data: auditData,
+                _entriesLoaded: true,
                 audit_remark: rd.audit_remark || '',
                 audit_status: rd.audit_status || (rd.audit_number ? 'generated' : (rd.finalized ? 'closed' : 'open')),
                 status_updated_at: rd.status_updated_at || '',
