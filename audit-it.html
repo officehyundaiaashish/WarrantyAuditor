@@ -8086,23 +8086,58 @@
                 }
                 @media (max-width: 640px) {
                     .app-header {
+                        display: flex !important;
+                        align-items: center !important;
                         gap: 4px !important;
-                        padding: 5px 8px !important;
+                        padding: 4px 6px !important;
                         overflow: hidden !important;
                     }
-                    #header-ndms-portal-btn {
+                    .app-header .app-title {
+                        gap: 5px !important;
+                        min-width: 0 !important;
+                        flex: 0 1 auto !important;
+                    }
+                    .app-header .app-title-badge {
+                        width: 28px !important;
                         height: 28px !important;
-                        padding: 0 7px !important;
-                        gap: 3px !important;
-                        font-size: 10.5px !important;
+                        min-width: 28px !important;
                         flex-shrink: 0 !important;
+                    }
+                    .app-header .header-actions,
+                    .app-header .app-header-actions {
+                        gap: 3px !important;
+                        align-items: center !important;
+                        margin-left: auto !important;
+                        flex-shrink: 0 !important;
+                    }
+                    #header-ndms-portal-btn {
+                        width: 26px !important;
+                        min-width: 26px !important;
+                        height: 26px !important;
+                        padding: 0 !important;
+                        gap: 0 !important;
+                        font-size: 0 !important;
+                        border-radius: 9999px !important;
+                        justify-content: center !important;
+                        flex-shrink: 0 !important;
+                    }
+                    #header-ndms-portal-btn span {
+                        display: none !important;
+                    }
+                    #header-ndms-portal-btn svg {
+                        width: 13px !important;
+                        height: 13px !important;
+                        margin: 0 !important;
                     }
                     #session-ops-pill {
                         height: 22px !important;
                         padding: 0 5px !important;
-                        gap: 2.5px !important;
-                        font-size: 8.5px !important;
-                        flex-shrink: 0 !important;
+                        gap: 2px !important;
+                        font-size: 8px !important;
+                        letter-spacing: -0.02em !important;
+                        flex-shrink: 1 !important;
+                        min-width: 0 !important;
+                        overflow: hidden !important;
                     }
                     #session-ops-pill .ops-colon { display: none !important; }
                     #session-ops-pill .ops-sep { margin: 0 1px !important; }
@@ -8112,28 +8147,39 @@
                     }
                     .app-header .theme-toggle,
                     html[data-compact] .app-header .theme-toggle {
-                        width: 28px !important;
-                        height: 28px !important;
-                        min-width: 28px !important;
+                        width: 26px !important;
+                        height: 26px !important;
+                        min-width: 26px !important;
+                        padding: 0 !important;
                         flex-shrink: 0 !important;
+                    }
+                    .app-header .theme-toggle svg {
+                        width: 13px !important;
+                        height: 13px !important;
                     }
                     #wa-side-tabs-toggle,
                     html[data-compact] #wa-side-tabs-toggle {
-                        height: 28px !important;
-                        min-width: 40px !important;
-                        padding: 0 7px !important;
-                        gap: 4px !important;
+                        height: 26px !important;
+                        min-width: 34px !important;
+                        padding: 0 6px !important;
+                        gap: 3px !important;
                     }
                     #wa-side-tabs-toggle svg {
-                        width: 12px !important;
-                        height: 12px !important;
+                        width: 11px !important;
+                        height: 11px !important;
                     }
                     #wa-side-tabs-toggle #wa-st-count {
-                        font-size: 10px !important;
+                        font-size: 9.5px !important;
                     }
                     #header-menu-btn {
                         margin-right: 0 !important;
                         flex-shrink: 0 !important;
+                    }
+                }
+                @media (max-width: 460px) {
+                    .app-header .app-title-text,
+                    .app-header .app-title > span {
+                        display: none !important;
                     }
                 }
             </style>
