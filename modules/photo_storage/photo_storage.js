@@ -15,9 +15,89 @@
     'use strict';
 
     const TOTAL_CAPACITY_BYTES = 25 * 1024 * 1024 * 1024; // 25 GB pool
+    const USAGE_ENDPOINT = 'https://warranty-auditor.vercel.app/api/cloudinary-usage';
+    const SNAPSHOT_KEY = 'wa_media_usage_snapshot_v1';
+    const WARN_THRESHOLD_PCT = 80;
+    const POLL_INTERVAL_MS = 5 * 60 * 1000;
     let initialized = false;
     let allItems = [];
     let searchTerm = '';
+    let liveUsage = null;
+    let pollTimer = null;
+    let dismissedWarnKey = '';
+
+    function loadCachedUsage() {
+        try {
+            const raw = JSON.parse(localStorage.getItem(SNAPSHOT_KEY) || 'null');
+            if (raw && raw.ok) return raw;
+        } catch (_) {}
+        return null;
+    }
+
+    function saveCachedUsage(data) {
+        try { localStorage.setItem(SNAPSHOT_KEY, JSON.stringify(data)); } catch (_) {}
+    }
+
+    function updateGlobalWarningBanner(usage) {
+        const existing = document.getElementById('ps-global-warn');
+        if (!usage || !usage.ok) { if (existing) existing.remove(); return; }
+
+        const creditPct = Number((usage.credits && usage.credits.pct) || 0);
+        const apiPct = Number((usage.api && usage.api.pct) || 0);
+        const warnings = [];
+        if (creditPct >= WARN_THRESHOLD_PCT) warnings.push(`Storage Credits at ${creditPct.toFixed(1)}%`);
+        if (apiPct >= WARN_THRESHOLD_PCT) warnings.push(`API Usage at ${apiPct.toFixed(1)}%`);
+
+        if (!warnings.length) {
+            if (existing) existing.remove();
+            return;
+        }
+
+        const warnKey = warnings.join('|');
+        if (dismissedWarnKey === warnKey) return;
+
+        let bar = existing;
+        if (!bar) {
+            bar = document.createElement('div');
+            bar.id = 'ps-global-warn';
+            bar.className = 'ps-global-warn';
+            document.body.appendChild(bar);
+        }
+        bar.innerHTML = `
+            <span class="ps-warn-text"><strong>Quota Alert:</strong> ${escHtml(warnings.join(' • '))}. Please review Photo Storage.</span>
+            <div class="ps-warn-actions">
+                <button type="button" class="ps-warn-btn primary" id="ps-warn-open">Open</button>
+                <button type="button" class="ps-warn-btn" id="ps-warn-dismiss">Dismiss</button>
+            </div>
+        `;
+        bar.querySelector('#ps-warn-open').addEventListener('click', () => open());
+        bar.querySelector('#ps-warn-dismiss').addEventListener('click', () => {
+            dismissedWarnKey = warnKey;
+            bar.remove();
+        });
+    }
+
+    async function fetchLiveUsage() {
+        try {
+            const fbUser = window._fbUser;
+            const idToken = (fbUser && typeof fbUser.getIdToken === 'function') ? await fbUser.getIdToken() : '';
+            if (!idToken) return null;
+            const res = await fetch(USAGE_ENDPOINT, {
+                method: 'GET',
+                headers: { 'Authorization': `Bearer ${idToken}` }
+            });
+            if (!res.ok) return null;
+            const data = await res.json();
+            if (data && data.ok) {
+                liveUsage = data;
+                saveCachedUsage(data);
+                renderStats();
+                updateGlobalWarningBanner(data);
+                return data;
+            }
+        } catch (_) {}
+        return null;
+    }
 
     function escHtml(v) {
         return String(v == null ? '' : v)
@@ -269,7 +349,61 @@
             color: var(--text-muted, #64748b);
             font-size: 0.85rem;
         }
+        .ps-bar-fill.warn {
+            background: linear-gradient(90deg, #f59e0b, #ef4444);
+        }
+        .ps-quota-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+        }
+        .ps-sync-note {
+            font-size: 0.72rem;
+            color: var(--text-muted, #64748b);
+            margin-top: 6px;
+        }
+        .ps-global-warn {
+            position: fixed;
+            left: 50%;
+            bottom: 16px;
+            transform: translateX(-50%);
+            z-index: 99990;
+            width: min(94vw, 620px);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+            padding: 11px 16px;
+            border-radius: 9999px;
+            background: #991b1b;
+            color: #ffffff;
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.32);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            font-size: 0.8rem;
+        }
+        .ps-warn-actions {
+            display: flex;
+            gap: 6px;
+        }
+        .ps-warn-btn {
+            padding: 5px 12px;
+            border-radius: 9999px;
+            border: 1px solid rgba(255, 255, 255, 0.35);
+            background: rgba(255, 255, 255, 0.14);
+            color: #ffffff;
+            font-size: 0.74rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .ps-warn-btn.primary {
+            background: #ffffff;
+            color: #991b1b;
+            border-color: #ffffff;
+        }
         @media (max-width: 768px) {
+            .ps-quota-grid { grid-template-columns: 1fr; }
+            .ps-global-warn { border-radius: 18px; }
             .ps-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
             .ps-ops-grid { grid-template-columns: 1fr; }
             .ps-gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
@@ -292,6 +426,29 @@
                     <div class="ps-btn-row">
                         <button type="button" class="ps-pill-btn" id="ps-btn-refresh">Refresh</button>
                         <button type="button" class="ps-pill-btn" id="ps-btn-back">Back</button>
+                    </div>
+                </div>
+
+                <div class="ps-quota-grid">
+                    <div class="ps-card">
+                        <div class="ps-meter-head">
+                            <span class="ps-meter-main" id="ps-credit-main">Credits: — / 25</span>
+                            <span class="ps-meter-sub" id="ps-credit-pct">0%</span>
+                        </div>
+                        <div class="ps-bar-track">
+                            <div class="ps-bar-fill" id="ps-credit-bar" style="width:0%;"></div>
+                        </div>
+                        <div class="ps-sync-note" id="ps-sync-note">Waiting for live sync...</div>
+                    </div>
+                    <div class="ps-card">
+                        <div class="ps-meter-head">
+                            <span class="ps-meter-main" id="ps-api-main">API Usage: — / 500</span>
+                            <span class="ps-meter-sub" id="ps-api-pct">0%</span>
+                        </div>
+                        <div class="ps-bar-track">
+                            <div class="ps-bar-fill" id="ps-api-bar" style="width:0%;"></div>
+                        </div>
+                        <div class="ps-sync-note" id="ps-bw-note">Bandwidth used: —</div>
                     </div>
                 </div>
 
@@ -448,6 +605,43 @@
         if (rEl) rEl.textContent = `${act.reads} view${act.reads === 1 ? '' : 's'} recorded`;
         if (wEl) wEl.textContent = `${act.writes} upload${act.writes === 1 ? '' : 's'} recorded`;
         if (dEl) dEl.textContent = `${act.deletes} delete${act.deletes === 1 ? '' : 's'} recorded`;
+
+        if (liveUsage && liveUsage.ok) {
+            const c = liveUsage.credits || { used: 0, limit: 25, pct: 0 };
+            const a = liveUsage.api || { used: 0, limit: 500, pct: 0 };
+            const cMain = document.getElementById('ps-credit-main');
+            const cPct = document.getElementById('ps-credit-pct');
+            const cBar = document.getElementById('ps-credit-bar');
+            const aMain = document.getElementById('ps-api-main');
+            const aPct = document.getElementById('ps-api-pct');
+            const aBar = document.getElementById('ps-api-bar');
+            const sNote = document.getElementById('ps-sync-note');
+            const bwNote = document.getElementById('ps-bw-note');
+
+            if (cMain) cMain.textContent = `Credits: ${c.used} / ${c.limit}`;
+            if (cPct) cPct.textContent = `${Number(c.pct).toFixed(1)}%`;
+            if (cBar) { cBar.style.width = `${c.pct > 0 ? Math.max(1, c.pct) : 0}%`; cBar.classList.toggle('warn', c.pct >= WARN_THRESHOLD_PCT); }
+
+            if (aMain) aMain.textContent = `API Usage: ${a.used} / ${a.limit}`;
+            if (aPct) aPct.textContent = `${Number(a.pct).toFixed(1)}%`;
+            if (aBar) { aBar.style.width = `${a.pct > 0 ? Math.max(1, a.pct) : 0}%`; aBar.classList.toggle('warn', a.pct >= WARN_THRESHOLD_PCT); }
+
+            if (sNote && liveUsage.fetchedAt) sNote.textContent = `Last synced: ${new Date(liveUsage.fetchedAt).toLocaleTimeString()}`;
+            if (bwNote && liveUsage.bandwidth) bwNote.textContent = `Bandwidth used: ${fmtBytes(liveUsage.bandwidth.usedBytes)}`;
+            if (liveUsage.storage && Number(liveUsage.storage.usedBytes) > 0) {
+                const sb = Number(liveUsage.storage.usedBytes);
+                const sl = Number(liveUsage.storage.limitBytes) || TOTAL_CAPACITY_BYTES;
+                const sp = Math.min(100, (sb / sl) * 100);
+                if (mMain) mMain.textContent = `${fmtBytes(sb)} used of ${fmtBytes(sl)}`;
+                if (mSub) mSub.textContent = `${fmtBytes(Math.max(0, sl - sb))} available`;
+                if (bar) { bar.style.width = `${Math.max(1, sp)}%`; bar.classList.toggle('warn', sp >= WARN_THRESHOLD_PCT); }
+                if (kUsed) kUsed.textContent = fmtBytes(sb);
+                if (kAvail) kAvail.textContent = fmtBytes(Math.max(0, sl - sb));
+            }
+            if (kCount && typeof liveUsage.objects === 'number' && liveUsage.objects >= allItems.length) {
+                kCount.textContent = String(liveUsage.objects);
+            }
+        }
     }
 
     async function deletePhotoItem(item) {
@@ -547,6 +741,7 @@
         allItems = await collectAllPhotos();
         renderStats();
         renderGallery();
+        await fetchLiveUsage();
     }
 
     function init() {
@@ -554,6 +749,11 @@
         initialized = true;
         injectStyles();
         ensureScreenShell();
+        liveUsage = loadCachedUsage();
+        if (liveUsage) updateGlobalWarningBanner(liveUsage);
+        // Background real-time check after auth initializes + every 5 min
+        setTimeout(() => fetchLiveUsage(), 3500);
+        if (!pollTimer) pollTimer = setInterval(() => fetchLiveUsage(), POLL_INTERVAL_MS);
     }
 
     async function open() {
@@ -572,9 +772,10 @@
 
     return {
         name: 'PhotoStorageModule',
-        version: '1.0.0',
+        version: '1.1.0',
         init,
         open,
-        refresh
+        refresh,
+        fetchLiveUsage
     };
 }));
