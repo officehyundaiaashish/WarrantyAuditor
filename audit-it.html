@@ -79,7 +79,7 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
         import { getAuth, signInWithPopup, GoogleAuthProvider, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-        import { getFirestore, doc, setDoc, getDoc, query, collection, getDocs, onSnapshot, updateDoc, deleteDoc, deleteField } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+        import { getFirestore, doc, setDoc, getDoc, query, collection, getDocs, onSnapshot, updateDoc, deleteDoc, deleteField, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
         const firebaseConfig = {
             apiKey: "AIzaSyAJZDURUl_Xh2FWjoVwGLZ4yuhVdFUZMHc",
@@ -224,6 +224,7 @@
             return deleteDoc(ref, ...args);
         };
         window._fbDeleteField = deleteField;
+        window._fbRunTransaction = runTransaction;
         window._fbOnSnapshot = function (target, ...args) {
             const label = _refLabel(target);
             let first = true;
@@ -13662,8 +13663,49 @@
                     currentSessionKey = `audit_${fromDate.value}_${toDate.value}_${Date.now()}`;
                     const _nowIsoJC = new Date().toISOString();
                     const _ymJC = (fromDate.value || _nowIsoJC).slice(0, 7).replace('-', '');
-                    const _randJC = Math.random().toString(36).slice(2, 6).toUpperCase();
-                    const _autoJobCardNo = `JC-${_ymJC}-${_randJC}`;
+                    let _autoJobCardNo = '';
+                    if (navigator.onLine && window._fbRunTransaction && window._fbDb && window._fbDoc && window._fbUser && window._fbUser.email) {
+                        const _jcDealerId = String(window._fbUser.email).split('@')[0].toUpperCase();
+                        const _jcCounterRef = window._fbDoc(window._fbDb, 'users', _jcDealerId, 'counters', 'job_card');
+                        // Seed max existing numeric sequence (e.g. JC-202609-0013 -> 13) if counter doc is created for the first time
+                        let _seedMaxSeq = 0;
+                        try {
+                            Object.values(dbIndex || {}).forEach(m => {
+                                const jc = String((m && m.job_card_no) || '').trim();
+                                const match = jc.match(/^JC-\d{6}-(\d{4,})$/);
+                                if (match) {
+                                    const n = parseInt(match[1], 10);
+                                    if (Number.isFinite(n) && n > _seedMaxSeq) _seedMaxSeq = n;
+                                }
+                            });
+                        } catch (_) {}
+                        try {
+                            _autoJobCardNo = await window._fbRunTransaction(window._fbDb, async (tx) => {
+                                const cSnap = await tx.get(_jcCounterRef);
+                                const prevSeq = (cSnap && cSnap.exists())
+                                    ? Number((cSnap.data() || {}).lastSeq || 0)
+                                    : _seedMaxSeq;
+                                const nextSeq = Math.max(0, prevSeq) + 1;
+                                const nextJC = `JC-${_ymJC}-${String(nextSeq).padStart(4, '0')}`;
+                                const payload = {
+                                    lastSeq: nextSeq,
+                                    lastJobCardNo: nextJC,
+                                    updatedAt: _nowIsoJC,
+                                    updatedByUid: window._fbUser.uid
+                                };
+                                if (cSnap && cSnap.exists()) tx.update(_jcCounterRef, payload);
+                                else tx.set(_jcCounterRef, payload);
+                                return nextJC;
+                            });
+                            if (typeof window._recordOpsExternal === 'function') window._recordOpsExternal('JC Counter');
+                        } catch (jcErr) {
+                            showLoader(false);
+                            return showAppAlert('Could not allocate next Job Card number from server: ' + (jcErr && jcErr.message ? jcErr.message : jcErr));
+                        }
+                    } else {
+                        showLoader(false);
+                        return showAppAlert('Internet connection is required to create a new audit and get the next sequential Job Card number from the server.');
+                    }
                     currentAuditData = {}; workspaceCurrentFilter = 'all'; currentFilteredData = [...currentData]; currentPage = 1; _isNewSession = true; _sessionSnapshot = null;
                     const sessionToSave = {
                         month: periodString, year: '',
