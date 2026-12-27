@@ -475,6 +475,34 @@
 
     let lastCloudError = '';
 
+    async function gzipStringToBase64(text) {
+        if (typeof CompressionStream === 'undefined' || typeof Response === 'undefined') return null;
+        try {
+            const stream = new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'));
+            const buf = await new Response(stream).arrayBuffer();
+            const bytes = new Uint8Array(buf);
+            let bin = '';
+            const STEP = 0x8000;
+            for (let i = 0; i < bytes.length; i += STEP) {
+                bin += String.fromCharCode.apply(null, bytes.subarray(i, i + STEP));
+            }
+            return btoa(bin);
+        } catch (_) {
+            return null;
+        }
+    }
+
+    async function gunzipBase64ToString(b64) {
+        if (typeof DecompressionStream === 'undefined' || typeof Response === 'undefined') {
+            throw new Error('This browser cannot decompress gzip cloud backup.');
+        }
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+        return await new Response(stream).text();
+    }
+
     async function pushToCloud() {
         const dealerId = getDealerId();
         if (!dealerId || !window._fbDb || !window._fbSetDoc || !window._fbDoc) {
@@ -486,12 +514,32 @@
             lastCloudError = '';
             setStatusText('Syncing to cloud for mobile access...');
             const jsonStr = JSON.stringify(store);
+            let encoding = 'json';
+            let payloadStr = jsonStr;
+            if (jsonStr.length > CHUNK_CHAR_LIMIT) {
+                const gz = await gzipStringToBase64(jsonStr);
+                if (gz && gz.length < jsonStr.length) {
+                    encoding = 'gzip-b64';
+                    payloadStr = gz;
+                }
+            }
             const chunks = [];
-            for (let i = 0; i < jsonStr.length; i += CHUNK_CHAR_LIMIT) {
-                chunks.push(jsonStr.slice(i, i + CHUNK_CHAR_LIMIT));
+            for (let i = 0; i < payloadStr.length; i += CHUNK_CHAR_LIMIT) {
+                chunks.push(payloadStr.slice(i, i + CHUNK_CHAR_LIMIT));
             }
             const batchId = Date.now();
             const verId = 'ndms_claims_latest';
+            const mRef = window._fbDoc(window._fbDb, 'users', dealerId, 'backups', verId);
+            let prevChunkCount = 0;
+            try {
+                if (window._fbGetDoc) {
+                    const prevMeta = await window._fbGetDoc(mRef);
+                    if (prevMeta && prevMeta.exists()) {
+                        const pm = prevMeta.data() || {};
+                        prevChunkCount = Number(pm.chunkCount || pm._totalChunks || 0);
+                    }
+                }
+            } catch (_) {}
             const UPLOAD_BATCH = 6;
             for (let start = 0; start < chunks.length; start += UPLOAD_BATCH) {
                 const end = Math.min(chunks.length, start + UPLOAD_BATCH);
@@ -503,20 +551,21 @@
                 await Promise.all(jobs);
             }
             store.meta.cloudUpdatedAt = new Date().toISOString();
-            const mRef = window._fbDoc(window._fbDb, 'users', dealerId, 'backups', verId);
             await window._fbSetDoc(mRef, {
                 isNdmsClaimsSync: true,
                 _createdAtMs: batchId,
                 _batchId: batchId,
                 _totalChunks: chunks.length,
                 chunkCount: chunks.length,
+                encoding,
                 claimsCount: Object.keys(store.claims).length,
                 vehiclesCount: Object.keys(store.vehicles).length,
                 rosCount: Object.keys(store.ros).length,
                 updatedAt: store.meta.cloudUpdatedAt
             });
-            // Clean up any stale chunks from older larger uploads so pulls stay spotless
-            if (window._fbGetDocs && window._fbCollection && window._fbDeleteDoc) {
+            // Only scan & delete stale tail chunks when the new upload has FEWER chunks than before
+            // (avoids reading all N chunks back on every single push!)
+            if (prevChunkCount > chunks.length && window._fbGetDocs && window._fbCollection && window._fbDeleteDoc) {
                 try {
                     const colRef = window._fbCollection(window._fbDb, 'users', dealerId, 'backups', verId, 'chunks');
                     const snap = await window._fbGetDocs(colRef);
@@ -524,7 +573,7 @@
                     snap.forEach(d => {
                         const row = d.data() || {};
                         const idx = Number.isFinite(Number(row.idx)) ? Number(row.idx) : Number(String(d.id).replace(/\D+/g, '') || 0);
-                        if (idx >= chunks.length || Number(row.batch) !== batchId) {
+                        if (idx >= chunks.length) {
                             staleDeletes.push(window._fbDeleteDoc(d.ref).catch(() => {}));
                         }
                     });
@@ -569,6 +618,13 @@
             const count = Number(meta.chunkCount || 0);
             const expectedBatch = Number(meta._batchId || 0);
             if (!count) return false;
+            // Skip re-downloading all chunks if this device already holds the exact same cloud snapshot
+            const localCloudTs = store.meta && store.meta.cloudUpdatedAt;
+            const localHasClaims = Object.keys(store.claims || {}).length > 0;
+            if (localHasClaims && meta.updatedAt && localCloudTs === meta.updatedAt) {
+                if (!silent) setStatusText(`Already up to date (${Object.keys(store.claims).length} claims).`);
+                return true;
+            }
             let raw = '';
             // Fetch all chunks in ONE fast read, strictly ignoring stale chunks from older uploads!
             if (window._fbGetDocs && window._fbCollection) {
@@ -610,7 +666,8 @@
                 raw = parts.join('');
             }
             if (!raw) return false;
-            const remote = JSON.parse(raw);
+            const decodedRaw = meta.encoding === 'gzip-b64' ? await gunzipBase64ToString(raw) : raw;
+            const remote = JSON.parse(decodedRaw);
             mergeStoreObjects(remote);
             await saveStore();
             if (!silent) setStatusText(`Loaded ${Object.keys(store.claims).length} claims from cloud.`);
@@ -2064,6 +2121,20 @@
     #screen-ndms-claims .nc-search-type-wrap .custom-options {
         right: auto; width: 190px; max-width: calc(100vw - 44px);
         white-space: normal; overscroll-behavior: contain;
+        z-index: 9999 !important;
+    }
+    #screen-ndms-claims .nc-search-row:has(.nc-search-type-wrap.open),
+    #screen-ndms-claims .nc-search-field:has(.nc-search-type-wrap.open),
+    #screen-ndms-claims .nc-search-type-wrap.open {
+        position: relative;
+        z-index: 120 !important;
+    }
+    #screen-ndms-claims .nc-card:not(.nc-import-card) {
+        overflow: visible;
+    }
+    #screen-ndms-claims .nc-card:not(.nc-import-card):has(.nc-search-type-wrap.open) {
+        position: relative;
+        z-index: 100 !important;
     }
     @media (prefers-reduced-motion: reduce) {
         #screen-ndms-claims .nc-search-type-wrap .arrow,

@@ -95,19 +95,106 @@
         const db = getFirestore(app);
         const provider = new GoogleAuthProvider();
 
-        // Expose globally
+        // Session read/write/delete counter (in-memory only, zero extra server calls)
+        const _opsStats = {
+            reads: 0,
+            writes: 0,
+            deletes: 0,
+            startedAt: new Date().toLocaleTimeString(),
+            byType: { getDoc: 0, getDocs: 0, onSnapshot: 0, setDoc: 0, updateDoc: 0, deleteDoc: 0 },
+            log: []
+        };
+        function _refLabel(ref) {
+            try {
+                if (!ref) return 'unknown';
+                if (typeof ref.path === 'string' && ref.path) return ref.path;
+                if (ref._query && ref._query.path && Array.isArray(ref._query.path.segments)) {
+                    return ref._query.path.segments.join('/');
+                }
+                if (ref._path && Array.isArray(ref._path.segments)) return ref._path.segments.join('/');
+                return String(ref.type || 'query');
+            } catch (_) { return 'unknown'; }
+        }
+        function _recordOp(kind, type, count, target) {
+            const n = Math.max(0, Number(count) || 0);
+            if (n <= 0) return;
+            _opsStats[kind] += n;
+            _opsStats.byType[type] = (_opsStats.byType[type] || 0) + n;
+            _opsStats.log.unshift({
+                time: new Date().toLocaleTimeString(),
+                kind,
+                type,
+                count: n,
+                target: String(target || 'unknown').slice(0, 90)
+            });
+            if (_opsStats.log.length > 40) _opsStats.log.length = 40;
+            if (typeof window._updateSessionOpsUI === 'function') window._updateSessionOpsUI();
+        }
+        window._fbSessionStats = _opsStats;
+        window._resetFbSessionStats = function () {
+            _opsStats.reads = 0; _opsStats.writes = 0; _opsStats.deletes = 0;
+            _opsStats.startedAt = new Date().toLocaleTimeString();
+            _opsStats.byType = { getDoc: 0, getDocs: 0, onSnapshot: 0, setDoc: 0, updateDoc: 0, deleteDoc: 0 };
+            _opsStats.log = [];
+            if (typeof window._updateSessionOpsUI === 'function') window._updateSessionOpsUI();
+        };
+
+        // Expose globally (wrapped with lightweight session usage counters)
         window._fbAuth = auth;
         window._fbDb = db;
         window._fbDoc = doc;
-        window._fbSetDoc = setDoc;
-        window._fbGetDoc = getDoc;
+        window._fbSetDoc = function (ref, ...args) {
+            _recordOp('writes', 'setDoc', 1, _refLabel(ref));
+            return setDoc(ref, ...args);
+        };
+        window._fbGetDoc = function (ref, ...args) {
+            _recordOp('reads', 'getDoc', 1, _refLabel(ref));
+            return getDoc(ref, ...args);
+        };
         window._fbQuery = query;
         window._fbCollection = collection;
-        window._fbGetDocs = getDocs;
-        window._fbUpdateDoc = updateDoc;
-        window._fbDeleteDoc = deleteDoc;
+        window._fbGetDocs = function (qOrCol, ...args) {
+            const label = _refLabel(qOrCol);
+            return getDocs(qOrCol, ...args).then(snap => {
+                const cnt = (snap && typeof snap.size === 'number') ? Math.max(1, snap.size) : 1;
+                _recordOp('reads', 'getDocs', cnt, label);
+                return snap;
+            }).catch(err => {
+                _recordOp('reads', 'getDocs', 1, label + ' (err)');
+                throw err;
+            });
+        };
+        window._fbUpdateDoc = function (ref, ...args) {
+            _recordOp('writes', 'updateDoc', 1, _refLabel(ref));
+            return updateDoc(ref, ...args);
+        };
+        window._fbDeleteDoc = function (ref, ...args) {
+            _recordOp('deletes', 'deleteDoc', 1, _refLabel(ref));
+            return deleteDoc(ref, ...args);
+        };
         window._fbDeleteField = deleteField;
-        window._fbOnSnapshot = onSnapshot;
+        window._fbOnSnapshot = function (target, ...args) {
+            const label = _refLabel(target);
+            let first = true;
+            const wrappedArgs = args.map((arg, idx) => {
+                if (idx === 0 && typeof arg === 'function') {
+                    return function (snap) {
+                        let cnt = 0;
+                        if (snap && typeof snap.docChanges === 'function') {
+                            cnt = snap.docChanges().length;
+                            if (first && cnt === 0) cnt = 1;
+                        } else if (snap) {
+                            cnt = 1;
+                        }
+                        first = false;
+                        _recordOp('reads', 'onSnapshot', cnt, label);
+                        return arg(snap);
+                    };
+                }
+                return arg;
+            });
+            return onSnapshot(target, ...wrappedArgs);
+        };
         window._fbProvider = provider;
         window._fbSignIn = signInWithPopup;
         window._fbSignOut = signOut;
@@ -7837,6 +7924,12 @@
                 #header-refresh-btn.header-refresh-spinning svg { animation: headerRefreshSpin 0.75s linear infinite; }
                 #header-refresh-btn.header-refresh-spinning { opacity: 0.72; pointer-events: none; }
             </style>
+            <button id="session-ops-pill" type="button" title="Session Read / Write / Delete Counter" aria-label="Session Data Usage"
+                style="display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 9px;border-radius:999px;border:1px solid var(--border,#cbd5e1);background:var(--surface,#ffffff);color:var(--text-main,#0f172a);font:700 10.5px/1 system-ui,-apple-system,sans-serif;cursor:pointer;white-space:nowrap;flex-shrink:0;">
+                <span style="color:#2563eb;">R:<b id="ops-pill-r">0</b></span>
+                <span style="color:#16a34a;">W:<b id="ops-pill-w">0</b></span>
+                <span style="color:#dc2626;">D:<b id="ops-pill-d">0</b></span>
+            </button>
             <button class="theme-toggle" id="header-refresh-btn" onclick="refreshCurrentScreenLive()" title="Refresh latest data" aria-label="Refresh latest data" style="display:flex;">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
                     stroke-linejoin="round" style="width:16px;height:16px;position:relative;">
@@ -8517,9 +8610,9 @@
 
     <!-- MRS Assigner Screen — content loaded from modules/mrsas.html via iframe -->
     <div id="screen-mrs-assigner" class="screen" style="padding:0;">
-        <iframe src="modules/mrsas.html?v=2.0.2" id="mrs-assigner-iframe" onload="syncThemeToIframes()"
-            style="width:100%; flex:1; border:none; display:block;" title="MRS Assigner — Audit-it"
-            onload="try{this.contentWindow.scrollTo(0,0);this.contentWindow.document.activeElement.blur();}catch(e){}">
+        <iframe src="modules/mrsas.html?v=2.0.3" id="mrs-assigner-iframe"
+            onload="syncThemeToIframes();try{this.contentWindow.scrollTo(0,0);this.contentWindow.document.activeElement.blur();}catch(e){}"
+            style="width:100%; flex:1; border:none; display:block;" title="MRS Assigner — Audit-it">
         </iframe>
     </div>
 
@@ -9209,6 +9302,7 @@
         }
         /* Keep first column header & cell BOTH frozen on horizontal scroll across all tables */
         .table-wrap thead th:first-child,
+        #screen-dashboard #dash-table thead th:first-child,
         #dash-table thead th:first-child,
         #claims-table thead th:first-child,
         #screen-archive thead th:first-child,
@@ -9218,11 +9312,12 @@
             position: sticky !important;
             left: 0 !important;
             top: 0 !important;
-            z-index: 6 !important;
+            z-index: 8 !important;
             background: var(--bg-base, #f8fafc) !important;
             box-shadow: 1px 1px 0 var(--border) !important;
         }
         .table-wrap tbody td:first-child,
+        #screen-dashboard #dash-table tbody td:first-child,
         #dash-table tbody td:first-child,
         #claims-table tbody td:first-child,
         #screen-archive tbody td:first-child,
@@ -10938,14 +11033,6 @@
             document.documentElement.setAttribute('data-compact', String(lvl));
             if (persist) {
                 localStorage.setItem('auditor_compact_level', String(lvl));
-                if (window.UserPrefsSync && typeof window.UserPrefsSync.pushKeys === 'function') {
-                    window.UserPrefsSync.pushKeys({ auditor_compact_level: String(lvl) }).then(ok => {
-                        if (!ok && navigator.onLine && typeof window.showToast === 'function') {
-                            const reason = typeof window.UserPrefsSync.getLastError === 'function' ? window.UserPrefsSync.getLastError() : '';
-                            window.showToast(reason ? `Density sync failed: ${reason}` : 'Could not sync UI density to server.', 'warning', 3000);
-                        }
-                    });
-                }
             }
             const lbl = document.getElementById('compact-level-label');
             const names = { 1: 'Normal', 2: 'Compact', 3: 'Dense', 4: 'Ultra' };
@@ -19662,9 +19749,9 @@ Upload the correct file.`);
     <!-- Home Menu Reorder Module (Self-Contained Module Script) -->
     <script src="modules/menu_reorder/menu_reorder.js?v=1.0.2"></script>
     <!-- Per-User UI Preferences Cloud Sync Module -->
-    <script src="modules/user_prefs/user_prefs.js?v=1.0.5"></script>
+    <script src="modules/user_prefs/user_prefs.js?v=1.0.6"></script>
     <!-- Live Per-ID Multi-Device Cloud Sync Module (Offline-First) -->
-    <script src="modules/cloud_sync/cloud_sync.js?v=1.0.7"></script>
+    <script src="modules/cloud_sync/cloud_sync.js?v=1.0.8"></script>
     <!-- NDMS Live Sync & Diff Merge Module -->
     <script src="modules/ndms_sync/ndms_sync.js?v=1.0.1"></script>
     <script src="modules/ndms_claims/ndms_claims.js?v=6.13.27"></script>
@@ -20131,6 +20218,93 @@ Upload the correct file.`);
                 if (_calInput && e.target === _calInput) return;
                 closeCalSmooth();
             });
+        })();
+    </script>
+
+    <!-- Internal Session Read / Write / Delete Monitor Dialog -->
+    <div id="session-ops-modal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,0.45);align-items:center;justify-content:center;padding:16px;">
+        <div style="width:100%;max-width:520px;max-height:85vh;display:flex;flex-direction:column;border-radius:14px;background:var(--surface,#ffffff);color:var(--text-main,#0f172a);border:1px solid var(--border,#cbd5e1);box-shadow:0 20px 50px rgba(0,0,0,0.28);overflow:hidden;">
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--border,#e2e8f0);">
+                <div>
+                    <div style="font-size:0.95rem;font-weight:700;">Session Data Usage</div>
+                    <div id="ops-started-at" style="font-size:0.72rem;color:var(--text-muted,#64748b);">Since load</div>
+                </div>
+                <div style="display:flex;gap:8px;">
+                    <button id="ops-reset-btn" type="button" style="padding:5px 10px;border-radius:8px;border:1px solid var(--border,#cbd5e1);background:transparent;color:var(--text-main,#0f172a);font-size:0.75rem;font-weight:600;cursor:pointer;">Reset</button>
+                    <button id="ops-close-btn" type="button" style="padding:5px 10px;border-radius:8px;border:none;background:var(--primary,#2563eb);color:#fff;font-size:0.75rem;font-weight:600;cursor:pointer;">Close</button>
+                </div>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:14px 16px;">
+                <div style="padding:10px;border-radius:10px;background:rgba(37,99,235,0.08);text-align:center;">
+                    <div style="font-size:0.7rem;color:#2563eb;font-weight:700;text-transform:uppercase;">Reads</div>
+                    <div id="ops-total-r" style="font-size:1.35rem;font-weight:800;color:#2563eb;">0</div>
+                </div>
+                <div style="padding:10px;border-radius:10px;background:rgba(22,163,74,0.08);text-align:center;">
+                    <div style="font-size:0.7rem;color:#16a34a;font-weight:700;text-transform:uppercase;">Writes</div>
+                    <div id="ops-total-w" style="font-size:1.35rem;font-weight:800;color:#16a34a;">0</div>
+                </div>
+                <div style="padding:10px;border-radius:10px;background:rgba(220,38,38,0.08);text-align:center;">
+                    <div style="font-size:0.7rem;color:#dc2626;font-weight:700;text-transform:uppercase;">Deletes</div>
+                    <div id="ops-total-d" style="font-size:1.35rem;font-weight:800;color:#dc2626;">0</div>
+                </div>
+            </div>
+            <div id="ops-breakdown" style="padding:0 16px 10px;font-size:0.73rem;color:var(--text-muted,#64748b);display:flex;flex-wrap:wrap;gap:8px 14px;"></div>
+            <div style="padding:8px 16px;font-size:0.72rem;font-weight:700;color:var(--text-muted,#64748b);border-top:1px solid var(--border,#e2e8f0);border-bottom:1px solid var(--border,#e2e8f0);">Recent Operations (latest 40)</div>
+            <div id="ops-log-list" style="padding:8px 16px 14px;overflow-y:auto;font-size:0.72rem;font-family:ui-monospace,Consolas,monospace;display:flex;flex-direction:column;gap:5px;"></div>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            const pill = document.getElementById('session-ops-pill');
+            const modal = document.getElementById('session-ops-modal');
+            const closeBtn = document.getElementById('ops-close-btn');
+            const resetBtn = document.getElementById('ops-reset-btn');
+            function esc(s) { return String(s || '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c])); }
+            window._updateSessionOpsUI = function () {
+                const st = window._fbSessionStats;
+                if (!st) return;
+                const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = String(v); };
+                setTxt('ops-pill-r', st.reads);
+                setTxt('ops-pill-w', st.writes);
+                setTxt('ops-pill-d', st.deletes);
+                if (modal && modal.style.display === 'flex') {
+                    setTxt('ops-total-r', st.reads);
+                    setTxt('ops-total-w', st.writes);
+                    setTxt('ops-total-d', st.deletes);
+                    setTxt('ops-started-at', 'Since ' + (st.startedAt || 'load') + ' (estimate)');
+                    const br = document.getElementById('ops-breakdown');
+                    if (br) {
+                        const bt = st.byType || {};
+                        br.innerHTML = Object.keys(bt).map(k => `<span><b>${esc(k)}</b>: ${bt[k]}</span>`).join('');
+                    }
+                    const ll = document.getElementById('ops-log-list');
+                    if (ll) {
+                        if (!st.log.length) {
+                            ll.innerHTML = '<div style="color:var(--text-muted,#64748b);padding:8px 0;">No server operations recorded yet in this session.</div>';
+                        } else {
+                            ll.innerHTML = st.log.map(item => {
+                                const color = item.kind === 'reads' ? '#2563eb' : (item.kind === 'writes' ? '#16a34a' : '#dc2626');
+                                return `<div style="display:flex;gap:8px;align-items:baseline;border-bottom:1px dashed var(--border,#e2e8f0);padding-bottom:3px;">
+                                    <span style="color:var(--text-muted,#64748b);flex-shrink:0;">${esc(item.time)}</span>
+                                    <span style="color:${color};font-weight:700;flex-shrink:0;">+${item.count} ${esc(item.type)}</span>
+                                    <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(item.target)}</span>
+                                </div>`;
+                            }).join('');
+                        }
+                    }
+                }
+            };
+            window.openSessionStatsDialog = function () {
+                if (!modal) return;
+                modal.style.display = 'flex';
+                window._updateSessionOpsUI();
+            };
+            if (pill) pill.addEventListener('click', window.openSessionStatsDialog);
+            if (closeBtn) closeBtn.addEventListener('click', () => { modal.style.display = 'none'; });
+            if (resetBtn) resetBtn.addEventListener('click', () => { if (window._resetFbSessionStats) window._resetFbSessionStats(); });
+            if (modal) modal.addEventListener('click', (e) => { if (e.target === modal) modal.style.display = 'none'; });
+            window._updateSessionOpsUI();
         })();
     </script>
 </body>

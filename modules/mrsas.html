@@ -2389,19 +2389,293 @@
             border-color: rgba(148, 163, 184, 0.44) !important;
             color: #f1f5f9 !important;
         }
-        /* Compact PC fit for Warranty Payment Ledger */
-        @media (min-width: 761px) {
-            body { font-size: 13px !important; }
-            header { padding: 5px 14px !important; min-height: 40px !important; }
-            .content-wrap { padding: 8px 12px !important; gap: 6px !important; max-width: 100% !important; }
-            .card, .panel, .section-card { padding: 8px 10px !important; margin-bottom: 6px !important; border-radius: 10px !important; }
-            table th, table td { padding: 5px 7px !important; font-size: 0.72rem !important; }
-            input, select { height: 30px !important; font-size: 0.74rem !important; }
+        /* ══════════════════════════════════════════════════════════════════
+           WARRANTY PAYMENT LEDGER — UNIFIED SITE LAYOUT & CLIPPING FIXES
+           Matches Insights / Sublet Claims / Freight Claims on PC & mobile
+           ══════════════════════════════════════════════════════════════════ */
+        html, body {
+            width: 100%;
+            max-width: 100%;
+            overflow-x: hidden;
+            box-sizing: border-box;
+            background: var(--bg-base, #f0f4f9);
+            color: var(--text-main, #1f1f1f);
+            font-size: 14px;
         }
-        html[data-compact="1"] .content-wrap { padding: 8px 12px !important; }
-        html[data-compact="2"] .content-wrap { padding: 6px 10px !important; }
-        html[data-compact="3"] .content-wrap { padding: 4px 8px !important; }
-        html[data-compact="4"] .content-wrap { padding: 3px 6px !important; }
+        *, *::before, *::after { box-sizing: border-box; }
+
+        .page-header.mrs-simple-header {
+            width: calc(100% - 24px) !important;
+            max-width: 1520px !important;
+            min-height: 46px !important;
+            margin: 8px auto 4px !important;
+            padding: 7px 14px !important;
+            border-radius: 14px !important;
+            gap: 10px !important;
+        }
+        .page-header.mrs-simple-header .header-title-text {
+            display: flex !important;
+            flex-wrap: wrap !important;
+            align-items: center !important;
+            gap: 6px !important;
+            min-width: 0 !important;
+            font-size: 0.96rem !important;
+            line-height: 1.25 !important;
+        }
+        .content-wrap {
+            width: 100% !important;
+            max-width: 1520px !important;
+            min-width: 0 !important;
+            margin: 0 auto !important;
+            padding: 8px 12px 28px !important;
+            gap: 10px !important;
+        }
+        .premium-card {
+            width: 100% !important;
+            max-width: 100% !important;
+            min-width: 0 !important;
+            padding: 12px 14px !important;
+            border-radius: 14px !important;
+            border: 1px solid var(--border) !important;
+            background: var(--surface) !important;
+            box-shadow: var(--shadow) !important;
+            overflow: visible !important;
+        }
+        .section-header {
+            display: flex !important;
+            flex-wrap: wrap !important;
+            align-items: flex-start !important;
+            gap: 10px !important;
+            margin-bottom: 10px !important;
+            padding-bottom: 10px !important;
+            border-bottom: 1px solid var(--border) !important;
+            min-width: 0 !important;
+        }
+        .section-header > div {
+            min-width: 0 !important;
+            flex: 1 1 200px !important;
+        }
+        .section-title {
+            display: flex !important;
+            flex-wrap: wrap !important;
+            align-items: center !important;
+            gap: 6px 8px !important;
+            font-size: 0.95rem !important;
+            line-height: 1.25 !important;
+        }
+        .header-stats-wrap {
+            display: flex !important;
+            flex-wrap: wrap !important;
+            align-items: center !important;
+            gap: 5px !important;
+            max-width: 100% !important;
+        }
+        .stat-badge, .pending-badge-header {
+            white-space: nowrap !important;
+            font-size: 0.68rem !important;
+            padding: 2px 8px !important;
+            line-height: 1.35 !important;
+        }
+
+        /* Toolbar: keep search bar & Jump to Book side by side on PC, cleanly wrapped on mobile */
+        .search-row {
+            display: flex !important;
+            flex-wrap: wrap !important;
+            align-items: center !important;
+            justify-content: space-between !important;
+            gap: 8px !important;
+            width: 100% !important;
+            min-width: 0 !important;
+            margin-bottom: 8px !important;
+        }
+        .search-row > div:first-child {
+            display: flex !important;
+            flex-wrap: wrap !important;
+            align-items: center !important;
+            gap: 8px !important;
+            flex: 1 1 360px !important;
+            min-width: 0 !important;
+            max-width: 100% !important;
+        }
+        .search-row > div:first-child > .search-bar:first-child {
+            flex: 1 1 220px !important;
+            min-width: 0 !important;
+            max-width: 100% !important;
+        }
+        .search-row > div:first-child > .search-bar:nth-child(2) {
+            flex: 0 1 220px !important;
+            min-width: 150px !important;
+            max-width: 260px !important;
+        }
+        .search-row > div:last-child {
+            display: flex !important;
+            flex-wrap: wrap !important;
+            align-items: center !important;
+            gap: 6px !important;
+            flex: 0 0 auto !important;
+            max-width: 100% !important;
+        }
+        .search-bar {
+            display: flex !important;
+            align-items: center !important;
+            gap: 6px !important;
+            min-height: 36px !important;
+            height: 36px !important;
+            padding: 0 8px 0 10px !important;
+            border-radius: 10px !important;
+            overflow: visible !important;
+            position: relative !important;
+        }
+        .search-bar input {
+            flex: 1 1 0 !important;
+            min-width: 0 !important;
+            height: 100% !important;
+            min-height: 0 !important;
+            padding: 0 4px !important;
+            font-size: 0.78rem !important;
+            line-height: normal !important;
+            margin: 0 !important;
+        }
+        .c-drop {
+            position: relative !important;
+            z-index: 40 !important;
+            flex-shrink: 0 !important;
+        }
+        .c-drop .c-drop-trigger {
+            transform: none !important;
+            height: 26px !important;
+            min-height: 26px !important;
+            padding: 0 8px !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            gap: 4px !important;
+            white-space: nowrap !important;
+        }
+        .c-drop-list {
+            z-index: 9999 !important;
+            max-width: calc(100vw - 32px) !important;
+        }
+
+        /* Status & Lock bar right under toolbar */
+        .premium-card > div[style*="gap:10px; flex-shrink:0;"] {
+            display: flex !important;
+            flex-wrap: wrap !important;
+            align-items: center !important;
+            gap: 8px !important;
+            width: 100% !important;
+            margin-bottom: 8px !important;
+        }
+
+        /* Table container & sticky headers/first column (matches Insights & Sublet) */
+        .table-wrap {
+            width: 100% !important;
+            max-width: 100% !important;
+            min-width: 0 !important;
+            height: auto !important;
+            min-height: 220px !important;
+            max-height: clamp(260px, calc(100dvh - 300px), 620px) !important;
+            overflow: auto !important;
+            -webkit-overflow-scrolling: touch !important;
+            border: 1px solid var(--border) !important;
+            border-radius: 12px !important;
+            background: var(--surface) !important;
+        }
+        .table-wrap table {
+            width: 100% !important;
+            border-collapse: separate !important;
+            border-spacing: 0 !important;
+        }
+        .table-wrap thead th {
+            position: sticky !important;
+            top: 0 !important;
+            z-index: 4 !important;
+            background: var(--bg-base) !important;
+            box-shadow: 0 1px 0 var(--border) !important;
+            white-space: nowrap !important;
+            padding: 7px 9px !important;
+            font-size: 0.72rem !important;
+        }
+        .table-wrap thead th:first-child {
+            left: 0 !important;
+            z-index: 8 !important;
+            box-shadow: 1px 1px 0 var(--border) !important;
+        }
+        .table-wrap tbody td {
+            padding: 6px 9px !important;
+            font-size: 0.74rem !important;
+        }
+        .table-wrap tbody td:first-child {
+            position: sticky !important;
+            left: 0 !important;
+            z-index: 2 !important;
+            background: var(--surface) !important;
+            box-shadow: 1px 0 0 var(--border) !important;
+        }
+        .empty-view {
+            min-height: 180px !important;
+            padding: 24px 16px !important;
+            flex-direction: column !important;
+            align-items: center !important;
+            justify-content: center !important;
+            gap: 10px !important;
+            text-align: center !important;
+        }
+
+        /* UI Density parity with parent app */
+        html[data-compact="1"] .content-wrap { padding: 10px 14px 28px !important; gap: 12px !important; }
+        html[data-compact="2"] .content-wrap { padding: 8px 12px 24px !important; gap: 9px !important; }
+        html[data-compact="3"] .content-wrap { padding: 6px 10px 20px !important; gap: 7px !important; }
+        html[data-compact="4"] .content-wrap { padding: 4px 8px 16px !important; gap: 5px !important; }
+        html[data-compact="2"] .premium-card { padding: 10px 12px !important; border-radius: 12px !important; }
+        html[data-compact="3"] .premium-card { padding: 8px 10px !important; border-radius: 11px !important; }
+        html[data-compact="4"] .premium-card { padding: 6px 8px !important; border-radius: 10px !important; }
+        html[data-compact="4"] .table-wrap thead th,
+        html[data-compact="4"] .table-wrap tbody td { padding: 4px 6px !important; font-size: 0.68rem !important; }
+
+        /* Mobile responsive rules */
+        @media (max-width: 640px) {
+            .page-header.mrs-simple-header {
+                width: calc(100% - 12px) !important;
+                margin: 6px auto 4px !important;
+                padding: 7px 10px !important;
+                border-radius: 12px !important;
+            }
+            .content-wrap {
+                padding: 6px 6px 22px !important;
+                gap: 8px !important;
+            }
+            .premium-card {
+                padding: 9px 10px !important;
+                border-radius: 12px !important;
+            }
+            .section-header .tile-icon {
+                width: 32px !important;
+                height: 32px !important;
+                min-width: 32px !important;
+                flex-shrink: 0 !important;
+            }
+            .search-row > div:first-child {
+                flex: 1 1 100% !important;
+            }
+            .search-row > div:first-child > .search-bar:first-child,
+            .search-row > div:first-child > .search-bar:nth-child(2) {
+                flex: 1 1 100% !important;
+                max-width: 100% !important;
+                min-width: 0 !important;
+            }
+            .search-row > div:last-child {
+                width: 100% !important;
+                justify-content: flex-start !important;
+            }
+            .table-wrap {
+                min-height: 200px !important;
+                max-height: clamp(230px, calc(100dvh - 280px), 480px) !important;
+            }
+            .stat-badge, .pending-badge-header {
+                font-size: 0.64rem !important;
+                padding: 2px 6px !important;
+            }
+        }
     </style>
 </head>
 
@@ -2720,7 +2994,8 @@
                     <line x1="16" y1="13" x2="8" y2="13" />
                     <line x1="16" y1="17" x2="8" y2="17" />
                     <line x1="10" y1="9" x2="8" y2="9" />
-                    <p>No active ledger found.<br>Import source files to begin.</p>
+                </svg>
+                <p>No active ledger found.<br>Import source files to begin.</p>
             </div>
         </div>
 
@@ -5496,19 +5771,6 @@
             border-color: rgba(148, 163, 184, 0.44) !important;
             color: #f1f5f9 !important;
         }
-        /* Compact PC fit for Warranty Payment Ledger */
-        @media (min-width: 761px) {
-            body { font-size: 13px !important; }
-            header { padding: 5px 14px !important; min-height: 40px !important; }
-            .content-wrap { padding: 8px 12px !important; gap: 6px !important; max-width: 100% !important; }
-            .card, .panel, .section-card { padding: 8px 10px !important; margin-bottom: 6px !important; border-radius: 10px !important; }
-            table th, table td { padding: 5px 7px !important; font-size: 0.72rem !important; }
-            input, select { height: 30px !important; font-size: 0.74rem !important; }
-        }
-        html[data-compact="1"] .content-wrap { padding: 8px 12px !important; }
-        html[data-compact="2"] .content-wrap { padding: 6px 10px !important; }
-        html[data-compact="3"] .content-wrap { padding: 4px 8px !important; }
-        html[data-compact="4"] .content-wrap { padding: 3px 6px !important; }
     </style>
 </head><body>
 <div class="print-header">
@@ -5543,6 +5805,17 @@
             const win = window.open(url, '_blank');
             if (!win) showToast('Allow popups to print/save PDF.', 'warn');
         }
+
+        // Sync theme & local UI density immediately on load (no wait for parent postMessage)
+        try {
+            const _t = localStorage.getItem('auditor_theme');
+            if (_t === 'dark') {
+                document.documentElement.setAttribute('data-theme', 'dark');
+                document.body.setAttribute('data-theme', 'dark');
+            }
+            const _cl = localStorage.getItem('auditor_compact_level') || (window.innerWidth <= 600 ? '2' : '1');
+            document.documentElement.setAttribute('data-compact', String(_cl));
+        } catch (_) {}
 
         window.addEventListener('message', function(e) {
             if (!e || !e.data) return;

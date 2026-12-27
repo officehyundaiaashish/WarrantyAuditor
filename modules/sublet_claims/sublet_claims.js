@@ -267,6 +267,7 @@
     .sc-search-dropdown .custom-select-trigger {
         width: 100%;
         min-width: 0;
+        margin: 0 !important;
         padding: 0 8px 0 10px !important;
         font-size: 0.74rem !important;
         font-weight: 700;
@@ -283,6 +284,10 @@
         background: var(--surface, #ffffff) !important;
         overflow: hidden;
     }
+    html[data-compact="4"] .sc-search-dropdown .custom-select-trigger {
+        margin-bottom: 0 !important;
+        padding: 0 8px !important;
+    }
     .sc-search-dropdown .trigger-text {
         overflow: hidden;
         text-overflow: ellipsis;
@@ -293,8 +298,11 @@
         flex-shrink: 0;
     }
     .sc-search-dropdown .custom-options {
+        top: calc(100% + 4px) !important;
+        left: 0 !important;
+        right: auto !important;
         min-width: 165px;
-        z-index: 60;
+        z-index: 9999 !important;
     }
     .sc-search-input-wrap {
         position: relative;

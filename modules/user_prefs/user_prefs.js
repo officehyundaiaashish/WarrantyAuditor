@@ -15,7 +15,6 @@
         'auditor_accent_id',
         'auditor_accent_mode',
         'auditor_theme',
-        'auditor_compact_level',
         'nc_import_collapsed'
     ]);
 
@@ -114,10 +113,6 @@
                     window.applyAccent(data.auditor_accent_id, accMode, false);
                 }
             }
-            const lvl = parseInt(data.auditor_compact_level, 10);
-            if (lvl >= 1 && lvl <= 4 && typeof window.applyCompactLevel === 'function') {
-                window.applyCompactLevel(lvl, false);
-            }
             if (typeof window.renderAccentSwatches === 'function') {
                 window.renderAccentSwatches();
             }
@@ -169,7 +164,7 @@
                 applyRemotePrefs(snap.data());
             }
             hasInitialPullDone = true;
-            startWatcher(dealerId);
+            // Skip starting a duplicate onSnapshot listener right after getDoc pull (saves 1 read per login/refresh).
         } catch (err) {
             activeUserId = null;
             hasInitialPullDone = false;
