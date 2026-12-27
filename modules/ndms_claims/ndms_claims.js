@@ -1709,7 +1709,7 @@
             padding: 8px;
             gap: 8px;
             max-width: 100%;
-            overflow-x: hidden;
+            overflow: visible;
         }
         .nc-card {
             padding: 10px 11px;
@@ -2119,22 +2119,26 @@
         outline: 2px solid var(--primary, #2ab5a5); outline-offset: -2px;
     }
     #screen-ndms-claims .nc-search-type-wrap .custom-options {
-        right: auto; width: 190px; max-width: calc(100vw - 44px);
+        right: auto; left: 0 !important; top: calc(100% + 6px) !important;
+        width: 190px; max-width: calc(100vw - 44px);
         white-space: normal; overscroll-behavior: contain;
-        z-index: 9999 !important;
+        border-radius: 14px !important;
+        z-index: 99999 !important;
     }
     #screen-ndms-claims .nc-search-row:has(.nc-search-type-wrap.open),
     #screen-ndms-claims .nc-search-field:has(.nc-search-type-wrap.open),
     #screen-ndms-claims .nc-search-type-wrap.open {
-        position: relative;
-        z-index: 120 !important;
+        position: relative !important;
+        z-index: 600 !important;
     }
     #screen-ndms-claims .nc-card:not(.nc-import-card) {
-        overflow: visible;
+        position: relative;
+        z-index: 5;
+        overflow: visible !important;
     }
     #screen-ndms-claims .nc-card:not(.nc-import-card):has(.nc-search-type-wrap.open) {
-        position: relative;
-        z-index: 100 !important;
+        position: relative !important;
+        z-index: 500 !important;
     }
     @media (prefers-reduced-motion: reduce) {
         #screen-ndms-claims .nc-search-type-wrap .arrow,
@@ -2242,7 +2246,7 @@
     .nc-claim-total b, .nc-table .nc-claim-total { font-size: .84rem; font-weight: 850; color: var(--text-main, #0f172a); white-space: nowrap; font-variant-numeric: tabular-nums; }
     .nc-table .nc-claim-customer { min-width: 120px; max-width: 200px; }
     .nc-import-symbol svg { display: block; width: 19px; height: 19px; flex: 0 0 19px; overflow: visible; }
-    #screen-ndms-claims .nc-search-type-wrap .custom-options { clip-path: inset(0 round 14px); }
+    #screen-ndms-claims .nc-search-type-wrap .custom-options { border-radius: 14px !important; overflow-y: auto !important; }
     #ncDrawerBg .nc-overview-summary {
         display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;
         background: var(--surface, #fff); border: 1px solid var(--border, #e2e8f0);
@@ -3899,27 +3903,12 @@
 
     function applyDefaultFilterDates() {
         if (filterDateFrom || filterDateTo) return;
-        let latestIso = '';
-        Object.values((store && store.claims) || {}).forEach(c => {
-            const raw = String((c.clmInfo && c.clmInfo.clmDate) || (c.summary && c.summary.clmDate) || '').trim();
-            const iso = raw.length >= 10 ? raw.slice(0, 10) : '';
-            if (/^\d{4}-\d{2}-\d{2}$/.test(iso) && iso > latestIso) latestIso = iso;
-        });
         const fmt = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-        if (latestIso) {
-            const p = latestIso.split('-').map(Number);
-            const toDate = new Date(p[0], p[1] - 1, p[2]);
-            const fromDate = new Date(toDate);
-            fromDate.setMonth(fromDate.getMonth() - 1);
-            filterDateFrom = fmt(fromDate);
-            filterDateTo = fmt(toDate);
-        } else {
-            const now = new Date();
-            const fromDate = new Date(now);
-            fromDate.setMonth(fromDate.getMonth() - 1);
-            filterDateFrom = fmt(fromDate);
-            filterDateTo = fmt(now);
-        }
+        const now = new Date();
+        const fromDate = new Date(now);
+        fromDate.setMonth(fromDate.getMonth() - 1);
+        filterDateFrom = fmt(fromDate);
+        filterDateTo = fmt(now);
         const fEl = document.getElementById('ncFilterDateFrom');
         const tEl = document.getElementById('ncFilterDateTo');
         if (fEl) fEl.value = filterDateFrom;

@@ -15236,25 +15236,11 @@ Upload the correct file.`);
             return null;
         }
 
-        function _defaultSixMonthRange(entries) {
-            let latestEnd = '';
-            if (Array.isArray(entries)) {
-                entries.forEach(item => {
-                    const key = Array.isArray(item) ? item[0] : item;
-                    const meta = Array.isArray(item) ? item[1] : (dbIndex && dbIndex[key]);
-                    const b = _getAuditDateBounds(key, meta);
-                    if (b && b.end > latestEnd) latestEnd = b.end;
-                });
-            }
+        function _defaultSixMonthRange() {
             const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-            if (latestEnd) {
-                const parts = latestEnd.split('-').map(Number);
-                const firstDay = new Date(parts[0], parts[1] - 6, 1);
-                const lastDay = new Date(parts[0], parts[1], 0);
-                return { from: iso(firstDay), to: iso(lastDay) };
-            }
             const to = new Date();
-            const from = new Date(to.getFullYear(), to.getMonth() - 5, 1);
+            const from = new Date(to);
+            from.setMonth(from.getMonth() - 6);
             return { from: iso(from), to: iso(to) };
         }
 

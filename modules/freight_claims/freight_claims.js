@@ -1316,13 +1316,7 @@
                     partCol: savedPartCol,
                     lastUpdated: saved.lastUpdated || null
                 };
-                // Merge any missing multi-part rows from initial seed if ledger was imported before multi-part fix
-                if (window.FREIGHT_CLAIMS_SEED && Array.isArray(window.FREIGHT_CLAIMS_SEED.rows) &&
-                    ledgerState.claims.length > 0 && ledgerState.claims.length < window.FREIGHT_CLAIMS_SEED.rows.length &&
-                    ledgerState.claims.some(c => c._sourceFile === window.FREIGHT_CLAIMS_SEED.sourceFile)) {
-                    mergeRowsIntoLedger(window.FREIGHT_CLAIMS_SEED.rows, window.FREIGHT_CLAIMS_SEED.sourceFile, { trackDelta: false });
-                    await saveLedgerToStorage();
-                }
+                // Keep saved claims exactly as they are — never re-seed deleted claims back from FREIGHT_CLAIMS_SEED!
                 await loadTempDraftIfAny();
                 return;
             }
