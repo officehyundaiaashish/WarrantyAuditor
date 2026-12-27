@@ -12984,7 +12984,13 @@
             if (rangeBar) rangeBar.style.display = sessionKey === '__all__' ? 'block' : 'none';
             if (periodBadge) {
                 if (sessionKey === '__all__') {
-                    periodBadge.textContent = 'All Months Combined';
+                    const _fl = document.getElementById('mp-dash-from-label')?.innerText || '';
+                    const _tl = document.getElementById('mp-dash-to-label')?.innerText || '';
+                    const _hasF = _fl && _fl !== 'Select month';
+                    const _hasT = _tl && _tl !== 'Select month';
+                    periodBadge.textContent = (_hasF || _hasT)
+                        ? `Combined (${_hasF ? _fl : 'Start'} → ${_hasT ? _tl : 'Latest'})`
+                        : 'All Months Combined';
                     periodBadge.style.display = 'inline-flex';
                 } else {
                     const label = (typeof formatSessionLabel === 'function')
@@ -13005,21 +13011,36 @@
 
             dashClaimMonthMap = {};
             if (sessionKey === '__all__') {
-                // Merge all sessions (filtered by optional Insights month range) — always use filtered data only
+                // Merge all sessions (strictly filtered by optional Insights month range) — always use filtered data only
                 dashCurrentData = []; dashAuditData = {}; dashColMap = null; dashCurrentPage = 1;
-                const dFrom = (document.getElementById('dash-range-from')?.value || '').trim();
-                const dTo = (document.getElementById('dash-range-to')?.value || '').trim();
+                let dFrom = (document.getElementById('dash-range-from')?.value || '').trim();
+                let dTo = (document.getElementById('dash-range-to')?.value || '').trim();
+                if (dFrom && dTo && dFrom > dTo) { const _tmp = dFrom; dFrom = dTo; dTo = _tmp; }
                 const keys = Object.keys(dbIndex).filter(k => {
                     if (!dFrom && !dTo) return true;
                     if (typeof _getAuditDateBounds !== 'function') return true;
                     const b = _getAuditDateBounds(k, dbIndex[k]);
-                    if (!b) return true;
+                    if (!b) return false;
                     if (dFrom && b.end < dFrom) return false;
                     if (dTo && b.start > dTo) return false;
                     return true;
                 });
                 for (const k of keys) {
-                    const s = await localforage.getItem(k);
+                    let s = (window._sessionRamCache && window._sessionRamCache.audits && window._sessionRamCache.audits[k]) || null;
+                    if (!s) s = await localforage.getItem(k);
+                    const needsEntries = !s || !s.audit_data || Object.keys(s.audit_data).length === 0;
+                    if (needsEntries && navigator.onLine && window.CloudSyncModule && typeof window.CloudSyncModule.fetchFreshAuditSession === 'function') {
+                        const fresh = await window.CloudSyncModule.fetchFreshAuditSession(k);
+                        if (fresh) {
+                            s = fresh;
+                            await localforage.setItem(k, fresh);
+                            if (window._sessionRamCache && window._sessionRamCache.audits) {
+                                window._sessionRamCache.audits[k] = fresh;
+                            }
+                        }
+                    } else if (s && window._sessionRamCache && window._sessionRamCache.audits && !window._sessionRamCache.audits[k]) {
+                        window._sessionRamCache.audits[k] = s;
+                    }
                     if (!s) continue;
                     if (!dashColMap) dashColMap = { ...(s.col_map || {}) };
                     else Object.assign(dashColMap, s.col_map || {});
@@ -13042,10 +13063,24 @@
                     const monthLabel = (dbIndex[k] && dbIndex[k].month) ? formatSessionLabel(k, { hideStatus: true }) : k;
                     rows.forEach(r => { const cn = r[s.col_map && s.col_map.claim_no]; if (cn) dashClaimMonthMap[cn] = monthLabel; });
                     dashCurrentData = dashCurrentData.concat(rows);
-                    Object.assign(dashAuditData, s.audit_data);
+                    Object.assign(dashAuditData, s.audit_data || {});
                 }
-                if (dashCurrentData.length === 0) { showLoader(false); return showAppAlert("No data found."); }
                 document.getElementById('dash-search').value = '';
+                if (dashCurrentData.length === 0) {
+                    ['dash-total', 'dash-clean', 'dash-unclear', 'dash-pending', 'dash-clean-sent-hmil', 'dash-send-to-hmi', 'dash-sublet', 'dash-mrs-pending'].forEach(id => {
+                        const el = document.getElementById(id);
+                        if (el) el.innerText = '0';
+                    });
+                    const amtEl = document.getElementById('dash-amount-stats');
+                    if (amtEl) amtEl.innerHTML = '';
+                    const dtbody = document.getElementById('dash-tbody');
+                    const _cols = document.querySelectorAll('#dash-table thead th').length || 12;
+                    if (dtbody) dtbody.innerHTML = `<tr><td colspan="${_cols}" class="wa-table-empty-cell"><div class="wa-table-empty-inner">No audits found in the selected month range.</div></td></tr>`;
+                    const dpag = document.getElementById('dash-pagination');
+                    if (dpag) dpag.style.display = 'none';
+                    showLoader(false);
+                    return;
+                }
             } else {
                 // Check RAM session cache first for this single month; otherwise fetch fresh from server (single query!)
                 let session = (window._sessionRamCache && window._sessionRamCache.audits && window._sessionRamCache.audits[sessionKey]) || null;
