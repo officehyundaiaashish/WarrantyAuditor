@@ -2261,11 +2261,44 @@
 
     async function removeEntryByKey(entryKey, claimKey) {
         const doDelete = async () => {
-            ledgerState.claims = ledgerState.claims.filter(c => (c._entryKey || c._claimKey) !== entryKey);
-            await saveLedgerToStorage();
+            const matchKey = c => (c._entryKey || c._claimKey) !== entryKey;
+            ledgerState.claims = ledgerState.claims.filter(matchKey);
+            if (savedLedgerSnapshot && Array.isArray(savedLedgerSnapshot.claims)) {
+                savedLedgerSnapshot.claims = savedLedgerSnapshot.claims.filter(matchKey);
+            }
+            if (pendingDelta) {
+                if (Array.isArray(pendingDelta.added)) pendingDelta.added = pendingDelta.added.filter(matchKey);
+                if (Array.isArray(pendingDelta.updated)) pendingDelta.updated = pendingDelta.updated.filter(matchKey);
+            }
+            ledgerState.lastUpdated = new Date().toISOString();
+            try {
+                if (typeof window.localforage !== 'undefined') {
+                    await window.localforage.setItem(STORAGE_KEY, ledgerState);
+                } else {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(ledgerState));
+                }
+                if (typeof window.loadDashboardNotifications === 'function') {
+                    window.loadDashboardNotifications();
+                }
+            } catch (_) {}
+
+            let cloudOk = false;
+            let cloudErr = '';
+            const cs = window.CloudSyncModule;
+            if (cs && typeof cs.commitLedgerPayload === 'function') {
+                const res = await cs.commitLedgerPayload('freight_claims', ledgerState, ledgerState.claims.length);
+                cloudOk = Boolean(res && res.ok);
+                if (!cloudOk) cloudErr = (res && res.error) || (res && res.offline ? 'Offline — queued locally.' : 'Server update failed.');
+            } else if (cs && typeof cs.queueLedgerSync === 'function') {
+                cs.queueLedgerSync('freight_claims');
+            }
             renderLedger();
             if (typeof window.showToast === 'function') {
-                window.showToast(`Removed entry for ${claimKey} from ledger.`, 'info', 2500);
+                if (cloudOk) {
+                    window.showToast(`Removed entry for ${claimKey} locally & from server.`, 'success', 2800);
+                } else {
+                    window.showToast(`Removed locally; server sync issue: ${cloudErr || 'please retry.'}`, 'warning', 4000);
+                }
             }
         };
 
