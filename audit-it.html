@@ -8219,6 +8219,16 @@
                         </svg>
                         <span>Custom Codes</span>
                     </div>
+                    <div class="menu-card" data-tile-id="photo_storage" tabindex="0" onclick="if(window.PhotoStorageModule) window.PhotoStorageModule.open(); else showScreen('screen-photo-storage');"
+                        onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();if(window.PhotoStorageModule) window.PhotoStorageModule.open(); else showScreen('screen-photo-storage');}">
+                        <svg class="menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
+                            stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="3" y="3" width="18" height="18" rx="3" ry="3"></rect>
+                            <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                            <polyline points="21 15 16 10 5 21"></polyline>
+                        </svg>
+                        <span>Photo Storage</span>
+                    </div>
                     <div class="menu-card" data-tile-id="faqs" tabindex="0" onclick="showScreen('screen-faq')"
                         onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showScreen('screen-faq');}">
                         <svg class="menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
@@ -19794,8 +19804,11 @@ Upload the correct file.`);
     <script src="modules/freight_claims/freight_claims_seed.js"></script>
     <script src="modules/freight_claims/freight_claims.js?v=1.2.2"></script>
     <!-- Sublet Claims Module (Self-Contained Module Script) -->
+    <div id="screen-photo-storage" class="screen"></div>
+
     <script src="modules/sublet_claims/sublet_claims.js?v=1.0.9"></script>
-    <script src="modules/claim_photos/claim_photos.js?v=1.2.0"></script>
+    <script src="modules/claim_photos/claim_photos.js?v=1.3.0"></script>
+    <script src="modules/photo_storage/photo_storage.js?v=1.0.0"></script>
     <!-- Home Menu Reorder Module (Self-Contained Module Script) -->
     <script src="modules/menu_reorder/menu_reorder.js?v=1.0.2"></script>
     <!-- Per-User UI Preferences Cloud Sync Module -->

@@ -29,6 +29,27 @@
     let photos = []; // [{ url, publicId, name, bytes, uploadedAt }]
     let initialized = false;
     let isUploading = false;
+    const ACTIVITY_KEY = 'wa_photo_storage_activity_v1';
+    function getActivity() {
+        try {
+            const raw = JSON.parse(localStorage.getItem(ACTIVITY_KEY) || '{}');
+            return {
+                reads: Number(raw.reads || 0),
+                writes: Number(raw.writes || 0),
+                deletes: Number(raw.deletes || 0)
+            };
+        } catch (_) {
+            return { reads: 0, writes: 0, deletes: 0 };
+        }
+    }
+    function recordActivity(kind, count) {
+        const a = getActivity();
+        const inc = Math.max(1, Number(count) || 1);
+        if (kind === 'read') a.reads += inc;
+        else if (kind === 'write') a.writes += inc;
+        else if (kind === 'delete') a.deletes += inc;
+        try { localStorage.setItem(ACTIVITY_KEY, JSON.stringify(a)); } catch (_) {}
+    }
 
     function escHtml(v) {
         return String(v == null ? '' : v)
@@ -86,22 +107,36 @@
         .cp-table-badge {
             display: inline-flex;
             align-items: center;
-            gap: 4px;
+            justify-content: center;
+            gap: 5px;
             margin-left: 6px;
-            padding: 2px 8px;
+            height: 24px;
+            min-width: 44px;
+            padding: 0 9px;
             border-radius: 9999px;
-            border: 1px solid color-mix(in srgb, var(--primary, #1a73e8) 38%, transparent);
-            background: color-mix(in srgb, var(--primary, #1a73e8) 12%, transparent);
+            border: 1px solid color-mix(in srgb, var(--primary, #1a73e8) 34%, transparent);
+            background: color-mix(in srgb, var(--primary, #1a73e8) 10%, var(--surface, #ffffff));
             color: var(--primary, #1a73e8);
-            font-size: 0.7rem;
+            font-size: 0.72rem;
             font-weight: 700;
-            line-height: 1.4;
+            font-variant-numeric: tabular-nums;
+            line-height: 1;
             cursor: pointer;
             vertical-align: middle;
             white-space: nowrap;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+            transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+        }
+        .cp-table-badge svg {
+            flex-shrink: 0;
         }
         .cp-table-badge:hover {
-            background: color-mix(in srgb, var(--primary, #1a73e8) 22%, transparent);
+            background: color-mix(in srgb, var(--primary, #1a73e8) 18%, var(--surface, #ffffff));
+            border-color: var(--primary, #1a73e8);
+            transform: translateY(-0.5px);
+        }
+        .cp-table-badge:active {
+            transform: scale(0.96);
         }
         .cp-btn {
             display: inline-flex;
@@ -609,6 +644,7 @@
                 const blob = await compressImage(list[i]);
                 const uploaded = await uploadToCloudinary(blob, list[i].name);
                 photos.push(uploaded);
+                recordActivity('write', 1);
                 done++;
                 renderGrid();
             }
@@ -635,6 +671,7 @@
                 },
                 body: JSON.stringify({ publicId })
             });
+            recordActivity('delete', 1);
         } catch (_) {}
     }
 
@@ -643,6 +680,7 @@
         const opts = options || {};
         const list = (Array.isArray(photoList) ? photoList : []).filter(p => p && p.url).slice();
         if (!list.length) return;
+        recordActivity('read', 1);
 
         const details = opts.details || null;
         const allowDelete = Boolean(opts.allowDelete);
@@ -973,12 +1011,15 @@
 
     return {
         name: 'ClaimPhotosModule',
-        version: '1.2.0',
+        version: '1.3.0',
         config,
         init,
         loadEntry,
         getEntryPhotos,
         openGallery,
-        appendPhotoBadge
+        appendPhotoBadge,
+        getActivity,
+        recordActivity,
+        remoteDelete
     };
 }));
