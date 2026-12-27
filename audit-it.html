@@ -13028,10 +13028,11 @@
                 for (const k of keys) {
                     let s = (window._sessionRamCache && window._sessionRamCache.audits && window._sessionRamCache.audits[k]) || null;
                     if (!s) s = await localforage.getItem(k);
-                    const needsEntries = !s || !s.audit_data || Object.keys(s.audit_data).length === 0;
+                    const needsEntries = !s || s._entriesLoaded !== true;
                     if (needsEntries && navigator.onLine && window.CloudSyncModule && typeof window.CloudSyncModule.fetchFreshAuditSession === 'function') {
                         const fresh = await window.CloudSyncModule.fetchFreshAuditSession(k);
                         if (fresh) {
+                            fresh._entriesLoaded = true;
                             s = fresh;
                             await localforage.setItem(k, fresh);
                             if (window._sessionRamCache && window._sessionRamCache.audits) {
