@@ -20538,6 +20538,14 @@ Upload the correct file.`);
                     return;
                 }
 
+                // Close Active Tabs drawer first if open
+                if (window.ActiveTabsModule && typeof window.ActiveTabsModule.isOpen === 'function' &&
+                    window.ActiveTabsModule.isOpen()) {
+                    window.ActiveTabsModule.close();
+                    try { history.pushState({ screen: activeId }, '', window.location.href); } catch (e) {}
+                    return;
+                }
+
                 // Drawer UI is body-portaled, so dismiss it before changing the active screen.
                 if (window.NdmsPortalModule && typeof window.NdmsPortalModule.handleHistoryPop === 'function' &&
                     window.NdmsPortalModule.handleHistoryPop(event)) return;
@@ -20565,6 +20573,8 @@ Upload the correct file.`);
                     } else if (activeId === 'screen-workspace' && typeof requestExitWorkspace === 'function') {
                         try { history.pushState({ screen: 'screen-workspace' }, '', window.location.href); } catch (e) {}
                         requestExitWorkspace();
+                    } else if (window.ActiveTabsModule && typeof window.ActiveTabsModule.goBack === 'function') {
+                        window.ActiveTabsModule.goBack();
                     } else {
                         if (screenStack.length > 1) screenStack.pop();
                         const target = screenStack[screenStack.length - 1] || 'screen-menu';
@@ -21299,256 +21309,8 @@ Upload the correct file.`);
     </style>
 
     <div id="wa-side-tabs-backdrop"></div>
-    <aside id="wa-side-tabs-panel" aria-label="Active screen tabs">
-        <div class="wa-st-head">
-            <span>Active Tabs</span>
-            <button id="wa-st-hide-btn" type="button" class="wa-st-close" title="Collapse" aria-label="Collapse"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
-        </div>
-        <div style="padding:10px 10px 4px;border-bottom:1px solid var(--border,#e2e8f0);">
-            <button id="wa-st-new-screen-btn" type="button"
-                style="width:100%;display:flex;align-items:center;justify-content:center;gap:6px;padding:8px 12px;border-radius:999px;border:1px solid color-mix(in srgb,var(--primary,#1a73e8) 38%,transparent);background:color-mix(in srgb,var(--primary,#1a73e8) 12%,var(--surface,#fff));color:var(--primary,#1a73e8);font:700 0.76rem/1 system-ui,-apple-system,sans-serif;cursor:pointer;">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                <span>Open New Screen (Menu)</span>
-            </button>
-        </div>
-        <div class="wa-st-list" id="wa-st-list"></div>
-    </aside>
-
-    <script>
-        (function () {
-            const LABELS = {
-                'screen-workspace': 'Audit Workspace',
-                'screen-ndms-portal': 'NDMS Portal',
-                'screen-ndms-claims': 'NDMS Claims',
-                'screen-freight-claims': 'Freight Claims',
-                'screen-sublet-claims': 'Sublet Claims',
-                'screen-mrs-assigner': 'Warranty Payments',
-                'screen-dashboard': 'Insights',
-                'screen-archive': 'Audits / Drafts',
-                'screen-new-audit': 'New Audit',
-                'screen-reports': 'Reports',
-                'screen-settings': 'Settings',
-                'screen-photo-storage': 'Media & Quota',
-                'screen-security': 'Security',
-                'screen-users': 'Users',
-                'screen-backup': 'Backup',
-                'screen-faq': 'FAQ'
-            };
-            const GROUPS = [
-                { name: 'Audit', ids: ['screen-workspace', 'screen-new-audit', 'screen-archive', 'screen-dashboard', 'screen-reports'] },
-                { name: 'Claims & Ledgers', ids: ['screen-ndms-portal', 'screen-ndms-claims', 'screen-freight-claims', 'screen-sublet-claims', 'screen-mrs-assigner'] },
-                { name: 'System', ids: ['screen-photo-storage', 'screen-settings', 'screen-security', 'screen-users', 'screen-backup', 'screen-faq'] }
-            ];
-            const openTabs = [];
-            const tabPositions = {};
-            let activeId = 'screen-menu';
-            const toggle = document.getElementById('wa-side-tabs-toggle');
-            const panel = document.getElementById('wa-side-tabs-panel');
-            const backdrop = document.getElementById('wa-side-tabs-backdrop');
-            const list = document.getElementById('wa-st-list');
-            const countEl = document.getElementById('wa-st-count');
-            const hideBtn = document.getElementById('wa-st-hide-btn');
-            let _panelCloseTimer = null;
-            function setPanelOpen(isOpen) {
-                if (!panel) return;
-                clearTimeout(_panelCloseTimer);
-                if (isOpen) {
-                    panel.classList.remove('is-closing');
-                    panel.classList.add('open');
-                    if (backdrop) {
-                        backdrop.classList.remove('is-closing');
-                        backdrop.classList.add('open');
-                    }
-                } else if (panel.classList.contains('open')) {
-                    panel.classList.add('is-closing');
-                    if (backdrop) backdrop.classList.add('is-closing');
-                    _panelCloseTimer = setTimeout(() => {
-                        _panelCloseTimer = null;
-                        panel.classList.remove('open', 'is-closing');
-                        if (backdrop) backdrop.classList.remove('open', 'is-closing');
-                    }, 155);
-                }
-            }
-
-            function saveTabPosition(id) {
-                if (!id || !LABELS[id]) return;
-                const el = document.getElementById(id);
-                if (!el) return;
-                const scrollers = [];
-                el.querySelectorAll('.table-wrap, [id$="-wrap"], .nc-table-wrap, .fc-table-wrap, .sc-table-wrap').forEach((node, idx) => {
-                    if (node.scrollTop || node.scrollLeft) {
-                        scrollers.push({ idx, top: node.scrollTop, left: node.scrollLeft });
-                    }
-                });
-                tabPositions[id] = {
-                    winY: window.scrollY || document.documentElement.scrollTop || 0,
-                    screenTop: el.scrollTop || 0,
-                    scrollers
-                };
-            }
-            function restoreTabPosition(id) {
-                const pos = tabPositions[id];
-                if (!pos) return;
-                requestAnimationFrame(() => {
-                    const el = document.getElementById(id);
-                    if (el) {
-                        el.scrollTop = pos.screenTop || 0;
-                        if (Array.isArray(pos.scrollers) && pos.scrollers.length) {
-                            const nodes = el.querySelectorAll('.table-wrap, [id$="-wrap"], .nc-table-wrap, .fc-table-wrap, .sc-table-wrap');
-                            pos.scrollers.forEach(s => {
-                                const node = nodes[s.idx];
-                                if (node) { node.scrollTop = s.top || 0; node.scrollLeft = s.left || 0; }
-                            });
-                        }
-                    }
-                    window.scrollTo(0, pos.winY || 0);
-                });
-            }
-
-            function esc(s) { return String(s || '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c])); }
-            function getTabLabel(id) {
-                if (id === 'screen-workspace') {
-                    const wt = document.getElementById('workspace-title');
-                    const t = wt && wt.innerText ? wt.innerText.trim() : '';
-                    return t ? ('Audit: ' + t) : LABELS[id];
-                }
-                if (id === 'screen-archive') {
-                    const at = document.getElementById('archive-title');
-                    const t = at && at.innerText ? at.innerText.trim() : '';
-                    return t || LABELS[id];
-                }
-                return LABELS[id] || id;
-            }
-            function renderTabs() {
-                if (!toggle || !list || !countEl) return;
-                countEl.textContent = String(openTabs.length);
-                toggle.style.display = openTabs.length > 0 ? 'inline-flex' : 'none';
-                if (openTabs.length === 0) setPanelOpen(false);
-                const renderItem = (id) => {
-                    const isAct = id === activeId;
-                    const isPending = window._waPendingCloseTabId === id;
-                    const dirtyCount = id === 'screen-workspace' && typeof getWorkspaceDirtyCount === 'function' ? getWorkspaceDirtyCount() : 0;
-                    const dirty = dirtyCount > 0;
-                    let rowHtml = `<div class="wa-st-item${isAct ? ' active' : ''}" data-tab-id="${esc(id)}" role="button" tabindex="0">
-                        ${dirty ? '<span class="wa-st-dot" title="Unsaved changes"></span>' : ''}
-                        <span class="wa-st-label">${esc(getTabLabel(id))}</span>
-                        <button type="button" class="wa-st-close" data-close-id="${esc(id)}" title="Close tab" aria-label="Close tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
-                    </div>`;
-                    if (isPending) {
-                        const warnText = dirty
-                            ? `${dirtyCount} unsaved change${dirtyCount === 1 ? '' : 's'} — save options or discard?`
-                            : `Close "${esc(getTabLabel(id))}"? Unsaved work may be lost.`;
-                        rowHtml += `<div class="wa-st-inline-warn" style="margin:2px 2px 6px;padding:9px 10px;border-radius:10px;border:1px solid rgba(220,38,38,0.28);background:rgba(220,38,38,0.08);font-size:0.72rem;line-height:1.35;">
-                            <div style="margin-bottom:7px;font-weight:600;">${warnText}</div>
-                            <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
-                                <button type="button" class="wa-st-inline-cancel" style="padding:4px 9px;border-radius:999px;border:1px solid var(--border,#cbd5e1);background:var(--surface,#fff);color:var(--text-main,#0f172a);font-size:0.7rem;font-weight:700;cursor:pointer;">Cancel</button>
-                                ${dirty ? `<button type="button" class="wa-st-inline-save" data-save-id="${esc(id)}" style="padding:4px 9px;border-radius:999px;border:none;background:#10b981;color:#fff;font-size:0.7rem;font-weight:700;cursor:pointer;">Save / Draft</button>` : ''}
-                                <button type="button" class="wa-st-inline-confirm" data-confirm-id="${esc(id)}" style="padding:4px 9px;border-radius:999px;border:none;background:#dc2626;color:#fff;font-size:0.7rem;font-weight:700;cursor:pointer;">Close</button>
-                            </div>
-                        </div>`;
-                    }
-                    return rowHtml;
-                };
-                let html = '';
-                const rendered = new Set();
-                GROUPS.forEach(g => {
-                    const inGroup = g.ids.filter(id => openTabs.includes(id));
-                    if (!inGroup.length) return;
-                    html += `<div class="wa-st-group-title">${esc(g.name)}</div>`;
-                    inGroup.forEach(id => { rendered.add(id); html += renderItem(id); });
-                });
-                const others = openTabs.filter(id => !rendered.has(id));
-                if (others.length) {
-                    html += `<div class="wa-st-group-title">Other</div>`;
-                    others.forEach(id => { html += renderItem(id); });
-                }
-                list.innerHTML = html;
-                list.querySelectorAll('.wa-st-item').forEach(el => {
-                    el.addEventListener('click', (e) => {
-                        if (e.target.closest('.wa-st-close')) return;
-                        const id = el.getAttribute('data-tab-id');
-                        if (id && typeof window.showScreen === 'function') {
-                            window._waPendingCloseTabId = null;
-                            window.showScreen(id);
-                            setPanelOpen(false);
-                        }
-                    });
-                });
-                list.querySelectorAll('.wa-st-close').forEach(btn => {
-                    btn.addEventListener('click', (e) => {
-                        e.stopPropagation();
-                        const id = btn.getAttribute('data-close-id');
-                        if (id) requestCloseTab(id);
-                    });
-                });
-                list.querySelectorAll('.wa-st-inline-cancel').forEach(btn => {
-                    btn.addEventListener('click', (e) => {
-                        e.stopPropagation();
-                        window._waPendingCloseTabId = null;
-                        renderTabs();
-                    });
-                });
-                list.querySelectorAll('.wa-st-inline-save').forEach(btn => {
-                    btn.addEventListener('click', (e) => {
-                        e.stopPropagation();
-                        const id = btn.getAttribute('data-save-id');
-                        window._waPendingCloseTabId = null;
-                        setPanelOpen(false);
-                        if (id === 'screen-workspace' && typeof requestExitWorkspace === 'function') {
-                            if (activeId !== 'screen-workspace' && typeof window.showScreen === 'function') window.showScreen('screen-workspace');
-                            requestExitWorkspace();
-                        }
-                    });
-                });
-                list.querySelectorAll('.wa-st-inline-confirm').forEach(btn => {
-                    btn.addEventListener('click', (e) => {
-                        e.stopPropagation();
-                        const id = btn.getAttribute('data-confirm-id');
-                        window._waPendingCloseTabId = null;
-                        if (id) finishCloseTab(id);
-                    });
-                });
-            }
-            function finishCloseTab(id) {
-                const idx = openTabs.indexOf(id);
-                if (idx >= 0) openTabs.splice(idx, 1);
-                delete tabPositions[id];
-                if (activeId === id) {
-                    const nextId = openTabs.length ? openTabs[openTabs.length - 1] : 'screen-menu';
-                    if (typeof window.showScreen === 'function') window.showScreen(nextId);
-                } else {
-                    renderTabs();
-                }
-            }
-            function requestCloseTab(id) {
-                window._waPendingCloseTabId = (window._waPendingCloseTabId === id) ? null : id;
-                renderTabs();
-            }
-            window._trackActiveScreenTab = function (id) {
-                if (activeId && activeId !== id) saveTabPosition(activeId);
-                activeId = id || 'screen-menu';
-                if (LABELS[id] && !openTabs.includes(id)) openTabs.push(id);
-                renderTabs();
-                if (LABELS[id] && tabPositions[id]) restoreTabPosition(id);
-            };
-            if (toggle && panel) {
-                toggle.addEventListener('click', () => {
-                    setPanelOpen(!panel.classList.contains('open'));
-                    renderTabs();
-                });
-            }
-            if (hideBtn) hideBtn.addEventListener('click', () => setPanelOpen(false));
-            if (backdrop) backdrop.addEventListener('click', () => setPanelOpen(false));
-            const newScreenBtn = document.getElementById('wa-st-new-screen-btn');
-            if (newScreenBtn) {
-                newScreenBtn.addEventListener('click', () => {
-                    window._waPendingCloseTabId = null;
-                    setPanelOpen(false);
-                    if (typeof window.showScreen === 'function') window.showScreen('screen-menu');
-                });
-            }
-        })();
-    </script>
+    <aside id="wa-side-tabs-panel" aria-label="Active screen tabs"></aside>
+    <script src="modules/active_tabs/active_tabs.js?v=1.0.0"></script>
 </body>
 
 </html>
