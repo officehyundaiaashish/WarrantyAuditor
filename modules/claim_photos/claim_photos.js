@@ -18,7 +18,7 @@
         cloudName: 'sbrb4ukw',
         uploadPreset: 'warranty-auditor',
         folder: 'warranty-auditor',
-        deleteEndpoint: '', // Optional Cloudflare Worker URL (e.g. https://xxx.workers.dev/delete)
+        deleteEndpoint: 'https://warranty-auditor.vercel.app/api/cloudinary-delete',
         maxDimension: 1280,
         jpegQuality: 0.68,
         maxPhotos: 10

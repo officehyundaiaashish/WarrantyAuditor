@@ -18,16 +18,20 @@ const crypto = require('crypto');
 
 const GOOGLE_JWKS_URL = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
 const DEFAULT_PROJECT_ID = 'warranty-auditor';
-const DEFAULT_ORIGIN = 'https://officehyundaiaashish.github.io';
+const DEFAULT_ORIGINS = [
+    'https://warranty-auditor.vercel.app',
+    'https://officehyundaiaashish.github.io'
+];
 const ALLOWED_PREFIX = 'warranty-auditor/';
 
 let cachedKeys = null;
 let cachedKeysExp = 0;
 
 function setCorsHeaders(res, reqOrigin) {
-    const allowed = process.env.ALLOWED_ORIGIN || DEFAULT_ORIGIN;
+    const extra = process.env.ALLOWED_ORIGIN ? [process.env.ALLOWED_ORIGIN] : [];
+    const allowedList = [...DEFAULT_ORIGINS, ...extra];
     const isLocal = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(reqOrigin || '');
-    const origin = (reqOrigin === allowed || isLocal) ? reqOrigin : allowed;
+    const origin = (allowedList.includes(reqOrigin) || isLocal) ? reqOrigin : allowedList[0];
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
