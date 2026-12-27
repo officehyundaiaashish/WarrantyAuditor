@@ -24,6 +24,7 @@
     let liveUsage = null;
     let dismissedWarnKey = '';
     let dataHooksInstalled = false;
+    let hasLoadedServerOnce = false;
     let sessionDataUsage = { reads: 0, writes: 0, deletes: 0 }; // RAM only (cleared on refresh/logout)
     try {
         localStorage.removeItem('wa_media_usage_snapshot_v1');
@@ -889,7 +890,7 @@
         el.querySelector('#ps-btn-back').addEventListener('click', () => {
             if (typeof window.showScreen === 'function') window.showScreen('screen-menu');
         });
-        el.querySelector('#ps-btn-refresh').addEventListener('click', () => refresh());
+        el.querySelector('#ps-btn-refresh').addEventListener('click', () => refresh(true));
         el.querySelector('#ps-btn-fetch-usage').addEventListener('click', async (e) => {
             const btn = e.currentTarget;
             btn.disabled = true;
@@ -918,7 +919,7 @@
         return '';
     }
 
-    async function collectAllPhotos() {
+    async function collectAllPhotos(forceServer) {
         const items = [];
         const seen = new Set();
 
@@ -961,34 +962,7 @@
             });
         };
 
-        // 1. Fetch fresh directly from server (no permanent local cache)
-        const dealerId = getDealerId();
-        if (dealerId && window._fbDb && typeof window._fbCollection === 'function' && typeof window._fbGetDocs === 'function') {
-            try {
-                const auditsSnap = await window._fbGetDocs(window._fbCollection(window._fbDb, 'users', dealerId, 'audits'));
-                const auditDocs = [];
-                auditsSnap.forEach(d => auditDocs.push({ id: d.id, data: d.data() || {} }));
-
-                await Promise.all(auditDocs.map(async ({ id, data }) => {
-                    const month = data.month || 'General';
-                    const cmap = data.col_map || {};
-                    let rows = [];
-                    if (data.base_rows_json) {
-                        try { rows = JSON.parse(data.base_rows_json); } catch (_) {}
-                    }
-                    const rowByClaim = buildRowMap(rows, cmap);
-                    const entriesSnap = await window._fbGetDocs(window._fbCollection(window._fbDb, 'users', dealerId, 'audits', id, 'entries'));
-                    entriesSnap.forEach(ed => {
-                        const edata = ed.data() || {};
-                        if (edata.cleared || !edata.entry) return;
-                        const claimNo = edata.claimNo || ed.id;
-                        addPhotoEntry(id, month, claimNo, edata.entry, rowByClaim[String(claimNo).trim()] || null, cmap);
-                    });
-                }));
-            } catch (_) {}
-        }
-
-        // 2. Include unsaved live edits from active workspace RAM only
+        // 1. Live active workspace RAM (0 reads)
         try {
             if (typeof window.getActiveAuditSnapshot === 'function') {
                 const snap = window.getActiveAuditSnapshot();
@@ -1002,6 +976,74 @@
                 }
             }
         } catch (_) {}
+
+        // 2. Cached sessions in memory / IndexedDB (0 server reads!)
+        const ramAudits = (window._sessionRamCache && window._sessionRamCache.audits) || {};
+        const dbIdx = window.dbIndex || {};
+        Object.keys(ramAudits).forEach(id => {
+            const s = ramAudits[id];
+            if (!s) return;
+            const auditMap = s.audit_data || s.auditData || {};
+            const cmap = s.col_map || {};
+            const rows = (Array.isArray(s.filtered_data) && s.filtered_data.length) ? s.filtered_data : (s.raw_data || []);
+            const rowByClaim = buildRowMap(rows, cmap);
+            const month = (dbIdx[id] && dbIdx[id].month) || s.month || 'General';
+            Object.keys(auditMap).forEach(claimNo => {
+                addPhotoEntry(id, month, claimNo, auditMap[claimNo], rowByClaim[String(claimNo).trim()] || null, cmap);
+            });
+        });
+
+        if (!forceServer && window.localforage) {
+            const keySet = new Set(Object.keys(dbIdx).filter(k => String(k).startsWith('audit_')));
+            try {
+                const allKeys = await window.localforage.keys();
+                (allKeys || []).forEach(k => { if (String(k).startsWith('audit_')) keySet.add(k); });
+            } catch (_) {}
+            for (const k of keySet) {
+                try {
+                    const s = await window.localforage.getItem(k);
+                    if (!s) continue;
+                    const auditMap = s.audit_data || s.auditData || {};
+                    const cmap = s.col_map || {};
+                    const rows = (Array.isArray(s.filtered_data) && s.filtered_data.length) ? s.filtered_data : (s.raw_data || []);
+                    const rowByClaim = buildRowMap(rows, cmap);
+                    const month = (dbIdx[k] && dbIdx[k].month) || s.month || 'General';
+                    Object.keys(auditMap).forEach(claimNo => {
+                        addPhotoEntry(k, month, claimNo, auditMap[claimNo], rowByClaim[String(claimNo).trim()] || null, cmap);
+                    });
+                } catch (_) {}
+            }
+        }
+
+        // 3. Full server scan ONLY when explicitly requested via Refresh button
+        if (forceServer) {
+            const dealerId = getDealerId();
+            if (dealerId && window._fbDb && typeof window._fbCollection === 'function' && typeof window._fbGetDocs === 'function') {
+                try {
+                    const auditsSnap = await window._fbGetDocs(window._fbCollection(window._fbDb, 'users', dealerId, 'audits'));
+                    const auditDocs = [];
+                    auditsSnap.forEach(d => auditDocs.push({ id: d.id, data: d.data() || {} }));
+
+                    await Promise.all(auditDocs.map(async ({ id, data }) => {
+                        const month = data.month || 'General';
+                        const cmap = data.col_map || {};
+                        let rows = [];
+                        if (data.base_rows_json) {
+                            try { rows = JSON.parse(data.base_rows_json); } catch (_) {}
+                        }
+                        const rowByClaim = buildRowMap(rows, cmap);
+                        const entriesSnap = await window._fbGetDocs(window._fbCollection(window._fbDb, 'users', dealerId, 'audits', id, 'entries'));
+                        entriesSnap.forEach(ed => {
+                            const edata = ed.data() || {};
+                            if (edata.cleared || !edata.entry) return;
+                            const claimNo = edata.claimNo || ed.id;
+                            addPhotoEntry(id, month, claimNo, edata.entry, rowByClaim[String(claimNo).trim()] || null, cmap);
+                        });
+                    }));
+                    hasLoadedServerOnce = true;
+                } catch (_) {}
+            }
+        }
 
         items.sort((a, b) => String((b.photo && b.photo.uploadedAt) || '').localeCompare(String((a.photo && a.photo.uploadedAt) || '')));
         return items;
@@ -1256,9 +1298,9 @@
         wrap.appendChild(listEl);
     }
 
-    async function refresh() {
+    async function refresh(forceServer) {
         ensureScreenShell();
-        allItems = await collectAllPhotos();
+        allItems = await collectAllPhotos(Boolean(forceServer));
         renderStats();
         renderGallery();
     }
@@ -1275,6 +1317,7 @@
     }
 
     function resetSessionCache() {
+        hasLoadedServerOnce = false;
         allItems = [];
         liveUsage = null;
         searchTerm = '';
@@ -1305,7 +1348,7 @@
 
     return {
         name: 'PhotoStorageModule',
-        version: '1.6.0',
+        version: '1.6.1',
         init,
         open,
         refresh,

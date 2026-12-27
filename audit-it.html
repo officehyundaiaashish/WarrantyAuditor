@@ -12566,14 +12566,8 @@
                     : !isRevision; // Audit 1 = true, revisions = false by default
 
                 if (dbIndex[key].finalized && notifyOn) {
-                    let session = (window._sessionRamCache && window._sessionRamCache.audits && window._sessionRamCache.audits[key]) || await localforage.getItem(key);
-                    if (!session && navigator.onLine && window.CloudSyncModule && typeof window.CloudSyncModule.fetchFreshAuditSession === 'function') {
-                        try { session = await window.CloudSyncModule.fetchFreshAuditSession(key); } catch (_) {}
-                    }
+                    const session = (window._sessionRamCache && window._sessionRamCache.audits && window._sessionRamCache.audits[key]) || await localforage.getItem(key);
                     if (session) {
-                        if (window._sessionRamCache && window._sessionRamCache.audits && !window._sessionRamCache.audits[key]) {
-                            window._sessionRamCache.audits[key] = session;
-                        }
                         // Always use filtered data — never raw
                         const notifRows = session.filtered_data && session.filtered_data.length > 0
                             ? session.filtered_data
@@ -12866,14 +12860,8 @@
                 dashCurrentData = []; dashAuditData = {}; dashColMap = null; dashCurrentPage = 1;
                 const keys = Object.keys(dbIndex);
                 for (const k of keys) {
-                    let s = (window._sessionRamCache && window._sessionRamCache.audits && window._sessionRamCache.audits[k]) || await localforage.getItem(k);
-                    if (!s && navigator.onLine && window.CloudSyncModule && typeof window.CloudSyncModule.fetchFreshAuditSession === 'function') {
-                        try { s = await window.CloudSyncModule.fetchFreshAuditSession(k); } catch (_) {}
-                    }
+                    const s = (window._sessionRamCache && window._sessionRamCache.audits && window._sessionRamCache.audits[k]) || await localforage.getItem(k);
                     if (!s) continue;
-                    if (window._sessionRamCache && window._sessionRamCache.audits && !window._sessionRamCache.audits[k]) {
-                        window._sessionRamCache.audits[k] = s;
-                    }
                     if (!dashColMap) dashColMap = { ...(s.col_map || {}) };
                     else Object.assign(dashColMap, s.col_map || {});
                     // Use filtered_data; fallback: apply filter to raw_data; never use raw_data directly
