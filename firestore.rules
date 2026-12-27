@@ -592,8 +592,8 @@ service cloud.firestore {
 
       // ---------------------------------------------------------------
       // NEW: Per-ID Audits (Uploaded base list is STRICTLY READ-ONLY!)
-      // Closing an audit & generating an audit number require server-side verification
-      // that the auditor profile actually exists under this exact account.
+      // Creating an audit, changing auditor_id, closing an audit, & generating an audit number
+      // require server-side verification that the auditor profile actually exists under this exact account.
       // ---------------------------------------------------------------
       match /audits/{auditId} {
         allow read: if isMasterAdmin() || (isActiveCaller() && isOwner(userId));
@@ -602,6 +602,9 @@ service cloud.firestore {
           && isOwner(userId)
           && isValidAuditDoc(request.resource.data, userId, auditId)
           && request.resource.data.createdByUid == request.auth.uid
+          && request.resource.data.get('auditor_id', '') is string
+          && request.resource.data.get('auditor_id', '').size() > 0
+          && exists(/databases/$(database)/documents/users/$(userId)/auditors/$(request.resource.data.auditor_id))
           && (
             !existsAfter(/databases/$(database)/documents/users/$(userId)/counters/job_card)
             || request.resource.data.get('job_card_no', '') == ''
@@ -616,6 +619,15 @@ service cloud.firestore {
             'base_rows_json', 'base_rows_encoding', 'base_row_count',
             'createdAt', 'createdByUid', 'job_card_no'
           ])
+          // Auditor guardrail: changing auditor_id to a new non-empty value requires a verified registered auditor profile
+          && (
+            !(
+              request.resource.data.get('auditor_id', '') is string
+              && request.resource.data.get('auditor_id', '').size() > 0
+              && request.resource.data.get('auditor_id', '') != resource.data.get('auditor_id', '')
+            )
+            || exists(/databases/$(database)/documents/users/$(userId)/auditors/$(request.resource.data.auditor_id))
+          )
           // Reopen guardrail: cannot reopen a frozen audit that already has an official audit number
           && (
             request.resource.data.get('audit_status', '') != 'reopened'

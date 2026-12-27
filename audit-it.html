@@ -13894,6 +13894,10 @@
                         return true;
                     });
 
+                    // Mandatory server-side auditor profile verification before allocating Job Card or creating a new audit
+                    const _verifiedAuditor = await ensureAuditorProfileForNewAudit({ alreadyLoading: true });
+                    if (!_verifiedAuditor) return;
+
                     // Always save filtered data only — no raw/unfiltered data stored ever
                     currentData = filteredData;
                     currentSessionKey = `audit_${fromDate.value}_${toDate.value}_${Date.now()}`;
@@ -13951,6 +13955,14 @@
                         status_updated_at: _nowIsoJC,
                         job_card_no: _autoJobCardNo,
                         created_at: _nowIsoJC,
+                        auditor_id: _verifiedAuditor.auditorId,
+                        auditor_name: _verifiedAuditor.name || '',
+                        auditor_dealer_code: _verifiedAuditor.dealerCode || '',
+                        auditor_designation: _verifiedAuditor.designation || '',
+                        auditor_phone: _verifiedAuditor.phone || '',
+                        auditor_email: _verifiedAuditor.email || '',
+                        auditor_dob: _verifiedAuditor.dob || '',
+                        auditor_marital_status: _verifiedAuditor.maritalStatus || '',
                         col_map: colMap, audit_data: currentAuditData,
                         filtered_data: filteredData   // Only filtered rows saved — never raw
                     };
@@ -18871,10 +18883,21 @@ Upload the correct file.`);
                 _userMgmtUnsubscribe();
                 _userMgmtUnsubscribe = null;
             }
+            if (id === 'screen-new-audit' && !window._skipNewAuditAuditorGate) {
+                ensureAuditorProfileForNewAudit({ navigateOnOk: true });
+                return;
+            }
+            if (id === 'screen-new-audit') {
+                window._skipNewAuditAuditorGate = false;
+            }
             _showScreenBase(id);
             if (id === 'screen-auditors') {
                 const resumeBtn = document.getElementById('auditors-resume-audit-btn');
                 if (resumeBtn) resumeBtn.style.display = window._pendingDraftSessionKey ? 'inline-flex' : 'none';
+                if (window._pendingNewAuditAfterAuditorCreate) {
+                    const createDetails = document.querySelector('#screen-auditors details');
+                    if (createDetails) createDetails.open = true;
+                }
                 setTimeout(() => loadAuditorProfiles(false, false), 30);
             }
             if (id === 'screen-backup') {
@@ -18958,6 +18981,61 @@ Upload the correct file.`);
             window._auditorProfilesCache = profiles;
             if (!silent && container) renderAuditorProfilesList(profiles);
             return profiles;
+        }
+
+        async function verifyRegisteredAuditorProfilesRemote() {
+            const dealerId = getCurrentDealerId();
+            if (!navigator.onLine || !dealerId || !window._fbDb || !window._fbCollection || !window._fbGetDocs) {
+                return { ok: false, offline: true, profiles: [] };
+            }
+            try {
+                const colRef = window._fbCollection(window._fbDb, 'users', dealerId, 'auditors');
+                const snap = await window._fbGetDocs(colRef);
+                const profiles = [];
+                snap.forEach(d => {
+                    const data = d.data();
+                    if (data && data.auditorId) profiles.push(data);
+                });
+                profiles.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+                const cacheKey = `auditor_profiles_${dealerId}`;
+                try { await localforage.setItem(cacheKey, profiles); } catch (_) {}
+                window._auditorProfilesCache = profiles;
+                return { ok: true, offline: false, profiles };
+            } catch (err) {
+                console.warn('Strict server auditor profile check failed:', err);
+                return { ok: false, offline: !navigator.onLine, error: err, profiles: [] };
+            }
+        }
+
+        async function ensureAuditorProfileForNewAudit(opts = {}) {
+            const alreadyLoading = !!opts.alreadyLoading;
+            const navigateOnOk = !!opts.navigateOnOk;
+            if (!alreadyLoading) showLoader(true);
+            try {
+                const check = await verifyRegisteredAuditorProfilesRemote();
+                if (!check.ok) {
+                    showLoader(false);
+                    showAppAlert("Internet connection is required to verify your registered Auditor Profile on the server before starting a new audit.");
+                    return null;
+                }
+                if (!Array.isArray(check.profiles) || check.profiles.length === 0) {
+                    window._pendingNewAuditAfterAuditorCreate = true;
+                    showLoader(false);
+                    openAuditorProfiles();
+                    showAppAlert("Auditor Profile Required\n\nPlease register your Auditor Profile before starting or loading a new audit. This is enforced by the server and cannot be skipped.");
+                    return null;
+                }
+                if (!alreadyLoading) showLoader(false);
+                if (navigateOnOk) {
+                    window._skipNewAuditAuditorGate = true;
+                    showScreen('screen-new-audit');
+                }
+                return check.profiles[0];
+            } catch (err) {
+                showLoader(false);
+                showAppAlert("Could not verify your Auditor Profile with the server. Please check your connection and try again.");
+                return null;
+            }
         }
 
         function renderAuditorProfilesList(profiles) {
@@ -19134,7 +19212,14 @@ Upload the correct file.`);
                     marWrap.querySelectorAll('.custom-option').forEach((o, i) => o.classList.toggle('selected', i === 0));
                 }
                 await loadAuditorProfiles(true, false);
-                showAppAlert(`Auditor Profile Created!\n\nEmployee / Auditor ID: ${auditorId}\nName: ${payload.name}\n(3 free edits available)`);
+                if (window._pendingNewAuditAfterAuditorCreate) {
+                    window._pendingNewAuditAfterAuditorCreate = false;
+                    window._skipNewAuditAuditorGate = true;
+                    showScreen('screen-new-audit');
+                    showAppAlert(`Auditor Profile Created!\n\nEmployee / Auditor ID: ${auditorId}\nName: ${payload.name}\n(3 free edits available)\n\nYou can now start your new audit.`);
+                } else {
+                    showAppAlert(`Auditor Profile Created!\n\nEmployee / Auditor ID: ${auditorId}\nName: ${payload.name}\n(3 free edits available)`);
+                }
             } catch (err) {
                 showAppAlert("Could not create auditor profile right now. Please check your connection and try again.");
             } finally {
