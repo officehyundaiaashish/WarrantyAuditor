@@ -26,6 +26,37 @@
     let dismissedWarnKey = '';
     let dataHooksInstalled = false;
     let hasLoadedServerOnce = false;
+    let apiResetTimer = null;
+    let apiResetAtMs = 0;
+
+    function scheduleHiddenApiReset(resetAtIso, remainingSec) {
+        if (apiResetTimer) { clearTimeout(apiResetTimer); apiResetTimer = null; }
+        let waitMs = 0;
+        if (typeof remainingSec === 'number' && remainingSec > 0) {
+            waitMs = remainingSec * 1000;
+            apiResetAtMs = Date.now() + waitMs;
+        } else if (resetAtIso) {
+            const parsed = Date.parse(resetAtIso);
+            if (!isNaN(parsed) && parsed > Date.now()) {
+                apiResetAtMs = parsed;
+                waitMs = parsed - Date.now();
+            }
+        }
+        if (waitMs > 0) {
+            apiResetTimer = setTimeout(() => {
+                apiResetTimer = null;
+                apiResetAtMs = 0;
+                if (liveUsage && liveUsage.api) {
+                    liveUsage.api.used = 0;
+                    liveUsage.api.pct = 0;
+                    liveUsage.api.remainingSec = 0;
+                    renderStats();
+                    renderHeaderPill();
+                    updateGlobalWarningBanner(liveUsage);
+                }
+            }, waitMs + 1000);
+        }
+    }
     let sessionDataUsage = { reads: 0, writes: 0, deletes: 0 }; // RAM only (cleared on refresh/logout)
     try {
         localStorage.removeItem('wa_media_usage_snapshot_v1');
@@ -216,6 +247,9 @@
             const data = await res.json();
             if (data && data.ok) {
                 liveUsage = data;
+                if (data.api) {
+                    scheduleHiddenApiReset(data.api.resetAt, data.api.remainingSec);
+                }
                 renderStats();
                 renderHeaderPill();
                 updateGlobalWarningBanner(data);
@@ -1116,7 +1150,15 @@
             if (aBar) { aBar.style.width = `${a.pct > 0 ? Math.max(1, a.pct) : 0}%`; aBar.classList.toggle('warn', a.pct >= WARN_THRESHOLD_PCT); }
 
             if (sNote && liveUsage.fetchedAt) sNote.textContent = `Last synced: ${new Date(liveUsage.fetchedAt).toLocaleTimeString()}`;
-            if (bwNote && liveUsage.bandwidth) bwNote.textContent = `Bandwidth used: ${fmtBytes(liveUsage.bandwidth.usedBytes)}`;
+            if (bwNote) {
+                const parts = [];
+                if (liveUsage.bandwidth) parts.push(`Bandwidth used: ${fmtBytes(liveUsage.bandwidth.usedBytes)}`);
+                if (apiResetAtMs > Date.now()) {
+                    const minsLeft = Math.max(1, Math.ceil((apiResetAtMs - Date.now()) / 60000));
+                    parts.push(`Resets in ${minsLeft}m`);
+                }
+                bwNote.textContent = parts.join(' • ') || 'Bandwidth used: —';
+            }
             if (liveUsage.storage && Number(liveUsage.storage.usedBytes) > 0) {
                 const sb = Number(liveUsage.storage.usedBytes);
                 const sl = Number(liveUsage.storage.limitBytes) || TOTAL_CAPACITY_BYTES;
@@ -1354,6 +1396,8 @@
     }
 
     function resetSessionCache() {
+        if (apiResetTimer) { clearTimeout(apiResetTimer); apiResetTimer = null; }
+        apiResetAtMs = 0;
         hasLoadedServerOnce = false;
         allItems = [];
         liveUsage = null;
@@ -1385,7 +1429,7 @@
 
     return {
         name: 'PhotoStorageModule',
-        version: '1.7.0',
+        version: '1.7.1',
         init,
         open,
         refresh,

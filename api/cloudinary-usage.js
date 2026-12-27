@@ -112,9 +112,16 @@ module.exports = async function handler(req, res) {
         const creditLimit = Number((d.credits && d.credits.limit) || 25);
         const creditPct = creditLimit > 0 ? Math.min(100, Number(((creditUsed / creditLimit) * 100).toFixed(2))) : 0;
 
-        // Admin API rate limit / request usage
+        // Admin API rate limit / request usage + exact server reset timestamp
         const rateRemaining = Number(usageRes.headers.get('x-featureratelimit-remaining') || 500);
         const rateLimit = Number(usageRes.headers.get('x-featureratelimit-limit') || 500);
+        const resetHeader = usageRes.headers.get('x-featureratelimit-reset') || '';
+        const parsedResetMs = resetHeader ? Date.parse(resetHeader) : NaN;
+        const resetAtMs = !isNaN(parsedResetMs)
+            ? parsedResetMs
+            : (Math.ceil(Date.now() / (60 * 60 * 1000)) * (60 * 60 * 1000));
+        const resetAt = new Date(resetAtMs).toISOString();
+        const remainingSec = Math.max(0, Math.ceil((resetAtMs - Date.now()) / 1000));
         const apiUsed = Math.max(0, rateLimit - rateRemaining);
         const apiPct = rateLimit > 0 ? Math.min(100, Number(((apiUsed / rateLimit) * 100).toFixed(2))) : 0;
 
@@ -133,7 +140,9 @@ module.exports = async function handler(req, res) {
             api: {
                 used: apiUsed,
                 limit: rateLimit,
-                pct: apiPct
+                pct: apiPct,
+                resetAt,
+                remainingSec
             },
             storage: {
                 usedBytes: storageBytes,
