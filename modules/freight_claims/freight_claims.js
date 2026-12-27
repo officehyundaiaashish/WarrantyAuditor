@@ -1297,22 +1297,11 @@
                     partCol: savedPartCol,
                     lastUpdated: saved.lastUpdated || null
                 };
-                // Merge any missing multi-part rows from initial seed if ledger was imported before multi-part fix
-                if (window.FREIGHT_CLAIMS_SEED && Array.isArray(window.FREIGHT_CLAIMS_SEED.rows) &&
-                    ledgerState.claims.length > 0 && ledgerState.claims.length < window.FREIGHT_CLAIMS_SEED.rows.length &&
-                    ledgerState.claims.some(c => c._sourceFile === window.FREIGHT_CLAIMS_SEED.sourceFile)) {
-                    mergeRowsIntoLedger(window.FREIGHT_CLAIMS_SEED.rows, window.FREIGHT_CLAIMS_SEED.sourceFile, { trackDelta: false });
-                    await saveLedgerToStorage();
-                }
                 await loadTempDraftIfAny();
                 return;
             }
 
-            // First-time initialization: seed from Technical_Center_Claims if available
-            if (!saved && window.FREIGHT_CLAIMS_SEED && Array.isArray(window.FREIGHT_CLAIMS_SEED.rows) && window.FREIGHT_CLAIMS_SEED.rows.length > 0) {
-                mergeRowsIntoLedger(window.FREIGHT_CLAIMS_SEED.rows, window.FREIGHT_CLAIMS_SEED.sourceFile, { trackDelta: false });
-                await saveLedgerToStorage();
-            }
+            // Never auto-reseed or overwrite cloud data with bundled seed rows on fresh devices
             await loadTempDraftIfAny();
         } catch (err) {
             console.warn('FreightClaimsModule: Failed to load ledger:', err);
