@@ -8020,11 +8020,14 @@
                 #header-refresh-btn.header-refresh-spinning svg { animation: headerRefreshSpin 0.75s linear infinite; }
                 #header-refresh-btn.header-refresh-spinning { opacity: 0.72; pointer-events: none; }
             </style>
-            <button id="session-ops-pill" type="button" title="Session Read / Write / Delete Counter" aria-label="Session Data Usage"
-                style="display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 9px;border-radius:999px;border:1px solid var(--border,#cbd5e1);background:var(--surface,#ffffff);color:var(--text-main,#0f172a);font:700 10.5px/1 system-ui,-apple-system,sans-serif;cursor:pointer;white-space:nowrap;flex-shrink:0;">
-                <span style="color:#2563eb;">R:<b id="ops-pill-r">0</b></span>
-                <span style="color:#16a34a;">W:<b id="ops-pill-w">0</b></span>
-                <span style="color:#dc2626;">D:<b id="ops-pill-d">0</b></span>
+            <button id="session-ops-pill" type="button" title="Session Read / Write / Delete & Quota" aria-label="Session Usage and Quota"
+                style="display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 8px;border-radius:999px;border:1px solid var(--border,#cbd5e1);background:var(--surface,#ffffff);color:var(--text-main,#0f172a);font:700 10px/1 system-ui,-apple-system,sans-serif;font-variant-numeric:tabular-nums;cursor:pointer;white-space:nowrap;flex-shrink:0;">
+                <span style="color:#2563eb;">R<span class="ops-colon">:</span><b id="ops-pill-r">0</b></span>
+                <span style="color:#16a34a;">W<span class="ops-colon">:</span><b id="ops-pill-w">0</b></span>
+                <span style="color:#dc2626;">D<span class="ops-colon">:</span><b id="ops-pill-d">0</b></span>
+                <span class="ops-sep" style="opacity:0.35;margin:0 1px;">|</span>
+                <span id="ops-pill-m-wrap" style="color:var(--primary,#1a73e8);">M<span class="ops-colon">:</span><b id="ops-pill-m">—</b></span>
+                <span id="ops-pill-q-wrap" style="color:var(--text-muted,#64748b);">Q<span class="ops-colon">:</span><b id="ops-pill-q">0%</b></span>
             </button>
             <button class="theme-toggle" id="header-refresh-btn" onclick="refreshCurrentScreenLive()" title="Refresh latest data" aria-label="Refresh latest data" style="display:flex;">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
@@ -8095,11 +8098,17 @@
                         flex-shrink: 0 !important;
                     }
                     #session-ops-pill {
-                        height: 26px !important;
-                        padding: 0 6px !important;
-                        gap: 3px !important;
-                        font-size: 9.5px !important;
+                        height: 22px !important;
+                        padding: 0 5px !important;
+                        gap: 2.5px !important;
+                        font-size: 8.5px !important;
                         flex-shrink: 0 !important;
+                    }
+                    #session-ops-pill .ops-colon { display: none !important; }
+                    #session-ops-pill .ops-sep { margin: 0 1px !important; }
+                    #session-ops-pill.ops-warn {
+                        background: rgba(239, 68, 68, 0.12) !important;
+                        border-color: rgba(239, 68, 68, 0.45) !important;
                     }
                     .app-header .theme-toggle,
                     html[data-compact] .app-header .theme-toggle {
@@ -20379,7 +20388,7 @@ Upload the correct file.`);
     <!-- Sublet Claims Module (Self-Contained Module Script) -->
     <script src="modules/sublet_claims/sublet_claims.js?v=1.0.9"></script>
     <script src="modules/claim_photos/claim_photos.js?v=1.8.0"></script>
-    <script src="modules/photo_storage/photo_storage.js?v=1.8.2"></script>
+    <script src="modules/photo_storage/photo_storage.js?v=1.9.0"></script>
     <!-- Home Menu Reorder Module (Self-Contained Module Script) -->
     <script src="modules/menu_reorder/menu_reorder.js?v=1.0.2"></script>
     <!-- Per-User UI Preferences Cloud Sync Module -->

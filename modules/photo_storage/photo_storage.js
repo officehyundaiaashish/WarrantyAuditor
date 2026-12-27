@@ -129,34 +129,22 @@
     }
 
     function renderHeaderPill() {
-        const header = document.querySelector('#screen-menu .header, .app-header, header');
-        if (!header) return;
-        let pill = document.getElementById('ps-header-quota-pill');
-        if (!pill) {
-            pill = document.createElement('button');
-            pill.type = 'button';
-            pill.id = 'ps-header-quota-pill';
-            pill.className = 'ps-header-pill';
-            pill.title = 'Open Storage & Quota';
-            pill.addEventListener('click', (e) => {
-                e.stopPropagation();
-                open();
-            });
-            const brand = header.querySelector('.brand, .app-title-wrap, .header-left, .logo-wrap, .app-title, h1, h2');
-            if (brand && brand.parentNode === header) {
-                brand.parentNode.insertBefore(pill, brand.nextSibling);
-            } else if (brand && brand.parentNode && brand.parentNode !== header) {
-                brand.parentNode.appendChild(pill);
-            } else {
-                header.insertBefore(pill, header.firstChild);
-            }
-        }
+        // Remove legacy standalone pill if ever present — now merged into #session-ops-pill
+        const oldPill = document.getElementById('ps-header-quota-pill');
+        if (oldPill) oldPill.remove();
+
         const q = getQuotaSummary();
         const mTxt = liveUsage ? `${Math.round(q.mediaPct)}%` : '—';
         const dTxt = `${Math.round(q.dataPct)}%`;
-        const isWarn = q.mediaPct >= WARN_THRESHOLD_PCT || q.dataPct >= WARN_THRESHOLD_PCT;
-        pill.classList.toggle('warn', isWarn);
-        pill.innerHTML = `<span class="ps-hp-dot"></span><span class="ps-hp-full">Media ${mTxt} • Data ${dTxt}</span><span class="ps-hp-short">M:${mTxt} D:${dTxt}</span>`;
+        const mEl = document.getElementById('ops-pill-m');
+        const qEl = document.getElementById('ops-pill-q');
+        const hostPill = document.getElementById('session-ops-pill');
+        if (mEl) mEl.textContent = mTxt;
+        if (qEl) qEl.textContent = dTxt;
+        if (hostPill) {
+            const isWarn = q.mediaPct >= WARN_THRESHOLD_PCT || q.dataPct >= WARN_THRESHOLD_PCT;
+            hostPill.classList.toggle('ops-warn', isWarn);
+        }
     }
 
     function loadCachedUsage() {
@@ -1418,7 +1406,7 @@
 
     return {
         name: 'PhotoStorageModule',
-        version: '1.8.2',
+        version: '1.9.0',
         init,
         open,
         refresh,
