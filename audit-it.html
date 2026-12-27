@@ -13269,7 +13269,7 @@
                 tr.querySelector('.claim-remarks').textContent = entry.optional_remark || '-';
                 frag.appendChild(tr);
             }); tbody.appendChild(frag);
-            ensureNdmsRegLoaded(() => { if (typeof dashRenderTable === 'function') dashRenderTable(); });
+            ensureNdmsRegLoaded(() => { if (typeof renderDashTable === 'function') renderDashTable(); });
 
             const maxPage = Math.ceil(dashFilteredData.length / pageSize) || 1; document.getElementById('dash-page-indicator').innerText = `${dashCurrentPage} / ${maxPage}`;
             document.getElementById('dash-btn-prev').disabled = dashCurrentPage === 1; document.getElementById('dash-btn-next').disabled = dashCurrentPage === maxPage;
@@ -13994,7 +13994,8 @@
                                 if (remaining.length > 0) currentAuditData[claimNo].photos = remaining;
                                 else delete currentAuditData[claimNo].photos;
                                 updateWorkspaceDirtyUI();
-                                renderTable();
+                                renderTablePage();
+                                if (typeof renderDashTable === 'function') renderDashTable();
                                 if (typeof showToast === 'function') {
                                     showToast('Photo deleted. Tap Save to sync.', 'info', 2500);
                                 }
@@ -14005,7 +14006,7 @@
                 tr.querySelector('.claim-remarks').textContent = entry.optional_remark || '-';
                 frag.appendChild(tr);
             }); tbody.appendChild(frag);
-            ensureNdmsRegLoaded(() => { if (typeof renderTable === 'function') renderTable(); });
+            ensureNdmsRegLoaded(() => { if (typeof renderTablePage === 'function') renderTablePage(); });
             const maxPage = Math.ceil(currentFilteredData.length / pageSize) || 1; document.getElementById('page-indicator').innerText = `${currentPage} / ${maxPage}`;
             document.getElementById('btn-prev').disabled = currentPage === 1; document.getElementById('btn-next').disabled = currentPage === maxPage;
         }
@@ -14154,8 +14155,8 @@
                             if (remaining.length > 0) currentAuditData[cn].photos = remaining;
                             else delete currentAuditData[cn].photos;
                             updateWorkspaceDirtyUI();
-                            if (typeof renderTable === 'function') renderTable();
-                            if (typeof dashRenderTable === 'function') dashRenderTable();
+                            if (typeof renderTablePage === 'function') renderTablePage();
+                            if (typeof renderDashTable === 'function') renderDashTable();
                         }
                     }
                 });
@@ -19834,7 +19835,7 @@ Upload the correct file.`);
     <!-- Sublet Claims Module (Self-Contained Module Script) -->
     <script src="modules/sublet_claims/sublet_claims.js?v=1.0.9"></script>
     <script src="modules/claim_photos/claim_photos.js?v=1.6.2"></script>
-    <script src="modules/photo_storage/photo_storage.js?v=1.6.5"></script>
+    <script src="modules/photo_storage/photo_storage.js?v=1.8.1"></script>
     <!-- Home Menu Reorder Module (Self-Contained Module Script) -->
     <script src="modules/menu_reorder/menu_reorder.js?v=1.0.2"></script>
     <!-- Per-User UI Preferences Cloud Sync Module -->

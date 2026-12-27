@@ -1216,11 +1216,11 @@
                         if (cur.length) snap.auditData[item.claimNo].photos = cur;
                         else delete snap.auditData[item.claimNo].photos;
                         if (typeof window.updateWorkspaceDirtyUI === 'function') window.updateWorkspaceDirtyUI();
-                        if (typeof window.renderTable === 'function') window.renderTable();
+                        if (typeof window.renderTablePage === 'function') window.renderTablePage();
                     }
                 }
-                if (typeof window.dashRenderTable === 'function') {
-                    try { window.dashRenderTable(); } catch (_) {}
+                if (typeof window.renderDashTable === 'function') {
+                    try { window.renderDashTable(); } catch (_) {}
                 }
                 await refresh(true);
                 if (window.ClaimPhotosModule && typeof window.ClaimPhotosModule.showPhotoToast === 'function') {
@@ -1418,7 +1418,7 @@
 
     return {
         name: 'PhotoStorageModule',
-        version: '1.8.0',
+        version: '1.8.1',
         init,
         open,
         refresh,
