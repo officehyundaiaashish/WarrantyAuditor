@@ -181,24 +181,57 @@
     }
 
     async function fetchLiveUsage() {
+        const sNote = document.getElementById('ps-sync-note');
+        const toast = (msg, err) => {
+            if (window.ClaimPhotosModule && typeof window.ClaimPhotosModule.showPhotoToast === 'function') {
+                window.ClaimPhotosModule.showPhotoToast(msg, err);
+            }
+        };
+        if (!navigator.onLine) {
+            if (sNote) sNote.textContent = 'No internet connection.';
+            toast('No internet connection.', true);
+            return null;
+        }
+        const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+        const timer = ctrl ? setTimeout(() => ctrl.abort(), 12000) : null;
         try {
             const fbUser = window._fbUser;
             const idToken = (fbUser && typeof fbUser.getIdToken === 'function') ? await fbUser.getIdToken() : '';
-            if (!idToken) return null;
+            if (!idToken) {
+                if (sNote) sNote.textContent = 'Please sign in again to check quota.';
+                toast('Please sign in again.', true);
+                return null;
+            }
             const res = await fetch(USAGE_ENDPOINT, {
                 method: 'GET',
-                headers: { 'Authorization': `Bearer ${idToken}` }
+                headers: { 'Authorization': `Bearer ${idToken}` },
+                ...(ctrl ? { signal: ctrl.signal } : {})
             });
-            if (!res.ok) return null;
+            if (!res.ok) {
+                if (sNote) sNote.textContent = 'Unable to check quota right now.';
+                toast('Unable to check quota right now.', true);
+                return null;
+            }
             const data = await res.json();
             if (data && data.ok) {
                 liveUsage = data;
                 renderStats();
                 renderHeaderPill();
                 updateGlobalWarningBanner(data);
+                toast('Quota updated');
                 return data;
             }
-        } catch (_) {}
+            if (sNote) sNote.textContent = 'Unable to check quota right now.';
+            toast('Unable to check quota right now.', true);
+        } catch (err) {
+            const msg = (err && err.name === 'AbortError')
+                ? 'Request timed out. Please try again.'
+                : 'Unable to check quota right now.';
+            if (sNote) sNote.textContent = msg;
+            toast(msg, true);
+        } finally {
+            if (timer) clearTimeout(timer);
+        }
         return null;
     }
 
@@ -1140,7 +1173,13 @@
             try {
                 const targetId = item.photo.publicId || item.photo.url;
                 if (item.photo.publicId && window.ClaimPhotosModule && typeof window.ClaimPhotosModule.remoteDelete === 'function') {
-                    await window.ClaimPhotosModule.remoteDelete(item.photo.publicId);
+                    const delRes = await window.ClaimPhotosModule.remoteDelete(item.photo.publicId);
+                    if (delRes && delRes.ok === false) {
+                        if (typeof window.ClaimPhotosModule.showPhotoToast === 'function') {
+                            window.ClaimPhotosModule.showPhotoToast(delRes.error || 'Couldn\'t delete photo.', true);
+                        }
+                        return;
+                    }
                 }
                 // Update directly on server
                 const dealerId = getDealerId();
@@ -1176,7 +1215,11 @@
                 if (window.ClaimPhotosModule && typeof window.ClaimPhotosModule.showPhotoToast === 'function') {
                     window.ClaimPhotosModule.showPhotoToast('Photo deleted');
                 }
-            } catch (_) {}
+            } catch (_) {
+                if (window.ClaimPhotosModule && typeof window.ClaimPhotosModule.showPhotoToast === 'function') {
+                    window.ClaimPhotosModule.showPhotoToast('Couldn\'t delete photo. Please try again.', true);
+                }
+            }
         };
         if (typeof window.showAppConfirm === 'function') {
             window.showAppConfirm(`Delete this photo from claim ${item.claimNo}?`, doRemove);
@@ -1357,7 +1400,7 @@
 
     return {
         name: 'PhotoStorageModule',
-        version: '1.6.3',
+        version: '1.6.4',
         init,
         open,
         refresh,

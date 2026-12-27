@@ -483,6 +483,10 @@
             opacity: 1;
             transform: translate(-50%, 0);
         }
+        .cp-toast.error {
+            background: #7f1d1d;
+            border-color: rgba(248, 113, 113, 0.45);
+        }
         .cp-stage img.zoomed {
             cursor: grab;
         }
@@ -776,19 +780,32 @@
         el.className = isError ? 'cp-status error' : 'cp-status';
     }
 
-    function showPhotoToast(msg) {
+    function showPhotoToast(msg, isError) {
         const old = document.getElementById('cp-toast-pill');
         if (old) old.remove();
         const t = document.createElement('div');
         t.id = 'cp-toast-pill';
-        t.className = 'cp-toast';
-        t.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg><span>${escHtml(msg)}</span>`;
+        t.className = 'cp-toast' + (isError ? ' error' : '');
+        const icon = isError
+            ? `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fca5a5" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>`
+            : `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
+        t.innerHTML = `${icon}<span>${escHtml(msg)}</span>`;
         document.body.appendChild(t);
         requestAnimationFrame(() => t.classList.add('show'));
         setTimeout(() => {
             t.classList.remove('show');
             setTimeout(() => t.remove(), 220);
-        }, 2100);
+        }, isError ? 2900 : 2100);
+    }
+
+    async function fetchWithTimeout(url, options, timeoutMs) {
+        const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+        const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs || 15000) : null;
+        try {
+            return await fetch(url, ctrl ? { ...options, signal: ctrl.signal } : options);
+        } finally {
+            if (timer) clearTimeout(timer);
+        }
     }
 
     function setBusy(busy, label, pct) {
@@ -860,8 +877,14 @@
         } else {
             triggerEl.innerHTML = `<span class="cp-mini-spin${isDarkSpin ? ' dark' : ''}"></span><span>Downloading...</span>`;
         }
+        if (!navigator.onLine) {
+            triggerEl.innerHTML = origHtml;
+            triggerEl.classList.remove('downloading');
+            showPhotoToast('No internet connection.', true);
+            return;
+        }
         try {
-            const res = await fetch(photo.url);
+            const res = await fetchWithTimeout(photo.url, {}, 20000);
             if (!res.ok) throw new Error('download failed');
             const blob = await res.blob();
             const objUrl = URL.createObjectURL(blob);
@@ -884,7 +907,8 @@
         } catch (_) {
             triggerEl.innerHTML = origHtml;
             triggerEl.classList.remove('downloading');
-            window.open(buildDownloadUrl(photo.url), '_blank', 'noopener');
+            showPhotoToast('Couldn\'t download photo. Opening directly...', true);
+            try { window.open(buildDownloadUrl(photo.url), '_blank', 'noopener'); } catch (_) {}
         }
     }
 
@@ -897,12 +921,11 @@
         if (config.folder) {
             form.append('folder', currentClaimNo ? `${config.folder}/${currentClaimNo}` : config.folder);
         }
-        const res = await fetch(endpoint, { method: 'POST', body: form });
+        const res = await fetchWithTimeout(endpoint, { method: 'POST', body: form }, 25000);
         let data = {};
         try { data = await res.json(); } catch (_) {}
         if (!res.ok || !data.secure_url) {
-            const detail = (data && data.error && data.error.message) || `Upload failed (${res.status})`;
-            throw new Error(detail);
+            throw new Error('upload_failed');
         }
         return {
             url: data.secure_url,
@@ -949,15 +972,31 @@
     async function handleFiles(fileList, inputEl) {
         const list = Array.from(fileList || []).filter(f => f && f.type && f.type.startsWith('image/'));
         if (inputEl) inputEl.value = '';
-        if (!list.length) return;
+        if (!list.length) {
+            showPhotoToast('Please select a valid image file.', true);
+            return;
+        }
+
+        if (list.some(f => f.size > 15 * 1024 * 1024)) {
+            setStatus('Image is too large. Please pick one under 15 MB.', true);
+            showPhotoToast('Image is too large (max 15 MB).', true);
+            return;
+        }
 
         if (photos.length + list.length > config.maxPhotos) {
             setStatus(`Maximum ${config.maxPhotos} photos per claim.`, true);
+            showPhotoToast(`Maximum ${config.maxPhotos} photos per claim.`, true);
             return;
         }
 
         const confirmed = await showPreUploadPreview(list);
         if (!confirmed) return;
+
+        if (!navigator.onLine) {
+            setStatus('No internet connection. Please try again online.', true);
+            showPhotoToast('No internet connection.', true);
+            return;
+        }
 
         setStatus('', false);
         setBusy(true, list.length > 1 ? `Saving 1 of ${list.length}...` : 'Saving photo...', 15);
@@ -977,29 +1016,42 @@
             setBusy(true, 'Saved!', 100);
             await new Promise(r => setTimeout(r, 380));
             setStatus(done > 1 ? `${done} photos saved.` : 'Photo saved.', false);
-        } catch (_) {
-            setStatus('Couldn\'t save photo. Please try again.', true);
+            showPhotoToast(done > 1 ? `${done} photos saved` : 'Photo saved');
+        } catch (err) {
+            const msg = (err && err.name === 'AbortError')
+                ? 'Upload timed out. Please try again.'
+                : 'Couldn\'t save photo. Please try again.';
+            setStatus(msg, true);
+            showPhotoToast(msg, true);
         } finally {
             setBusy(false);
         }
     }
 
     async function remoteDelete(publicId) {
-        if (!config.deleteEndpoint || !publicId) return;
+        if (!config.deleteEndpoint || !publicId) return { ok: true };
+        if (!navigator.onLine) return { ok: false, error: 'No internet connection.' };
         try {
             const fbUser = window._fbUser;
             const idToken = (fbUser && typeof fbUser.getIdToken === 'function') ? await fbUser.getIdToken() : '';
-            if (!idToken) return;
-            await fetch(config.deleteEndpoint, {
+            if (!idToken) return { ok: false, error: 'Please sign in again.' };
+            const res = await fetchWithTimeout(config.deleteEndpoint, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
                     'Authorization': `Bearer ${idToken}`
                 },
                 body: JSON.stringify({ publicId })
-            });
+            }, 15000);
+            if (!res.ok) return { ok: false, error: 'Couldn\'t delete photo. Please try again.' };
             recordActivity('delete', 1);
-        } catch (_) {}
+            return { ok: true };
+        } catch (err) {
+            return {
+                ok: false,
+                error: (err && err.name === 'AbortError') ? 'Request timed out. Please try again.' : 'Couldn\'t delete photo. Please try again.'
+            };
+        }
     }
 
     function openGallery(photoList, startIndex, options) {
@@ -1216,9 +1268,17 @@
                         img.style.transition = 'opacity 0.24s ease, transform 0.24s ease';
                         img.style.opacity = '0';
                         img.style.transform = 'scale(0.86)';
-                        try {
-                            if (removed.publicId && config.deleteEndpoint) await remoteDelete(removed.publicId);
-                        } catch (_) {}
+                        if (removed.publicId && config.deleteEndpoint) {
+                            const delRes = await remoteDelete(removed.publicId);
+                            if (!delRes || !delRes.ok) {
+                                img.style.opacity = '1';
+                                img.style.transform = '';
+                                delBtn.classList.remove('deleting');
+                                delBtn.textContent = 'Delete';
+                                showPhotoToast((delRes && delRes.error) || 'Couldn\'t delete photo.', true);
+                                return;
+                            }
+                        }
                         await new Promise(r => setTimeout(r, 220));
                         list.splice(idx, 1);
                         if (onDelete) onDelete(removed, list.slice());
@@ -1341,12 +1401,20 @@
             card.querySelector('.del').addEventListener('click', async (e) => {
                 e.stopPropagation();
                 const delEl = e.currentTarget;
+                const origDelHtml = delEl.innerHTML;
                 const removed = photos[idx];
                 delEl.innerHTML = `<span class="cp-mini-spin"></span>`;
-                card.classList.add('removing');
                 if (removed && removed.publicId && config.deleteEndpoint) {
-                    remoteDelete(removed.publicId);
+                    const delRes = await remoteDelete(removed.publicId);
+                    if (!delRes || !delRes.ok) {
+                        delEl.innerHTML = origDelHtml;
+                        const errMsg = (delRes && delRes.error) || 'Couldn\'t delete photo.';
+                        setStatus(errMsg, true);
+                        showPhotoToast(errMsg, true);
+                        return;
+                    }
                 }
+                card.classList.add('removing');
                 await new Promise(r => setTimeout(r, 240));
                 photos.splice(idx, 1);
                 renderGrid();
@@ -1387,7 +1455,7 @@
 
     return {
         name: 'ClaimPhotosModule',
-        version: '1.6.0',
+        version: '1.6.1',
         config,
         init,
         loadEntry,
