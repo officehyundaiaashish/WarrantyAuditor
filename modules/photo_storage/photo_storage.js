@@ -126,14 +126,21 @@
                 e.stopPropagation();
                 open();
             });
-            header.appendChild(pill);
+            const brand = header.querySelector('.brand, .app-title-wrap, .header-left, .logo-wrap, .app-title, h1, h2');
+            if (brand && brand.parentNode === header) {
+                brand.parentNode.insertBefore(pill, brand.nextSibling);
+            } else if (brand && brand.parentNode && brand.parentNode !== header) {
+                brand.parentNode.appendChild(pill);
+            } else {
+                header.insertBefore(pill, header.firstChild);
+            }
         }
         const q = getQuotaSummary();
         const mTxt = liveUsage ? `${Math.round(q.mediaPct)}%` : '—';
         const dTxt = `${Math.round(q.dataPct)}%`;
         const isWarn = q.mediaPct >= WARN_THRESHOLD_PCT || q.dataPct >= WARN_THRESHOLD_PCT;
         pill.classList.toggle('warn', isWarn);
-        pill.innerHTML = `<span class="ps-hp-dot"></span><span>Media ${mTxt}</span><span class="ps-hp-sep">•</span><span>Data ${dTxt}</span>`;
+        pill.innerHTML = `<span class="ps-hp-dot"></span><span class="ps-hp-full">Media ${mTxt} • Data ${dTxt}</span><span class="ps-hp-short">M:${mTxt} D:${dTxt}</span>`;
     }
 
     function loadCachedUsage() {
@@ -478,30 +485,46 @@
         .ps-header-pill {
             display: inline-flex;
             align-items: center;
-            gap: 6px;
-            height: 28px;
-            padding: 0 11px;
-            margin-left: auto;
+            gap: 5px;
+            height: 24px;
+            padding: 0 9px;
+            margin-left: 8px;
+            margin-right: auto;
             border-radius: 9999px;
             border: 1px solid var(--border, #cbd5e1);
             background: var(--surface, #ffffff);
             color: var(--text-main, #0f172a);
-            font-size: 0.72rem;
+            font-size: 0.68rem;
             font-weight: 700;
             font-variant-numeric: tabular-nums;
+            line-height: 1;
             white-space: nowrap;
             cursor: pointer;
+            flex-shrink: 0;
             box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
         }
         .ps-header-pill:hover { border-color: var(--primary, #1a73e8); }
         .ps-hp-dot {
-            width: 7px;
-            height: 7px;
+            width: 6px;
+            height: 6px;
             border-radius: 9999px;
             background: #10b981;
             flex-shrink: 0;
         }
-        .ps-hp-sep { opacity: 0.45; }
+        .ps-hp-short { display: none; }
+        .ps-hp-full { display: inline; }
+        @media (max-width: 640px) {
+            .ps-header-pill {
+                height: 20px;
+                padding: 0 6px;
+                margin-left: 6px;
+                gap: 4px;
+                font-size: 0.6rem;
+            }
+            .ps-hp-dot { width: 5px; height: 5px; }
+            .ps-hp-full { display: none; }
+            .ps-hp-short { display: inline; }
+        }
         .ps-header-pill.warn {
             background: rgba(239, 68, 68, 0.12);
             border-color: rgba(239, 68, 68, 0.42);
@@ -552,30 +575,46 @@
             .ps-header-pill {
             display: inline-flex;
             align-items: center;
-            gap: 6px;
-            height: 28px;
-            padding: 0 11px;
-            margin-left: auto;
+            gap: 5px;
+            height: 24px;
+            padding: 0 9px;
+            margin-left: 8px;
+            margin-right: auto;
             border-radius: 9999px;
             border: 1px solid var(--border, #cbd5e1);
             background: var(--surface, #ffffff);
             color: var(--text-main, #0f172a);
-            font-size: 0.72rem;
+            font-size: 0.68rem;
             font-weight: 700;
             font-variant-numeric: tabular-nums;
+            line-height: 1;
             white-space: nowrap;
             cursor: pointer;
+            flex-shrink: 0;
             box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
         }
         .ps-header-pill:hover { border-color: var(--primary, #1a73e8); }
         .ps-hp-dot {
-            width: 7px;
-            height: 7px;
+            width: 6px;
+            height: 6px;
             border-radius: 9999px;
             background: #10b981;
             flex-shrink: 0;
         }
-        .ps-hp-sep { opacity: 0.45; }
+        .ps-hp-short { display: none; }
+        .ps-hp-full { display: inline; }
+        @media (max-width: 640px) {
+            .ps-header-pill {
+                height: 20px;
+                padding: 0 6px;
+                margin-left: 6px;
+                gap: 4px;
+                font-size: 0.6rem;
+            }
+            .ps-hp-dot { width: 5px; height: 5px; }
+            .ps-hp-full { display: none; }
+            .ps-hp-short { display: inline; }
+        }
         .ps-header-pill.warn {
             background: rgba(239, 68, 68, 0.12);
             border-color: rgba(239, 68, 68, 0.42);
@@ -1003,7 +1042,7 @@
 
     return {
         name: 'PhotoStorageModule',
-        version: '1.2.0',
+        version: '1.2.1',
         init,
         open,
         refresh,
