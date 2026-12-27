@@ -7416,9 +7416,10 @@
         input[type="checkbox"]:not([data-native-checkbox]) {
             appearance: none !important;
             -webkit-appearance: none !important;
-            position: relative;
-            display: inline-grid !important;
-            place-content: center !important;
+            position: relative !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
             width: 18px !important;
             height: 18px !important;
             min-width: 18px !important;
@@ -7428,6 +7429,8 @@
             aspect-ratio: 1 / 1 !important;
             margin: 0 !important;
             padding: 0 !important;
+            font-size: 0 !important;
+            line-height: 0 !important;
             flex: 0 0 18px !important;
             vertical-align: middle;
             border: 2px solid color-mix(in srgb, var(--text-muted) 55%, var(--border));
@@ -7435,6 +7438,7 @@
             background: var(--surface);
             cursor: pointer;
             box-sizing: border-box !important;
+            overflow: hidden !important;
             transition: background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, transform 0.14s ease;
         }
         [data-theme="dark"] input[type="checkbox"]:not([data-native-checkbox]) {
@@ -7443,13 +7447,17 @@
         }
         input[type="checkbox"]:not([data-native-checkbox])::before {
             content: "";
-            width: 9px;
-            height: 5px;
-            border-left: 2.2px solid #ffffff;
-            border-bottom: 2.2px solid #ffffff;
-            transform: rotate(-45deg) translate(0.5px, -0.5px) scale(0);
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 8px;
+            height: 4.5px;
+            border-left: 2px solid #ffffff;
+            border-bottom: 2px solid #ffffff;
+            transform: translate(-50%, -62%) rotate(-45deg) scale(0);
             transform-origin: center;
             opacity: 0;
+            pointer-events: none;
             transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.14s ease;
         }
         input[type="checkbox"]:not([data-native-checkbox]):hover:not(:disabled) {
@@ -7474,7 +7482,7 @@
             border-color: transparent;
         }
         input[type="checkbox"]:not([data-native-checkbox]):checked::before {
-            transform: rotate(-45deg) translate(0.5px, -0.5px) scale(1);
+            transform: translate(-50%, -62%) rotate(-45deg) scale(1);
             opacity: 1;
         }
         input[type="checkbox"]:not([data-native-checkbox]):disabled {
@@ -11733,7 +11741,7 @@
                 </div>
                 <div class="file-card-info">
                     <div class="file-card-name">${file.name}</div>
-                    <div class="file-card-size"><span style="color:var(--accent); font-weight:700;">âÅ“â€œ Ready</span> · ${fileSize}</div>
+                    <div class="file-card-size"><span style="color:var(--accent); font-weight:700;">&#10003; Ready</span> &middot; ${fileSize}</div>
                 </div>
                 <div class="file-card-remove" onclick="clearFileSelect('${type}')" title="Change file">
                     <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>

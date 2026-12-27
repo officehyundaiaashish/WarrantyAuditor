@@ -2176,7 +2176,7 @@
                 <button type="button" class="btn" id="fc-bulk-del-btn" style="width:auto;margin:0;padding:4px 10px;font-size:0.72rem;background:#dc2626;color:#fff;border-color:#dc2626;">Delete Selected</button>
             </span>
         </div>`;
-        html += `<table class="fc-table"><thead><tr><th style="width:32px;text-align:center;"><input type="checkbox" id="fc-select-all-page" title="Select all on page"></th><th>#</th>`;
+        html += `<table class="fc-table"><thead><tr><th style="width:42px;min-width:42px;padding:6px 4px;text-align:center;"><input type="checkbox" id="fc-select-all-page" title="Select all on page"></th><th>#</th>`;
         for (const col of cols) {
             html += `<th>${escapeHtml(col)}</th>`;
         }
@@ -2189,7 +2189,7 @@
 
             if (entries.length === 1) {
                 const entry = entries[0];
-                html += `<tr><td style="text-align:center;"><input type="checkbox" class="fc-claim-chk" data-claim-key="${escapeHtml(grp.claimKey)}" title="Select claim"></td><td>${rowNum}</td>`;
+                html += `<tr><td style="width:42px;min-width:42px;padding:6px 4px;text-align:center;"><input type="checkbox" class="fc-claim-chk" data-claim-key="${escapeHtml(grp.claimKey)}" title="Select claim"></td><td>${rowNum}</td>`;
                 for (const col of cols) {
                     const val = entry.data && entry.data[col] !== undefined ? entry.data[col] : '';
                     const safeVal = escapeHtml(val);
@@ -2209,7 +2209,7 @@
             const isExpanded = expandedClaims.has(grp.claimKey);
             const first = entries[0];
             html += `<tr class="fc-group-row${isExpanded ? ' expanded' : ''}" data-group-claim="${escapeHtml(grp.claimKey)}" title="Click to ${isExpanded ? 'collapse' : 'expand'} ${entries.length} parts">`;
-            html += `<td style="text-align:center;"><input type="checkbox" class="fc-claim-chk" data-claim-key="${escapeHtml(grp.claimKey)}" title="Select claim"></td><td>${rowNum}</td>`;
+            html += `<td style="width:42px;min-width:42px;padding:6px 4px;text-align:center;"><input type="checkbox" class="fc-claim-chk" data-claim-key="${escapeHtml(grp.claimKey)}" title="Select claim"></td><td>${rowNum}</td>`;
             for (const col of cols) {
                 if (col === claimCol) {
                     const safeVal = escapeHtml(first.data && first.data[col] !== undefined ? first.data[col] : grp.claimKey);
