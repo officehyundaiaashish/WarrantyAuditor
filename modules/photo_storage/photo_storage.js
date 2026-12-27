@@ -1173,6 +1173,9 @@
                     }
                 }
                 await refresh();
+                if (window.ClaimPhotosModule && typeof window.ClaimPhotosModule.showPhotoToast === 'function') {
+                    window.ClaimPhotosModule.showPhotoToast('Photo deleted');
+                }
             } catch (_) {}
         };
         if (typeof window.showAppConfirm === 'function') {
@@ -1354,7 +1357,7 @@
 
     return {
         name: 'PhotoStorageModule',
-        version: '1.6.2',
+        version: '1.6.3',
         init,
         open,
         refresh,

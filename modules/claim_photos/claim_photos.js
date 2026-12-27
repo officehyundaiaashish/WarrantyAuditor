@@ -415,9 +415,73 @@
             max-height: 100%;
             object-fit: contain;
             transform-origin: center center;
-            transition: transform 0.14s ease-out;
+            transition: transform 0.14s ease-out, opacity 0.25s ease;
             cursor: zoom-in;
-            will-change: transform;
+            will-change: transform, opacity;
+        }
+        .cp-stage img.loading {
+            opacity: 0;
+        }
+        .cp-stage-loader {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            background: radial-gradient(circle at center, rgba(30, 41, 59, 0.9), rgba(11, 18, 32, 0.98));
+            color: #e2e8f0;
+            font-size: 0.78rem;
+            font-weight: 600;
+            z-index: 2;
+            transition: opacity 0.22s ease;
+        }
+        .cp-stage-loader.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+        .cp-stage-ring {
+            width: 34px;
+            height: 34px;
+            border-radius: 9999px;
+            border: 3px solid rgba(255, 255, 255, 0.18);
+            border-top-color: var(--primary, #38bdf8);
+            animation: cpSpin 0.72s linear infinite;
+        }
+        .cp-lb-btn.deleting {
+            pointer-events: none;
+            opacity: 0.9;
+        }
+        .cp-thumb.removing {
+            opacity: 0;
+            transform: scale(0.72);
+            transition: opacity 0.24s ease, transform 0.24s ease;
+        }
+        .cp-toast {
+            position: fixed;
+            bottom: 22px;
+            left: 50%;
+            transform: translate(-50%, 10px);
+            z-index: 100010;
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 9px 16px;
+            border-radius: 9999px;
+            background: #0f172a;
+            color: #ffffff;
+            font-size: 0.8rem;
+            font-weight: 700;
+            box-shadow: 0 12px 32px rgba(15, 23, 42, 0.35);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            opacity: 0;
+            transition: opacity 0.2s ease, transform 0.2s ease;
+            pointer-events: none;
+        }
+        .cp-toast.show {
+            opacity: 1;
+            transform: translate(-50%, 0);
         }
         .cp-stage img.zoomed {
             cursor: grab;
@@ -712,6 +776,21 @@
         el.className = isError ? 'cp-status error' : 'cp-status';
     }
 
+    function showPhotoToast(msg) {
+        const old = document.getElementById('cp-toast-pill');
+        if (old) old.remove();
+        const t = document.createElement('div');
+        t.id = 'cp-toast-pill';
+        t.className = 'cp-toast';
+        t.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg><span>${escHtml(msg)}</span>`;
+        document.body.appendChild(t);
+        requestAnimationFrame(() => t.classList.add('show'));
+        setTimeout(() => {
+            t.classList.remove('show');
+            setTimeout(() => t.remove(), 220);
+        }, 2100);
+    }
+
     function setBusy(busy, label, pct) {
         isUploading = busy;
         const camBtn = document.getElementById('cp-btn-camera');
@@ -976,7 +1055,11 @@
                     <div class="cp-stage-col">
                         <div class="cp-stage" id="cp-stage">
                             <span class="cp-counter-pill">${idx + 1} / ${list.length}</span>
-                            <img id="cp-stage-img" src="${escHtml(p.url)}" alt="${escHtml(p.name || 'Claim photo')}" draggable="false">
+                            <div class="cp-stage-loader" id="cp-stage-loader">
+                                <div class="cp-stage-ring"></div>
+                                <span>Loading photo...</span>
+                            </div>
+                            <img id="cp-stage-img" class="loading" src="${escHtml(p.url)}" alt="${escHtml(p.name || 'Claim photo')}" draggable="false">
                             <div class="cp-zoom-bar">
                                 <button type="button" class="cp-z-btn" id="cp-z-out" title="Zoom out">−</button>
                                 <span class="cp-z-val" id="cp-z-val">100%</span>
@@ -1007,8 +1090,23 @@
             `;
 
             const img = wrap.querySelector('#cp-stage-img');
+            const stageLoader = wrap.querySelector('#cp-stage-loader');
             const stage = wrap.querySelector('#cp-stage');
             const zVal = wrap.querySelector('#cp-z-val');
+
+            const hideStageLoader = () => {
+                img.classList.remove('loading');
+                if (stageLoader) stageLoader.classList.add('hidden');
+            };
+            if (img.complete && img.naturalWidth > 0) hideStageLoader();
+            else {
+                img.addEventListener('load', hideStageLoader, { once: true });
+                img.addEventListener('error', () => {
+                    if (stageLoader) {
+                        stageLoader.innerHTML = `<span style="color:#f87171;">Unable to load photo</span>`;
+                    }
+                }, { once: true });
+            }
 
             const applyZoom = () => {
                 if (zoom <= 1) { zoom = 1; panX = 0; panY = 0; }
@@ -1112,18 +1210,27 @@
                     e.stopPropagation();
                     const removed = list[idx];
                     if (!removed) return;
-                    const doDelete = () => {
+                    const doDelete = async () => {
+                        delBtn.classList.add('deleting');
+                        delBtn.innerHTML = `<span class="cp-mini-spin"></span><span>Deleting...</span>`;
+                        img.style.transition = 'opacity 0.24s ease, transform 0.24s ease';
+                        img.style.opacity = '0';
+                        img.style.transform = 'scale(0.86)';
+                        try {
+                            if (removed.publicId && config.deleteEndpoint) await remoteDelete(removed.publicId);
+                        } catch (_) {}
+                        await new Promise(r => setTimeout(r, 220));
                         list.splice(idx, 1);
-                        if (removed.publicId && config.deleteEndpoint) remoteDelete(removed.publicId);
                         if (onDelete) onDelete(removed, list.slice());
+                        showPhotoToast('Photo deleted');
                         cleanupListeners();
                         if (!list.length) { wrap.remove(); return; }
                         if (idx >= list.length) idx = list.length - 1;
                         renderCard();
                     };
                     if (typeof window.showAppConfirm === 'function') {
-                        window.showAppConfirm('Delete this photo from the claim and Cloudinary?', doDelete);
-                    } else if (confirm('Delete this photo from the claim and Cloudinary?')) {
+                        window.showAppConfirm('Delete this photo from the claim?', doDelete);
+                    } else if (confirm('Delete this photo from the claim?')) {
                         doDelete();
                     }
                 });
@@ -1231,15 +1338,20 @@
                 e.stopPropagation();
                 triggerAnimatedDownload(p, e.currentTarget, true);
             });
-            card.querySelector('.del').addEventListener('click', (e) => {
+            card.querySelector('.del').addEventListener('click', async (e) => {
                 e.stopPropagation();
+                const delEl = e.currentTarget;
                 const removed = photos[idx];
-                photos.splice(idx, 1);
-                renderGrid();
+                delEl.innerHTML = `<span class="cp-mini-spin"></span>`;
+                card.classList.add('removing');
                 if (removed && removed.publicId && config.deleteEndpoint) {
                     remoteDelete(removed.publicId);
                 }
-                setStatus('Photo removed. Tap Save Audit Entry to save.', false);
+                await new Promise(r => setTimeout(r, 240));
+                photos.splice(idx, 1);
+                renderGrid();
+                showPhotoToast('Photo deleted');
+                setStatus('Photo deleted. Tap Save Audit Entry to update.', false);
             });
             grid.appendChild(card);
         });
@@ -1275,7 +1387,7 @@
 
     return {
         name: 'ClaimPhotosModule',
-        version: '1.5.1',
+        version: '1.6.0',
         config,
         init,
         loadEntry,
@@ -1286,6 +1398,7 @@
         recordActivity,
         remoteDelete,
         resetSessionCache,
-        triggerAnimatedDownload
+        triggerAnimatedDownload,
+        showPhotoToast
     };
 }));
