@@ -14148,7 +14148,17 @@
 
             const entry = currentAuditData[claimNo];
             if (window.ClaimPhotosModule && typeof window.ClaimPhotosModule.loadEntry === 'function') {
-                window.ClaimPhotosModule.loadEntry(claimNo, entry);
+                window.ClaimPhotosModule.loadEntry(claimNo, entry, {
+                    onChanged: (cn, remaining) => {
+                        if (currentAuditData[cn]) {
+                            if (remaining.length > 0) currentAuditData[cn].photos = remaining;
+                            else delete currentAuditData[cn].photos;
+                            updateWorkspaceDirtyUI();
+                            if (typeof renderTable === 'function') renderTable();
+                            if (typeof dashRenderTable === 'function') dashRenderTable();
+                        }
+                    }
+                });
             }
 
             document.getElementById('modal-extra-inputs').style.display = 'none';
@@ -19823,8 +19833,8 @@ Upload the correct file.`);
     <script src="modules/freight_claims/freight_claims.js?v=1.2.2"></script>
     <!-- Sublet Claims Module (Self-Contained Module Script) -->
     <script src="modules/sublet_claims/sublet_claims.js?v=1.0.9"></script>
-    <script src="modules/claim_photos/claim_photos.js?v=1.5.0"></script>
-    <script src="modules/photo_storage/photo_storage.js?v=1.5.0"></script>
+    <script src="modules/claim_photos/claim_photos.js?v=1.6.2"></script>
+    <script src="modules/photo_storage/photo_storage.js?v=1.6.5"></script>
     <!-- Home Menu Reorder Module (Self-Contained Module Script) -->
     <script src="modules/menu_reorder/menu_reorder.js?v=1.0.2"></script>
     <!-- Per-User UI Preferences Cloud Sync Module -->

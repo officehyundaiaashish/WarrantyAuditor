@@ -26,6 +26,7 @@
 
     let config = { ...DEFAULT_CONFIG };
     let currentClaimNo = '';
+    let onChangedCallback = null;
     let photos = []; // [{ url, publicId, name, bytes, uploadedAt }] — RAM only
     let initialized = false;
     let isUploading = false;
@@ -1333,6 +1334,7 @@
             onDelete: (removed, remaining) => {
                 photos = remaining;
                 renderGrid();
+                if (typeof onChangedCallback === 'function') onChangedCallback(currentClaimNo, photos.slice());
                 setStatus('Photo deleted. Tap Save Audit Entry to update claim.', false);
             }
         });
@@ -1418,6 +1420,7 @@
                 await new Promise(r => setTimeout(r, 240));
                 photos.splice(idx, 1);
                 renderGrid();
+                if (typeof onChangedCallback === 'function') onChangedCallback(currentClaimNo, photos.slice());
                 showPhotoToast('Photo deleted');
                 setStatus('Photo deleted. Tap Save Audit Entry to update.', false);
             });
@@ -1432,10 +1435,11 @@
         ensureMounted();
     }
 
-    function loadEntry(claimNo, entry) {
+    function loadEntry(claimNo, entry, options) {
         init();
         ensureMounted();
         currentClaimNo = String(claimNo || '').trim().toUpperCase();
+        onChangedCallback = (options && typeof options.onChanged === 'function') ? options.onChanged : null;
         photos = (entry && Array.isArray(entry.photos))
             ? entry.photos.filter(p => p && p.url).map(p => ({ ...p }))
             : [];
@@ -1455,7 +1459,7 @@
 
     return {
         name: 'ClaimPhotosModule',
-        version: '1.6.1',
+        version: '1.6.2',
         config,
         init,
         loadEntry,

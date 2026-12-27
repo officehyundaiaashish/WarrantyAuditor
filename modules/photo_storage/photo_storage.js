@@ -1201,7 +1201,7 @@
                         }, { merge: false });
                     }
                 }
-                // Mirror update in active workspace RAM if currently open
+                // Mirror update in active workspace RAM if currently open & auto-refresh tables
                 if (typeof window.getActiveAuditSnapshot === 'function') {
                     const snap = window.getActiveAuditSnapshot();
                     if (snap && snap.key === item.auditKey && snap.auditData && snap.auditData[item.claimNo]) {
@@ -1209,7 +1209,11 @@
                         if (cur.length) snap.auditData[item.claimNo].photos = cur;
                         else delete snap.auditData[item.claimNo].photos;
                         if (typeof window.updateWorkspaceDirtyUI === 'function') window.updateWorkspaceDirtyUI();
+                        if (typeof window.renderTable === 'function') window.renderTable();
                     }
+                }
+                if (typeof window.dashRenderTable === 'function') {
+                    try { window.dashRenderTable(); } catch (_) {}
                 }
                 await refresh();
                 if (window.ClaimPhotosModule && typeof window.ClaimPhotosModule.showPhotoToast === 'function') {
@@ -1400,7 +1404,7 @@
 
     return {
         name: 'PhotoStorageModule',
-        version: '1.6.4',
+        version: '1.6.5',
         init,
         open,
         refresh,
