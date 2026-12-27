@@ -18,12 +18,10 @@
     const USAGE_ENDPOINT = 'https://warranty-auditor.vercel.app/api/cloudinary-usage';
     const DATA_LIMITS = { reads: 50000, writes: 20000, deletes: 20000 };
     const WARN_THRESHOLD_PCT = 80;
-    const POLL_INTERVAL_MS = 5 * 60 * 1000;
     let initialized = false;
     let allItems = [];
     let searchTerm = '';
     let liveUsage = null;
-    let pollTimer = null;
     let dismissedWarnKey = '';
     let dataHooksInstalled = false;
     let sessionDataUsage = { reads: 0, writes: 0, deletes: 0 }; // RAM only (cleared on refresh/logout)
@@ -763,6 +761,7 @@
             <div class="flex-between">
                 <h3>Media &amp; Quota</h3>
                 <div style="display:flex; gap:8px; align-items:center;">
+                    <button type="button" class="btn primary" style="width:auto;" id="ps-btn-fetch-usage">Fetch Usage</button>
                     <button type="button" class="btn" style="width:auto;" id="ps-btn-refresh">Refresh</button>
                     <button type="button" class="btn" style="width:auto;" id="ps-btn-back"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6" /></svg> Back</button>
                 </div>
@@ -778,7 +777,7 @@
                         <div class="ps-bar-track">
                             <div class="ps-bar-fill" id="ps-credit-bar" style="width:0%;"></div>
                         </div>
-                        <div class="ps-sync-note" id="ps-sync-note">Waiting for live sync...</div>
+                        <div class="ps-sync-note" id="ps-sync-note">Tap "Fetch Usage" to check live quota</div>
                     </div>
                     <div class="ps-card">
                         <div class="ps-meter-head">
@@ -891,6 +890,18 @@
             if (typeof window.showScreen === 'function') window.showScreen('screen-menu');
         });
         el.querySelector('#ps-btn-refresh').addEventListener('click', () => refresh());
+        el.querySelector('#ps-btn-fetch-usage').addEventListener('click', async (e) => {
+            const btn = e.currentTarget;
+            btn.disabled = true;
+            const prev = btn.textContent;
+            btn.textContent = 'Checking...';
+            try {
+                await fetchLiveUsage();
+            } finally {
+                btn.disabled = false;
+                btn.textContent = prev;
+            }
+        });
         el.querySelector('#ps-search').addEventListener('input', (e) => {
             searchTerm = String(e.target.value || '').trim().toLowerCase();
             renderGallery();
@@ -1250,7 +1261,6 @@
         allItems = await collectAllPhotos();
         renderStats();
         renderGallery();
-        await fetchLiveUsage();
     }
 
     function init() {
@@ -1262,9 +1272,6 @@
         setTimeout(installDataUsageHooks, 1500);
         setTimeout(installDataUsageHooks, 4000);
         renderHeaderPill();
-        // Server-only real-time check after auth initializes + every 5 min (RAM only)
-        setTimeout(() => fetchLiveUsage(), 3500);
-        if (!pollTimer) pollTimer = setInterval(() => fetchLiveUsage(), POLL_INTERVAL_MS);
     }
 
     function resetSessionCache() {
@@ -1298,7 +1305,7 @@
 
     return {
         name: 'PhotoStorageModule',
-        version: '1.5.1',
+        version: '1.6.0',
         init,
         open,
         refresh,
