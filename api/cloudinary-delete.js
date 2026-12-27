@@ -142,5 +142,22 @@ module.exports = async function handler(req, res) {
     if (!cldRes.ok) {
         return res.status(502).json({ error: (cldData.error && cldData.error.message) || 'Cloudinary destroy failed' });
     }
-    return res.status(200).json({ ok: true, result: cldData.result || 'unknown' });
+
+    // 4. Best-effort cleanup of now-empty claim subfolder (never deletes root folder)
+    let folderDeleted = false;
+    const lastSlash = publicId.lastIndexOf('/');
+    const folderPath = lastSlash > 0 ? publicId.slice(0, lastSlash) : '';
+    if (folderPath && folderPath.startsWith(ALLOWED_PREFIX) && folderPath !== ALLOWED_PREFIX.slice(0, -1)) {
+        try {
+            const basic = Buffer.from(`${apiKey}:${apiSecret}`).toString('base64');
+            const encodedFolder = folderPath.split('/').map(encodeURIComponent).join('/');
+            const fRes = await fetch(
+                `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/folders/${encodedFolder}`,
+                { method: 'DELETE', headers: { Authorization: `Basic ${basic}` } }
+            );
+            folderDeleted = fRes.ok;
+        } catch (_) {}
+    }
+
+    return res.status(200).json({ ok: true, result: cldData.result || 'unknown', folderDeleted });
 };
