@@ -1223,8 +1223,8 @@
                     try { window.renderDashTable(); } catch (_) {}
                 }
                 await refresh(true);
-                if (window.ClaimPhotosModule && typeof window.ClaimPhotosModule.showPhotoToast === 'function') {
-                    window.ClaimPhotosModule.showPhotoToast('Photo deleted');
+                if (!skipRemote && window.ClaimPhotosModule && typeof window.ClaimPhotosModule.showPhotoToast === 'function') {
+                    window.ClaimPhotosModule.showPhotoToast('Photo deleted successfully.');
                 }
             } catch (_) {
                 if (window.ClaimPhotosModule && typeof window.ClaimPhotosModule.showPhotoToast === 'function') {
@@ -1418,7 +1418,7 @@
 
     return {
         name: 'PhotoStorageModule',
-        version: '1.8.1',
+        version: '1.8.2',
         init,
         open,
         refresh,
