@@ -561,6 +561,62 @@
         await saveQueue();
     }
 
+    async function wipeDeviceBusinessData() {
+        stopListeners();
+        started = false;
+        activeDealerId = '';
+        queueCache = [];
+        metaCache = { audits: {}, ledgers: {}, tombstones: {} };
+        try { _inFlightAuditFetches.clear(); } catch (_) {}
+        if (hasLocalforage()) {
+            try {
+                const keys = await window.localforage.keys();
+                for (let i = 0; i < keys.length; i++) {
+                    const k = String(keys[i] || '');
+                    // Remove all business/account data on logout (audits, index, ledgers, profiles, cloud sync state)
+                    if (
+                        k === 'db_index'
+                        || k.startsWith('audit_')
+                        || k.startsWith('auditor_profiles_')
+                        || k === 'freight_claims_ledger'
+                        || k === 'sublet_claims_ledger'
+                        || k === 'mrs_ledger'
+                        || k === 'mrs_is_locked'
+                        || k === 'ndms_wc_store_v1'
+                        || k === META_KEY
+                        || k === QUEUE_KEY
+                    ) {
+                        await window.localforage.removeItem(k);
+                    }
+                }
+            } catch (_) {}
+        }
+        try {
+            localStorage.removeItem('freight_claims_ledger');
+            localStorage.removeItem('ndms_wc_store_v1');
+            localStorage.removeItem('mrs_ledger_fallback');
+            localStorage.removeItem('auditor_custom_codes');
+            localStorage.removeItem(OWNER_KEY);
+            localStorage.removeItem('gdrive_last_sync');
+            localStorage.removeItem('gist_last_sync');
+            localStorage.removeItem('gist_last_sync_iso');
+        } catch (_) {}
+        try {
+            window.dbIndex = {};
+            window.currentData = [];
+            window.currentAuditData = {};
+            window.currentSessionKey = null;
+            window._auditorProfilesCache = [];
+            window._auditorVerifiedInSession = null;
+            if (window._sessionRamCache) {
+                window._sessionRamCache = { audits: {}, lastDashKey: '', archive: { prev: null, draft: null } };
+            }
+        } catch (_) {}
+        if (window.FreightClaimsModule && typeof window.FreightClaimsModule.reloadFromStorage === 'function') {
+            try { await window.FreightClaimsModule.reloadFromStorage(); } catch (_) {}
+        }
+    }
+
     // ── Cloud Write Operations ──────────────────────────────────────────────
 
     async function writeAuditBaseCreateOnly(dealerId, auditId) {
@@ -873,26 +929,19 @@
 
         const remoteTs = Number(remoteData.updatedAtMs || 0);
         const localMeta = metaCache.audits[auditId] || { entriesSnap: {}, metaUpdatedAtMs: 0, uploaded: true };
-        const existingLocal = await window.localforage.getItem(auditId);
+        const ramAudits = (window._sessionRamCache && window._sessionRamCache.audits) ? window._sessionRamCache.audits : null;
+        const existingIndex = (window.dbIndex && window.dbIndex[auditId]) ? window.dbIndex[auditId] : null;
+        const existingRam = (ramAudits && ramAudits[auditId]) ? ramAudits[auditId] : null;
 
-        let sessionObj = existingLocal;
         let changed = false;
 
-        if (!sessionObj) {
-            // New audit from another device — store lightweight summary/base metadata only.
-            // Full claim entries are fetched on demand by fetchFreshAuditSession() when the user opens this audit.
-            const rows = await decodeBaseRows(remoteData.base_rows_json, remoteData.base_rows_encoding);
-            const auditData = {};
-            const snapMap = {};
-            sessionObj = {
+        if (!existingIndex) {
+            // Store ONLY lightweight top-level metadata (zero base_rows_json decoding, zero entries download, zero full rows on disk).
+            const metaEntry = {
                 month: remoteData.month || '',
                 year: remoteData.year || '',
                 finalized: !!remoteData.finalized,
                 last_saved: remoteData.last_saved || '',
-                col_map: remoteData.col_map || {},
-                filtered_data: rows,
-                audit_data: auditData,
-                _entriesLoaded: false,
                 audit_remark: remoteData.audit_remark || '',
                 audit_status: remoteData.audit_status || (remoteData.audit_number ? 'generated' : (remoteData.finalized ? 'closed' : 'open')),
                 status_updated_at: remoteData.status_updated_at || '',
@@ -912,21 +961,24 @@
                 audit_cancel_history: Array.isArray(remoteData.audit_cancel_history) ? remoteData.audit_cancel_history : [],
                 root_key: remoteData.root_key || auditId,
                 revision_number: remoteData.revision_number || 1,
-                created_at: remoteData.createdAt || new Date().toISOString()
+                created_at: remoteData.createdAt || new Date().toISOString(),
+                base_row_count: Number(remoteData.base_row_count || 0),
+                _remoteUpdatedAtMs: remoteTs
             };
             NOTIF_SUMMARY_KEYS.forEach(k => {
                 const n = Number(remoteData[k]);
                 if (remoteData[k] !== undefined && remoteData[k] !== null && Number.isFinite(n) && n >= 0) {
-                    sessionObj[k] = Math.floor(n);
+                    metaEntry[k] = Math.floor(n);
                 }
             });
-            if (!sessionObj.audit_number) delete sessionObj.audit_number;
-            localMeta.entriesSnap = snapMap;
+            if (!metaEntry.audit_number) delete metaEntry.audit_number;
+            window.dbIndex = window.dbIndex || {};
+            window.dbIndex[auditId] = metaEntry;
             localMeta.metaUpdatedAtMs = remoteTs;
             localMeta.uploaded = true;
             changed = true;
         } else if (shouldApplyRemoteMeta(localMeta.metaUpdatedAtMs, remoteTs) && remoteData.updatedByDevice !== getDeviceId()) {
-            // Update mutable metadata only — NEVER touch existing base rows or markings here
+            // Update mutable metadata only on the lightweight index & active RAM session (if open)
             const mutableFields = [
                 'finalized', 'last_saved', 'audit_remark', 'year', 'root_key', 'revision_number',
                 'audit_status', 'status_updated_at', 'reopened_at', 'closed_at',
@@ -936,49 +988,50 @@
             ];
             mutableFields.forEach(k => {
                 if (remoteData[k] !== undefined) {
-                    sessionObj[k] = remoteData[k];
+                    existingIndex[k] = remoteData[k];
+                    if (existingRam) existingRam[k] = remoteData[k];
                     changed = true;
                 }
             });
             NOTIF_SUMMARY_KEYS.forEach(k => {
                 const n = Number(remoteData[k]);
                 if (remoteData[k] !== undefined && remoteData[k] !== null && Number.isFinite(n) && n >= 0) {
-                    sessionObj[k] = Math.floor(n);
+                    existingIndex[k] = Math.floor(n);
+                    if (existingRam) existingRam[k] = Math.floor(n);
                     changed = true;
                 }
             });
             if (remoteData.audit_number) {
-                sessionObj.audit_number = remoteData.audit_number;
+                existingIndex.audit_number = remoteData.audit_number;
+                if (existingRam) existingRam.audit_number = remoteData.audit_number;
                 changed = true;
-            } else if (sessionObj.audit_number && remoteData.audit_number === undefined) {
-                delete sessionObj.audit_number;
+            } else if (existingIndex.audit_number && remoteData.audit_number === undefined) {
+                delete existingIndex.audit_number;
+                if (existingRam) delete existingRam.audit_number;
                 changed = true;
             }
+            existingIndex._remoteUpdatedAtMs = remoteTs;
             localMeta.metaUpdatedAtMs = remoteTs;
             localMeta.uploaded = true;
-        } else if (sessionObj._entriesLoaded === false) {
-            // Backfill missing summary fields locally on lightweight sessions without touching entries
+        } else {
+            // Backfill missing summary fields on lightweight index without touching entries
             NOTIF_SUMMARY_KEYS.forEach(k => {
                 const n = Number(remoteData[k]);
-                if (remoteData[k] !== undefined && remoteData[k] !== null && Number.isFinite(n) && n >= 0 && sessionObj[k] !== Math.floor(n)) {
-                    sessionObj[k] = Math.floor(n);
+                if (remoteData[k] !== undefined && remoteData[k] !== null && Number.isFinite(n) && n >= 0 && existingIndex[k] !== Math.floor(n)) {
+                    existingIndex[k] = Math.floor(n);
                     changed = true;
                 }
             });
         }
 
-        if (changed && sessionObj) {
+        if (changed) {
             metaCache.audits[auditId] = localMeta;
             await saveMeta();
             applyingRemote = true;
             try {
-                if (typeof window.saveSessionToDB === 'function') {
-                    await window.saveSessionToDB(sessionObj, auditId);
-                } else {
-                    await window.localforage.setItem(auditId, sessionObj);
-                }
-                if (typeof window.syncActiveWorkspaceFromDB === 'function') {
-                    window.syncActiveWorkspaceFromDB(auditId, sessionObj);
+                // Keep only the lightweight metadata index in memory/UI (do NOT dump full claim rows to disk!)
+                if (typeof window.syncActiveWorkspaceFromDB === 'function' && existingRam) {
+                    window.syncActiveWorkspaceFromDB(auditId, existingRam);
                 }
                 if (typeof window.openArchive === 'function') {
                     const arc = document.getElementById('screen-archive');
@@ -1180,7 +1233,10 @@
             if (metaCache.tombstones[key]) continue;
             const info = metaCache.audits[key];
             if (info && info.uploaded) continue;
+            if (idx[key] && idx[key]._remoteUpdatedAtMs) continue;
             try {
+                const localSess = await window.localforage.getItem(key);
+                if (!localSess || !Array.isArray(localSess.filtered_data) || localSess.filtered_data.length === 0) continue;
                 await writeAuditBaseCreateOnly(dealerId, key);
             } catch (err) {
                 console.warn('[CloudSync] Migration deferred for', key, err);
@@ -1557,17 +1613,10 @@
         }
         const task = (async () => {
             try {
-                // Fast check: load local copy & last known server timestamp
-                let localSession = null;
-                if (hasLocalforage()) {
-                    try { localSession = await window.localforage.getItem(auditId); } catch (_) {}
-                }
-                const localMeta = metaCache.audits[auditId] || {};
-                const localSyncedTs = Number(
-                    (localSession && localSession._syncedUpdatedAtMs)
-                    || localMeta.entriesSyncedAtMs
-                    || 0
-                );
+                // RAM-only session cache (cleared on logout or full page refresh — never permanently stored on device)
+                const ramAudits = (window._sessionRamCache && window._sessionRamCache.audits) ? window._sessionRamCache.audits : null;
+                const localSession = (ramAudits && ramAudits[auditId]) ? ramAudits[auditId] : null;
+                const localSyncedTs = Number((localSession && localSession._syncedUpdatedAtMs) || 0);
                 const localHasEntries = !!(localSession && localSession._entriesLoaded === true && localSession.audit_data);
 
                 // Check server audit header doc (1 read) to see if entries changed at all
@@ -1577,7 +1626,7 @@
                 const rd = snap.data() || {};
                 const remoteTs = Number(rd.updatedAtMs || 0);
 
-                // If local copy already has full entries matching this exact server version,
+                // If RAM cache already holds full entries matching this exact server version,
                 // skip downloading the entire /entries subcollection (saves hundreds/thousands of reads!)
                 if (!forceRemote && localHasEntries && remoteTs > 0 && localSyncedTs >= remoteTs) {
                     const updated = Object.assign({}, localSession, {
@@ -1604,9 +1653,11 @@
                         _syncedUpdatedAtMs: remoteTs
                     });
                     if (!updated.audit_number) delete updated.audit_number;
+                    if (ramAudits) ramAudits[auditId] = updated;
                     const cachedSummary = computeAuditNotifSummary(updated);
                     if (cachedSummary) {
                         Object.assign(updated, cachedSummary);
+                        if (window.dbIndex && window.dbIndex[auditId]) Object.assign(window.dbIndex[auditId], cachedSummary);
                         const needsBackfill = NOTIF_SUMMARY_KEYS.some(k => Number(rd[k]) !== cachedSummary[k]);
                         if (needsBackfill) {
                             const patch = Object.assign({
@@ -1623,7 +1674,7 @@
                     return updated;
                 }
 
-                // Entries changed on server (or not cached locally yet) — fetch once and cache version
+                // Entries changed on server (or not loaded in RAM yet) — fetch on demand once and store ONLY in RAM
                 const rows = await decodeBaseRows(rd.base_rows_json, rd.base_rows_encoding);
                 const entriesSnap = await window._fbGetDocs(
                     window._fbCollection(window._fbDb, 'users', dealerId, 'audits', auditId, 'entries')
@@ -1657,6 +1708,7 @@
                     filtered_data: rows,
                     audit_data: auditData,
                     _entriesLoaded: true,
+                    _rowsLoaded: true,
                     _syncedUpdatedAtMs: syncedTs,
                     audit_remark: rd.audit_remark || '',
                     audit_status: rd.audit_status || (rd.audit_number ? 'generated' : (rd.finalized ? 'closed' : 'open')),
@@ -1683,6 +1735,7 @@
                 const freshSummary = computeAuditNotifSummary(sessionObj);
                 if (freshSummary) {
                     Object.assign(sessionObj, freshSummary);
+                    if (window.dbIndex && window.dbIndex[auditId]) Object.assign(window.dbIndex[auditId], freshSummary);
                     const needsSummaryBackfill = NOTIF_SUMMARY_KEYS.some(k => Number(rd[k]) !== freshSummary[k]);
                     if (needsSummaryBackfill) {
                         const nextTs = Math.max(Date.now(), syncedTs + 1);
@@ -1698,8 +1751,8 @@
                         );
                     }
                 }
-                if (hasLocalforage()) {
-                    try { await window.localforage.setItem(auditId, sessionObj); } catch (_) {}
+                if (window._sessionRamCache && window._sessionRamCache.audits) {
+                    window._sessionRamCache.audits[auditId] = sessionObj;
                 }
                 scheduleNotifRefresh();
                 return sessionObj;
@@ -1832,6 +1885,7 @@
         getAllTempDrafts,
         clearTempDraft,
         fetchFreshAuditSession,
+        wipeDeviceBusinessData,
         MANUAL_SAVE_MODE,
         // Pure helpers exported for automated regression tests
         resolveLocalOwnerAction,

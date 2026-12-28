@@ -12547,7 +12547,7 @@
                 created_at: sessionData.created_at || dbIndex[keyToUse]?.created_at || new Date().toISOString()
             };
             // Persist lightweight notification summary counts on index (never overwrite with empty _entriesLoaded:false)
-            if (sessionData._entriesLoaded !== false && Array.isArray(sessionData.filtered_data)) {
+            if (sessionData._entriesLoaded !== false && sessionData._rowsLoaded !== false && Array.isArray(sessionData.filtered_data)) {
                 const _cm = sessionData.col_map || {};
                 const _ad = sessionData.audit_data || {};
                 let _a = 0, _c = 0, _s = 0;
@@ -12990,7 +12990,8 @@
                     : !isRevision; // Audit 1 = true, revisions = false by default
 
                 if (dbIndex[key].finalized) {
-                    const session = await localforage.getItem(key);
+                    const session = (window._sessionRamCache && window._sessionRamCache.audits && window._sessionRamCache.audits[key])
+                        || await localforage.getItem(key);
                     const idxMeta = dbIndex[key] || {};
                     const entriesLoaded = !!(session && session._entriesLoaded !== false);
 
@@ -13345,8 +13346,8 @@
                         const fresh = await window.CloudSyncModule.fetchFreshAuditSession(k);
                         if (fresh) {
                             fresh._entriesLoaded = true;
+                            fresh._rowsLoaded = true;
                             s = fresh;
-                            await localforage.setItem(k, fresh);
                             if (window._sessionRamCache && window._sessionRamCache.audits) {
                                 window._sessionRamCache.audits[k] = fresh;
                             }
@@ -16258,9 +16259,12 @@ Upload the correct file.`);
             let session = prefetchedSession || null;
             if (!session && navigator.onLine && window.CloudSyncModule && typeof window.CloudSyncModule.fetchFreshAuditSession === 'function') {
                 session = await window.CloudSyncModule.fetchFreshAuditSession(key);
-                if (session) {
-                    await localforage.setItem(key, session);
+                if (session && window._sessionRamCache && window._sessionRamCache.audits) {
+                    window._sessionRamCache.audits[key] = session;
                 }
+            }
+            if (!session && window._sessionRamCache && window._sessionRamCache.audits && window._sessionRamCache.audits[key]) {
+                session = window._sessionRamCache.audits[key];
             }
             if (!session) session = await localforage.getItem(key);
             if (!session) { showLoader(false); return showAppAlert("Could not load this audit. Please check your internet connection and try again."); }
@@ -16536,12 +16540,12 @@ Upload the correct file.`);
                             ? await window.CloudSyncModule.fetchFreshAuditSession(key)
                             : null;
                         if (session) {
-                            await localforage.setItem(key, session);
                             if (window._sessionRamCache && window._sessionRamCache.audits) {
                                 window._sessionRamCache.audits[key] = session;
                             }
                         } else {
-                            session = await localforage.getItem(key);
+                            session = (window._sessionRamCache && window._sessionRamCache.audits && window._sessionRamCache.audits[key])
+                                || await localforage.getItem(key);
                         }
                         if (session) {
                             const data = generateExportData(session, filter);
@@ -16554,12 +16558,12 @@ Upload the correct file.`);
                         ? await window.CloudSyncModule.fetchFreshAuditSession(scope)
                         : null;
                     if (session) {
-                        await localforage.setItem(scope, session);
                         if (window._sessionRamCache && window._sessionRamCache.audits) {
                             window._sessionRamCache.audits[scope] = session;
                         }
                     } else {
-                        session = await localforage.getItem(scope);
+                        session = (window._sessionRamCache && window._sessionRamCache.audits && window._sessionRamCache.audits[scope])
+                            || await localforage.getItem(scope);
                     }
                     if (session) {
                         const data = generateExportData(session, filter);
@@ -19401,9 +19405,14 @@ Upload the correct file.`);
             }
         }
 
-        async function loadAdminAuditorEditRequests() {
+        async function loadAdminAuditorEditRequests(forceRefresh = false) {
             const container = document.getElementById('auditor-edit-requests-container');
             if (!container || !window._fbIsMaster || !window._fbDb) return;
+            const cached = window._adminAudReqCache;
+            if (!forceRefresh && cached && (Date.now() - cached.atMs) < 60000) {
+                container.innerHTML = cached.html;
+                return;
+            }
             container.innerHTML = '<div style="text-align:center; padding: 14px; color: var(--text-muted); font-size:0.82rem;">Checking pending auditor edit requests...</div>';
             try {
                 const usersSnap = await window._fbGetDocs(window._fbCollection(window._fbDb, 'users'));
@@ -19419,7 +19428,9 @@ Upload the correct file.`);
                     } catch (_) { /* ignore subcollection read errors */ }
                 }
                 if (pending.length === 0) {
-                    container.innerHTML = '<div style="text-align:center; padding: 14px; color: var(--text-muted); font-size:0.82rem; background:var(--bg-base); border:1px solid var(--border); border-radius:10px;">No pending auditor edit requests.</div>';
+                    const emptyHtml = '<div style="text-align:center; padding: 14px; color: var(--text-muted); font-size:0.82rem; background:var(--bg-base); border:1px solid var(--border); border-radius:10px;">No pending auditor edit requests.</div>';
+                    container.innerHTML = emptyHtml;
+                    window._adminAudReqCache = { atMs: Date.now(), html: emptyHtml };
                     return;
                 }
                 container.innerHTML = pending.map(req => `
@@ -20099,6 +20110,9 @@ Upload the correct file.`);
                 localStorage.removeItem('wa_last_uid');
                 localStorage.removeItem('totp_verified_at');
                 localStorage.removeItem('totp_verified_uid');
+                if (window.CloudSyncModule && typeof window.CloudSyncModule.wipeDeviceBusinessData === 'function') {
+                    try { await window.CloudSyncModule.wipeDeviceBusinessData(); } catch (e) {}
+                }
                 if (window._fbSignOut && window._fbAuth) {
                     try { await window._fbSignOut(window._fbAuth); } catch (e) { }
                 }
@@ -20366,7 +20380,6 @@ Upload the correct file.`);
                             }
                             return;
                         }
-                        await localforage.setItem(currentSessionKey, fresh);
                         const hasFiltered = fresh.filtered_data && fresh.filtered_data.length > 0;
                         const hasRaw = fresh.raw_data && fresh.raw_data.length > 0;
                         const validColMap = fresh.col_map && fresh.col_map.claim_type && fresh.col_map.amount;
