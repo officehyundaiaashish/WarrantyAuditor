@@ -333,12 +333,12 @@ service cloud.firestore {
 
     function isValidSession(data, sessionId) {
       return hasOnlyAllowedFields(['tokenHash', 'expiresAt', 'active', 'ip', 'createdAt'])
-        && data.keys().hasAll(['tokenHash'])
+        && data.keys().hasAll(['tokenHash', 'expiresAt'])
         && data.tokenHash is string
         && data.tokenHash == sessionId
         && data.tokenHash.size() >= 1
         && data.tokenHash.size() <= 128
-        && (!('expiresAt' in data) || (data.expiresAt is int && data.expiresAt > 0))
+        && data.expiresAt is int && data.expiresAt > 0 && data.expiresAt <= request.time.toMillis() + (5 * 60 * 60 * 1000) + 60000
         && (!('active' in data) || data.active is bool)
         && isValidOptionalString('ip', 1, 64)
         && isValidOptionalString('createdAt', 1, 64);
@@ -604,7 +604,7 @@ service cloud.firestore {
           && request.auth.token.email == userId.lower() + "@warrantyauditor.app"
           && callerDealerId() == userId
           && isValidSession(request.resource.data, sessionId)
-          && request.resource.data.tokenHash == resource.data.tokenHash
+          && request.resource.data.tokenHash == resource.data.tokenHash && request.resource.data.expiresAt <= resource.data.expiresAt
           && (!('createdAt' in resource.data) || request.resource.data.createdAt == resource.data.createdAt);
 
         allow delete: if isMasterAdmin() || (isActiveCaller() && isOwner(userId));
