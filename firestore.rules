@@ -21,6 +21,7 @@ service cloud.firestore {
     // /users/{userId}/backups/ndms_claims_latest
     //                                           — Active NDMS Claims live sync (kept for ndms_claims.js)
     // /users/{userId}/backups/{v_*}             — Historical snapshots (READ-ONLY — prevents accidental overwrite!)
+    // /users/{userId}/summaries/notif_summary   — Lightweight per-user notification summary cache
     // /loginGuards/{userId}                     — Brute-force login protection
     //
     // ===============================================================
@@ -529,6 +530,19 @@ service cloud.firestore {
         && data.batch is int && data.batch > 0;
     }
 
+    function isValidNotifSummary(data, userId) {
+      return hasOnlyAllowedFields([
+          'version', 'dealerID', 'items', 'updatedAt', 'updatedAtMs', 'updatedByDevice'
+        ])
+        && hasRequiredFields(['dealerID', 'items', 'updatedAt', 'updatedAtMs'])
+        && isValidOptionalInt('version', 1)
+        && data.dealerID is string && data.dealerID == userId
+        && data.items is map && data.items.keys().size() <= 500
+        && data.updatedAt is string && data.updatedAt.size() >= 1 && data.updatedAt.size() <= 64
+        && data.updatedAtMs is int && data.updatedAtMs > 0
+        && isValidOptionalString('updatedByDevice', 0, 80);
+    }
+
     // ===============================================================
     // Default Deny
     // ===============================================================
@@ -794,6 +808,17 @@ service cloud.firestore {
             && isValidLedgerChunk(request.resource.data);
           allow delete: if isMasterAdmin() || (isActiveCaller() && isOwner(userId));
         }
+      }
+
+      // Lightweight per-user notification summary document
+      match /summaries/{summaryId} {
+        allow read: if isMasterAdmin() || (isActiveCaller() && isOwner(userId));
+        allow create, update: if isActiveCaller()
+          && isOwner(userId)
+          && summaryId == 'notif_summary'
+          && isValidNotifSummary(request.resource.data, userId);
+        allow delete: if isMasterAdmin()
+          || (isActiveCaller() && isOwner(userId) && summaryId == 'notif_summary');
       }
 
       // Backups:

@@ -148,5 +148,69 @@ assert.ok(!html.includes("(_isPwaStandalone() && _isPcDevice()) ? 'flex' : 'none
     assert.equal(enc.count, 2);
     const dec = await cloudSync.decodeBaseRows(enc.data, enc.encoding);
     assert.deepEqual(dec, sample);
+
+    // 12. Lightweight summaries/notif_summary document rules, builder, guard & unclear->clear updates
+    assert.equal(cloudSync.NOTIF_SUMMARY_COLLECTION, 'summaries');
+    assert.equal(cloudSync.NOTIF_SUMMARY_DOC_ID, 'notif_summary');
+    assert.match(rules, /match \/summaries\/\{summaryId\}/, 'summaries rule block must exist');
+    assert.match(rules, /summaryId == 'notif_summary'/, 'Only notif_summary doc may be written in summaries');
+    assert.match(rules, /function isValidNotifSummary\(/, 'isValidNotifSummary validator must exist');
+    assert.match(html, /CloudSyncModule\.syncNotifSummaryFromIndex/, 'Sync Once must populate lightweight notif_summary doc');
+
+    // Corrupt 0-total summary when base_row_count > 0 must be rejected
+    assert.equal(
+        cloudSync.buildNotifSummaryItem('aud_empty', { month: 'Jan 2026', base_row_count: 50, notif_total: 0 }),
+        null,
+        'Corrupt 0-total summary must not be written when base_row_count > 0'
+    );
+    const built = cloudSync.buildNotifSummaryItem('aud_2026_01', {
+        month: 'Jan 2026', year: '2026', finalized: true, audit_status: 'closed',
+        base_row_count: 100, notif_total: 100, notif_clear: 90, notif_unclear: 6, notif_pending: 4, notif_suspense: 2,
+        updatedAtMs: 5000
+    });
+    assert.ok(built, 'Valid summary item must be built');
+    assert.equal(built.notif_clear, 90);
+    assert.equal(built.notif_unclear, 6);
+    assert.equal(built.notif_pending, 4);
+    assert.equal(built.notif_suspense, 2);
+
+    // Test applyRemoteNotifSummary: stub creation + live unclear->clear update + stale update ignored
+    const prevWin = global.window;
+    try {
+        global.window = { dbIndex: {} };
+        const changed1 = cloudSync.applyRemoteNotifSummary('DEALER1', {
+            items: { aud_2026_01: built }
+        });
+        assert.equal(changed1, true);
+        assert.equal(global.window.dbIndex.aud_2026_01._fromNotifSummaryOnly, true);
+        assert.equal(global.window.dbIndex.aud_2026_01.notif_unclear, 6);
+
+        // Simulate claim moving from unclear -> clear (newer timestamp)
+        const changed2 = cloudSync.applyRemoteNotifSummary('DEALER1', {
+            items: {
+                aud_2026_01: Object.assign({}, built, {
+                    notif_clear: 92, notif_unclear: 4, updatedAtMs: 6000
+                })
+            }
+        });
+        assert.equal(changed2, true);
+        assert.equal(global.window.dbIndex.aud_2026_01.notif_clear, 92);
+        assert.equal(global.window.dbIndex.aud_2026_01.notif_unclear, 4);
+
+        // Older snapshot must NOT overwrite newer counts
+        const changed3 = cloudSync.applyRemoteNotifSummary('DEALER1', {
+            items: {
+                aud_2026_01: Object.assign({}, built, {
+                    notif_clear: 80, notif_unclear: 16, updatedAtMs: 4000
+                })
+            }
+        });
+        assert.equal(changed3, false);
+        assert.equal(global.window.dbIndex.aud_2026_01.notif_clear, 92);
+        assert.equal(global.window.dbIndex.aud_2026_01.notif_unclear, 4);
+    } finally {
+        global.window = prevWin;
+    }
+
     console.log('ALL CLOUD SYNC REGRESSION TESTS PASSED');
 })();

@@ -217,15 +217,191 @@
     }
 
     const NOTIF_SUMMARY_KEYS = ['notif_total', 'notif_clear', 'notif_unclear', 'notif_pending', 'notif_suspense'];
+    const NOTIF_SUMMARY_COLLECTION = 'summaries';
+    const NOTIF_SUMMARY_DOC_ID = 'notif_summary';
     let _notifRefreshTimer = null;
     function scheduleNotifRefresh() {
         if (_notifRefreshTimer) clearTimeout(_notifRefreshTimer);
         _notifRefreshTimer = setTimeout(() => {
             _notifRefreshTimer = null;
-            if (typeof window.loadDashboardNotifications === 'function') {
+            if (typeof window !== 'undefined' && typeof window.loadDashboardNotifications === 'function') {
                 try { window.loadDashboardNotifications(); } catch (_) {}
             }
         }, 120);
+    }
+
+    function buildNotifSummaryItem(auditId, sourceMeta) {
+        if (!auditId || !sourceMeta || typeof sourceMeta !== 'object') return null;
+        const totalRaw = sourceMeta.notif_total;
+        const hasTotal = totalRaw !== undefined && totalRaw !== null && Number.isFinite(Number(totalRaw));
+        const expectedRows = Math.max(0, Math.floor(Number(sourceMeta.base_row_count || 0)));
+        const total = hasTotal ? Math.max(0, Math.floor(Number(totalRaw))) : -1;
+        // Guard against corrupt 0-total summary from an unloaded stub when base_row_count > 0
+        if (hasTotal && total === 0 && expectedRows > 0) return null;
+        const revRaw = sourceMeta.revision_number !== undefined
+            ? Number(sourceMeta.revision_number)
+            : (String(auditId).includes('_rev_') ? parseInt(String(auditId).split('_rev_')[1].split('_')[0], 10) : 1);
+        const item = {
+            month: String(sourceMeta.month || auditId).slice(0, 160),
+            year: String(sourceMeta.year || '').slice(0, 24),
+            root_key: String(sourceMeta.root_key || (String(auditId).includes('_rev_') ? String(auditId).split('_rev_')[0] : auditId)).slice(0, 160),
+            revision_number: Math.max(1, Math.floor(Number.isFinite(revRaw) && revRaw >= 1 ? revRaw : 1)),
+            finalized: !!sourceMeta.finalized,
+            audit_status: String(sourceMeta.audit_status || (sourceMeta.audit_number ? 'generated' : (sourceMeta.finalized ? 'closed' : 'open'))).slice(0, 24),
+            base_row_count: expectedRows,
+            updatedAtMs: Math.max(1, Math.floor(Number(sourceMeta.updatedAtMs || sourceMeta._remoteUpdatedAtMs || Date.now())))
+        };
+        if (hasTotal && total >= 0) {
+            item.notif_total = total;
+            item.notif_clear = Math.max(0, Math.floor(Number(sourceMeta.notif_clear || 0)));
+            item.notif_unclear = Math.max(0, Math.floor(Number(sourceMeta.notif_unclear || 0)));
+            item.notif_pending = Math.max(0, Math.floor(Number(sourceMeta.notif_pending || 0)));
+            item.notif_suspense = Math.max(0, Math.floor(Number(sourceMeta.notif_suspense || 0)));
+        }
+        return item;
+    }
+
+    async function upsertNotifSummaryItem(dealerId, auditId, sourceMeta) {
+        if (!isFbReady() || !dealerId || !auditId || !isOwnerMatched(dealerId)) return false;
+        if (metaCache.tombstones[auditId]) return false;
+        if (typeof window._fbSetDoc !== 'function' || typeof window._fbDoc !== 'function') return false;
+        const item = buildNotifSummaryItem(auditId, sourceMeta);
+        if (!item) return false;
+        const nowMs = Math.max(Date.now(), item.updatedAtMs);
+        const ref = window._fbDoc(window._fbDb, 'users', dealerId, NOTIF_SUMMARY_COLLECTION, NOTIF_SUMMARY_DOC_ID);
+        await window._fbSetDoc(ref, {
+            version: 1,
+            dealerID: dealerId,
+            items: { [auditId]: item },
+            updatedAt: new Date(nowMs).toISOString(),
+            updatedAtMs: nowMs,
+            updatedByDevice: getDeviceId()
+        }, { merge: true });
+        return true;
+    }
+
+    async function removeNotifSummaryItem(dealerId, auditId) {
+        if (!isFbReady() || !dealerId || !auditId || !isOwnerMatched(dealerId)) return false;
+        if (typeof window._fbUpdateDoc !== 'function' || typeof window._fbDeleteField !== 'function' || typeof window._fbDoc !== 'function') return false;
+        // Skip dot-notation field delete if auditId itself contains '.' to avoid nested path errors
+        if (String(auditId).includes('.')) return false;
+        const nowMs = Date.now();
+        const ref = window._fbDoc(window._fbDb, 'users', dealerId, NOTIF_SUMMARY_COLLECTION, NOTIF_SUMMARY_DOC_ID);
+        await window._fbUpdateDoc(ref, {
+            ['items.' + auditId]: window._fbDeleteField(),
+            updatedAt: new Date(nowMs).toISOString(),
+            updatedAtMs: nowMs,
+            updatedByDevice: getDeviceId()
+        });
+        return true;
+    }
+
+    async function syncNotifSummaryFromIndex(indexObj) {
+        const dealerId = getDealerId();
+        if (!isFbReady() || !dealerId || !isOwnerMatched(dealerId)) return { ok: false, count: 0 };
+        if (typeof window._fbSetDoc !== 'function' || typeof window._fbDoc !== 'function') return { ok: false, count: 0 };
+        const src = indexObj || window.dbIndex || {};
+        const items = {};
+        let count = 0;
+        Object.keys(src).forEach(auditId => {
+            if (!auditId || metaCache.tombstones[auditId]) return;
+            const built = buildNotifSummaryItem(auditId, src[auditId]);
+            if (built) {
+                items[auditId] = built;
+                count++;
+            }
+        });
+        if (count === 0) return { ok: true, count: 0 };
+        const nowMs = Date.now();
+        try {
+            const ref = window._fbDoc(window._fbDb, 'users', dealerId, NOTIF_SUMMARY_COLLECTION, NOTIF_SUMMARY_DOC_ID);
+            await window._fbSetDoc(ref, {
+                version: 1,
+                dealerID: dealerId,
+                items,
+                updatedAt: new Date(nowMs).toISOString(),
+                updatedAtMs: nowMs,
+                updatedByDevice: getDeviceId()
+            }, { merge: true });
+            return { ok: true, count };
+        } catch (err) {
+            console.warn('[CloudSync] Notif summary bulk sync warning:', err);
+            return { ok: false, count: 0, error: err };
+        }
+    }
+
+    function applyRemoteNotifSummary(dealerId, summaryData) {
+        if (!summaryData || typeof summaryData !== 'object') return false;
+        const items = summaryData.items;
+        if (!items || typeof items !== 'object') return false;
+        window.dbIndex = window.dbIndex || {};
+        let changed = false;
+        Object.keys(items).forEach(auditId => {
+            if (!auditId || metaCache.tombstones[auditId]) return;
+            const it = items[auditId];
+            if (!it || typeof it !== 'object') return;
+            const expectedRows = Math.max(0, Math.floor(Number(it.base_row_count || 0)));
+            const hasTotal = it.notif_total !== undefined && it.notif_total !== null && Number.isFinite(Number(it.notif_total));
+            const total = hasTotal ? Math.max(0, Math.floor(Number(it.notif_total))) : -1;
+            const validSummary = hasTotal && !(total === 0 && expectedRows > 0);
+            const itemTs = Math.max(0, Math.floor(Number(it.updatedAtMs || 0)));
+            const existing = window.dbIndex[auditId];
+            if (!existing) {
+                const stub = {
+                    month: it.month || auditId,
+                    year: it.year || '',
+                    root_key: it.root_key || (String(auditId).includes('_rev_') ? String(auditId).split('_rev_')[0] : auditId),
+                    revision_number: Math.max(1, Math.floor(Number(it.revision_number || 1) || 1)),
+                    finalized: !!it.finalized,
+                    audit_status: it.audit_status || (it.finalized ? 'closed' : 'open'),
+                    base_row_count: expectedRows,
+                    _remoteUpdatedAtMs: itemTs,
+                    _fromNotifSummaryOnly: true
+                };
+                if (validSummary) {
+                    NOTIF_SUMMARY_KEYS.forEach(k => {
+                        const n = Number(it[k]);
+                        if (it[k] !== undefined && it[k] !== null && Number.isFinite(n) && n >= 0) {
+                            stub[k] = Math.floor(n);
+                        }
+                    });
+                }
+                window.dbIndex[auditId] = stub;
+                changed = true;
+            } else {
+                const curTs = Math.max(0, Math.floor(Number(existing._remoteUpdatedAtMs || 0)));
+                const curTotalRaw = existing.notif_total;
+                const curHasValid = curTotalRaw !== undefined && curTotalRaw !== null && Number.isFinite(Number(curTotalRaw))
+                    && !(Math.floor(Number(curTotalRaw)) === 0 && Math.max(0, Math.floor(Number(existing.base_row_count || expectedRows))) > 0);
+                if (validSummary && (itemTs >= curTs || !curHasValid)) {
+                    NOTIF_SUMMARY_KEYS.forEach(k => {
+                        const n = Number(it[k]);
+                        if (it[k] !== undefined && it[k] !== null && Number.isFinite(n) && n >= 0) {
+                            const val = Math.floor(n);
+                            if (existing[k] !== val) {
+                                existing[k] = val;
+                                changed = true;
+                            }
+                        }
+                    });
+                }
+                if (itemTs > curTs) {
+                    if (it.finalized !== undefined && existing.finalized !== !!it.finalized) {
+                        existing.finalized = !!it.finalized;
+                        changed = true;
+                    }
+                    if (it.audit_status && existing.audit_status !== it.audit_status) {
+                        existing.audit_status = it.audit_status;
+                        changed = true;
+                    }
+                    existing._remoteUpdatedAtMs = itemTs;
+                }
+            }
+        });
+        if (changed) {
+            scheduleNotifRefresh();
+        }
+        return changed;
     }
 
     function _isCleanFindingsFallback(findings) {
@@ -668,6 +844,9 @@
         }, meta);
 
         await window._fbSetDoc(ref, docData);
+        upsertNotifSummaryItem(dealerId, auditId, docData).catch(e =>
+            console.warn('[CloudSync] Notif summary create warning:', e)
+        );
 
         metaCache.audits[auditId] = {
             entriesSnap: {},
@@ -738,6 +917,12 @@
             }
         }
         await window._fbUpdateDoc(ref, safePatch);
+        const summarySource = Object.assign({}, existingData, safePatch, {
+            base_row_count: existingData.base_row_count || 0
+        });
+        upsertNotifSummaryItem(dealerId, auditId, summarySource).catch(e =>
+            console.warn('[CloudSync] Notif summary update warning:', e)
+        );
         metaCache.audits[auditId] = metaCache.audits[auditId] || { entriesSnap: {}, metaUpdatedAtMs: 0, uploaded: true };
         metaCache.audits[auditId].metaUpdatedAtMs = Math.max(metaCache.audits[auditId].metaUpdatedAtMs || 0, safePatch.updatedAtMs || Date.now());
         metaCache.audits[auditId].entriesSyncedAtMs = metaCache.audits[auditId].metaUpdatedAtMs;
@@ -947,7 +1132,7 @@
 
         let changed = false;
 
-        if (!existingIndex) {
+        if (!existingIndex || existingIndex._fromNotifSummaryOnly) {
             // Store ONLY lightweight top-level metadata (zero base_rows_json decoding, zero entries download, zero full rows on disk).
             const metaEntry = {
                 month: remoteData.month || '',
@@ -981,6 +1166,8 @@
                 const n = Number(remoteData[k]);
                 if (remoteData[k] !== undefined && remoteData[k] !== null && Number.isFinite(n) && n >= 0) {
                     metaEntry[k] = Math.floor(n);
+                } else if (existingIndex && existingIndex[k] !== undefined && Number.isFinite(Number(existingIndex[k]))) {
+                    metaEntry[k] = Math.floor(Number(existingIndex[k]));
                 }
             });
             if (!metaEntry.audit_number) delete metaEntry.audit_number;
@@ -1350,6 +1537,16 @@
                 }
             });
         }, err => console.warn('[CloudSync] Ledgers listener:', err)));
+
+        // 4. Lightweight notification summary document (1 tiny read for Clear/Unclear/Pending/Suspense across all audits)
+        if (typeof window._fbDoc === 'function') {
+            const notifSummaryRef = window._fbDoc(window._fbDb, 'users', dealerId, NOTIF_SUMMARY_COLLECTION, NOTIF_SUMMARY_DOC_ID);
+            unsubs.push(window._fbOnSnapshot(notifSummaryRef, snap => {
+                if (snap && typeof snap.exists === 'function' && snap.exists()) {
+                    applyRemoteNotifSummary(dealerId, snap.data());
+                }
+            }, err => console.warn('[CloudSync] Notif summary listener:', err)));
+        }
     }
 
     function watchActiveAudit(auditId) {
@@ -1488,6 +1685,10 @@
                 await Promise.all(dels);
                 // 3. Delete base audit folder
                 await window._fbDeleteDoc(window._fbDoc(window._fbDb, 'users', dealerId, 'audits', aid));
+                // 4. Remove from lightweight notif_summary list (non-blocking)
+                removeNotifSummaryItem(dealerId, aid).catch(e =>
+                    console.warn('[CloudSync] Notif summary delete warning:', e)
+                );
             } catch (err) {
                 console.warn('[CloudSync] Delete sync error for', aid, err);
             }
@@ -1931,6 +2132,11 @@
         simpleHash,
         stableStringify,
         encodeBaseRows,
-        decodeBaseRows
+        decodeBaseRows,
+        NOTIF_SUMMARY_COLLECTION,
+        NOTIF_SUMMARY_DOC_ID,
+        buildNotifSummaryItem,
+        applyRemoteNotifSummary,
+        syncNotifSummaryFromIndex
     };
 }));
