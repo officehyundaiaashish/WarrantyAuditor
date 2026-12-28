@@ -5190,48 +5190,100 @@
         }
         /* Distinct focused action card for Select Audit Period in Insights */
         .dash-period-action-card {
-            background: color-mix(in srgb, var(--primary, #1a73e8) 6%, var(--surface, #fff));
-            border: 1.5px solid color-mix(in srgb, var(--primary, #1a73e8) 38%, var(--border, #cbd5e1));
+            background: linear-gradient(135deg, color-mix(in srgb, var(--primary, #1a73e8) 8%, var(--surface, #fff)) 0%, var(--surface, #fff) 65%);
+            border: 1.5px solid color-mix(in srgb, var(--primary, #1a73e8) 32%, var(--border, #cbd5e1));
             border-radius: 16px;
-            padding: 12px 14px;
+            padding: 13px 15px;
             margin-bottom: 14px;
-            box-shadow: 0 4px 14px color-mix(in srgb, var(--primary, #1a73e8) 10%, transparent);
+            box-shadow: 0 8px 24px -10px color-mix(in srgb, var(--primary, #1a73e8) 28%, transparent), 0 1px 3px rgba(15,23,42,0.05);
+            transition: box-shadow 0.2s ease, border-color 0.2s ease;
+        }
+        .dash-period-action-card:hover {
+            border-color: color-mix(in srgb, var(--primary, #1a73e8) 52%, var(--border, #cbd5e1));
+            box-shadow: 0 10px 28px -10px color-mix(in srgb, var(--primary, #1a73e8) 34%, transparent), 0 2px 6px rgba(15,23,42,0.06);
         }
         .dash-period-action-head {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            gap: 8px;
+            gap: 10px;
             margin-bottom: 8px;
         }
         .dash-period-action-label {
             display: inline-flex;
             align-items: center;
-            gap: 7px;
-            font-size: 0.78rem;
+            gap: 8px;
+            font-size: 0.8rem;
             font-weight: 800;
             color: var(--primary, #1a73e8);
             letter-spacing: 0.01em;
             margin: 0 !important;
         }
         .dash-period-action-pill {
-            font-size: 0.64rem;
+            font-size: 0.68rem;
             font-weight: 800;
-            text-transform: uppercase;
-            letter-spacing: 0.04em;
-            padding: 2px 8px;
+            letter-spacing: 0.02em;
+            padding: 3px 10px;
             border-radius: 999px;
-            background: color-mix(in srgb, var(--primary, #1a73e8) 14%, transparent);
+            background: color-mix(in srgb, var(--primary, #1a73e8) 12%, transparent);
+            border: 1px solid color-mix(in srgb, var(--primary, #1a73e8) 24%, transparent);
             color: var(--primary, #1a73e8);
         }
         .dash-period-action-card #wrap-dash-scope {
             margin-bottom: 0 !important;
         }
         .dash-period-action-card #wrap-dash-scope .custom-select-trigger {
-            border: 1.5px solid color-mix(in srgb, var(--primary, #1a73e8) 32%, var(--border)) !important;
+            border: 1.5px solid color-mix(in srgb, var(--primary, #1a73e8) 28%, var(--border)) !important;
+            border-radius: 12px !important;
             background: var(--surface, #fff) !important;
             font-weight: 700 !important;
+            padding: 10px 13px !important;
+            box-shadow: 0 1px 2px rgba(15,23,42,0.04);
         }
+        #options-dash-scope {
+            border-radius: 14px !important;
+            padding: 6px !important;
+            max-height: 330px !important;
+            overflow-y: auto !important;
+            border: 1px solid var(--border, #cbd5e1) !important;
+            box-shadow: 0 18px 40px -8px rgba(15,23,42,0.22) !important;
+        }
+        #options-dash-scope .custom-option.dash-scope-item {
+            display: flex !important;
+            align-items: center !important;
+            justify-content: space-between !important;
+            gap: 10px !important;
+            padding: 9px 11px !important;
+            border-radius: 10px !important;
+            margin-bottom: 3px !important;
+            border: 1px solid transparent !important;
+            transition: background 0.14s ease, border-color 0.14s ease !important;
+        }
+        #options-dash-scope .custom-option.dash-scope-item:hover {
+            background: color-mix(in srgb, var(--primary, #1a73e8) 8%, var(--surface, #fff)) !important;
+            border-color: color-mix(in srgb, var(--primary, #1a73e8) 20%, transparent) !important;
+        }
+        #options-dash-scope .custom-option.dash-scope-item.selected {
+            background: color-mix(in srgb, var(--primary, #1a73e8) 12%, var(--surface, #fff)) !important;
+            border-color: color-mix(in srgb, var(--primary, #1a73e8) 38%, transparent) !important;
+        }
+        #options-dash-scope .dash-scope-all {
+            margin-bottom: 6px !important;
+            padding: 10px 12px !important;
+            background: color-mix(in srgb, var(--primary, #1a73e8) 6%, var(--bg-base, #f8fafc)) !important;
+            border: 1px solid color-mix(in srgb, var(--primary, #1a73e8) 22%, var(--border, #e2e8f0)) !important;
+        }
+        .dash-scope-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+        .dash-scope-title-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 0.82rem; font-weight: 700; color: var(--text-main, #0f172a); }
+        .dash-scope-sub { font-size: 0.68rem; color: var(--text-muted, #64748b); font-weight: 500; }
+        .dash-scope-rev { font-size: 0.65rem; font-weight: 800; padding: 1px 6px; border-radius: 999px; background: rgba(99,102,241,0.12); color: #4f46e5; border: 1px solid rgba(99,102,241,0.24); }
+        .dash-scope-num { font-family: ui-monospace, Consolas, monospace; font-size: 0.65rem; font-weight: 700; padding: 1px 6px; border-radius: 6px; background: var(--bg-base, #f1f5f9); color: var(--text-muted, #475569); border: 1px solid var(--border, #cbd5e1); }
+        .dash-scope-pill { flex-shrink: 0; font-size: 0.64rem; font-weight: 800; letter-spacing: 0.03em; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; white-space: nowrap; }
+        .dash-scope-pill.is-frozen { background: rgba(99,102,241,0.12); color: #4338ca; border: 1px solid rgba(99,102,241,0.3); }
+        .dash-scope-pill.is-reopened { background: rgba(245,158,11,0.14); color: #b45309; border: 1px solid rgba(245,158,11,0.38); }
+        .dash-scope-pill.is-closed { background: rgba(16,185,129,0.12); color: #047857; border: 1px solid rgba(16,185,129,0.3); }
+        .dash-scope-pill.is-draft { background: rgba(100,116,139,0.12); color: #475569; border: 1px solid rgba(100,116,139,0.28); }
+        .dash-scope-pill.is-all { background: color-mix(in srgb, var(--primary, #1a73e8) 14%, transparent); color: var(--primary, #1a73e8); border: 1px solid color-mix(in srgb, var(--primary, #1a73e8) 28%, transparent); }
         /* UNIFORM SCREEN FIT — single smooth page scroll, horizontal scroll strictly inside table box */
         #screen-dashboard.active,
         #screen-workspace.active,
@@ -12931,8 +12983,7 @@
 
             // Build options
             const optContainer = document.getElementById('options-dash-scope');
-            optContainer.innerHTML = '<div class="custom-option" data-value="__all__">All Months Combined</div>';
-            keys.forEach(k => { optContainer.innerHTML += `<div class="custom-option" data-value="${k}">${formatSessionLabel(k)}</div>`; });
+            optContainer.innerHTML = buildDashScopeOptionsHtml(keys);
 
             // Set trigger text directly — no DOM read
             const wrapper = document.getElementById('wrap-dash-scope');
@@ -13466,13 +13517,55 @@
             try { if (window.PhotoStorageModule && typeof window.PhotoStorageModule.resetSessionCache === 'function') window.PhotoStorageModule.resetSessionCache(); } catch (_) {}
         }
 
+        function buildDashScopeOptionsHtml(keys) {
+            const latestCount = (typeof getSortedKeys === 'function') ? getSortedKeys(undefined, false).length : keys.length;
+            let html = `<div class="custom-option dash-scope-item dash-scope-all" data-value="__all__">
+                <div class="dash-scope-main">
+                    <div class="dash-scope-title-row">All Months Combined</div>
+                    <div class="dash-scope-sub">Latest revision only (${latestCount} periods) · Older revisions excluded</div>
+                </div>
+                <span class="dash-scope-pill is-all">All</span>
+            </div>`;
+            keys.forEach(k => {
+                const meta = dbIndex[k] || {};
+                const revNum = meta.revision_number || (k.includes('_rev_') ? parseInt(k.split('_rev_')[1].split('_')[0], 10) : 1);
+                const root = meta.root_key || (k.includes('_rev_') ? k.split('_rev_')[0] : k);
+                let familyCount = 0;
+                for (const ok of Object.keys(dbIndex)) {
+                    const oRoot = dbIndex[ok]?.root_key || (ok.includes('_rev_') ? ok.split('_rev_')[0] : ok);
+                    if (oRoot === root) familyCount++;
+                }
+                const showRev = revNum > 1 || familyCount > 1;
+                const isFrozen = !!meta.audit_number;
+                const isReopened = !isFrozen && meta.audit_status === 'reopened';
+                const statusLabel = isFrozen ? 'Frozen' : (isReopened ? 'Reopened' : (meta.finalized ? 'Closed' : 'Draft'));
+                const statusCls = isFrozen ? 'is-frozen' : (isReopened ? 'is-reopened' : (meta.finalized ? 'is-closed' : 'is-draft'));
+                const cleanPeriod = escapeHtml(formatFullMonthName(meta.month) || k);
+                const revHtml = showRev ? `<span class="dash-scope-rev">Audit ${revNum}</span>` : '';
+                const numHtml = meta.audit_number ? `<span class="dash-scope-num">${escapeHtml(meta.audit_number)}</span>` : '';
+                const totalClaims = Number(meta.notif_total || meta.base_row_count || 0);
+                const subParts = [];
+                if (totalClaims > 0) subParts.push(`${totalClaims} claims`);
+                if (meta.notif_unclear !== undefined && Number(meta.notif_unclear) > 0) subParts.push(`${meta.notif_unclear} unclear`);
+                if (meta.notif_pending !== undefined && Number(meta.notif_pending) > 0) subParts.push(`${meta.notif_pending} pending`);
+                const subHtml = subParts.length ? `<div class="dash-scope-sub">${escapeHtml(subParts.join(' · '))}</div>` : '';
+                html += `<div class="custom-option dash-scope-item" data-value="${escapeAttr(k)}">
+                    <div class="dash-scope-main">
+                        <div class="dash-scope-title-row">${cleanPeriod}${revHtml}${numHtml}</div>
+                        ${subHtml}
+                    </div>
+                    <span class="dash-scope-pill ${statusCls}">${statusLabel}</span>
+                </div>`;
+            });
+            return html;
+        }
+
         function buildDashboard() {
             const optContainer = document.getElementById('options-dash-scope'); optContainer.innerHTML = '';
             const keys = getSortedKeys(undefined, true);
             if (keys.length === 0) return showAppAlert("No audits saved. Please create an audit first.");
 
-            optContainer.innerHTML = '<div class="custom-option" data-value="__all__">All Months Combined</div>';
-            keys.forEach(k => { optContainer.innerHTML += `<div class="custom-option" data-value="${k}">${formatSessionLabel(k)}</div>`; });
+            optContainer.innerHTML = buildDashScopeOptionsHtml(keys);
 
             showScreen('screen-dashboard');
 
@@ -13525,8 +13618,7 @@
 
             // Build options
             const optContainer = document.getElementById('options-dash-scope');
-            optContainer.innerHTML = '<div class="custom-option" data-value="__all__">All Months Combined</div>';
-            keys.forEach(k => { optContainer.innerHTML += `<div class="custom-option" data-value="${k}">${formatSessionLabel(k)}</div>`; });
+            optContainer.innerHTML = buildDashScopeOptionsHtml(keys);
 
             // Set trigger text directly — no DOM read
             const wrapper = document.getElementById('wrap-dash-scope');
@@ -13560,8 +13652,7 @@
 
             // Build options
             const optContainer = document.getElementById('options-dash-scope');
-            optContainer.innerHTML = '<div class="custom-option" data-value="__all__">All Months Combined</div>';
-            keys.forEach(k => { optContainer.innerHTML += `<div class="custom-option" data-value="${k}">${formatSessionLabel(k)}</div>`; });
+            optContainer.innerHTML = buildDashScopeOptionsHtml(keys);
 
             // Set trigger text directly from data — no DOM read, no timing issue
             const wrapper = document.getElementById('wrap-dash-scope');
