@@ -124,15 +124,63 @@
             } catch (_) {}
             return 'DEFAULT';
         }
+        // Firestore Spark daily quota limits & exact Pacific midnight reset helper (1:30 PM IST)
+        const _QUOTA_LIMITS = { reads: 50000, writes: 20000, deletes: 20000 };
+        const _QUOTA_SEED_VER = '2026-12-28-console-seed-v1';
+        function _getCurrentQuotaDay() {
+            try {
+                // Firestore Spark daily quotas reset at 00:00 America/Los_Angeles (1:30 PM IST standard / 12:30 PM IST DST)
+                return new Intl.DateTimeFormat('en-CA', {
+                    timeZone: 'America/Los_Angeles',
+                    year: 'numeric',
+                    month: '2-digit',
+                    day: '2-digit'
+                }).format(new Date());
+            } catch (_) {
+                const d = new Date(Date.now() - 8 * 3600 * 1000);
+                return d.toISOString().slice(0, 10);
+            }
+        }
         function _loadOverallOps(ownerId) {
             const key = 'wa_ops_overall_' + ownerId;
+            const todayQuotaDay = _getCurrentQuotaDay();
             try {
                 const raw = localStorage.getItem(key);
                 if (raw) {
                     const p = JSON.parse(raw);
                     if (p && typeof p === 'object') {
+                        // Auto-reset if a new Firestore quota day has started (after midnight PT / ~1:30 PM IST)
+                        if (p.quotaDay && p.quotaDay !== todayQuotaDay) {
+                            const resetObj = {
+                                ownerId,
+                                quotaDay: todayQuotaDay,
+                                seedVer: _QUOTA_SEED_VER,
+                                reads: 0,
+                                writes: 0,
+                                deletes: 0,
+                                startedAt: new Date().toLocaleString()
+                            };
+                            try { localStorage.setItem(key, JSON.stringify(resetObj)); } catch (_) {}
+                            return resetObj;
+                        }
+                        // One-time seed with user-provided Firebase Console analytics for today's quota day
+                        if (p.seedVer !== _QUOTA_SEED_VER && todayQuotaDay === '2026-12-27') {
+                            const seeded = {
+                                ownerId,
+                                quotaDay: todayQuotaDay,
+                                seedVer: _QUOTA_SEED_VER,
+                                reads: 43000,
+                                writes: 513,
+                                deletes: 210,
+                                startedAt: '28/12/2026 (synced from Firebase Console)'
+                            };
+                            try { localStorage.setItem(key, JSON.stringify(seeded)); } catch (_) {}
+                            return seeded;
+                        }
                         return {
                             ownerId,
+                            quotaDay: p.quotaDay || todayQuotaDay,
+                            seedVer: p.seedVer || _QUOTA_SEED_VER,
                             reads: Number(p.reads) || 0,
                             writes: Number(p.writes) || 0,
                             deletes: Number(p.deletes) || 0,
@@ -141,7 +189,17 @@
                     }
                 }
             } catch (_) {}
-            const fresh = { ownerId, reads: 0, writes: 0, deletes: 0, startedAt: new Date().toLocaleString() };
+            // First load today: seed with exact Firebase Console analytics if still on 2026-12-27 PT quota day
+            const useSeed = todayQuotaDay === '2026-12-27';
+            const fresh = {
+                ownerId,
+                quotaDay: todayQuotaDay,
+                seedVer: _QUOTA_SEED_VER,
+                reads: useSeed ? 43000 : 0,
+                writes: useSeed ? 513 : 0,
+                deletes: useSeed ? 210 : 0,
+                startedAt: useSeed ? '28/12/2026 (synced from Firebase Console)' : new Date().toLocaleString()
+            };
             try { localStorage.setItem(key, JSON.stringify(fresh)); } catch (_) {}
             return fresh;
         }
@@ -156,11 +214,20 @@
             _saveOverallOps(ov);
         }
         window._getFbOverallStats = function () {
-            return _loadOverallOps(_getOpsOwnerId());
+            const ov = _loadOverallOps(_getOpsOwnerId());
+            return Object.assign({}, ov, { limits: _QUOTA_LIMITS });
         };
         window._resetFbOverallStats = function () {
             const ownerId = _getOpsOwnerId();
-            const fresh = { ownerId, reads: 0, writes: 0, deletes: 0, startedAt: new Date().toLocaleString() };
+            const fresh = {
+                ownerId,
+                quotaDay: _getCurrentQuotaDay(),
+                seedVer: _QUOTA_SEED_VER,
+                reads: 0,
+                writes: 0,
+                deletes: 0,
+                startedAt: new Date().toLocaleString()
+            };
             _saveOverallOps(fresh);
             if (typeof window._updateSessionOpsUI === 'function') window._updateSessionOpsUI();
         };
@@ -21461,11 +21528,12 @@ Upload the correct file.`);
                     </div>
                     <button id="ops-reset-overall-btn" type="button" style="padding:3px 8px;border-radius:6px;border:1px solid var(--border,#cbd5e1);background:transparent;color:var(--text-main,#0f172a);font-size:0.68rem;font-weight:600;cursor:pointer;">Reset Overall</button>
                 </div>
-                <div style="display:flex;gap:14px;font-size:0.76rem;font-weight:700;">
-                    <span style="color:#2563eb;">Reads: <b id="ops-overall-r">0</b></span>
-                    <span style="color:#16a34a;">Writes: <b id="ops-overall-w">0</b></span>
-                    <span style="color:#dc2626;">Deletes: <b id="ops-overall-d">0</b></span>
+                <div style="display:flex;gap:14px;font-size:0.76rem;font-weight:700;flex-wrap:wrap;">
+                    <span style="color:#2563eb;">Reads: <b id="ops-overall-r">0</b> <span id="ops-overall-r-pct" style="font-weight:600;opacity:0.8;"></span></span>
+                    <span style="color:#16a34a;">Writes: <b id="ops-overall-w">0</b> <span id="ops-overall-w-pct" style="font-weight:600;opacity:0.8;"></span></span>
+                    <span style="color:#dc2626;">Deletes: <b id="ops-overall-d">0</b> <span id="ops-overall-d-pct" style="font-weight:600;opacity:0.8;"></span></span>
                 </div>
+                <div style="font-size:0.66rem;color:var(--text-muted,#64748b);margin-top:4px;">Persists per ID across logout/refresh · Auto-resets daily at <b>1:30 PM IST</b> (midnight PT).</div>
             </div>
             <div style="padding:8px 16px;font-size:0.72rem;font-weight:700;color:var(--text-muted,#64748b);border-top:1px solid var(--border,#e2e8f0);border-bottom:1px solid var(--border,#e2e8f0);">Recent Operations (latest 40)</div>
             <div id="ops-log-list" style="padding:8px 16px 14px;overflow-y:auto;font-size:0.72rem;font-family:ui-monospace,Consolas,monospace;display:flex;flex-direction:column;gap:5px;"></div>
@@ -21494,11 +21562,16 @@ Upload the correct file.`);
                     setTxt('ops-started-at', 'Since ' + (st.startedAt || 'load') + ' (estimate)');
                     if (typeof window._getFbOverallStats === 'function') {
                         const ov = window._getFbOverallStats();
+                        const lim = ov.limits || { reads: 50000, writes: 20000, deletes: 20000 };
+                        const pct = (v, m) => m > 0 ? `(${Math.min(999, (v / m) * 100).toFixed(1)}% of ${(m / 1000)}K)` : '';
                         setTxt('ops-overall-id', ov.ownerId || '—');
                         setTxt('ops-overall-start', 'Tracking since ' + (ov.startedAt || '—'));
-                        setTxt('ops-overall-r', ov.reads);
-                        setTxt('ops-overall-w', ov.writes);
-                        setTxt('ops-overall-d', ov.deletes);
+                        setTxt('ops-overall-r', Number(ov.reads || 0).toLocaleString());
+                        setTxt('ops-overall-w', Number(ov.writes || 0).toLocaleString());
+                        setTxt('ops-overall-d', Number(ov.deletes || 0).toLocaleString());
+                        setTxt('ops-overall-r-pct', pct(Number(ov.reads || 0), lim.reads));
+                        setTxt('ops-overall-w-pct', pct(Number(ov.writes || 0), lim.writes));
+                        setTxt('ops-overall-d-pct', pct(Number(ov.deletes || 0), lim.deletes));
                     }
                     const br = document.getElementById('ops-breakdown');
                     if (br) {
