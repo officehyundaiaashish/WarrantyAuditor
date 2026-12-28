@@ -610,7 +610,11 @@
             window.currentAuditData = {};
             window.currentSessionKey = null;
             window._auditorProfilesCache = [];
+            window._auditorProfilesLoadedDealerId = null;
             window._auditorVerifiedInSession = null;
+            window._userProfileLoadedUid = null;
+            window._adminAudReqCache = null;
+            window._adminUserAuditorsCache = {};
             if (window._sessionRamCache) {
                 window._sessionRamCache = { audits: {}, lastDashKey: '', archive: { prev: null, draft: null } };
             }

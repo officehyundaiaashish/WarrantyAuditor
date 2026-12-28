@@ -391,6 +391,11 @@
                         localStorage.setItem('auditor_sec', JSON.stringify(secConfig));
                         if (typeof updateSecurityUI === 'function') updateSecurityUI();
                     }
+                    // Cache profile avatar & nickname from the already-fetched user doc (avoids extra read in openUserSheet)
+                    if (data.avatar) localStorage.setItem('profile_avatar_' + expectedUid, String(data.avatar));
+                    if (typeof data.nickname === 'string') localStorage.setItem('profile_nickname_' + expectedUid, data.nickname);
+                    window._userProfileLoadedUid = expectedUid;
+
                     window._fbAuthVerified = true;
                     if (window.UserPrefsSync && typeof window.UserPrefsSync.pull === 'function') {
                         window.UserPrefsSync.pull(true);
@@ -19184,6 +19189,10 @@ Upload the correct file.`);
             const dealerId = getCurrentDealerId();
             const cacheKey = dealerId ? `auditor_profiles_${dealerId}` : 'auditor_profiles_local';
             const container = document.getElementById('auditors-list-container');
+            if (!forceRemote && dealerId && window._auditorProfilesLoadedDealerId === dealerId && Array.isArray(window._auditorProfilesCache)) {
+                if (!silent && container) renderAuditorProfilesList(window._auditorProfilesCache);
+                return window._auditorProfilesCache;
+            }
             if (!silent && container) {
                 container.innerHTML = '<div style="text-align:center; padding: 20px; color: var(--text-muted);">Loading auditor profiles...</div>';
             }
@@ -19198,6 +19207,7 @@ Upload the correct file.`);
                     });
                     profiles.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
                     await localforage.setItem(cacheKey, profiles);
+                    window._auditorProfilesLoadedDealerId = dealerId;
                 } catch (err) {
                     console.warn('Firebase auditor load failed, using cache:', err);
                     profiles = (await localforage.getItem(cacheKey)) || [];
@@ -19227,6 +19237,7 @@ Upload the correct file.`);
                 const cacheKey = `auditor_profiles_${dealerId}`;
                 try { await localforage.setItem(cacheKey, profiles); } catch (_) {}
                 window._auditorProfilesCache = profiles;
+                window._auditorProfilesLoadedDealerId = dealerId;
                 return { ok: true, offline: false, profiles };
             } catch (err) {
                 console.warn('Strict server auditor profile check failed:', err);
@@ -19566,6 +19577,52 @@ Upload the correct file.`);
             }
         }
 
+        function _renderUserCardAuditors(dealerId, auditors) {
+            const titleEl = document.getElementById('user-auditors-title-' + dealerId);
+            const listEl = document.getElementById('user-auditors-list-' + dealerId);
+            if (titleEl) {
+                const reqCount = auditors.filter(a => a.editRequested === true && a.editApproved !== true).length;
+                titleEl.innerHTML = `Auditor Profiles (${auditors.length})${reqCount > 0 ? ` <span style="background:rgba(245,158,11,0.18);color:#d97706;padding:1px 7px;border-radius:999px;font-size:0.7rem;">${reqCount} edit req</span>` : ''}`;
+            }
+            if (!listEl) return;
+            if (auditors.length === 0) {
+                listEl.innerHTML = '<div style="font-size:0.76rem;color:var(--text-muted);padding:6px 0;">No auditor profiles registered for this login ID.</div>';
+                return;
+            }
+            listEl.innerHTML = auditors.map(a => {
+                const editCount = Number(a.editCount || 0);
+                const statusLabel = a.editApproved === true
+                    ? '<span style="color:var(--success);font-weight:700;">Approved (1 Edit)</span>'
+                    : (a.editRequested === true
+                        ? '<span style="color:#d97706;font-weight:700;">Edit Requested</span>'
+                        : (a.frozen === true ? '<span style="color:var(--danger);font-weight:700;">Locked</span>' : '<span style="color:var(--accent);font-weight:700;">Active</span>'));
+                return `
+                    <div style="border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-top:8px;font-size:0.75rem;line-height:1.5;">
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:5px;">
+                            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                                <b style="font-size:0.84rem;">${escapeHtml(a.name)}</b>
+                                <span style="display:inline-block;background:rgba(59,130,246,0.12);border:1px solid rgba(59,130,246,0.32);color:var(--accent);padding:1px 8px;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:0.71rem;font-weight:800;">${escapeHtml(a.auditorId)}</span>
+                            </div>
+                            <div>${statusLabel} &nbsp;|&nbsp; Edits: <b>${editCount}/3</b></div>
+                        </div>
+                        <div style="color:var(--text-muted);margin-top:3px;">
+                            ${a.dealerCode ? `Dealer: ${escapeHtml(a.dealerCode)} &nbsp;|&nbsp; ` : ''}${a.designation ? `${escapeHtml(a.designation)} &nbsp;|&nbsp; ` : ''}${a.phone ? `${escapeHtml(a.phone)} &nbsp;|&nbsp; ` : ''}${a.email ? `${escapeHtml(a.email)}` : ''}
+                            ${a.dob ? ` &nbsp;|&nbsp; DOB: ${escapeHtml(a.dob)}` : ''}${a.maritalStatus ? ` &nbsp;|&nbsp; ${escapeHtml(a.maritalStatus)}` : ''}
+                        </div>
+                        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:7px;">
+                            ${a.editRequested === true && a.editApproved !== true ? `
+                                <button class="btn primary" style="width:auto;margin:0;padding:4px 10px;font-size:0.72rem;" onclick="approveAuditorEdit('${escapeAttr(dealerId)}', '${escapeAttr(a.auditorId)}')">Approve 1 Edit</button>
+                                <button class="btn danger" style="width:auto;margin:0;padding:4px 10px;font-size:0.72rem;" onclick="rejectAuditorEdit('${escapeAttr(dealerId)}', '${escapeAttr(a.auditorId)}')">Reject</button>
+                            ` : (a.frozen === true && a.editApproved !== true ? `
+                                <button class="btn" style="width:auto;margin:0;padding:4px 10px;font-size:0.72rem;" onclick="approveAuditorEdit('${escapeAttr(dealerId)}', '${escapeAttr(a.auditorId)}')">Grant 1 Edit</button>
+                            ` : '')}
+                            <button class="btn danger" style="width:auto;margin:0;padding:4px 10px;font-size:0.72rem;" onclick="deleteAdminAuditorProfile('${escapeAttr(dealerId)}', '${escapeAttr(a.auditorId)}')">Delete</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
         async function loadAdminAuditorEditRequests(forceRefresh = false) {
             const container = document.getElementById('auditor-edit-requests-container');
             if (!container || !window._fbIsMaster || !window._fbDb) return;
@@ -19574,18 +19631,31 @@ Upload the correct file.`);
                 container.innerHTML = cached.html;
                 return;
             }
+            window._adminUserAuditorsCache = window._adminUserAuditorsCache || {};
             container.innerHTML = '<div style="text-align:center; padding: 14px; color: var(--text-muted); font-size:0.82rem;">Checking pending auditor edit requests...</div>';
             try {
                 const usersSnap = await window._fbGetDocs(window._fbCollection(window._fbDb, 'users'));
                 const pending = [];
+                const nowMs = Date.now();
                 for (const uDoc of usersSnap.docs) {
                     const dealerId = uDoc.id;
                     try {
                         const audSnap = await window._fbGetDocs(window._fbCollection(window._fbDb, 'users', dealerId, 'auditors'));
+                        const auditors = [];
                         audSnap.forEach(aDoc => {
                             const a = aDoc.data();
-                            if (a && a.editRequested === true) pending.push({ ...a, dealerID: a.dealerID || dealerId });
+                            if (a && a.auditorId) {
+                                auditors.push(a);
+                                if (a.editRequested === true) pending.push({ ...a, dealerID: a.dealerID || dealerId });
+                            }
                         });
+                        auditors.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+                        window._adminUserAuditorsCache[dealerId] = { atMs: nowMs, auditors };
+                        const titleEl = document.getElementById('user-auditors-title-' + dealerId);
+                        if (titleEl) {
+                            const rc = auditors.filter(a => a.editRequested === true && a.editApproved !== true).length;
+                            titleEl.innerHTML = `Auditor Profiles (${auditors.length})${rc > 0 ? ` <span style="background:rgba(245,158,11,0.18);color:#d97706;padding:1px 7px;border-radius:999px;font-size:0.7rem;">${rc} edit req</span>` : ''}`;
+                        }
                     } catch (_) { /* ignore subcollection read errors */ }
                 }
                 if (pending.length === 0) {
@@ -19594,7 +19664,7 @@ Upload the correct file.`);
                     window._adminAudReqCache = { atMs: Date.now(), html: emptyHtml };
                     return;
                 }
-                container.innerHTML = pending.map(req => `
+                const listHtml = pending.map(req => `
                     <div style="background:rgba(245,158,11,0.08); border:1px solid rgba(245,158,11,0.35); border-radius:12px; padding:12px 14px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
                         <div>
                             <div style="font-weight:800; font-size:0.88rem;">${escapeHtml(req.name)} <span style="color:var(--accent); font-size:0.78rem;">(${escapeHtml(req.auditorId)})</span></div>
@@ -19609,6 +19679,8 @@ Upload the correct file.`);
                         </div>
                     </div>
                 `).join('');
+                container.innerHTML = listHtml;
+                window._adminAudReqCache = { atMs: Date.now(), html: listHtml };
             } catch (err) {
                 container.innerHTML = `<div style="color:var(--danger); font-size:0.8rem;">Failed to load requests: ${escapeHtml(err.message || err)}</div>`;
             }
@@ -19625,8 +19697,8 @@ Upload the correct file.`);
                     editRequested: false,
                     updatedAt: new Date().toISOString()
                 });
-                await loadAdminAuditorEditRequests();
-                await loadUserCardAuditors(dealerId);
+                await loadAdminAuditorEditRequests(true);
+                await loadUserCardAuditors(dealerId, false);
                 showAppAlert(`Approved 1 edit for ${auditorId} (${dealerId}).`);
             } catch (err) {
                 showAppAlert("Approval failed: " + (err.message || err));
@@ -19648,8 +19720,8 @@ Upload the correct file.`);
                     editRequestedAt: '',
                     updatedAt: new Date().toISOString()
                 });
-                await loadAdminAuditorEditRequests();
-                await loadUserCardAuditors(dealerId);
+                await loadAdminAuditorEditRequests(true);
+                await loadUserCardAuditors(dealerId, false);
                 showAppAlert(`Rejected edit request and kept ${auditorId} locked.`);
             } catch (err) {
                 showAppAlert("Reject failed: " + (err.message || err));
@@ -19658,10 +19730,16 @@ Upload the correct file.`);
             }
         }
 
-        async function loadUserCardAuditors(dealerId) {
-            const titleEl = document.getElementById('user-auditors-title-' + dealerId);
+        async function loadUserCardAuditors(dealerId, forceRefresh = false) {
             const listEl = document.getElementById('user-auditors-list-' + dealerId);
             if (!listEl || !window._fbDb || !window._fbGetDocs || !window._fbCollection) return;
+            window._adminUserAuditorsCache = window._adminUserAuditorsCache || {};
+            const cached = window._adminUserAuditorsCache[dealerId];
+            if (!forceRefresh && cached && Array.isArray(cached.auditors) && (Date.now() - cached.atMs) < 60000) {
+                _renderUserCardAuditors(dealerId, cached.auditors);
+                return;
+            }
+            listEl.innerHTML = '<div style="font-size:0.76rem;color:var(--text-muted);padding:6px 0;">Loading auditor profiles...</div>';
             try {
                 const snap = await window._fbGetDocs(window._fbCollection(window._fbDb, 'users', dealerId, 'auditors'));
                 const auditors = [];
@@ -19670,46 +19748,8 @@ Upload the correct file.`);
                     if (a && a.auditorId) auditors.push(a);
                 });
                 auditors.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
-                if (titleEl) {
-                    const reqCount = auditors.filter(a => a.editRequested === true && a.editApproved !== true).length;
-                    titleEl.innerHTML = `Auditor Profiles (${auditors.length})${reqCount > 0 ? ` <span style="background:rgba(245,158,11,0.18);color:#d97706;padding:1px 7px;border-radius:999px;font-size:0.7rem;">${reqCount} edit req</span>` : ''}`;
-                }
-                if (auditors.length === 0) {
-                    listEl.innerHTML = '<div style="font-size:0.76rem;color:var(--text-muted);padding:6px 0;">No auditor profiles registered for this login ID.</div>';
-                    return;
-                }
-                listEl.innerHTML = auditors.map(a => {
-                    const editCount = Number(a.editCount || 0);
-                    const statusLabel = a.editApproved === true
-                        ? '<span style="color:var(--success);font-weight:700;">Approved (1 Edit)</span>'
-                        : (a.editRequested === true
-                            ? '<span style="color:#d97706;font-weight:700;">Edit Requested</span>'
-                            : (a.frozen === true ? '<span style="color:var(--danger);font-weight:700;">Locked</span>' : '<span style="color:var(--accent);font-weight:700;">Active</span>'));
-                    return `
-                        <div style="border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-top:8px;font-size:0.75rem;line-height:1.5;">
-                            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:5px;">
-                                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                                    <b style="font-size:0.84rem;">${escapeHtml(a.name)}</b>
-                                    <span style="display:inline-block;background:rgba(59,130,246,0.12);border:1px solid rgba(59,130,246,0.32);color:var(--accent);padding:1px 8px;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:0.71rem;font-weight:800;">${escapeHtml(a.auditorId)}</span>
-                                </div>
-                                <div>${statusLabel} &nbsp;|&nbsp; Edits: <b>${editCount}/3</b></div>
-                            </div>
-                            <div style="color:var(--text-muted);margin-top:3px;">
-                                ${a.dealerCode ? `Dealer: ${escapeHtml(a.dealerCode)} &nbsp;|&nbsp; ` : ''}${a.designation ? `${escapeHtml(a.designation)} &nbsp;|&nbsp; ` : ''}${a.phone ? `${escapeHtml(a.phone)} &nbsp;|&nbsp; ` : ''}${a.email ? `${escapeHtml(a.email)}` : ''}
-                                ${a.dob ? ` &nbsp;|&nbsp; DOB: ${escapeHtml(a.dob)}` : ''}${a.maritalStatus ? ` &nbsp;|&nbsp; ${escapeHtml(a.maritalStatus)}` : ''}
-                            </div>
-                            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:7px;">
-                                ${a.editRequested === true && a.editApproved !== true ? `
-                                    <button class="btn primary" style="width:auto;margin:0;padding:4px 10px;font-size:0.72rem;" onclick="approveAuditorEdit('${escapeAttr(dealerId)}', '${escapeAttr(a.auditorId)}')">Approve 1 Edit</button>
-                                    <button class="btn danger" style="width:auto;margin:0;padding:4px 10px;font-size:0.72rem;" onclick="rejectAuditorEdit('${escapeAttr(dealerId)}', '${escapeAttr(a.auditorId)}')">Reject</button>
-                                ` : (a.frozen === true && a.editApproved !== true ? `
-                                    <button class="btn" style="width:auto;margin:0;padding:4px 10px;font-size:0.72rem;" onclick="approveAuditorEdit('${escapeAttr(dealerId)}', '${escapeAttr(a.auditorId)}')">Grant 1 Edit</button>
-                                ` : '')}
-                                <button class="btn danger" style="width:auto;margin:0;padding:4px 10px;font-size:0.72rem;" onclick="deleteAdminAuditorProfile('${escapeAttr(dealerId)}', '${escapeAttr(a.auditorId)}')">Delete</button>
-                            </div>
-                        </div>
-                    `;
-                }).join('');
+                window._adminUserAuditorsCache[dealerId] = { atMs: Date.now(), auditors };
+                _renderUserCardAuditors(dealerId, auditors);
             } catch (err) {
                 listEl.innerHTML = `<div style="font-size:0.75rem;color:var(--danger);">Unable to load auditor profiles: ${escapeHtml(err.message || err)}</div>`;
             }
@@ -19721,8 +19761,8 @@ Upload the correct file.`);
                 showLoader(true);
                 try {
                     await window._fbDeleteDoc(window._fbDoc(window._fbDb, 'users', dealerId, 'auditors', auditorId));
-                    await loadAdminAuditorEditRequests();
-                    await loadUserCardAuditors(dealerId);
+                    await loadAdminAuditorEditRequests(true);
+                    await loadUserCardAuditors(dealerId, false);
                     showAppAlert(`Deleted auditor profile ${auditorId}.`);
                 } catch (err) {
                     showAppAlert("Failed to delete auditor profile: " + (err.message || err));
@@ -19837,15 +19877,23 @@ Upload the correct file.`);
                             </div>
                         </div>
 
-                        <!-- Auditor Profiles section -->
+                        <!-- Auditor Profiles section (lazy-loaded on expand to avoid N+1 read storms on every snapshot) -->
                         <div style="background:var(--bg-base);border-radius:10px;border:1px solid var(--border);overflow:hidden;margin-bottom:12px;">
-                            <button onclick="this.nextElementSibling.style.display=this.nextElementSibling.style.display==='none'?'block':'none'; this.querySelector('.aud-arrow').style.transform=this.nextElementSibling.style.display==='none'?'rotate(0deg)':'rotate(180deg)';"
+                            <button onclick="const p=this.nextElementSibling; const open=p.style.display==='none'; p.style.display=open?'block':'none'; this.querySelector('.aud-arrow').style.transform=open?'rotate(180deg)':'rotate(0deg)'; if(open) loadUserCardAuditors(this.dataset.uid);"
+                                data-uid="${escapeAttr(uid)}"
                                 style="width:100%;display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:transparent;border:none;cursor:pointer;font-size:0.82rem;font-weight:700;color:var(--text-main);">
-                                <span id="user-auditors-title-${escapeAttr(uid)}" style="display:flex;align-items:center;gap:6px;">Auditor Profiles (...)</span>
+                                <span id="user-auditors-title-${escapeAttr(uid)}" style="display:flex;align-items:center;gap:6px;">${(() => {
+                                    const c = window._adminUserAuditorsCache && window._adminUserAuditorsCache[uid];
+                                    if (c && Array.isArray(c.auditors)) {
+                                        const rc = c.auditors.filter(a => a.editRequested === true && a.editApproved !== true).length;
+                                        return `Auditor Profiles (${c.auditors.length})${rc > 0 ? ` <span style="background:rgba(245,158,11,0.18);color:#d97706;padding:1px 7px;border-radius:999px;font-size:0.7rem;">${rc} edit req</span>` : ''}`;
+                                    }
+                                    return 'Auditor Profiles';
+                                })()}</span>
                                 <svg class="aud-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="transition:transform 0.2s ease;flex-shrink:0;"><polyline points="6 9 12 15 18 9"/></svg>
                             </button>
                             <div id="user-auditors-list-${escapeAttr(uid)}" style="display:none;padding:8px 14px 12px;border-top:1px solid var(--border);">
-                                <div style="font-size:0.76rem;color:var(--text-muted);">Loading auditor profiles...</div>
+                                <div style="font-size:0.76rem;color:var(--text-muted);">Tap to load auditor profiles...</div>
                             </div>
                         </div>
 
@@ -19866,7 +19914,6 @@ Upload the correct file.`);
                         </div>
                     `;
                     container.appendChild(card);
-                    loadUserCardAuditors(uid);
                 });
             }, (err) => {
                 showLoader(false);
@@ -20392,13 +20439,14 @@ Upload the correct file.`);
                 let nick = localStorage.getItem('profile_nickname_' + dealerID) || '';
                 _applyProfileToSheet(avId, nick);
 
-                // Sync latest avatar & nickname from Firebase in background
-                if (window._fbDb && window._fbDoc && window._fbGetDoc) {
+                // Sync avatar & nickname from Firebase only if startup auth check didn't already load this profile
+                if (window._userProfileLoadedUid !== dealerID && window._fbDb && window._fbDoc && window._fbGetDoc) {
                     window._fbGetDoc(window._fbDoc(window._fbDb, 'users', dealerID)).then(snap => {
                         if (snap.exists()) {
                             const d = snap.data() || {};
                             if (d.avatar) localStorage.setItem('profile_avatar_' + dealerID, String(d.avatar));
                             if (typeof d.nickname === 'string') localStorage.setItem('profile_nickname_' + dealerID, d.nickname);
+                            window._userProfileLoadedUid = dealerID;
                             _applyProfileToSheet(d.avatar || avId, typeof d.nickname === 'string' ? d.nickname : nick);
                         }
                     }).catch(() => {});

@@ -28,6 +28,11 @@
     let applyingRemote = false;
     let activeUserId = null;
     let hasInitialPullDone = false;
+    let isPulling = false;
+    let lastFailedUserId = null;
+    let pullFailedAt = 0;
+    let pullRetryBlockedForUser = null;
+    const PULL_RETRY_COOLDOWN_MS = 60000;
     let pendingKeys = new Set();
     let unsubPrefs = null;
 
@@ -99,6 +104,14 @@
                 if (k === 'menu_tile_groups_v2') changedMenu = true;
             });
 
+            if (typeof data.showOpsPill === 'boolean') {
+                origSet('wa_show_ops_pill', data.showOpsPill ? '1' : '0');
+                const hostPill = document.getElementById('session-ops-pill');
+                if (hostPill) hostPill.style.display = data.showOpsPill ? 'inline-flex' : 'none';
+                const chk = document.getElementById('ps-toggle-ops-pill');
+                if (chk) chk.checked = data.showOpsPill;
+            }
+
             if (data.auditor_theme === 'dark' || data.auditor_theme === 'light') {
                 if (typeof window.applyTheme === 'function') {
                     window.applyTheme(data.auditor_theme);
@@ -152,7 +165,16 @@
         const dealerId = getDealerId();
         if (!dealerId || !navigator.onLine) return;
         if (!window._fbDb || !window._fbDoc || !window._fbGetDoc) return;
-        if (!force && activeUserId === dealerId) return;
+        if (isPulling) return;
+        if (!force && activeUserId === dealerId && hasInitialPullDone) return;
+        if (!force && pullRetryBlockedForUser === dealerId) return;
+        if (!force && lastFailedUserId === dealerId && (Date.now() - pullFailedAt) < PULL_RETRY_COOLDOWN_MS) return;
+        if (force) {
+            pullRetryBlockedForUser = null;
+            lastFailedUserId = null;
+            pullFailedAt = 0;
+        }
+        isPulling = true;
         activeUserId = dealerId;
         hasInitialPullDone = false;
         pendingKeys.clear();
@@ -164,11 +186,22 @@
                 applyRemotePrefs(snap.data());
             }
             hasInitialPullDone = true;
+            lastFailedUserId = null;
+            pullFailedAt = 0;
+            pullRetryBlockedForUser = null;
             // Skip starting a duplicate onSnapshot listener right after getDoc pull (saves 1 read per login/refresh).
         } catch (err) {
+            const code = String((err && err.code) || '').toLowerCase();
             activeUserId = null;
             hasInitialPullDone = false;
+            lastFailedUserId = dealerId;
+            pullFailedAt = Date.now();
+            if (code === 'permission-denied' || code === 'unauthenticated') {
+                pullRetryBlockedForUser = dealerId;
+            }
             console.warn('UserPrefsSync pull skipped:', err && err.message ? err.message : err);
+        } finally {
+            isPulling = false;
         }
     }
 
@@ -186,23 +219,27 @@
     };
 
     window.addEventListener('online', () => {
-        if (getDealerId() && window._fbAuthVerified && window._fbDb) {
-            pullPrefs(true);
+        const dealerId = getDealerId();
+        if (dealerId && window._fbAuthVerified && window._fbDb && (!hasInitialPullDone || activeUserId !== dealerId)) {
+            pullPrefs(false);
         }
     });
 
     setInterval(() => {
         const dealerId = getDealerId();
         if (!dealerId) {
-            if (activeUserId) {
+            if (activeUserId || lastFailedUserId || pullRetryBlockedForUser) {
                 activeUserId = null;
                 hasInitialPullDone = false;
+                lastFailedUserId = null;
+                pullFailedAt = 0;
+                pullRetryBlockedForUser = null;
                 stopWatcher();
             }
             return;
         }
-        if (window._fbAuthVerified && window._fbDb && activeUserId !== dealerId) {
-            pullPrefs(true);
+        if (window._fbAuthVerified && window._fbDb && !isPulling && (activeUserId !== dealerId || !hasInitialPullDone)) {
+            pullPrefs(false);
         }
     }, 600);
 

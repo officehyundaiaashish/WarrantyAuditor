@@ -1380,7 +1380,7 @@
         setTimeout(installDataUsageHooks, 1500);
         setTimeout(installDataUsageHooks, 4000);
         applyOpsPillVisibility(isOpsPillEnabled());
-        setTimeout(pullOpsPillPref, 2200);
+        // showOpsPill is synced from the single preferences/ui pull inside user_prefs.js (saves 1 read per load)
         renderHeaderPill();
     }
 
