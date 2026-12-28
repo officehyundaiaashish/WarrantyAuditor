@@ -13260,6 +13260,13 @@
                         syncedCount++;
                     }
                 }
+                if (!ruleErr && typeof window.CloudSyncModule.syncNotifSummaryFromIndex === 'function') {
+                    const sumRes = await window.CloudSyncModule.syncNotifSummaryFromIndex(dbIndex);
+                    if (sumRes && !sumRes.ok && sumRes.error) {
+                        const code = String(sumRes.error.code || '').toLowerCase();
+                        if (code === 'permission-denied') ruleErr = true;
+                    }
+                }
             } finally {
                 showLoader(false);
             }
