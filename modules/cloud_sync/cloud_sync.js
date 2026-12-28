@@ -643,7 +643,8 @@
             'audit_status', 'status_updated_at', 'reopened_at', 'closed_at',
             'auditor_id', 'auditor_name', 'auditor_dealer_code', 'auditor_designation',
             'auditor_phone', 'auditor_email', 'auditor_dob', 'auditor_marital_status',
-            'audit_number', 'revision_number', 'audit_cancel_count', 'audit_cancel_history'
+            'audit_number', 'revision_number', 'audit_cancel_count', 'audit_cancel_history',
+            'notif_total', 'notif_clear', 'notif_unclear', 'notif_pending', 'notif_suspense'
         ];
         const safePatch = {};
         allowedMutable.forEach(k => {
@@ -655,6 +656,13 @@
         if (safePatch.finalized !== undefined) safePatch.finalized = !!safePatch.finalized;
         if (safePatch.revision_number !== undefined && !(Number(safePatch.revision_number) >= 1)) delete safePatch.revision_number;
         if (safePatch.audit_cancel_count !== undefined) safePatch.audit_cancel_count = Math.max(0, Math.floor(Number(safePatch.audit_cancel_count) || 0));
+        NOTIF_SUMMARY_KEYS.forEach(k => {
+            if (safePatch[k] !== undefined) {
+                const n = Number(safePatch[k]);
+                if (Number.isFinite(n) && n >= 0) safePatch[k] = Math.floor(n);
+                else delete safePatch[k];
+            }
+        });
         const existingData = snap.data() || {};
         if (!safePatch.audit_number && ('audit_number' in existingData) && typeof window._fbDeleteField === 'function') {
             if (existingData.audit_number === '' || metaPatch._clearAuditNumber === true) {
@@ -664,6 +672,7 @@
         await window._fbUpdateDoc(ref, safePatch);
         metaCache.audits[auditId] = metaCache.audits[auditId] || { entriesSnap: {}, metaUpdatedAtMs: 0, uploaded: true };
         metaCache.audits[auditId].metaUpdatedAtMs = Math.max(metaCache.audits[auditId].metaUpdatedAtMs || 0, safePatch.updatedAtMs || Date.now());
+        metaCache.audits[auditId].entriesSyncedAtMs = metaCache.audits[auditId].metaUpdatedAtMs;
         await saveMeta();
         return true;
     }
@@ -1499,6 +1508,11 @@
                 const meta = pickMutableMeta(sessionData, auditId, Date.now());
                 if (sessionData._clearAuditNumber === true) meta._clearAuditNumber = true;
                 await writeAuditMetaUpdate(dealerId, auditId, meta);
+                sessionData._syncedUpdatedAtMs = meta.updatedAtMs;
+                sessionData._entriesLoaded = true;
+                if (NOTIF_SUMMARY_KEYS.every(k => meta[k] !== undefined)) {
+                    NOTIF_SUMMARY_KEYS.forEach(k => { sessionData[k] = meta[k]; });
+                }
                 await saveMeta();
                 await clearTempDraft(auditId);
                 updateStatusBadge('synced');
@@ -1530,90 +1544,175 @@
         }
     }
 
-    async function fetchFreshAuditSession(auditId) {
+    const _inFlightAuditFetches = new Map();
+
+    async function fetchFreshAuditSession(auditId, options) {
         if (!auditId || !navigator.onLine || !isFbReady()) return null;
         const dealerId = getDealerId();
         if (!dealerId || !isOwnerMatched(dealerId)) return null;
-        try {
-            const ref = window._fbDoc(window._fbDb, 'users', dealerId, 'audits', auditId);
-            const snap = await window._fbGetDoc(ref);
-            if (!snap.exists()) return null;
-            const rd = snap.data() || {};
-            const rows = await decodeBaseRows(rd.base_rows_json, rd.base_rows_encoding);
-            const entriesSnap = await window._fbGetDocs(
-                window._fbCollection(window._fbDb, 'users', dealerId, 'audits', auditId, 'entries')
-            );
-            const auditData = {};
-            const snapMap = {};
-            entriesSnap.forEach(d => {
-                const ed = d.data() || {};
-                if (ed.claimNo && !ed.cleared && ed.entry) {
-                    auditData[ed.claimNo] = ed.entry;
-                    snapMap[ed.claimNo] = {
-                        hash: simpleHash(stableStringify(ed.entry)),
-                        updatedAtMs: Number(ed.updatedAtMs || 0)
-                    };
-                }
-            });
-            metaCache.audits[auditId] = {
-                entriesSnap: snapMap,
-                metaUpdatedAtMs: Number(rd.updatedAtMs || 0),
-                uploaded: true
-            };
-            await saveMeta();
-            const sessionObj = {
-                month: rd.month || '',
-                year: rd.year || '',
-                finalized: !!rd.finalized,
-                last_saved: rd.last_saved || '',
-                col_map: rd.col_map || {},
-                filtered_data: rows,
-                audit_data: auditData,
-                _entriesLoaded: true,
-                audit_remark: rd.audit_remark || '',
-                audit_status: rd.audit_status || (rd.audit_number ? 'generated' : (rd.finalized ? 'closed' : 'open')),
-                status_updated_at: rd.status_updated_at || '',
-                reopened_at: rd.reopened_at || '',
-                closed_at: rd.closed_at || '',
-                job_card_no: rd.job_card_no || '',
-                auditor_id: rd.auditor_id || '',
-                auditor_name: rd.auditor_name || '',
-                auditor_dealer_code: rd.auditor_dealer_code || '',
-                auditor_designation: rd.auditor_designation || '',
-                auditor_phone: rd.auditor_phone || '',
-                auditor_email: rd.auditor_email || '',
-                auditor_dob: rd.auditor_dob || '',
-                auditor_marital_status: rd.auditor_marital_status || '',
-                audit_number: rd.audit_number || undefined,
-                audit_cancel_count: rd.audit_cancel_count || 0,
-                audit_cancel_history: Array.isArray(rd.audit_cancel_history) ? rd.audit_cancel_history : [],
-                root_key: rd.root_key || auditId,
-                revision_number: rd.revision_number || 1,
-                created_at: rd.createdAt || new Date().toISOString()
-            };
-            if (!sessionObj.audit_number) delete sessionObj.audit_number;
-            const freshSummary = computeAuditNotifSummary(sessionObj);
-            if (freshSummary) {
-                Object.assign(sessionObj, freshSummary);
-                const needsSummaryBackfill = NOTIF_SUMMARY_KEYS.some(k => Number(rd[k]) !== freshSummary[k]);
-                if (needsSummaryBackfill) {
-                    const patch = Object.assign({
-                        finalized: !!sessionObj.finalized,
-                        updatedAt: new Date().toISOString(),
-                        updatedAtMs: Date.now(),
-                        updatedByDevice: getDeviceId()
-                    }, freshSummary);
-                    writeAuditMetaUpdate(dealerId, auditId, patch).catch(e =>
-                        console.warn('[CloudSync] Notif summary backfill warning:', e)
-                    );
-                }
-            }
-            scheduleNotifRefresh();
-            return sessionObj;
-        } catch (err) {
-            console.warn('[CloudSync] Fresh fetch failed:', err);
-            return null;
+        const opts = options || {};
+        const forceRemote = !!opts.forceRemote;
+        if (!forceRemote && _inFlightAuditFetches.has(auditId)) {
+            return _inFlightAuditFetches.get(auditId);
         }
+        const task = (async () => {
+            try {
+                // Fast check: load local copy & last known server timestamp
+                let localSession = null;
+                if (hasLocalforage()) {
+                    try { localSession = await window.localforage.getItem(auditId); } catch (_) {}
+                }
+                const localMeta = metaCache.audits[auditId] || {};
+                const localSyncedTs = Number(
+                    (localSession && localSession._syncedUpdatedAtMs)
+                    || localMeta.entriesSyncedAtMs
+                    || 0
+                );
+                const localHasEntries = !!(localSession && localSession._entriesLoaded === true && localSession.audit_data);
+
+                // Check server audit header doc (1 read) to see if entries changed at all
+                const ref = window._fbDoc(window._fbDb, 'users', dealerId, 'audits', auditId);
+                const snap = await window._fbGetDoc(ref);
+                if (!snap.exists()) return null;
+                const rd = snap.data() || {};
+                const remoteTs = Number(rd.updatedAtMs || 0);
+
+                // If local copy already has full entries matching this exact server version,
+                // skip downloading the entire /entries subcollection (saves hundreds/thousands of reads!)
+                if (!forceRemote && localHasEntries && remoteTs > 0 && localSyncedTs >= remoteTs) {
+                    const updated = Object.assign({}, localSession, {
+                        finalized: !!rd.finalized,
+                        last_saved: rd.last_saved || localSession.last_saved || '',
+                        audit_remark: rd.audit_remark !== undefined ? rd.audit_remark : (localSession.audit_remark || ''),
+                        audit_status: rd.audit_status || localSession.audit_status || (rd.audit_number ? 'generated' : (rd.finalized ? 'closed' : 'open')),
+                        status_updated_at: rd.status_updated_at || localSession.status_updated_at || '',
+                        reopened_at: rd.reopened_at || localSession.reopened_at || '',
+                        closed_at: rd.closed_at || localSession.closed_at || '',
+                        job_card_no: rd.job_card_no || localSession.job_card_no || '',
+                        auditor_id: rd.auditor_id || localSession.auditor_id || '',
+                        auditor_name: rd.auditor_name || localSession.auditor_name || '',
+                        auditor_dealer_code: rd.auditor_dealer_code || localSession.auditor_dealer_code || '',
+                        auditor_designation: rd.auditor_designation || localSession.auditor_designation || '',
+                        auditor_phone: rd.auditor_phone || localSession.auditor_phone || '',
+                        auditor_email: rd.auditor_email || localSession.auditor_email || '',
+                        auditor_dob: rd.auditor_dob || localSession.auditor_dob || '',
+                        auditor_marital_status: rd.auditor_marital_status || localSession.auditor_marital_status || '',
+                        audit_number: rd.audit_number || undefined,
+                        audit_cancel_count: rd.audit_cancel_count !== undefined ? rd.audit_cancel_count : (localSession.audit_cancel_count || 0),
+                        audit_cancel_history: Array.isArray(rd.audit_cancel_history) ? rd.audit_cancel_history : (localSession.audit_cancel_history || []),
+                        _entriesLoaded: true,
+                        _syncedUpdatedAtMs: remoteTs
+                    });
+                    if (!updated.audit_number) delete updated.audit_number;
+                    const cachedSummary = computeAuditNotifSummary(updated);
+                    if (cachedSummary) {
+                        Object.assign(updated, cachedSummary);
+                        const needsBackfill = NOTIF_SUMMARY_KEYS.some(k => Number(rd[k]) !== cachedSummary[k]);
+                        if (needsBackfill) {
+                            const patch = Object.assign({
+                                finalized: !!updated.finalized,
+                                updatedAt: new Date().toISOString(),
+                                updatedAtMs: Math.max(Date.now(), remoteTs + 1),
+                                updatedByDevice: getDeviceId()
+                            }, cachedSummary);
+                            writeAuditMetaUpdate(dealerId, auditId, patch).catch(e =>
+                                console.warn('[CloudSync] Notif summary backfill warning:', e)
+                            );
+                        }
+                    }
+                    return updated;
+                }
+
+                // Entries changed on server (or not cached locally yet) — fetch once and cache version
+                const rows = await decodeBaseRows(rd.base_rows_json, rd.base_rows_encoding);
+                const entriesSnap = await window._fbGetDocs(
+                    window._fbCollection(window._fbDb, 'users', dealerId, 'audits', auditId, 'entries')
+                );
+                const auditData = {};
+                const snapMap = {};
+                entriesSnap.forEach(d => {
+                    const ed = d.data() || {};
+                    if (ed.claimNo && !ed.cleared && ed.entry) {
+                        auditData[ed.claimNo] = ed.entry;
+                        snapMap[ed.claimNo] = {
+                            hash: simpleHash(stableStringify(ed.entry)),
+                            updatedAtMs: Number(ed.updatedAtMs || 0)
+                        };
+                    }
+                });
+                const syncedTs = remoteTs || Date.now();
+                metaCache.audits[auditId] = {
+                    entriesSnap: snapMap,
+                    metaUpdatedAtMs: syncedTs,
+                    entriesSyncedAtMs: syncedTs,
+                    uploaded: true
+                };
+                await saveMeta();
+                const sessionObj = {
+                    month: rd.month || '',
+                    year: rd.year || '',
+                    finalized: !!rd.finalized,
+                    last_saved: rd.last_saved || '',
+                    col_map: rd.col_map || {},
+                    filtered_data: rows,
+                    audit_data: auditData,
+                    _entriesLoaded: true,
+                    _syncedUpdatedAtMs: syncedTs,
+                    audit_remark: rd.audit_remark || '',
+                    audit_status: rd.audit_status || (rd.audit_number ? 'generated' : (rd.finalized ? 'closed' : 'open')),
+                    status_updated_at: rd.status_updated_at || '',
+                    reopened_at: rd.reopened_at || '',
+                    closed_at: rd.closed_at || '',
+                    job_card_no: rd.job_card_no || '',
+                    auditor_id: rd.auditor_id || '',
+                    auditor_name: rd.auditor_name || '',
+                    auditor_dealer_code: rd.auditor_dealer_code || '',
+                    auditor_designation: rd.auditor_designation || '',
+                    auditor_phone: rd.auditor_phone || '',
+                    auditor_email: rd.auditor_email || '',
+                    auditor_dob: rd.auditor_dob || '',
+                    auditor_marital_status: rd.auditor_marital_status || '',
+                    audit_number: rd.audit_number || undefined,
+                    audit_cancel_count: rd.audit_cancel_count || 0,
+                    audit_cancel_history: Array.isArray(rd.audit_cancel_history) ? rd.audit_cancel_history : [],
+                    root_key: rd.root_key || auditId,
+                    revision_number: rd.revision_number || 1,
+                    created_at: rd.createdAt || new Date().toISOString()
+                };
+                if (!sessionObj.audit_number) delete sessionObj.audit_number;
+                const freshSummary = computeAuditNotifSummary(sessionObj);
+                if (freshSummary) {
+                    Object.assign(sessionObj, freshSummary);
+                    const needsSummaryBackfill = NOTIF_SUMMARY_KEYS.some(k => Number(rd[k]) !== freshSummary[k]);
+                    if (needsSummaryBackfill) {
+                        const nextTs = Math.max(Date.now(), syncedTs + 1);
+                        sessionObj._syncedUpdatedAtMs = nextTs;
+                        const patch = Object.assign({
+                            finalized: !!sessionObj.finalized,
+                            updatedAt: new Date(nextTs).toISOString(),
+                            updatedAtMs: nextTs,
+                            updatedByDevice: getDeviceId()
+                        }, freshSummary);
+                        writeAuditMetaUpdate(dealerId, auditId, patch).catch(e =>
+                            console.warn('[CloudSync] Notif summary backfill warning:', e)
+                        );
+                    }
+                }
+                if (hasLocalforage()) {
+                    try { await window.localforage.setItem(auditId, sessionObj); } catch (_) {}
+                }
+                scheduleNotifRefresh();
+                return sessionObj;
+            } catch (err) {
+                console.warn('[CloudSync] Fresh fetch failed:', err);
+                return null;
+            }
+        })();
+        if (!forceRemote) {
+            _inFlightAuditFetches.set(auditId, task);
+            task.finally(() => { _inFlightAuditFetches.delete(auditId); });
+        }
+        return task;
     }
 
     async function manualSyncNow(options) {

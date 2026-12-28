@@ -16204,6 +16204,7 @@ Upload the correct file.`);
             }
             const needsPassword = (secConfig.protectArchive && archiveShowFinalized) || isFinalized;
             const doOpen = async () => {
+                let reopenedSession = null;
                 if (isFinalized && archiveShowFinalized) {
                     // Record Reopen status & exact timestamp on the server FIRST
                     if (!navigator.onLine) {
@@ -16236,25 +16237,26 @@ Upload the correct file.`);
                             }
                         }
                         await saveSessionToDB(reopenedObj, key);
+                        reopenedSession = reopenedObj;
                         showLoader(false);
                     } catch (err) {
                         showLoader(false);
                         return showSaveResultDialog('error', "Couldn't Reopen Audit", toFriendlySaveError(err && err.message ? err.message : err));
                     }
                 }
-                loadSession(key);
+                loadSession(key, reopenedSession);
             };
             if (needsPassword) { verifyPasswordFlow(doOpen); } else { doOpen(); }
         }
 
-        async function loadSession(key) {
+        async function loadSession(key, prefetchedSession) {
             showLoader(true);
             if (window.FreightClaimsModule && typeof window.FreightClaimsModule.whenReady === 'function') {
                 await window.FreightClaimsModule.whenReady();
             }
-            // Pull fresh verified audit directly from Firebase when online
-            let session = null;
-            if (navigator.onLine && window.CloudSyncModule && typeof window.CloudSyncModule.fetchFreshAuditSession === 'function') {
+            // Reuse prefetched session when reopening to avoid a duplicate full /entries fetch
+            let session = prefetchedSession || null;
+            if (!session && navigator.onLine && window.CloudSyncModule && typeof window.CloudSyncModule.fetchFreshAuditSession === 'function') {
                 session = await window.CloudSyncModule.fetchFreshAuditSession(key);
                 if (session) {
                     await localforage.setItem(key, session);
@@ -16533,7 +16535,14 @@ Upload the correct file.`);
                         let session = (window.CloudSyncModule && typeof window.CloudSyncModule.fetchFreshAuditSession === 'function')
                             ? await window.CloudSyncModule.fetchFreshAuditSession(key)
                             : null;
-                        if (!session) session = await localforage.getItem(key);
+                        if (session) {
+                            await localforage.setItem(key, session);
+                            if (window._sessionRamCache && window._sessionRamCache.audits) {
+                                window._sessionRamCache.audits[key] = session;
+                            }
+                        } else {
+                            session = await localforage.getItem(key);
+                        }
                         if (session) {
                             const data = generateExportData(session, filter);
                             combinedClear = combinedClear.concat(data.clearRows); combinedUnclear = combinedUnclear.concat(data.unclearRows);
@@ -16544,7 +16553,14 @@ Upload the correct file.`);
                     let session = (window.CloudSyncModule && typeof window.CloudSyncModule.fetchFreshAuditSession === 'function')
                         ? await window.CloudSyncModule.fetchFreshAuditSession(scope)
                         : null;
-                    if (!session) session = await localforage.getItem(scope);
+                    if (session) {
+                        await localforage.setItem(scope, session);
+                        if (window._sessionRamCache && window._sessionRamCache.audits) {
+                            window._sessionRamCache.audits[scope] = session;
+                        }
+                    } else {
+                        session = await localforage.getItem(scope);
+                    }
                     if (session) {
                         const data = generateExportData(session, filter);
                         combinedClear = data.clearRows; combinedUnclear = data.unclearRows;
@@ -19056,6 +19072,14 @@ Upload the correct file.`);
         async function ensureAuditorProfileForNewAudit(opts = {}) {
             const alreadyLoading = !!opts.alreadyLoading;
             const navigateOnOk = !!opts.navigateOnOk;
+            const dealerId = getCurrentDealerId();
+            if (!opts.forceRemote && dealerId && window._auditorVerifiedInSession && window._auditorVerifiedInSession.dealerId === dealerId && window._auditorVerifiedInSession.profile) {
+                if (navigateOnOk) {
+                    window._skipNewAuditAuditorGate = true;
+                    showScreen('screen-new-audit');
+                }
+                return window._auditorVerifiedInSession.profile;
+            }
             if (!alreadyLoading) showLoader(true);
             try {
                 const check = await verifyRegisteredAuditorProfilesRemote();
@@ -19065,12 +19089,14 @@ Upload the correct file.`);
                     return null;
                 }
                 if (!Array.isArray(check.profiles) || check.profiles.length === 0) {
+                    window._auditorVerifiedInSession = null;
                     window._pendingNewAuditAfterAuditorCreate = true;
                     showLoader(false);
                     openAuditorProfiles();
                     showAppAlert("Auditor Profile Required\n\nPlease register your Auditor Profile before starting or loading a new audit. This is enforced by the server and cannot be skipped.");
                     return null;
                 }
+                window._auditorVerifiedInSession = { dealerId, profile: check.profiles[0] };
                 if (!alreadyLoading) showLoader(false);
                 if (navigateOnOk) {
                     window._skipNewAuditAuditorGate = true;
