@@ -216,6 +216,57 @@
         return Array.isArray(parsed) ? parsed : [];
     }
 
+    const NOTIF_SUMMARY_KEYS = ['notif_total', 'notif_clear', 'notif_unclear', 'notif_pending', 'notif_suspense'];
+    let _notifRefreshTimer = null;
+    function scheduleNotifRefresh() {
+        if (_notifRefreshTimer) clearTimeout(_notifRefreshTimer);
+        _notifRefreshTimer = setTimeout(() => {
+            _notifRefreshTimer = null;
+            if (typeof window.loadDashboardNotifications === 'function') {
+                try { window.loadDashboardNotifications(); } catch (_) {}
+            }
+        }, 120);
+    }
+
+    function _isCleanFindingsFallback(findings) {
+        if (typeof window.isClaimClean === 'function') return window.isClaimClean(findings);
+        if (!findings || findings.length === 0) return true;
+        const first = String(findings[0] || '');
+        return first.includes('None Found') || first.includes('Sent HMIL Suspense') || first.includes('[CLN]');
+    }
+
+    function _isSuspenseUrgentFallback(entry) {
+        if (typeof window.isSuspenseUrgentEntry === 'function') return window.isSuspenseUrgentEntry(entry);
+        if (!entry || !entry.audited) return false;
+        return entry.suspense_sent === 'no' || (entry.suspense_pending === true && entry.suspense_sent !== 'done');
+    }
+
+    function computeAuditNotifSummary(sessionData) {
+        if (!sessionData || sessionData._entriesLoaded === false) return null;
+        const rows = Array.isArray(sessionData.filtered_data) ? sessionData.filtered_data : [];
+        const ad = sessionData.audit_data && typeof sessionData.audit_data === 'object' ? sessionData.audit_data : {};
+        const claimKey = (sessionData.col_map && sessionData.col_map.claim_no) || '';
+        let audited = 0, clear = 0, suspense = 0;
+        for (let i = 0; i < rows.length; i++) {
+            const row = rows[i];
+            const cn = claimKey && row ? row[claimKey] : '';
+            const entry = cn !== undefined && cn !== '' ? ad[cn] : null;
+            if (entry && entry.audited) {
+                audited++;
+                if (_isCleanFindingsFallback(entry.findings)) clear++;
+                if (_isSuspenseUrgentFallback(entry)) suspense++;
+            }
+        }
+        const total = rows.length;
+        return {
+            notif_total: total,
+            notif_clear: clear,
+            notif_unclear: Math.max(0, audited - clear),
+            notif_pending: Math.max(0, total - audited),
+            notif_suspense: suspense
+        };
+    }
+
     function pickMutableMeta(sessionData, auditId, nowMs) {
         const out = {
             finalized: !!sessionData.finalized,
@@ -254,6 +305,17 @@
         if (cancelCount >= 0) out.audit_cancel_count = Math.floor(cancelCount);
         if (Array.isArray(sessionData.audit_cancel_history)) {
             out.audit_cancel_history = sessionData.audit_cancel_history.slice(0, 100);
+        }
+        const summary = computeAuditNotifSummary(sessionData);
+        if (summary) {
+            NOTIF_SUMMARY_KEYS.forEach(k => { out[k] = summary[k]; });
+        } else {
+            NOTIF_SUMMARY_KEYS.forEach(k => {
+                const n = Number(sessionData[k]);
+                if (sessionData[k] !== undefined && sessionData[k] !== null && Number.isFinite(n) && n >= 0) {
+                    out[k] = Math.floor(n);
+                }
+            });
         }
         if (!out.root_key) {
             out.root_key = auditId.includes('_rev_') ? auditId.split('_rev_')[0] : auditId;
@@ -843,6 +905,12 @@
                 revision_number: remoteData.revision_number || 1,
                 created_at: remoteData.createdAt || new Date().toISOString()
             };
+            NOTIF_SUMMARY_KEYS.forEach(k => {
+                const n = Number(remoteData[k]);
+                if (remoteData[k] !== undefined && remoteData[k] !== null && Number.isFinite(n) && n >= 0) {
+                    sessionObj[k] = Math.floor(n);
+                }
+            });
             if (!sessionObj.audit_number) delete sessionObj.audit_number;
             localMeta.entriesSnap = snapMap;
             localMeta.metaUpdatedAtMs = remoteTs;
@@ -863,6 +931,13 @@
                     changed = true;
                 }
             });
+            NOTIF_SUMMARY_KEYS.forEach(k => {
+                const n = Number(remoteData[k]);
+                if (remoteData[k] !== undefined && remoteData[k] !== null && Number.isFinite(n) && n >= 0) {
+                    sessionObj[k] = Math.floor(n);
+                    changed = true;
+                }
+            });
             if (remoteData.audit_number) {
                 sessionObj.audit_number = remoteData.audit_number;
                 changed = true;
@@ -872,6 +947,15 @@
             }
             localMeta.metaUpdatedAtMs = remoteTs;
             localMeta.uploaded = true;
+        } else if (sessionObj._entriesLoaded === false) {
+            // Backfill missing summary fields locally on lightweight sessions without touching entries
+            NOTIF_SUMMARY_KEYS.forEach(k => {
+                const n = Number(remoteData[k]);
+                if (remoteData[k] !== undefined && remoteData[k] !== null && Number.isFinite(n) && n >= 0 && sessionObj[k] !== Math.floor(n)) {
+                    sessionObj[k] = Math.floor(n);
+                    changed = true;
+                }
+            });
         }
 
         if (changed && sessionObj) {
@@ -894,6 +978,7 @@
                         window.openArchive(t ? t.innerText.includes('Previous') : true);
                     }
                 }
+                scheduleNotifRefresh();
             } finally {
                 applyingRemote = false;
             }
@@ -1507,6 +1592,23 @@
                 created_at: rd.createdAt || new Date().toISOString()
             };
             if (!sessionObj.audit_number) delete sessionObj.audit_number;
+            const freshSummary = computeAuditNotifSummary(sessionObj);
+            if (freshSummary) {
+                Object.assign(sessionObj, freshSummary);
+                const needsSummaryBackfill = NOTIF_SUMMARY_KEYS.some(k => Number(rd[k]) !== freshSummary[k]);
+                if (needsSummaryBackfill) {
+                    const patch = Object.assign({
+                        finalized: !!sessionObj.finalized,
+                        updatedAt: new Date().toISOString(),
+                        updatedAtMs: Date.now(),
+                        updatedByDevice: getDeviceId()
+                    }, freshSummary);
+                    writeAuditMetaUpdate(dealerId, auditId, patch).catch(e =>
+                        console.warn('[CloudSync] Notif summary backfill warning:', e)
+                    );
+                }
+            }
+            scheduleNotifRefresh();
             return sessionObj;
         } catch (err) {
             console.warn('[CloudSync] Fresh fetch failed:', err);

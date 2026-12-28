@@ -403,6 +403,7 @@ service cloud.firestore {
         'auditor_id', 'auditor_name', 'auditor_dealer_code', 'auditor_designation',
         'auditor_phone', 'auditor_email', 'auditor_dob', 'auditor_marital_status',
         'audit_number', 'audit_cancel_count', 'audit_cancel_history',
+        'notif_total', 'notif_clear', 'notif_unclear', 'notif_pending', 'notif_suspense',
         'createdAt', 'createdByUid', 'updatedAt', 'updatedAtMs', 'updatedByDevice'
       ];
       let requiredKeys = [
@@ -446,6 +447,11 @@ service cloud.firestore {
         && isValidOptionalString('job_card_no', 0, 80)
         && isValidOptionalInt('audit_cancel_count', 0)
         && (!('audit_cancel_history' in data) || (data.audit_cancel_history is list && data.audit_cancel_history.size() <= 100))
+        && isValidOptionalInt('notif_total', 0)
+        && isValidOptionalInt('notif_clear', 0)
+        && isValidOptionalInt('notif_unclear', 0)
+        && isValidOptionalInt('notif_pending', 0)
+        && isValidOptionalInt('notif_suspense', 0)
         && isValidOptionalString('updatedByDevice', 0, 80);
     }
 
@@ -463,7 +469,12 @@ service cloud.firestore {
         && (!('audit_number' in d) || (d.audit_number is string && d.audit_number.size() <= 120))
         && (!('auditor_id' in d) || (d.auditor_id is string && d.auditor_id.size() <= 100))
         && (!('audit_cancel_count' in d) || (d.audit_cancel_count is int && d.audit_cancel_count >= 0))
-        && (!('audit_cancel_history' in d) || (d.audit_cancel_history is list && d.audit_cancel_history.size() <= 100));
+        && (!('audit_cancel_history' in d) || (d.audit_cancel_history is list && d.audit_cancel_history.size() <= 100))
+        && (!('notif_total' in d) || (d.notif_total is int && d.notif_total >= 0))
+        && (!('notif_clear' in d) || (d.notif_clear is int && d.notif_clear >= 0))
+        && (!('notif_unclear' in d) || (d.notif_unclear is int && d.notif_unclear >= 0))
+        && (!('notif_pending' in d) || (d.notif_pending is int && d.notif_pending >= 0))
+        && (!('notif_suspense' in d) || (d.notif_suspense is int && d.notif_suspense >= 0));
     }
 
     function isValidAuditEntry(data) {

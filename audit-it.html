@@ -12546,6 +12546,32 @@
                 revision_number: sessionData.revision_number || dbIndex[keyToUse]?.revision_number || (keyToUse.includes('_rev_') ? parseInt(keyToUse.split('_rev_')[1].split('_')[0]) : 1),
                 created_at: sessionData.created_at || dbIndex[keyToUse]?.created_at || new Date().toISOString()
             };
+            // Persist lightweight notification summary counts on index (never overwrite with empty _entriesLoaded:false)
+            if (sessionData._entriesLoaded !== false && Array.isArray(sessionData.filtered_data)) {
+                const _cm = sessionData.col_map || {};
+                const _ad = sessionData.audit_data || {};
+                let _a = 0, _c = 0, _s = 0;
+                sessionData.filtered_data.forEach(row => {
+                    const _e = _cm.claim_no ? _ad[row[_cm.claim_no]] : null;
+                    if (_e && _e.audited) {
+                        _a++;
+                        if (isClaimClean(_e.findings)) _c++;
+                        if (isSuspenseUrgentEntry(_e)) _s++;
+                    }
+                });
+                sessionData.notif_total = sessionData.filtered_data.length;
+                sessionData.notif_clear = _c;
+                sessionData.notif_unclear = Math.max(0, _a - _c);
+                sessionData.notif_pending = Math.max(0, sessionData.filtered_data.length - _a);
+                sessionData.notif_suspense = _s;
+            }
+            ['notif_total', 'notif_clear', 'notif_unclear', 'notif_pending', 'notif_suspense'].forEach(k => {
+                const v = sessionData[k] !== undefined ? sessionData[k] : dbIndex[keyToUse]?.[k];
+                const n = Number(v);
+                if (v !== undefined && v !== null && Number.isFinite(n) && n >= 0) {
+                    dbIndex[keyToUse][k] = Math.floor(n);
+                }
+            });
             // Remove undefined keys
             if (!dbIndex[keyToUse].audit_number) delete dbIndex[keyToUse].audit_number;
             window.dbIndex = dbIndex;
@@ -12947,11 +12973,13 @@
             if (window.FreightClaimsModule && typeof window.FreightClaimsModule.whenReady === 'function') {
                 await window.FreightClaimsModule.whenReady();
             }
-            let tunclear = 0; let tpending = 0; let pendingDrafts = 0;
+            let tclear = 0; let tunclear = 0; let tpending = 0; let pendingDrafts = 0;
             let tsuspense = 0; // Track urgent Suspense(P) items
             let actionMonths = [];
             let actionMonthKeys = []; // track session keys for smart click
             let suspenseMonths = [];
+            let unsyncedMonths = [];
+            let totalAllClaims = 0; let totalAllClear = 0; let totalAllAudited = 0;
 
             for (const key of Object.keys(dbIndex)) {
                 // Determine if this session should feed into notifications.
@@ -12961,10 +12989,21 @@
                     ? dbIndex[key].notify_in_dashboard
                     : !isRevision; // Audit 1 = true, revisions = false by default
 
-                if (dbIndex[key].finalized && notifyOn) {
+                if (dbIndex[key].finalized) {
                     const session = await localforage.getItem(key);
-                    if (session) {
-                        // Always use filtered data — never raw
+                    const idxMeta = dbIndex[key] || {};
+                    const entriesLoaded = !!(session && session._entriesLoaded !== false);
+
+                    // Fast path: use lightweight server-synced summary counts (0 extra Firestore reads)
+                    const hasServerSummary = (
+                        (session && Number.isFinite(Number(session.notif_total)) && session.notif_total !== undefined)
+                        || (Number.isFinite(Number(idxMeta.notif_total)) && idxMeta.notif_total !== undefined)
+                    );
+
+                    let total = 0; let clr = 0; let u = 0; let p = 0; let susp = 0; let hasCounts = false;
+
+                    if (entriesLoaded) {
+                        // Full claim entries are loaded locally — compute exact live counts
                         const notifRows = session.filtered_data && session.filtered_data.length > 0
                             ? session.filtered_data
                             : (session.raw_data && session.raw_data.length > 0 ? applyAuditFilter(session.raw_data, session.col_map) : []);
@@ -12977,30 +13016,54 @@
                             session.last_saved = new Date().toLocaleString();
                             await saveSessionToDB(session, key);
                         }
-                        let aud = 0; let clr = 0; let susp = 0;
+                        let aud = 0;
                         notifRows.forEach(row => {
                             const entry = session.audit_data[row[session.col_map.claim_no]];
                             if (entry && entry.audited) {
                                 aud++;
                                 if (isClaimClean(entry.findings)) clr++;
-                                // Count urgent suspense items
-                                if (isSuspenseUrgentEntry(entry)) {
-                                    susp++;
-                                }
+                                if (isSuspenseUrgentEntry(entry)) susp++;
                             }
                         });
-                        const p = notifRows.length - aud; const u = aud - clr;
-                        if (p > 0 || u > 0) {
-                            tunclear += u; tpending += p;
-                            if (!actionMonths.includes(dbIndex[key].month)) {
-                                actionMonths.push(dbIndex[key].month);
-                                actionMonthKeys.push(key);
+                        total = notifRows.length;
+                        p = Math.max(0, total - aud);
+                        u = Math.max(0, aud - clr);
+                        hasCounts = true;
+                    } else if (hasServerSummary) {
+                        const src = (session && session.notif_total !== undefined) ? session : idxMeta;
+                        total = Math.max(0, Math.floor(Number(src.notif_total || 0)));
+                        clr = Math.max(0, Math.floor(Number(src.notif_clear || 0)));
+                        u = Math.max(0, Math.floor(Number(src.notif_unclear || 0)));
+                        p = Math.max(0, Math.floor(Number(src.notif_pending || 0)));
+                        susp = Math.max(0, Math.floor(Number(src.notif_suspense || 0)));
+                        hasCounts = true;
+                    }
+
+                    if (hasCounts) {
+                        totalAllClaims += total;
+                        totalAllClear += clr;
+                        totalAllAudited += (clr + u);
+                    }
+
+                    if (notifyOn) {
+                        if (!hasCounts) {
+                            if (idxMeta.month && !unsyncedMonths.includes(idxMeta.month)) {
+                                unsyncedMonths.push(idxMeta.month);
                             }
-                        }
-                        if (susp > 0) {
-                            tsuspense += susp;
-                            if (!suspenseMonths.includes(dbIndex[key].month)) {
-                                suspenseMonths.push(dbIndex[key].month);
+                        } else {
+                            tclear += clr;
+                            if (p > 0 || u > 0) {
+                                tunclear += u; tpending += p;
+                                if (!actionMonths.includes(idxMeta.month)) {
+                                    actionMonths.push(idxMeta.month);
+                                    actionMonthKeys.push(key);
+                                }
+                            }
+                            if (susp > 0) {
+                                tsuspense += susp;
+                                if (!suspenseMonths.includes(idxMeta.month)) {
+                                    suspenseMonths.push(idxMeta.month);
+                                }
                             }
                         }
                     }
@@ -13053,29 +13116,8 @@
                 suspenseBanner.style.display = 'none';
             }
 
-            // Calculate totals across all finalized audits for percentages
-            let totalAllClaims = 0; let totalAllClear = 0; let totalAllAudited = 0;
-            for (const key of Object.keys(dbIndex)) {
-                if (dbIndex[key].finalized) {
-                    const sessionData = await localforage.getItem(key);
-                    if (sessionData) {
-                        // Use filtered data only — never raw
-                        const aRows = sessionData.filtered_data && sessionData.filtered_data.length > 0
-                            ? sessionData.filtered_data
-                            : (sessionData.raw_data && sessionData.raw_data.length > 0
-                                ? applyAuditFilter(sessionData.raw_data, sessionData.col_map) : []);
-                        let a = 0; let c = 0;
-                        aRows.forEach(row => {
-                            const entry = sessionData.audit_data[row[sessionData.col_map.claim_no]];
-                            if (entry && entry.audited) { a++; if (isClaimClean(entry.findings)) c++; }
-                        });
-                        totalAllClaims += aRows.length;
-                        totalAllAudited += a; totalAllClear += c;
-                    }
-                }
-            }
-            const totalAllUnclear = totalAllAudited - totalAllClear;
-            const totalAllPending = totalAllClaims - totalAllAudited;
+            const totalAllUnclear = Math.max(0, totalAllAudited - totalAllClear);
+            const totalAllPending = Math.max(0, totalAllClaims - totalAllAudited);
             const clearPct = totalAllClaims > 0 ? Math.round(totalAllClear / totalAllClaims * 100) : 0;
             const unclearPct = totalAllClaims > 0 ? Math.round(totalAllUnclear / totalAllClaims * 100) : 0;
             const pendingPct = totalAllClaims > 0 ? Math.round(totalAllPending / totalAllClaims * 100) : 0;
@@ -13083,13 +13125,17 @@
             const zoneLabel = inSafeZone ? 'Safe Zone' : 'Danger Zone';
             const zoneColor = inSafeZone ? 'var(--success)' : 'var(--danger)';
 
-
             if (tunclear > 0 || tpending > 0) {
                 const monthsStr = actionMonths.join(', ');
-                document.getElementById('notif-text').innerHTML = `<strong style="font-size:0.78rem; display:block; margin-bottom:2px; color:var(--danger);">Action Required</strong> <span style="color:var(--text-muted);">You have ${tunclear} Unclear & ${tpending} Pending claims in <b>${monthsStr}</b>. Click to view.</span>`;
+                document.getElementById('notif-text').innerHTML = `<strong style="font-size:0.78rem; display:block; margin-bottom:2px; color:var(--danger);">Action Required</strong> <span style="color:var(--text-muted);"><b>${tclear}</b> Clear, <b>${tunclear}</b> Unclear &amp; <b>${tpending}</b> Pending claims in <b>${monthsStr}</b>. Click to view.</span>`;
                 banner.className = 'notification-banner notif-shimmer shimmer-critical alert-mode';
                 banner.dataset.monthKeys = JSON.stringify(actionMonthKeys);
                 banner.style.display = 'flex'; // Permanent — cannot be dismissed until resolved
+            } else if (unsyncedMonths.length > 0) {
+                const unStr = unsyncedMonths.join(', ');
+                document.getElementById('notif-text').innerHTML = `<strong style="font-size:0.78rem; display:block; margin-bottom:2px; color:var(--accent);">Summary Pending Sync</strong> <span style="color:var(--text-muted);">Open <b>${unStr}</b> once to sync its Clear / Unclear / Suspense summary to the server.</span>`;
+                banner.className = 'notification-banner notif-shimmer shimmer-general info-mode';
+                banner.style.display = 'flex';
             } else if (pendingDrafts > 0) {
                 document.getElementById('notif-text').innerHTML = `<strong style="font-size:0.78rem; display:block; margin-bottom:2px; color:var(--accent);">Draft Pending</strong> <span style="color:var(--text-muted);">You have ${pendingDrafts} Draft session(s) pending completion. Click to view.</span>`;
                 banner.className = 'notification-banner notif-shimmer shimmer-general info-mode';
