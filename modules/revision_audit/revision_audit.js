@@ -738,10 +738,11 @@
 
             const titleText = isMainAudit1 ? 'Audit 1 (Original)' : `Audit ${item.revNum} (Revision)`;
 
-            // notify_in_dashboard: Audit 1 defaults ON, revisions default OFF
+            // notify_in_dashboard: latest revision defaults ON, superseded older revisions default OFF
+            const isLatestRev = (family.length > 0 && family[family.length - 1].key === item.key);
             const notifOn = (meta.notify_in_dashboard !== undefined)
                 ? meta.notify_in_dashboard
-                : isMainAudit1;
+                : isLatestRev;
             const toggleClass = notifOn ? 'rev-notif-toggle on' : 'rev-notif-toggle';
 
             const card = doc.createElement('div');
@@ -755,6 +756,7 @@
                     <div class="rev-card-sub">
                         ${timeLabel ? `Created: ${timeLabel}` : ''}
                         ${meta.last_saved ? ` &bull; Saved: ${meta.last_saved}` : ''}
+                        ${!isLatestRev ? ` &bull; <span style="color:var(--text-muted); font-style:italic;">Superseded (excluded from All Combined)</span>` : ''}
                     </div>
                 </div>
                 <div class="rev-card-actions">
@@ -1168,10 +1170,11 @@
         if (!dbIdx[sessionKey]) return;
 
         const meta = dbIdx[sessionKey];
-        const isMainAudit1 = !sessionKey.includes('_rev_');
+        const family = getRevisionFamily(sessionKey);
+        const isLatestRev = (family.length > 0 && family[family.length - 1].key === sessionKey);
         const current = (meta.notify_in_dashboard !== undefined)
             ? meta.notify_in_dashboard
-            : isMainAudit1;
+            : isLatestRev;
 
         meta.notify_in_dashboard = !current;
 

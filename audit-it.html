@@ -8626,6 +8626,9 @@
                     <span style="font-size:0.72rem; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.4px;">Filter Combined Months</span>
                     <button type="button" class="btn" id="dash-range-clear-btn" onclick="clearDashMonthRange()" style="width:auto; margin:0; padding:3px 10px; font-size:0.7rem; height:24px; border-radius:999px;">Clear Range</button>
                 </div>
+                <div style="font-size:0.71rem; color:var(--text-muted); margin-bottom:8px; line-height:1.35;">
+                    <strong style="color:var(--text-main);">Note:</strong> Only the <b>latest revision</b> per period is counted in All Combined. Older revisions (e.g. Rev 1 when Rev 2+ exists) are excluded.
+                </div>
                 <input type="hidden" id="dash-range-from" value="">
                 <input type="hidden" id="dash-range-to" value="">
                 <div class="grid-2" style="margin-bottom:0; gap:8px;">
@@ -13042,16 +13045,16 @@
                 return ad[rawCn] || ad[String(rawCn).trim()] || null;
             };
 
-            for (const key of Object.keys(dbIndex)) {
-                // Determine if this session should feed into notifications.
-                // Audit 1 (no _rev_ in key) defaults ON; revisions default OFF unless explicitly toggled.
-                const isRevision = key.includes('_rev_');
+            // Always consider only the latest revision (Rev 1, 2, 3, 4, ...) per audit family
+            for (const key of getSortedKeys(undefined, false)) {
                 const idxMeta = dbIndex[key] || {};
+                // Latest revision defaults ON unless explicitly toggled off
                 const notifyOn = (idxMeta.notify_in_dashboard !== undefined)
                     ? idxMeta.notify_in_dashboard
-                    : !isRevision; // Audit 1 = true, revisions = false by default
+                    : true;
 
-                if (idxMeta.finalized) {
+                // Exclude reopened audits from All Closed totals and Action Required banners
+                if (idxMeta.finalized && idxMeta.audit_status !== 'reopened') {
                     const ramSession = (window._sessionRamCache && window._sessionRamCache.audits && window._sessionRamCache.audits[key]) || null;
                     const idxHasSummary = idxMeta.notif_total !== undefined && idxMeta.notif_total !== null && Number.isFinite(Number(idxMeta.notif_total));
                     const ramHasFreshEntries = !!(
@@ -13454,7 +13457,7 @@
                 let dFrom = (document.getElementById('dash-range-from')?.value || '').trim();
                 let dTo = (document.getElementById('dash-range-to')?.value || '').trim();
                 if (dFrom && dTo && dFrom > dTo) { const _tmp = dFrom; dFrom = dTo; dTo = _tmp; }
-                const keys = Object.keys(dbIndex).filter(k => {
+                const keys = getSortedKeys(undefined, false).filter(k => {
                     if (!dFrom && !dTo) return true;
                     if (typeof _getAuditDateBounds !== 'function') return true;
                     const b = _getAuditDateBounds(k, dbIndex[k]);
@@ -15291,7 +15294,7 @@
             }
             const year = String(yearFull).slice(-2);
             const prefix = 'W00' + year;
-            // Use max existing sequence + 1 so deleted/cancelled numbers never collide
+            // Use max existing sequence (including cancelled history) + 1 so deleted/cancelled numbers never collide
             let maxSeq = 0;
             for (const key of Object.keys(dbIndex)) {
                 const meta = dbIndex[key];
@@ -15300,6 +15303,14 @@
                     const tail = parseInt(num.slice(prefix.length), 10);
                     if (Number.isFinite(tail) && tail > maxSeq) maxSeq = tail;
                 }
+                const hist = meta && Array.isArray(meta.audit_cancel_history) ? meta.audit_cancel_history : [];
+                hist.forEach(h => {
+                    const cNum = h && h.cancelled_number ? String(h.cancelled_number).trim() : '';
+                    if (cNum.startsWith(prefix)) {
+                        const tail = parseInt(cNum.slice(prefix.length), 10);
+                        if (Number.isFinite(tail) && tail > maxSeq) maxSeq = tail;
+                    }
+                });
             }
             return prefix + String(maxSeq + 1).padStart(3, '0');
         }
@@ -16700,7 +16711,7 @@ Upload the correct file.`);
                 let tAud = 0, tUnc = 0, tPen = 0;
 
                 if (scope === 'master') {
-                    for (const key of Object.keys(dbIndex)) {
+                    for (const key of getSortedKeys(undefined, false)) {
                         let session = (window.CloudSyncModule && typeof window.CloudSyncModule.fetchFreshAuditSession === 'function')
                             ? await window.CloudSyncModule.fetchFreshAuditSession(key)
                             : null;
