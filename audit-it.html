@@ -20856,13 +20856,18 @@ Upload the correct file.`);
 
                     if (activeId === 'screen-dashboard') {
                         const dashKey = (document.getElementById('dash-scope')?.value) || sessionStorage.getItem('dash_last_key') || '';
-                        if (dashKey && window._sessionRamCache && window._sessionRamCache.audits) {
-                            delete window._sessionRamCache.audits[dashKey];
-                        }
                         if (dashKey && typeof loadDashboardMonth === 'function') {
-                            await loadDashboardMonth(dashKey, true);
+                            await loadDashboardMonth(dashKey, true, true);
                         }
                         if (typeof showToast === 'function') showToast('Insights updated with the latest data.', 'success', 2400);
+                        return;
+                    }
+
+                    if (activeId === 'screen-photo-storage') {
+                        if (window.PhotoStorageModule && typeof window.PhotoStorageModule.refresh === 'function') {
+                            await window.PhotoStorageModule.refresh(true);
+                        }
+                        if (typeof showToast === 'function') showToast('Media & quota refreshed with latest uploads.', 'success', 2400);
                         return;
                     }
 
