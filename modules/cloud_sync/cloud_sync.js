@@ -1668,15 +1668,27 @@
                         if (window.dbIndex && window.dbIndex[auditId]) Object.assign(window.dbIndex[auditId], cachedSummary);
                         const needsBackfill = NOTIF_SUMMARY_KEYS.some(k => Number(rd[k]) !== cachedSummary[k]);
                         if (needsBackfill) {
+                            const nextTs = Math.max(Date.now(), remoteTs + 1);
                             const patch = Object.assign({
                                 finalized: !!updated.finalized,
-                                updatedAt: new Date().toISOString(),
-                                updatedAtMs: Math.max(Date.now(), remoteTs + 1),
+                                updatedAt: new Date(nextTs).toISOString(),
+                                updatedAtMs: nextTs,
                                 updatedByDevice: getDeviceId()
                             }, cachedSummary);
-                            writeAuditMetaUpdate(dealerId, auditId, patch).catch(e =>
-                                console.warn('[CloudSync] Notif summary backfill warning:', e)
-                            );
+                            const bp = writeAuditMetaUpdate(dealerId, auditId, patch)
+                                .then(() => {
+                                    updated._syncedUpdatedAtMs = nextTs;
+                                    if (window.dbIndex && window.dbIndex[auditId]) {
+                                        window.dbIndex[auditId]._remoteUpdatedAtMs = nextTs;
+                                    }
+                                })
+                                .catch(e => {
+                                    console.warn('[CloudSync] Notif summary backfill warning:', e);
+                                    updated._backfillError = e;
+                                });
+                            if (opts.waitForBackfill) {
+                                await bp;
+                            }
                         }
                     }
                     return updated;
@@ -1747,16 +1759,26 @@
                     const needsSummaryBackfill = NOTIF_SUMMARY_KEYS.some(k => Number(rd[k]) !== freshSummary[k]);
                     if (needsSummaryBackfill) {
                         const nextTs = Math.max(Date.now(), syncedTs + 1);
-                        sessionObj._syncedUpdatedAtMs = nextTs;
                         const patch = Object.assign({
                             finalized: !!sessionObj.finalized,
                             updatedAt: new Date(nextTs).toISOString(),
                             updatedAtMs: nextTs,
                             updatedByDevice: getDeviceId()
                         }, freshSummary);
-                        writeAuditMetaUpdate(dealerId, auditId, patch).catch(e =>
-                            console.warn('[CloudSync] Notif summary backfill warning:', e)
-                        );
+                        const backfillPromise = writeAuditMetaUpdate(dealerId, auditId, patch)
+                            .then(() => {
+                                sessionObj._syncedUpdatedAtMs = nextTs;
+                                if (window.dbIndex && window.dbIndex[auditId]) {
+                                    window.dbIndex[auditId]._remoteUpdatedAtMs = nextTs;
+                                }
+                            })
+                            .catch(e => {
+                                console.warn('[CloudSync] Notif summary backfill warning:', e);
+                                sessionObj._backfillError = e;
+                            });
+                        if (opts.waitForBackfill) {
+                            await backfillPromise;
+                        }
                     }
                 }
                 if (window._sessionRamCache && window._sessionRamCache.audits) {
