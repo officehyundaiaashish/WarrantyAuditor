@@ -983,7 +983,7 @@
                         const _uid = _uidUpper;
                         const sessionToken = generateSessionToken();
                         const sessionTokenHash = await sha256Hex(sessionToken);
-                        const sessionExpiresAt = Date.now() + (100 * 365 * 24 * 60 * 60 * 1000);
+                        const sessionExpiresAt = Date.now() + (5 * 60 * 60 * 1000); // 5-hour continuous login limit
                         setSessionCookie('audit_session', sessionToken);
                         sessionStorage.setItem('audit_session_token', sessionToken);
                         localStorage.removeItem('audit_session_token');
@@ -1172,7 +1172,7 @@
                     // Generate cryptographic session token & store in session cookie + sessionStorage
                     const sessionToken = generateSessionToken();
                     const sessionTokenHash = await sha256Hex(sessionToken);
-                    const sessionExpiresAt = Date.now() + (100 * 365 * 24 * 60 * 60 * 1000);
+                    const sessionExpiresAt = Date.now() + (5 * 60 * 60 * 1000); // 5-hour continuous login limit
 
                     setSessionCookie('audit_session', sessionToken);
                     sessionStorage.setItem('audit_session_token', sessionToken);

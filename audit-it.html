@@ -417,16 +417,24 @@
                     const tokenHash = rawSessionToken ? await sha256HexModule(rawSessionToken) : '';
                     let sessValid = false;
                     let why = 'no_local_token';
+                    let resolvedExpiresAt = 0;
+                    const FIVE_HOURS_MS = 5 * 60 * 60 * 1000;
                     if (tokenHash) {
                         const sessSnap = await getDocWithRetry(doc(db, 'users', expectedUid, 'sessions', tokenHash));
                         if (sessSnap.exists()) {
                             const sData = sessSnap.data() || {};
-                            if (sData.active !== false && (!sData.expiresAt || Date.now() <= Number(sData.expiresAt))) {
+                            const serverExp = Number(sData.expiresAt || 0);
+                            const createdMs = sData.createdAt ? Date.parse(sData.createdAt) : 0;
+                            // Enforce 5-hour max continuous login even for older sessions that previously had 100-year expiry
+                            const maxExp = (createdMs > 0 && !isNaN(createdMs)) ? (createdMs + FIVE_HOURS_MS) : (Date.now() + FIVE_HOURS_MS);
+                            resolvedExpiresAt = (serverExp > 0 && serverExp <= maxExp) ? serverExp : maxExp;
+                            if (sData.active !== false && Date.now() <= resolvedExpiresAt) {
                                 sessValid = true;
                             } else {
                                 why = 'expired';
                             }
                         } else if (data.sessionTokenHash && data.sessionTokenHash === tokenHash) {
+                            resolvedExpiresAt = Date.now() + FIVE_HOURS_MS;
                             sessValid = true;
                         } else {
                             why = 'no_server_session';
@@ -439,6 +447,28 @@
                         window.location.href = 'login.html?reason=' + why;
                         return;
                     }
+
+                    // Store expiry locally & auto-logout after 5 hours with ZERO extra Firestore reads
+                    window._sessionExpiresAtMs = resolvedExpiresAt || (Date.now() + FIVE_HOURS_MS);
+                    try { sessionStorage.setItem('audit_session_expires_at', String(window._sessionExpiresAtMs)); } catch (_) {}
+                    if (window._sessionExpiryTimer) clearInterval(window._sessionExpiryTimer);
+                    const _enforceSessionExpiry = async () => {
+                        if (!window._sessionExpiresAtMs || Date.now() < window._sessionExpiresAtMs) return;
+                        if (window._sessionExpiryTimer) { clearInterval(window._sessionExpiryTimer); window._sessionExpiryTimer = null; }
+                        try {
+                            if (typeof window.logoutUser === 'function') {
+                                await window.logoutUser();
+                                return;
+                            }
+                        } catch (_) {}
+                        clearAllLocalSession();
+                        try { await signOut(auth); } catch (_) {}
+                        window.location.href = 'login.html?reason=expired';
+                    };
+                    window._sessionExpiryTimer = setInterval(_enforceSessionExpiry, 30000);
+                    document.addEventListener('visibilitychange', () => {
+                        if (document.visibilityState === 'visible') _enforceSessionExpiry();
+                    });
 
                     // Refresh local session flags from verified server state
                     sessionStorage.setItem('totp_verified', 'true');
