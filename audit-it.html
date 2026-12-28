@@ -13514,18 +13514,13 @@
             const btn = document.getElementById('btn-refresh-insights');
             if (btn) btn.disabled = true;
             try {
-                if (window._sessionRamCache && window._sessionRamCache.audits) {
-                    if (sessionKey === '__all__') {
-                        window._sessionRamCache.audits = {};
-                    } else {
-                        delete window._sessionRamCache.audits[sessionKey];
-                    }
-                }
+                // Keep window._sessionRamCache.audits intact so fetchFreshAuditSession() uses its
+                // 1-read version gate (checks updatedAtMs on header doc and skips /entries if unchanged!).
                 await loadDashboardMonth(sessionKey, false, true);
                 if (typeof loadDashboardNotifications === 'function') {
                     loadDashboardNotifications();
                 }
-                if (typeof showToast === 'function') showToast('Insights refreshed with latest server data.', 'success', 2500);
+                if (typeof showToast === 'function') showToast('Insights checked with server (only changed audits re-fetched).', 'success', 2500);
             } finally {
                 if (btn) btn.disabled = false;
             }
