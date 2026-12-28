@@ -1110,6 +1110,26 @@
                         updatedAt: new Date(nowMs).toISOString(),
                         updatedAtMs: nowMs
                     }, { merge: false });
+                    // Bump parent audit version timestamp so version-gated fetchFreshAuditSession detects the deleted photo
+                    if (typeof window._fbUpdateDoc === 'function') {
+                        const parentRef = window._fbDoc(window._fbDb, 'users', dealerId, 'audits', auditId);
+                        const parentFinalized = !!(
+                            (window.dbIndex && window.dbIndex[auditId] && window.dbIndex[auditId].finalized)
+                            || (window._sessionRamCache && window._sessionRamCache.audits && window._sessionRamCache.audits[auditId] && window._sessionRamCache.audits[auditId].finalized)
+                        );
+                        window._fbUpdateDoc(parentRef, {
+                            finalized: parentFinalized,
+                            updatedAt: new Date(nowMs).toISOString(),
+                            updatedAtMs: nowMs
+                        }).then(() => {
+                            if (window._sessionRamCache && window._sessionRamCache.audits && window._sessionRamCache.audits[auditId]) {
+                                window._sessionRamCache.audits[auditId]._syncedUpdatedAtMs = nowMs;
+                            }
+                            if (window.dbIndex && window.dbIndex[auditId]) {
+                                window.dbIndex[auditId]._remoteUpdatedAtMs = nowMs;
+                            }
+                        }).catch(() => {});
+                    }
                     cleanedAny = true;
                     if (preferredAuditKey) break;
                 } catch (_) {}

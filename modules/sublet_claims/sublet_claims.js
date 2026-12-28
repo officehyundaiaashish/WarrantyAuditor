@@ -740,7 +740,13 @@
             const extraSet = new Set();
 
             for (const key of keys) {
-                const session = await window.localforage.getItem(key);
+                let session = (window._sessionRamCache && window._sessionRamCache.audits && window._sessionRamCache.audits[key]) || null;
+                if (!session && hasSearched && navigator.onLine && window.CloudSyncModule && typeof window.CloudSyncModule.fetchFreshAuditSession === 'function') {
+                    session = await window.CloudSyncModule.fetchFreshAuditSession(key);
+                }
+                if (!session && window.localforage) {
+                    session = await window.localforage.getItem(key);
+                }
                 if (!session) continue;
                 const cm = session.col_map || {};
                 const rows = (session.filtered_data && session.filtered_data.length > 0)

@@ -12575,12 +12575,35 @@
             // Remove undefined keys
             if (!dbIndex[keyToUse].audit_number) delete dbIndex[keyToUse].audit_number;
             window.dbIndex = dbIndex;
+            if (window._sessionRamCache && window._sessionRamCache.audits) {
+                window._sessionRamCache.audits[keyToUse] = sessionData;
+            }
             await localforage.setItem('db_index', dbIndex);
-            await localforage.setItem(keyToUse, sessionData);
+            // Only persist full session rows on disk if not yet synced to server (brand-new audit safety).
+            // Synced remote audits stay strictly in RAM until logout/refresh.
+            if (!sessionData._syncedUpdatedAtMs) {
+                await localforage.setItem(keyToUse, sessionData);
+            }
             if (window.CloudSyncModule && typeof window.CloudSyncModule.onSessionSaved === 'function') {
                 window.CloudSyncModule.onSessionSaved(keyToUse, sessionData);
             }
         }
+
+        async function getSessionFromRamOrStorage(key) {
+            if (!key) return null;
+            if (window._sessionRamCache && window._sessionRamCache.audits && window._sessionRamCache.audits[key]) {
+                return window._sessionRamCache.audits[key];
+            }
+            if (typeof localforage !== 'undefined') {
+                const stored = await localforage.getItem(key);
+                if (stored && window._sessionRamCache && window._sessionRamCache.audits) {
+                    window._sessionRamCache.audits[key] = stored;
+                }
+                return stored || null;
+            }
+            return null;
+        }
+        window.getSessionFromRamOrStorage = getSessionFromRamOrStorage;
 
         window.getActiveAuditSnapshot = function () {
             return {
@@ -14172,7 +14195,7 @@
             }
             showLoader(true);
             try {
-                const session = await localforage.getItem(currentSessionKey);
+                const session = await getSessionFromRamOrStorage(currentSessionKey);
                 if (!session) throw new Error('missing_local_session');
                 session.audit_data = JSON.parse(JSON.stringify(currentAuditData || {}));
                 session.last_saved = new Date().toLocaleString();
@@ -14181,14 +14204,21 @@
                     const res = await window.CloudSyncModule.commitAuditChanges(currentSessionKey, session, _sessionSnapshot || {});
                     if (res && res.ok) {
                         session._entriesLoaded = true;
-                        await localforage.setItem(currentSessionKey, session);
+                        session._rowsLoaded = true;
                         if (window._sessionRamCache && window._sessionRamCache.audits) {
                             window._sessionRamCache.audits[currentSessionKey] = session;
                         }
                         if (dbIndex && dbIndex[currentSessionKey]) {
                             dbIndex[currentSessionKey].last_saved = session.last_saved;
+                            ['notif_total', 'notif_clear', 'notif_unclear', 'notif_pending', 'notif_suspense'].forEach(k => {
+                                if (session[k] !== undefined && Number.isFinite(Number(session[k]))) {
+                                    dbIndex[currentSessionKey][k] = Math.floor(Number(session[k]));
+                                }
+                            });
                             await localforage.setItem('db_index', dbIndex);
                         }
+                        // Remove any stale disk copy now that server holds the latest saved version
+                        localforage.removeItem(currentSessionKey).catch(() => {});
                         _sessionSnapshot = JSON.parse(JSON.stringify(currentAuditData || {}));
                         updateWorkspaceDirtyUI();
                         if (typeof updateStats === 'function') updateStats();
@@ -14212,7 +14242,7 @@
                     throw new Error((res && res.error) || 'save_failed');
                 }
                 session._entriesLoaded = true;
-                await localforage.setItem(currentSessionKey, session);
+                session._rowsLoaded = true;
                 if (window._sessionRamCache && window._sessionRamCache.audits) {
                     window._sessionRamCache.audits[currentSessionKey] = session;
                 }
@@ -14318,6 +14348,9 @@
                             await window.CloudSyncModule.clearTempDraft(currentSessionKey);
                         }
                         currentAuditData = JSON.parse(JSON.stringify(_sessionSnapshot || {}));
+                        if (window._sessionRamCache && window._sessionRamCache.audits && window._sessionRamCache.audits[currentSessionKey]) {
+                            window._sessionRamCache.audits[currentSessionKey].audit_data = JSON.parse(JSON.stringify(currentAuditData));
+                        }
                         updateWorkspaceDirtyUI();
                         showScreen('screen-menu');
                     }
@@ -14342,6 +14375,9 @@
                 if (_isNewSession) {
                     const delKey = currentSessionKey;
                     await localforage.removeItem(delKey);
+                    if (window._sessionRamCache && window._sessionRamCache.audits) {
+                        delete window._sessionRamCache.audits[delKey];
+                    }
                     delete dbIndex[delKey];
                     await localforage.setItem('db_index', dbIndex);
                     if (window.CloudSyncModule && typeof window.CloudSyncModule.deleteAuditWithPin === 'function') {
@@ -14350,10 +14386,12 @@
                     currentData = []; currentAuditData = {}; currentSessionKey = null;
                 } else {
                     currentAuditData = JSON.parse(JSON.stringify(_sessionSnapshot || {}));
-                    const session = await localforage.getItem(currentSessionKey);
+                    const session = await getSessionFromRamOrStorage(currentSessionKey);
                     if (session) {
-                        session.audit_data = currentAuditData;
-                        await localforage.setItem(currentSessionKey, session);
+                        session.audit_data = JSON.parse(JSON.stringify(currentAuditData));
+                        if (!session._syncedUpdatedAtMs) {
+                            await localforage.setItem(currentSessionKey, session);
+                        }
                     }
                 }
                 updateWorkspaceDirtyUI();
@@ -15122,7 +15160,7 @@
                         };
                     });
                     updateStats();
-                    const session = await localforage.getItem(currentSessionKey);
+                    const session = await getSessionFromRamOrStorage(currentSessionKey);
                     if (session) {
                         session.audit_data = currentAuditData;
                         session.last_saved = new Date().toLocaleString();
@@ -15218,7 +15256,7 @@
             if (profiles && profiles.length > 0) {
                 const wrapEl = document.getElementById('wrap-close-audit-auditor');
                 const optsEl = document.getElementById('close-audit-auditor-options');
-                const sess = await localforage.getItem(currentSessionKey);
+                const sess = await getSessionFromRamOrStorage(currentSessionKey);
                 const defaultChoice = (sess && sess.auditor_id && profiles.find(p => p.auditorId === sess.auditor_id)) || profiles[0];
                 if (selectEl) selectEl.value = defaultChoice.auditorId;
                 if (optsEl) {
@@ -15262,7 +15300,7 @@
             closeCloseAuditModal();
             showLoader(true);
             try {
-                const session = await localforage.getItem(currentSessionKey);
+                const session = await getSessionFromRamOrStorage(currentSessionKey);
                 if (!session) throw new Error("Active audit session not found.");
                 const _closeIso = new Date().toISOString();
                 session.finalized = true;
@@ -15298,6 +15336,7 @@
                     }
                 }
                 await saveSessionToDB(session);
+                localforage.removeItem(currentSessionKey).catch(() => {});
                 _sessionSnapshot = JSON.parse(JSON.stringify(currentAuditData || {}));
                 updateWorkspaceDirtyUI();
                 window._pendingDraftSessionKey = null;
@@ -15315,11 +15354,15 @@
             closeCloseAuditModal();
             showLoader(true);
             try {
-                const session = await localforage.getItem(currentSessionKey);
+                const session = await getSessionFromRamOrStorage(currentSessionKey);
                 if (session) {
                     session.finalized = false;
                     session.last_saved = new Date().toISOString();
                     await saveSessionToDB(session);
+                    if (getWorkspaceDirtyCount() > 0 && window.CloudSyncModule && typeof window.CloudSyncModule.saveTempDraft === 'function') {
+                        const titleEl = document.getElementById('workspace-title');
+                        await window.CloudSyncModule.saveTempDraft(currentSessionKey, currentAuditData, titleEl ? titleEl.innerText : '');
+                    }
                     window._pendingDraftSessionKey = currentSessionKey;
                 }
             } catch (e) {
@@ -15334,11 +15377,15 @@
             closeCloseAuditModal();
             showLoader(true);
             try {
-                const session = await localforage.getItem(currentSessionKey);
+                const session = await getSessionFromRamOrStorage(currentSessionKey);
                 if (session) {
                     session.finalized = false;
                     session.last_saved = new Date().toISOString();
                     await saveSessionToDB(session);
+                    if (getWorkspaceDirtyCount() > 0 && window.CloudSyncModule && typeof window.CloudSyncModule.saveTempDraft === 'function') {
+                        const titleEl = document.getElementById('workspace-title');
+                        await window.CloudSyncModule.saveTempDraft(currentSessionKey, currentAuditData, titleEl ? titleEl.innerText : '');
+                    }
                 }
                 showAppAlert("Audit saved as Draft. Your data is safe and can be resumed anytime.");
                 showScreen('screen-menu');
@@ -15354,7 +15401,7 @@
             if (!draftKey) return showScreen('screen-menu');
             showLoader(true);
             try {
-                const session = await localforage.getItem(draftKey);
+                const session = await getSessionFromRamOrStorage(draftKey);
                 if (!session) {
                     showAppAlert("Draft session not found.");
                     return showScreen('screen-menu');
@@ -15428,8 +15475,12 @@ Upload the correct file.`);
 
                         // Apply audit filter — never store or use unfiltered data
                         const filtJd = applyAuditFilter(jd, cm);
-                        const sess = await localforage.getItem(currentSessionKey);
-                        if (sess) { sess.filtered_data = filtJd; sess.col_map = cm; await localforage.setItem(currentSessionKey, sess); }
+                        const sess = await getSessionFromRamOrStorage(currentSessionKey);
+                        if (sess) {
+                            sess.filtered_data = filtJd;
+                            sess.col_map = cm;
+                            if (!sess._syncedUpdatedAtMs) await localforage.setItem(currentSessionKey, sess);
+                        }
 
                         onSuccess(filtJd, cm);
                     } catch (err) { showLoader(false); showAppAlert('Failed: ' + err.message); }
@@ -15443,7 +15494,7 @@ Upload the correct file.`);
             if (!currentSessionKey) return showAppAlert("No active audit session.");
             showLoader(true);
             try {
-                const session = await localforage.getItem(currentSessionKey);
+                const session = await getSessionFromRamOrStorage(currentSessionKey);
                 if (!session) { showLoader(false); return showAppAlert("Session not found."); }
 
                 // Check: raw_data hai, aur usme saare current table columns hain?
@@ -15709,13 +15760,13 @@ Upload the correct file.`);
                 meta.month = newPeriod;
                 meta.last_saved = newSaved;
                 dbIndex[key] = meta;
-                await localforage.setItem('audit_index', dbIndex);
+                await localforage.setItem('db_index', dbIndex);
 
-                const sess = await localforage.getItem(key);
+                const sess = await getSessionFromRamOrStorage(key);
                 if (sess) {
                     sess.month = newPeriod;
                     sess.last_saved = newSaved;
-                    await localforage.setItem(key, sess);
+                    if (!sess._syncedUpdatedAtMs) await localforage.setItem(key, sess);
                 }
 
                 modal.remove();
@@ -16075,7 +16126,10 @@ Upload the correct file.`);
                             showLoader(false);
                             return showSaveResultDialog('error', "Internet Required", "Generating an audit number requires an active internet connection so the server can verify this closed audit and freeze it safely.");
                         }
-                        const session = await localforage.getItem(key);
+                        let session = await getSessionFromRamOrStorage(key);
+                        if (!session && window.CloudSyncModule && typeof window.CloudSyncModule.fetchFreshAuditSession === 'function') {
+                            session = await window.CloudSyncModule.fetchFreshAuditSession(key);
+                        }
                         if (!session) throw new Error('missing_session');
                         const newNum = await getNextServerAuditNumber(key);
                         const prevAuditData = JSON.parse(JSON.stringify(session.audit_data || {}));
@@ -16102,7 +16156,10 @@ Upload the correct file.`);
                         if (!dbIndex[key].audit_cancel_history) dbIndex[key].audit_cancel_history = [];
                         await localforage.setItem('db_index', dbIndex);
                         session.audit_number = newNum;
-                        await localforage.setItem(key, session);
+                        if (window._sessionRamCache && window._sessionRamCache.audits) {
+                            window._sessionRamCache.audits[key] = session;
+                        }
+                        localforage.removeItem(key).catch(() => {});
                         showLoader(false);
                         showSaveResultDialog('success', 'Audit Number Generated!', `Audit is now safely frozen.<br><b>Number:</b> ${escapeHtml(newNum)}`, {
                             onClose: () => openArchive(true)
@@ -16130,7 +16187,10 @@ Upload the correct file.`);
                     async () => {
                         showLoader(true);
                         try {
-                            const session = await localforage.getItem(key);
+                            let session = await getSessionFromRamOrStorage(key);
+                            if (!session && navigator.onLine && window.CloudSyncModule && typeof window.CloudSyncModule.fetchFreshAuditSession === 'function') {
+                                session = await window.CloudSyncModule.fetchFreshAuditSession(key);
+                            }
                             const nowIso = new Date().toISOString();
                             const cancelRecord = {
                                 cancelled_number: numToCancel,
@@ -16180,7 +16240,10 @@ Upload the correct file.`);
                                 session.status_updated_at = nowIso;
                                 session.audit_cancel_history = nextHistory;
                                 session.audit_cancel_count = nextCount;
-                                await localforage.setItem(key, session);
+                                if (window._sessionRamCache && window._sessionRamCache.audits) {
+                                    window._sessionRamCache.audits[key] = session;
+                                }
+                                localforage.removeItem(key).catch(() => {});
                             }
                             showLoader(false);
                             showToast(`Audit Number ${numToCancel} cancelled. Audit is now unfrozen. History recorded.`, 'warning', 5000);
@@ -17112,10 +17175,11 @@ Upload the correct file.`);
             const codeText = DISCREPANCY_TYPES[key];
             let usedIn = 0;
             try {
-                const allKeys = await localforage.keys();
+                const ramAudits = (window._sessionRamCache && window._sessionRamCache.audits) ? window._sessionRamCache.audits : {};
+                const allKeys = new Set([...Object.keys(ramAudits), ...(await localforage.keys())]);
                 for (const k of allKeys) {
                     if (!k.startsWith('audit_')) continue;
-                    const session = await localforage.getItem(k);
+                    const session = ramAudits[k] || await localforage.getItem(k);
                     if (!session || !session.audit_data) continue;
                     for (const claimNo in session.audit_data) {
                         const entry = session.audit_data[claimNo];
@@ -20085,8 +20149,18 @@ Upload the correct file.`);
             const pendingSyncCount = (window.CloudSyncModule && typeof window.CloudSyncModule.getPendingCount === 'function')
                 ? window.CloudSyncModule.getPendingCount()
                 : 0;
-            const logoutMsg = pendingSyncCount > 0
-                ? `You have ${pendingSyncCount} offline update(s) waiting to sync.\nIf another ID logs in on this device before syncing, these unsynced updates will be cleared for privacy.\n\nStill logout?`
+            let tempDraftCount = 0;
+            try {
+                if (window.CloudSyncModule && typeof window.CloudSyncModule.getAllTempDrafts === 'function') {
+                    const tdMap = await window.CloudSyncModule.getAllTempDrafts();
+                    tempDraftCount = tdMap ? Object.keys(tdMap).length : 0;
+                }
+            } catch (_) {}
+            const warnParts = [];
+            if (pendingSyncCount > 0) warnParts.push(`${pendingSyncCount} offline update(s) waiting to sync`);
+            if (tempDraftCount > 0) warnParts.push(`${tempDraftCount} unsaved temporary draft(s)`);
+            const logoutMsg = warnParts.length > 0
+                ? `You have ${warnParts.join(' and ')}.\nLogging out will clear all local data and temporary drafts from this device for privacy.\n\nStill logout?`
                 : "Are you sure you want to logout?";
             showAppConfirm(logoutMsg, async () => {
                 window._isLoggingOut = true;

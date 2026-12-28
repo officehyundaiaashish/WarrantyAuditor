@@ -2675,7 +2675,8 @@ ${bodyRowsHtml.join('')}
             let claimsUpdatedInAudits = 0;
 
             for (const key of keys) {
-                const session = await window.localforage.getItem(key);
+                const session = (window._sessionRamCache && window._sessionRamCache.audits && window._sessionRamCache.audits[key])
+                    || await window.localforage.getItem(key);
                 if (!session || typeof session !== 'object') continue;
                 const cm = { ...(session.col_map || {}) };
                 const rows = session.filtered_data && session.filtered_data.length > 0

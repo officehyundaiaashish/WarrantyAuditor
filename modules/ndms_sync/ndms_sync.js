@@ -537,7 +537,8 @@
         };
 
         for (const sessionKey of Object.keys(dbIdx)) {
-            const session = await window.localforage.getItem(sessionKey);
+            const session = (window._sessionRamCache && window._sessionRamCache.audits && window._sessionRamCache.audits[sessionKey])
+                || await window.localforage.getItem(sessionKey);
             if (!session) continue;
             const cm = session.col_map || {};
             const rows = (session.filtered_data && session.filtered_data.length > 0)
@@ -792,7 +793,8 @@
 
             let updatedClaimsTotal = 0;
             for (const [sessionKey, items] of bySession.entries()) {
-                const session = await window.localforage.getItem(sessionKey);
+                const session = (window._sessionRamCache && window._sessionRamCache.audits && window._sessionRamCache.audits[sessionKey])
+                    || await window.localforage.getItem(sessionKey);
                 if (!session) continue;
                 if (!session.col_map) session.col_map = {};
 

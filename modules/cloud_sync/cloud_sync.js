@@ -579,12 +579,14 @@
                         || k.startsWith('audit_')
                         || k.startsWith('auditor_profiles_')
                         || k === 'freight_claims_ledger'
+                        || k === 'freight_claims_temp_draft'
                         || k === 'sublet_claims_ledger'
                         || k === 'mrs_ledger'
                         || k === 'mrs_is_locked'
                         || k === 'ndms_wc_store_v1'
                         || k === META_KEY
                         || k === QUEUE_KEY
+                        || k === TEMP_DRAFTS_KEY
                     ) {
                         await window.localforage.removeItem(k);
                     }
@@ -593,6 +595,7 @@
         }
         try {
             localStorage.removeItem('freight_claims_ledger');
+            localStorage.removeItem('freight_claims_temp_draft');
             localStorage.removeItem('ndms_wc_store_v1');
             localStorage.removeItem('mrs_ledger_fallback');
             localStorage.removeItem('auditor_custom_codes');
@@ -626,6 +629,11 @@
 
         // Respect intentional PIN-delete tombstone — never resurrect a deleted audit
         if (metaCache.tombstones[auditId]) return true;
+
+        // Avoid a redundant getDoc header read on every save when the base doc is already verified on server
+        if (metaCache.audits[auditId] && metaCache.audits[auditId].uploaded === true && session._syncedUpdatedAtMs > 0) {
+            return true;
+        }
 
         const ref = window._fbDoc(window._fbDb, 'users', dealerId, 'audits', auditId);
         const existing = await window._fbGetDoc(ref);
@@ -1548,7 +1556,7 @@
             let step = 'base_check';
             try {
                 // Ensure base read-only audit exists first (create-only — never overwrites base list)
-                await writeAuditBaseCreateOnly(dealerId, auditId);
+                await writeAuditBaseCreateOnly(dealerId, auditId, sessionData);
                 // Send only the edited/added/cleared claim markings
                 step = 'entry_write';
                 for (let i = 0; i < changes.length; i++) {

@@ -924,7 +924,9 @@
             const rootKey = currentMeta.root_key || activeKey;
             const nextRevNum = family.length > 0 ? (family[family.length - 1].revNum + 1) : 2;
 
-            let parentSession = await win.localforage.getItem(activeKey);
+            let parentSession = (typeof win.getSessionFromRamOrStorage === 'function')
+                ? await win.getSessionFromRamOrStorage(activeKey)
+                : await win.localforage.getItem(activeKey);
             const titleEl = doc.getElementById('workspace-title');
             const monthTitle = parentSession ? parentSession.month : (titleEl ? titleEl.innerText : 'Current Audit');
 
@@ -1077,7 +1079,9 @@
         if (typeof win.loadSession === 'function') {
             const activeKey = win.currentSessionKey || _activeSessionKey;
             if (activeKey && win.saveSessionToDB && win.localforage) {
-                const currentSess = await win.localforage.getItem(activeKey);
+                const currentSess = (typeof win.getSessionFromRamOrStorage === 'function')
+                    ? await win.getSessionFromRamOrStorage(activeKey)
+                    : await win.localforage.getItem(activeKey);
                 if (currentSess) {
                     const liveData = (win.currentAuditData && Object.keys(win.currentAuditData).length > 0)
                         ? win.currentAuditData
