@@ -12916,7 +12916,11 @@
             const showAuditLabel = revNum > 1 || familyCount > 1 || meta.revision_number;
             const revStr = showAuditLabel ? ` (Audit ${revNum})` : '';
             const numStr = meta.audit_number ? ` [${meta.audit_number}]` : '';
-            const statusStr = opts.shortStatus ? (meta.finalized ? ' (Cls)' : ' (Drf)') : (meta.finalized ? ' (Closed)' : ' (Draft)');
+            const _isFrozenMeta = !!meta.audit_number;
+            const _isReopenedMeta = !_isFrozenMeta && meta.audit_status === 'reopened';
+            const statusStr = opts.shortStatus
+                ? (_isFrozenMeta ? ' (Frz)' : (_isReopenedMeta ? ' (Reop)' : (meta.finalized ? ' (Cls)' : ' (Drf)')))
+                : (_isFrozenMeta ? ' (Frozen)' : (_isReopenedMeta ? ' (Reopened)' : (meta.finalized ? ' (Closed)' : ' (Draft)')));
             const cleanPeriod = formatFullMonthName(meta.month);
             return `${cleanPeriod}${revStr}${numStr}${opts.hideStatus ? '' : statusStr}`;
         }
@@ -13702,7 +13706,7 @@
                         s.last_saved = new Date().toLocaleString();
                         await saveSessionToDB(s, k);
                     }
-                    const monthLabel = (dbIndex[k] && dbIndex[k].month) ? formatSessionLabel(k, { hideStatus: true }) : k;
+                    const monthLabel = (dbIndex[k] && dbIndex[k].month) ? formatSessionLabel(k) : k;
                     rows.forEach(r => { const cn = r[s.col_map && s.col_map.claim_no]; if (cn) dashClaimMonthMap[cn] = monthLabel; });
                     dashCurrentData = dashCurrentData.concat(rows);
                     Object.assign(dashAuditData, s.audit_data || {});
@@ -13748,7 +13752,7 @@
                     await saveSessionToDB(session, sessionKey);
                 }
                 if (rows.length === 0) { showLoader(false); return showAppAlert("No filtered data for this audit."); }
-                const singleMonthLabel = (dbIndex[sessionKey] && dbIndex[sessionKey].month) ? formatSessionLabel(sessionKey, { hideStatus: true }) : '';
+                const singleMonthLabel = (dbIndex[sessionKey] && dbIndex[sessionKey].month) ? formatSessionLabel(sessionKey) : '';
                 rows.forEach(r => { const cn = r[session.col_map && session.col_map.claim_no]; if (cn && singleMonthLabel) dashClaimMonthMap[cn] = singleMonthLabel; });
                 dashCurrentData = rows; dashAuditData = session.audit_data; dashColMap = session.col_map; dashCurrentPage = 1;
                 document.getElementById('dash-search').value = '';
