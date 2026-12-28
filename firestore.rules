@@ -404,6 +404,7 @@ service cloud.firestore {
         'auditor_phone', 'auditor_email', 'auditor_dob', 'auditor_marital_status',
         'audit_number', 'audit_cancel_count', 'audit_cancel_history',
         'notif_total', 'notif_clear', 'notif_unclear', 'notif_pending', 'notif_suspense',
+        'entries_bundle_json', 'entries_bundle_encoding', 'entries_bundle_count', 'entries_bundle_updated_at_ms',
         'createdAt', 'createdByUid', 'updatedAt', 'updatedAtMs', 'updatedByDevice'
       ];
       let requiredKeys = [
@@ -452,6 +453,10 @@ service cloud.firestore {
         && isValidOptionalInt('notif_unclear', 0)
         && isValidOptionalInt('notif_pending', 0)
         && isValidOptionalInt('notif_suspense', 0)
+        && isValidOptionalString('entries_bundle_json', 0, 400000)
+        && (!('entries_bundle_encoding' in data) || (data.entries_bundle_encoding is string && data.entries_bundle_encoding.size() >= 0 && data.entries_bundle_encoding.size() <= 24 && data.entries_bundle_encoding in ['json', 'gzip-b64']))
+        && isValidOptionalInt('entries_bundle_count', 0)
+        && isValidOptionalInt('entries_bundle_updated_at_ms', 0)
         && isValidOptionalString('updatedByDevice', 0, 80);
     }
 
@@ -474,7 +479,11 @@ service cloud.firestore {
         && (!('notif_clear' in d) || (d.notif_clear is int && d.notif_clear >= 0))
         && (!('notif_unclear' in d) || (d.notif_unclear is int && d.notif_unclear >= 0))
         && (!('notif_pending' in d) || (d.notif_pending is int && d.notif_pending >= 0))
-        && (!('notif_suspense' in d) || (d.notif_suspense is int && d.notif_suspense >= 0));
+        && (!('notif_suspense' in d) || (d.notif_suspense is int && d.notif_suspense >= 0))
+        && (!('entries_bundle_json' in d) || (d.entries_bundle_json is string && d.entries_bundle_json.size() >= 0 && d.entries_bundle_json.size() <= 400000))
+        && (!('entries_bundle_encoding' in d) || (d.entries_bundle_encoding is string && d.entries_bundle_encoding.size() >= 0 && d.entries_bundle_encoding.size() <= 24 && d.entries_bundle_encoding in ['json', 'gzip-b64']))
+        && (!('entries_bundle_count' in d) || (d.entries_bundle_count is int && d.entries_bundle_count >= 0))
+        && (!('entries_bundle_updated_at_ms' in d) || (d.entries_bundle_updated_at_ms is int && d.entries_bundle_updated_at_ms >= 0));
     }
 
     function isValidAuditEntry(data) {

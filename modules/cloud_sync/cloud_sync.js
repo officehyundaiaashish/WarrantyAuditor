@@ -216,6 +216,37 @@
         return Array.isArray(parsed) ? parsed : [];
     }
 
+    // Industrial 1-read packed entries bundle helpers (keeps RAM-only, 0 permanent browser storage)
+    async function encodeEntriesBundle(auditDataObj) {
+        try {
+            const ad = (auditDataObj && typeof auditDataObj === 'object') ? auditDataObj : {};
+            const rawJson = JSON.stringify(ad);
+            const gz = await gzipToBase64(rawJson);
+            if (gz && gz.length <= 390000) {
+                return { data: gz, encoding: 'gzip-b64', count: Object.keys(ad).length };
+            }
+            if (rawJson.length <= 390000) {
+                return { data: rawJson, encoding: 'json', count: Object.keys(ad).length };
+            }
+            return null; // Too large — safely fall back to /entries subcollection
+        } catch (e) {
+            console.warn('[CloudSync] encodeEntriesBundle warning:', e);
+            return null;
+        }
+    }
+
+    async function decodeEntriesBundle(data, encoding) {
+        if (!data || typeof data !== 'string') return null;
+        try {
+            const txt = encoding === 'gzip-b64' ? await gunzipFromBase64(data) : data;
+            const parsed = JSON.parse(txt);
+            return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : null;
+        } catch (e) {
+            console.warn('[CloudSync] decodeEntriesBundle warning:', e);
+            return null;
+        }
+    }
+
     const NOTIF_SUMMARY_KEYS = ['notif_total', 'notif_clear', 'notif_unclear', 'notif_pending', 'notif_suspense'];
     let _notifRefreshTimer = null;
     function scheduleNotifRefresh() {
@@ -712,7 +743,8 @@
             'auditor_id', 'auditor_name', 'auditor_dealer_code', 'auditor_designation',
             'auditor_phone', 'auditor_email', 'auditor_dob', 'auditor_marital_status',
             'audit_number', 'revision_number', 'audit_cancel_count', 'audit_cancel_history',
-            'notif_total', 'notif_clear', 'notif_unclear', 'notif_pending', 'notif_suspense'
+            'notif_total', 'notif_clear', 'notif_unclear', 'notif_pending', 'notif_suspense',
+            'entries_bundle_json', 'entries_bundle_encoding', 'entries_bundle_count', 'entries_bundle_updated_at_ms'
         ];
         const safePatch = {};
         allowedMutable.forEach(k => {
@@ -1571,10 +1603,18 @@
                         updatedAtMs: changes[i].updatedAtMs
                     };
                 }
-                // Update mutable metadata only
+                // Update mutable metadata + packed 1-read entries bundle snapshot
                 step = 'meta_update';
-                const meta = pickMutableMeta(sessionData, auditId, Date.now());
+                const metaTs = Date.now();
+                const meta = pickMutableMeta(sessionData, auditId, metaTs);
                 if (sessionData._clearAuditNumber === true) meta._clearAuditNumber = true;
+                const bundle = await encodeEntriesBundle(sessionData.audit_data || {});
+                if (bundle) {
+                    meta.entries_bundle_json = bundle.data;
+                    meta.entries_bundle_encoding = bundle.encoding;
+                    meta.entries_bundle_count = bundle.count;
+                    meta.entries_bundle_updated_at_ms = metaTs;
+                }
                 await writeAuditMetaUpdate(dealerId, auditId, meta);
                 sessionData._syncedUpdatedAtMs = meta.updatedAtMs;
                 sessionData._entriesLoaded = true;
@@ -1698,23 +1738,43 @@
                     return updated;
                 }
 
-                // Entries changed on server (or not loaded in RAM yet) — fetch on demand once and store ONLY in RAM
+                // Entries changed on server (or not loaded in RAM yet) — prefer the 1-read packed bundle first!
                 const rows = await decodeBaseRows(rd.base_rows_json, rd.base_rows_encoding);
-                const entriesSnap = await window._fbGetDocs(
-                    window._fbCollection(window._fbDb, 'users', dealerId, 'audits', auditId, 'entries')
-                );
-                const auditData = {};
-                const snapMap = {};
-                entriesSnap.forEach(d => {
-                    const ed = d.data() || {};
-                    if (ed.claimNo && !ed.cleared && ed.entry) {
-                        auditData[ed.claimNo] = ed.entry;
-                        snapMap[ed.claimNo] = {
-                            hash: simpleHash(stableStringify(ed.entry)),
-                            updatedAtMs: Number(ed.updatedAtMs || 0)
-                        };
+                let auditData = null;
+                let snapMap = {};
+                const bundleTs = Number(rd.entries_bundle_updated_at_ms || 0);
+                if (rd.entries_bundle_json && typeof rd.entries_bundle_json === 'string') {
+                    const decoded = await decodeEntriesBundle(rd.entries_bundle_json, rd.entries_bundle_encoding);
+                    if (decoded) {
+                        auditData = decoded;
+                        Object.keys(decoded).forEach(cn => {
+                            const ent = decoded[cn];
+                            if (ent && typeof ent === 'object') {
+                                snapMap[cn] = {
+                                    hash: simpleHash(stableStringify(ent)),
+                                    updatedAtMs: bundleTs || remoteTs || 0
+                                };
+                            }
+                        });
                     }
-                });
+                }
+                // Fallback to /entries subcollection ONLY when no valid packed bundle exists (legacy audit)
+                if (!auditData) {
+                    const entriesSnap = await window._fbGetDocs(
+                        window._fbCollection(window._fbDb, 'users', dealerId, 'audits', auditId, 'entries')
+                    );
+                    auditData = {};
+                    entriesSnap.forEach(d => {
+                        const ed = d.data() || {};
+                        if (ed.claimNo && !ed.cleared && ed.entry) {
+                            auditData[ed.claimNo] = ed.entry;
+                            snapMap[ed.claimNo] = {
+                                hash: simpleHash(stableStringify(ed.entry)),
+                                updatedAtMs: Number(ed.updatedAtMs || 0)
+                            };
+                        }
+                    });
+                }
                 const syncedTs = remoteTs || Date.now();
                 metaCache.audits[auditId] = {
                     entriesSnap: snapMap,
