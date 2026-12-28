@@ -8830,14 +8830,6 @@
                     <line x1="12" y1="16" x2="12.01" y2="16"></line>
                 </svg>
                 <span id="dash-suspense-text"></span>
-                <button class="notif-close-btn" title="Dismiss"
-                    onclick="dismissNotif(event,'dash-suspense-notif','dash_suspense_notif')">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-                        stroke-linecap="round">
-                        <line x1="18" y1="6" x2="6" y2="18" />
-                        <line x1="6" y1="6" x2="18" y2="18" />
-                    </svg>
-                </button>
             </div>
 
             <div class="search-with-field" id="dash-search-row">
@@ -13125,10 +13117,13 @@
                     }
 
                     if (notifyOn) {
+                        const shortMonthLabel = (typeof formatShortMonthTitle === 'function')
+                            ? formatShortMonthTitle(idxMeta.month)
+                            : (idxMeta.month || '');
                         if (!hasCounts) {
                             unsyncedKeys.push(key);
-                            if (idxMeta.month && !unsyncedMonths.includes(idxMeta.month)) {
-                                unsyncedMonths.push(idxMeta.month);
+                            if (shortMonthLabel && !unsyncedMonths.includes(shortMonthLabel)) {
+                                unsyncedMonths.push(shortMonthLabel);
                             }
                         } else {
                             countedAudits++;
@@ -13139,8 +13134,8 @@
                             if (p > 0 || u > 0) {
                                 actionUnclear += u;
                                 actionPending += p;
-                                if (!actionMonths.includes(idxMeta.month)) {
-                                    actionMonths.push(idxMeta.month);
+                                if (shortMonthLabel && !actionMonths.includes(shortMonthLabel)) {
+                                    actionMonths.push(shortMonthLabel);
                                     actionMonthKeys.push(key);
                                 } else if (!actionMonthKeys.includes(key)) {
                                     actionMonthKeys.push(key);
@@ -13148,8 +13143,8 @@
                             }
                             if (susp > 0) {
                                 tsuspense += susp;
-                                if (!suspenseMonths.includes(idxMeta.month)) {
-                                    suspenseMonths.push(idxMeta.month);
+                                if (shortMonthLabel && !suspenseMonths.includes(shortMonthLabel)) {
+                                    suspenseMonths.push(shortMonthLabel);
                                 }
                             }
                         }
