@@ -8394,6 +8394,17 @@
             <span id="suspense-notif-text">Loading suspense notifications...</span>
         </div>
 
+        <div id="reopened-notification" class="notification-banner"
+            style="background: rgba(245, 158, 11, 0.10); border: 1px solid rgba(245, 158, 11, 0.35); border-left: 3px solid #d97706; color: #b45309; display: none; cursor: pointer;"
+            onclick="openReopenedNotification()">
+            <svg style="width:16px; height:16px; flex-shrink:0; stroke:currentColor; stroke-width:2; fill:none;"
+                viewBox="0 0 24 24">
+                <polyline points="1 4 1 10 7 10"></polyline>
+                <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+            </svg>
+            <span id="reopened-notif-text">Loading reopened audits...</span>
+        </div>
+
         <div id="mr-toolbar-slot"></div>
         <div class="menu-groups-wrap" id="menu-groups-wrap">
             <div class="menu-group" data-group-id="auditing">
@@ -13016,6 +13027,19 @@
             return pill.outerHTML;
         }
 
+        function openReopenedNotification() {
+            const keys = Array.isArray(window._reopenedNotifKeys) ? window._reopenedNotifKeys : [];
+            if (keys.length === 1 && typeof loadSession === 'function') {
+                return loadSession(keys[0]);
+            }
+            if (typeof openArchive === 'function') {
+                return openArchive(true);
+            }
+            if (typeof openUnclearPendingDashboard === 'function') {
+                return openUnclearPendingDashboard();
+            }
+        }
+
         // --- READ-ONLY DASHBOARD ENGINE ---
         let _notifLoadInFlight = null;
         async function loadDashboardNotifications() {
@@ -13035,6 +13059,10 @@
             let suspenseMonths = [];
             let unsyncedMonths = [];
             let unsyncedKeys = [];
+            let reopenedCount = 0;
+            let reopenedClear = 0; let reopenedUnclear = 0; let reopenedPending = 0;
+            let reopenedMonths = [];
+            let reopenedKeys = [];
 
             const _readEntryForRow = (ad, colMapObj, row) => {
                 if (!ad || !row) return null;
@@ -13156,15 +13184,66 @@
                             }
                         }
                     }
+                } else if (idxMeta.finalized && idxMeta.audit_status === 'reopened') {
+                    // Track reopened audits in their own separate notification group (excluded from All Closed & Drafts)
+                    const shortMonthLabel = (typeof formatShortMonthTitle === 'function')
+                        ? formatShortMonthTitle(idxMeta.month)
+                        : (idxMeta.month || '');
+                    let rClr = 0; let rUnc = 0; let rPen = 0; let rSusp = 0; let rHasCounts = false;
+                    const ramSession = (window._sessionRamCache && window._sessionRamCache.audits && window._sessionRamCache.audits[key]) || null;
+                    const idxHasSummary = idxMeta.notif_total !== undefined && idxMeta.notif_total !== null && Number.isFinite(Number(idxMeta.notif_total));
+                    if (ramSession && ramSession._entriesLoaded === true && ramSession._rowsLoaded !== false) {
+                        const rRows = ramSession.filtered_data && ramSession.filtered_data.length > 0
+                            ? ramSession.filtered_data
+                            : (ramSession.raw_data && ramSession.raw_data.length > 0 ? applyAuditFilter(ramSession.raw_data, ramSession.col_map) : []);
+                        let rAud = 0;
+                        rRows.forEach(row => {
+                            const entry = _readEntryForRow(ramSession.audit_data, ramSession.col_map, row);
+                            if (entry && entry.audited) {
+                                rAud++;
+                                if (isClaimClean(entry.findings)) rClr++;
+                                if (isSuspenseUrgentEntry(entry)) rSusp++;
+                            }
+                        });
+                        rPen = Math.max(0, rRows.length - rAud);
+                        rUnc = Math.max(0, rAud - rClr);
+                        rHasCounts = true;
+                    } else if (idxHasSummary) {
+                        rClr = Math.max(0, Math.floor(Number(idxMeta.notif_clear || 0)));
+                        rUnc = Math.max(0, Math.floor(Number(idxMeta.notif_unclear || 0)));
+                        rPen = Math.max(0, Math.floor(Number(idxMeta.notif_pending || 0)));
+                        rSusp = Math.max(0, Math.floor(Number(idxMeta.notif_suspense || 0)));
+                        rHasCounts = !(Number(idxMeta.notif_total || 0) === 0 && Number(idxMeta.base_row_count || 0) > 0);
+                    }
+                    if (notifyOn) {
+                        reopenedCount++;
+                        reopenedKeys.push(key);
+                        if (shortMonthLabel && !reopenedMonths.includes(shortMonthLabel)) {
+                            reopenedMonths.push(shortMonthLabel);
+                        }
+                        if (rHasCounts) {
+                            reopenedClear += rClr;
+                            reopenedUnclear += rUnc;
+                            reopenedPending += rPen;
+                            if (rSusp > 0) {
+                                tsuspense += rSusp;
+                                if (shortMonthLabel && !suspenseMonths.includes(shortMonthLabel)) {
+                                    suspenseMonths.push(shortMonthLabel);
+                                }
+                            }
+                        }
+                    }
                 } else {
                     pendingDrafts++;
                 }
             }
 
             window._unsyncedNotifKeys = unsyncedKeys;
+            window._reopenedNotifKeys = reopenedKeys;
 
             const banner = document.getElementById('main-notification');
             const suspenseBanner = document.getElementById('suspense-notification');
+            const reopenedBanner = document.getElementById('reopened-notification');
 
             // Update MRS Assigner Notifications (Real-time Integration)
             try {
@@ -13205,6 +13284,18 @@
                 suspenseBanner.style.display = 'flex'; // Permanent — cannot be dismissed
             } else {
                 suspenseBanner.style.display = 'none';
+            }
+
+            // Show separate Reopened Audits notification group
+            if (reopenedBanner) {
+                if (reopenedCount > 0) {
+                    const reMonthsStr = reopenedMonths.join(', ');
+                    document.getElementById('reopened-notif-text').innerHTML = `<strong style="font-size:0.78rem; display:block; margin-bottom:2px; color:#b45309;">Reopened Audits (${reopenedCount})</strong> <span style="color:var(--text-muted);"><b>${reopenedUnclear}</b> Unclear &amp; <b>${reopenedPending}</b> Pending &nbsp;·&nbsp; <b>${reopenedClear}</b> Clear in <b>${reMonthsStr}</b>. Click to view.</span>`;
+                    reopenedBanner.dataset.monthKeys = JSON.stringify(reopenedKeys);
+                    reopenedBanner.style.display = 'flex';
+                } else {
+                    reopenedBanner.style.display = 'none';
+                }
             }
 
             const syncBtnHtml = unsyncedKeys.length > 0
