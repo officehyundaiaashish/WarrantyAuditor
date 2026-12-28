@@ -212,5 +212,15 @@ assert.ok(!html.includes("(_isPwaStandalone() && _isPcDevice()) ? 'flex' : 'none
         global.window = prevWin;
     }
 
+    // Free-plan quota protection: fingerprint ignores timestamps & detects real status changes
+    const fp1 = cloudSync.notifSummaryFingerprint(built);
+    const fpSame = cloudSync.notifSummaryFingerprint(Object.assign({}, built, { updatedAtMs: 999999 }));
+    const fpChanged = cloudSync.notifSummaryFingerprint(Object.assign({}, built, { notif_clear: 91, notif_unclear: 5 }));
+    assert.equal(fp1, fpSame, 'Timestamp-only updates must NOT trigger duplicate Firestore writes');
+    assert.notEqual(fp1, fpChanged, 'Unclear->Clear change MUST produce a new fingerprint to trigger update');
+    const csSrc = fs.readFileSync(path.join(ROOT, 'modules/cloud_sync/cloud_sync.js'), 'utf8');
+    assert.match(csSrc, /_notifSummaryRulesBlocked/, 'Circuit breaker must stop retrying on permission-denied');
+    assert.match(csSrc, /_lastNotifSummaryPushed/, 'Write-dedup cache must skip unchanged summary writes');
+
     console.log('ALL CLOUD SYNC REGRESSION TESTS PASSED');
 })();

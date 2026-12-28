@@ -261,57 +261,112 @@
         return item;
     }
 
+    const _lastNotifSummaryPushed = Object.create(null);
+    let _notifSummaryRulesBlocked = false;
+
+    function notifSummaryFingerprint(item) {
+        if (!item || typeof item !== 'object') return '';
+        return JSON.stringify([
+            item.month || '',
+            item.year || '',
+            item.root_key || '',
+            item.revision_number || 1,
+            !!item.finalized,
+            item.audit_status || '',
+            item.base_row_count || 0,
+            item.notif_total === undefined ? null : item.notif_total,
+            item.notif_clear === undefined ? null : item.notif_clear,
+            item.notif_unclear === undefined ? null : item.notif_unclear,
+            item.notif_pending === undefined ? null : item.notif_pending,
+            item.notif_suspense === undefined ? null : item.notif_suspense
+        ]);
+    }
+
+    function _notifSummaryCacheKey(dealerId, auditId) {
+        return String(dealerId || '') + '|' + String(auditId || '');
+    }
+
+    function _isPermissionDeniedError(err) {
+        return String((err && err.code) || '').toLowerCase() === 'permission-denied';
+    }
+
     async function upsertNotifSummaryItem(dealerId, auditId, sourceMeta) {
+        if (_notifSummaryRulesBlocked) return false;
         if (!isFbReady() || !dealerId || !auditId || !isOwnerMatched(dealerId)) return false;
         if (metaCache.tombstones[auditId]) return false;
         if (typeof window._fbSetDoc !== 'function' || typeof window._fbDoc !== 'function') return false;
         const item = buildNotifSummaryItem(auditId, sourceMeta);
         if (!item) return false;
+        // Skip Firestore write if nothing in this audit's summary actually changed (saves free-plan writes)
+        const ck = _notifSummaryCacheKey(dealerId, auditId);
+        const fp = notifSummaryFingerprint(item);
+        if (_lastNotifSummaryPushed[ck] === fp) return false;
         const nowMs = Math.max(Date.now(), item.updatedAtMs);
-        const ref = window._fbDoc(window._fbDb, 'users', dealerId, NOTIF_SUMMARY_COLLECTION, NOTIF_SUMMARY_DOC_ID);
-        await window._fbSetDoc(ref, {
-            version: 1,
-            dealerID: dealerId,
-            items: { [auditId]: item },
-            updatedAt: new Date(nowMs).toISOString(),
-            updatedAtMs: nowMs,
-            updatedByDevice: getDeviceId()
-        }, { merge: true });
-        return true;
+        try {
+            const ref = window._fbDoc(window._fbDb, 'users', dealerId, NOTIF_SUMMARY_COLLECTION, NOTIF_SUMMARY_DOC_ID);
+            await window._fbSetDoc(ref, {
+                version: 1,
+                dealerID: dealerId,
+                items: { [auditId]: item },
+                updatedAt: new Date(nowMs).toISOString(),
+                updatedAtMs: nowMs,
+                updatedByDevice: getDeviceId()
+            }, { merge: true });
+            _lastNotifSummaryPushed[ck] = fp;
+            return true;
+        } catch (err) {
+            if (_isPermissionDeniedError(err)) _notifSummaryRulesBlocked = true;
+            throw err;
+        }
     }
 
     async function removeNotifSummaryItem(dealerId, auditId) {
+        if (_notifSummaryRulesBlocked) return false;
         if (!isFbReady() || !dealerId || !auditId || !isOwnerMatched(dealerId)) return false;
         if (typeof window._fbUpdateDoc !== 'function' || typeof window._fbDeleteField !== 'function' || typeof window._fbDoc !== 'function') return false;
         // Skip dot-notation field delete if auditId itself contains '.' to avoid nested path errors
         if (String(auditId).includes('.')) return false;
+        const ck = _notifSummaryCacheKey(dealerId, auditId);
         const nowMs = Date.now();
-        const ref = window._fbDoc(window._fbDb, 'users', dealerId, NOTIF_SUMMARY_COLLECTION, NOTIF_SUMMARY_DOC_ID);
-        await window._fbUpdateDoc(ref, {
-            ['items.' + auditId]: window._fbDeleteField(),
-            updatedAt: new Date(nowMs).toISOString(),
-            updatedAtMs: nowMs,
-            updatedByDevice: getDeviceId()
-        });
-        return true;
+        try {
+            const ref = window._fbDoc(window._fbDb, 'users', dealerId, NOTIF_SUMMARY_COLLECTION, NOTIF_SUMMARY_DOC_ID);
+            await window._fbUpdateDoc(ref, {
+                ['items.' + auditId]: window._fbDeleteField(),
+                updatedAt: new Date(nowMs).toISOString(),
+                updatedAtMs: nowMs,
+                updatedByDevice: getDeviceId()
+            });
+            delete _lastNotifSummaryPushed[ck];
+            return true;
+        } catch (err) {
+            if (_isPermissionDeniedError(err)) _notifSummaryRulesBlocked = true;
+            throw err;
+        }
     }
 
     async function syncNotifSummaryFromIndex(indexObj) {
         const dealerId = getDealerId();
         if (!isFbReady() || !dealerId || !isOwnerMatched(dealerId)) return { ok: false, count: 0 };
         if (typeof window._fbSetDoc !== 'function' || typeof window._fbDoc !== 'function') return { ok: false, count: 0 };
+        // Explicit user-triggered Sync Once retries even if rules were previously unpublished
+        _notifSummaryRulesBlocked = false;
         const src = indexObj || window.dbIndex || {};
         const items = {};
+        const newFps = {};
         let count = 0;
         Object.keys(src).forEach(auditId => {
             if (!auditId || metaCache.tombstones[auditId]) return;
             const built = buildNotifSummaryItem(auditId, src[auditId]);
-            if (built) {
-                items[auditId] = built;
-                count++;
-            }
+            if (!built) return;
+            const ck = _notifSummaryCacheKey(dealerId, auditId);
+            const fp = notifSummaryFingerprint(built);
+            // Only send audits whose summary is new or changed (0 wasted writes)
+            if (_lastNotifSummaryPushed[ck] === fp) return;
+            items[auditId] = built;
+            newFps[ck] = fp;
+            count++;
         });
-        if (count === 0) return { ok: true, count: 0 };
+        if (count === 0) return { ok: true, count: 0, skipped: true };
         const nowMs = Date.now();
         try {
             const ref = window._fbDoc(window._fbDb, 'users', dealerId, NOTIF_SUMMARY_COLLECTION, NOTIF_SUMMARY_DOC_ID);
@@ -323,8 +378,10 @@
                 updatedAtMs: nowMs,
                 updatedByDevice: getDeviceId()
             }, { merge: true });
+            Object.keys(newFps).forEach(ck => { _lastNotifSummaryPushed[ck] = newFps[ck]; });
             return { ok: true, count };
         } catch (err) {
+            if (_isPermissionDeniedError(err)) _notifSummaryRulesBlocked = true;
             console.warn('[CloudSync] Notif summary bulk sync warning:', err);
             return { ok: false, count: 0, error: err };
         }
@@ -345,6 +402,13 @@
             const total = hasTotal ? Math.max(0, Math.floor(Number(it.notif_total))) : -1;
             const validSummary = hasTotal && !(total === 0 && expectedRows > 0);
             const itemTs = Math.max(0, Math.floor(Number(it.updatedAtMs || 0)));
+            // Record server state so this device skips redundant writes when values match
+            if (dealerId && validSummary) {
+                const _builtRemote = buildNotifSummaryItem(auditId, it);
+                if (_builtRemote) {
+                    _lastNotifSummaryPushed[_notifSummaryCacheKey(dealerId, auditId)] = notifSummaryFingerprint(_builtRemote);
+                }
+            }
             const existing = window.dbIndex[auditId];
             if (!existing) {
                 const stub = {
@@ -2136,6 +2200,7 @@
         NOTIF_SUMMARY_COLLECTION,
         NOTIF_SUMMARY_DOC_ID,
         buildNotifSummaryItem,
+        notifSummaryFingerprint,
         applyRemoteNotifSummary,
         syncNotifSummaryFromIndex
     };
