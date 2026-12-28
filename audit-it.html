@@ -12217,7 +12217,7 @@
                                         onSuccess();
                                     } catch (err) {
                                         showLoader(false);
-                                        showAppAlert("Failed to save Master PIN to server: " + err.message);
+                                        showAppAlert(getFriendlyFirebaseError(err, "Unable to save Master PIN right now. Please try again."));
                                     }
                                 });
                             });
@@ -12230,7 +12230,7 @@
                     }
                 } catch (e) {
                     showLoader(false);
-                    showAppAlert("Backend verification failed: " + e.message);
+                    showAppAlert(getFriendlyFirebaseError(e, "Unable to verify right now. Please try again."));
                 }
             });
         }
@@ -12250,7 +12250,7 @@
                             showAppAlert("Master PIN updated on server.");
                         } catch (err) {
                             showLoader(false);
-                            showAppAlert("Failed to update Master PIN: " + err.message);
+                            showAppAlert(getFriendlyFirebaseError(err, "Unable to update Master PIN right now. Please try again."));
                         }
                     });
                 });
@@ -12428,7 +12428,7 @@
                 document.body.removeChild(dlAnchorElem);
                 setTimeout(() => URL.revokeObjectURL(blobUrl), 15000);
                 showAppAlert("Backup downloaded successfully.");
-            } catch (e) { showAppAlert("Backup failed: " + e.message); }
+            } catch (e) { console.warn('Backup failed:', e); showAppAlert("Unable to complete backup right now. Please try again."); }
             showLoader(false);
         }
         function restoreDatabase(event) {
@@ -14315,7 +14315,7 @@
                             if (typeof window._recordOpsExternal === 'function') window._recordOpsExternal('JC Counter');
                         } catch (jcErr) {
                             showLoader(false);
-                            return showAppAlert('Could not allocate next Job Card number from server: ' + (jcErr && jcErr.message ? jcErr.message : jcErr));
+                            return showAppAlert(getFriendlyFirebaseError(jcErr, 'Unable to assign a Job Card number right now. Please check your connection and try again.'));
                         }
                     } else {
                         showLoader(false);
@@ -14358,7 +14358,7 @@
                     showToast(`${filteredData.length} claims loaded (filtered).`, 'success', 3000);
                     { const _wt = document.getElementById('workspace-title'); _wt.innerText = formatShortMonthTitle(periodString); _wt.title = periodString; } showLoader(false); showScreen('screen-workspace'); updateStats(); renderTablePage();
 
-                } catch (err) { showLoader(false); showAppAlert(err.message); }
+                } catch (err) { showLoader(false); console.warn('Action error:', err); showAppAlert(toFriendlySaveError(err && err.message ? err.message : err)); }
             }; setTimeout(() => reader.readAsArrayBuffer(fileInput.files[0]), 50);
         }
 
@@ -15657,7 +15657,7 @@
                     onClose: () => showScreen('screen-menu')
                 });
             } catch (e) {
-                showAppAlert("Failed to close audit: " + (e.message || e));
+                showAppAlert(toFriendlySaveError(e && e.message ? e.message : e));
             } finally {
                 showLoader(false);
             }
@@ -15703,7 +15703,7 @@
                 showAppAlert("Audit saved as Draft. Your data is safe and can be resumed anytime.");
                 showScreen('screen-menu');
             } catch (e) {
-                showAppAlert("Failed to save draft: " + (e.message || e));
+                showAppAlert(toFriendlySaveError(e && e.message ? e.message : e));
             } finally {
                 showLoader(false);
             }
@@ -15796,7 +15796,7 @@ Upload the correct file.`);
                         }
 
                         onSuccess(filtJd, cm);
-                    } catch (err) { showLoader(false); showAppAlert('Failed: ' + err.message); }
+                    } catch (err) { showLoader(false); console.warn('Action failed:', err); showAppAlert(getFriendlyFirebaseError(err, 'Unable to complete this action right now. Please try again.')); }
                 };
                 rdr.readAsArrayBuffer(file);
             };
@@ -15853,7 +15853,7 @@ Upload the correct file.`);
                 }
             } catch (e) {
                 showLoader(false);
-                showAppAlert("Refresh failed: " + e.message);
+                showAppAlert(getFriendlyFirebaseError(e, "Unable to refresh right now. Please try again."));
             }
         }
 
@@ -16533,7 +16533,7 @@ Upload the correct file.`);
                                 const res = await window.CloudSyncModule.commitAuditChanges(key, cancelledObj, prevAd);
                                 if (!res || !res.ok) {
                                     showLoader(false);
-                                    const refTag = (res && (res.code || res.step)) ? ` (${[res.step, res.code].filter(Boolean).join(': ')})` : '';
+                                    const refTag = '';
                                     const friendly = (res && res.error)
                                         ? toFriendlySaveError(res.error) + refTag
                                         : "The server could not cancel this audit number right now. Please try again." + refTag;
@@ -16563,7 +16563,7 @@ Upload the correct file.`);
                             openArchive(true);
                         } catch (e) {
                             showLoader(false);
-                            showAppAlert("Failed: " + e.message);
+                            showAppAlert(getFriendlyFirebaseError(e, "Unable to complete this action right now. Please try again."));
                         }
                     }
                 );
@@ -16606,7 +16606,7 @@ Upload the correct file.`);
                             const res = await window.CloudSyncModule.commitAuditChanges(key, reopenedObj, prevAd);
                             if (!res || !res.ok) {
                                 showLoader(false);
-                                const refTag = (res && (res.code || res.step)) ? ` (${[res.step, res.code].filter(Boolean).join(': ')})` : '';
+                                const refTag = '';
                                 const friendly = (res && res.error)
                                     ? toFriendlySaveError(res.error) + refTag
                                     : "The server could not approve reopening this audit right now. Please check your connection and try again." + refTag;
@@ -17396,13 +17396,13 @@ Upload the correct file.`);
 
                         doc.save(fileName + ".pdf");
                     } catch (e) {
-                        showAppAlert("Failed: " + e.message);
+                        showAppAlert(getFriendlyFirebaseError(e, "Unable to complete this action right now. Please try again."));
                     } finally {
                         btn.innerHTML = originalHTML;
                         btn.disabled = false;
                     }
                 }
-            } catch (e) { showAppAlert("Failed: " + e.message); } finally { showLoader(false); }
+            } catch (e) { showAppAlert(getFriendlyFirebaseError(e, "Unable to complete this action right now. Please try again.")); } finally { showLoader(false); }
         }
 
         // --- CUSTOM CODES & CHART ENGINE ---
@@ -17775,7 +17775,7 @@ Upload the correct file.`);
                 showToast('Backup successful!', 'success', 3000);
             } catch (e) {
                 if (btn) btn.classList.remove('syncing');
-                showToast('Backup failed: ' + e.message, 'danger', 4000);
+                showToast('Backup could not be completed. Please try again.', 'danger', 4000);
             }
         }
 
@@ -17818,7 +17818,7 @@ Upload the correct file.`);
                 }
             } catch (e) {
                 if (btn) btn.classList.remove('loading');
-                showToast('Restore failed: ' + e.message, 'danger', 4000);
+                showToast('Restore could not be completed. Please try again.', 'danger', 4000);
             }
         }
 
@@ -17867,10 +17867,10 @@ Upload the correct file.`);
                         if (p1 !== p2) return showAppAlert("Passphrases do not match.");
                         showLoader(true);
                         try { const e = await encryptToken(tok, p1); localStorage.setItem('gist_token_enc', e); _gistPassCache = p1; document.getElementById('gist-token-input').value = ''; showLoader(false); initGistUI(); showAppAlert('Connected as @' + u.login + '. Token encrypted with AES-256. Raw token never stored.'); }
-                        catch (e) { showLoader(false); showAppAlert("Encryption failed: " + e.message); }
+                        catch (e) { showLoader(false); console.warn('Encryption failed:', e); showAppAlert("Unable to encrypt backup right now. Please try again."); }
                     });
                 });
-            } catch (e) { showLoader(false); showAppAlert("Connection Failed: " + e.message); }
+            } catch (e) { showLoader(false); console.warn('Connection failed:', e); showAppAlert("Unable to connect right now. Please check your internet connection and try again."); }
         }
 
         async function syncToGist(alert) {
@@ -17902,7 +17902,7 @@ Upload the correct file.`);
                 if (!res.ok) { const e = await res.json(); throw new Error(e.message || 'API error'); }
                 const j = await res.json(); localStorage.setItem('gist_id', j.id); localStorage.setItem('gist_last_sync', ds); localStorage.setItem('gist_last_sync_iso', new Date().toISOString()); localStorage.removeItem('gist_dirty_flag');
                 if (alert) { showLoader(false); initGistUI(); showAppAlert('Upload Successful! ' + ds); } else initGistUI();
-            } catch (e) { if (alert) { showLoader(false); showAppAlert("Upload Failed: " + e.message); } }
+            } catch (e) { if (alert) { showLoader(false); console.warn('Upload failed:', e); showAppAlert("Upload could not be completed. Please try again."); } }
         }
 
         async function restoreFromGist() {
@@ -17935,7 +17935,7 @@ Upload the correct file.`);
                     for (let k in data) { if (k === '_secConfig') localStorage.setItem('auditor_sec', data[k]); else if (k === '_autosync') localStorage.setItem('gist_autosync', data[k]); else if (k === '_theme') { localStorage.setItem('auditor_theme', data[k]); applyTheme(data[k]); } else if (k === '_accentId') { if (data[k]) localStorage.setItem('auditor_accent_id', data[k]); } else if (k === '_accentMode') { if (data[k]) localStorage.setItem('auditor_accent_mode', data[k]); } else if (k === '_customCodes') { localStorage.setItem('auditor_custom_codes', data[k]); } else if (k === '_supabaseConfig') { if (data[k]) localStorage.setItem('supabase_config_v1', typeof data[k] === 'string' ? data[k] : JSON.stringify(data[k])); } else if (k === 'freight_claims_ledger') { await saveFreightLedgerFromRestore(data[k]); } else await localforage.setItem(k, data[k]); }
                     localStorage.setItem('gist_id', gid);
                     showLoader(false); showAppAlert("Restore Successful! App will reload."); setTimeout(() => window.location.reload(), 2000);
-                } catch (e) { showLoader(false); showAppAlert("Restore Failed: " + e.message); }
+                } catch (e) { showLoader(false); console.warn('Restore failed:', e); showAppAlert("Restore could not be completed. Please try again."); }
             });
         }
 
@@ -17951,7 +17951,7 @@ Upload the correct file.`);
                         const res = await fetch('https://api.github.com/gists/' + gid, { method: 'PATCH', headers: { 'Authorization': 'token ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ files: { 'auditor_backup.json': null } }) }); bumpRate();
                         if (!res.ok) { const e = await res.json(); throw new Error(e.message || 'Delete failed'); }
                         localStorage.removeItem('gist_last_sync'); localStorage.removeItem('gist_id'); showLoader(false); initGistUI(); showAppAlert("Cloud backup file deleted. Local data is safe.");
-                    } catch (e) { showLoader(false); showAppAlert("Delete Failed: " + e.message); }
+                    } catch (e) { showLoader(false); console.warn('Delete failed:', e); showAppAlert("Unable to delete right now. Please try again."); }
                 });
             });
         }
@@ -19717,7 +19717,7 @@ Upload the correct file.`);
                 await loadAuditorProfiles(true, false);
                 showAppAlert("Edit approval request sent to Master Admin.");
             } catch (err) {
-                showAppAlert("Failed to submit edit request: " + (err.message || err));
+                showAppAlert(getFriendlyFirebaseError(err, "Unable to submit edit request right now. Please try again."));
             } finally {
                 showLoader(false);
             }
@@ -19893,7 +19893,7 @@ Upload the correct file.`);
                 container.innerHTML = listHtml;
                 window._adminAudReqCache = { atMs: Date.now(), html: listHtml };
             } catch (err) {
-                container.innerHTML = `<div style="color:var(--danger); font-size:0.8rem;">Failed to load requests: ${escapeHtml(err.message || err)}</div>`;
+                container.innerHTML = `<div style="color:var(--danger); font-size:0.8rem;">Unable to load requests right now. Please try again.</div>`;
             }
         }
 
@@ -19912,7 +19912,7 @@ Upload the correct file.`);
                 await loadUserCardAuditors(dealerId, false);
                 showAppAlert(`Approved 1 edit for ${auditorId} (${dealerId}).`);
             } catch (err) {
-                showAppAlert("Approval failed: " + (err.message || err));
+                showAppAlert(getFriendlyFirebaseError(err, "Unable to approve edit request right now. Please try again."));
             } finally {
                 showLoader(false);
             }
@@ -19935,7 +19935,7 @@ Upload the correct file.`);
                 await loadUserCardAuditors(dealerId, false);
                 showAppAlert(`Rejected edit request and kept ${auditorId} locked.`);
             } catch (err) {
-                showAppAlert("Reject failed: " + (err.message || err));
+                showAppAlert(getFriendlyFirebaseError(err, "Unable to reject edit request right now. Please try again."));
             } finally {
                 showLoader(false);
             }
@@ -19962,7 +19962,7 @@ Upload the correct file.`);
                 window._adminUserAuditorsCache[dealerId] = { atMs: Date.now(), auditors };
                 _renderUserCardAuditors(dealerId, auditors);
             } catch (err) {
-                listEl.innerHTML = `<div style="font-size:0.75rem;color:var(--danger);">Unable to load auditor profiles: ${escapeHtml(err.message || err)}</div>`;
+                listEl.innerHTML = `<div style="font-size:0.75rem;color:var(--danger);">Unable to load auditor profiles right now. Please try again.</div>`;
             }
         }
 
@@ -19976,7 +19976,7 @@ Upload the correct file.`);
                     await loadUserCardAuditors(dealerId, false);
                     showAppAlert(`Deleted auditor profile ${auditorId}.`);
                 } catch (err) {
-                    showAppAlert("Failed to delete auditor profile: " + (err.message || err));
+                    showAppAlert(getFriendlyFirebaseError(err, "Unable to delete auditor profile right now. Please try again."));
                 } finally {
                     showLoader(false);
                 }

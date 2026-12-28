@@ -964,7 +964,7 @@
                     if (userData.status === 'blocked') {
                         try { await window._fbAuth.signOut(); } catch (_) {}
                         hideLoading();
-                        showError('login-error', "Your account has been blocked. Please contact your administrator.");
+                        showError('login-error', "Access could not be verified. Please contact your administrator.");
                         return;
                     }
 
@@ -1150,7 +1150,7 @@
                 }
 
                 if (!secretToValidate) {
-                    showError('totp-error', "Error retrieving secret.");
+                    showError('totp-error', "Unable to verify code right now. Please try again.");
                     hideLoading();
                     return;
                 }
