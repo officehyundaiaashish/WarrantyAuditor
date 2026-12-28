@@ -21523,50 +21523,87 @@ Upload the correct file.`);
     </script>
 
     <!-- Internal Session Read / Write / Delete Monitor Dialog -->
-    <div id="session-ops-modal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,0.45);align-items:center;justify-content:center;padding:16px;">
-        <div class="ops-modal-card" style="width:100%;max-width:520px;max-height:85vh;display:flex;flex-direction:column;border-radius:14px;background:var(--surface,#ffffff);color:var(--text-main,#0f172a);border:1px solid var(--border,#cbd5e1);box-shadow:0 20px 50px rgba(0,0,0,0.28);overflow:hidden;">
-            <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--border,#e2e8f0);">
+    <div id="session-ops-modal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,0.48);backdrop-filter:blur(3px);align-items:center;justify-content:center;padding:16px;">
+        <div class="ops-modal-card" style="width:100%;max-width:540px;max-height:88vh;display:flex;flex-direction:column;border-radius:16px;background:var(--surface,#ffffff);color:var(--text-main,#0f172a);border:1px solid var(--border,#cbd5e1);box-shadow:0 24px 60px rgba(0,0,0,0.3);overflow:hidden;">
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--border,#e2e8f0);">
                 <div>
-                    <div style="font-size:0.95rem;font-weight:700;">Session Data Usage</div>
-                    <div id="ops-started-at" style="font-size:0.72rem;color:var(--text-muted,#64748b);">Since load</div>
+                    <div style="font-size:1rem;font-weight:800;letter-spacing:-0.01em;">Data Usage &amp; Daily Quota</div>
+                    <div id="ops-started-at" style="font-size:0.72rem;color:var(--text-muted,#64748b);margin-top:1px;">Since load</div>
                 </div>
                 <div style="display:flex;gap:8px;">
-                    <button id="ops-reset-btn" type="button" style="padding:5px 10px;border-radius:8px;border:1px solid var(--border,#cbd5e1);background:transparent;color:var(--text-main,#0f172a);font-size:0.75rem;font-weight:600;cursor:pointer;">Reset</button>
-                    <button id="ops-close-btn" type="button" style="padding:5px 10px;border-radius:8px;border:none;background:var(--primary,#2563eb);color:#fff;font-size:0.75rem;font-weight:600;cursor:pointer;">Close</button>
+                    <button id="ops-reset-btn" type="button" style="padding:6px 11px;border-radius:8px;border:1px solid var(--border,#cbd5e1);background:transparent;color:var(--text-main,#0f172a);font-size:0.74rem;font-weight:600;cursor:pointer;">Reset Session</button>
+                    <button id="ops-close-btn" type="button" style="padding:6px 13px;border-radius:8px;border:none;background:var(--primary,#2563eb);color:#fff;font-size:0.74rem;font-weight:700;cursor:pointer;">Close</button>
                 </div>
             </div>
-            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:14px 16px;">
-                <div style="padding:10px;border-radius:10px;background:rgba(37,99,235,0.08);text-align:center;">
-                    <div style="font-size:0.7rem;color:#2563eb;font-weight:700;text-transform:uppercase;">Reads</div>
-                    <div id="ops-total-r" style="font-size:1.35rem;font-weight:800;color:#2563eb;">0</div>
+
+            <div style="padding:14px 18px 0;font-size:0.69rem;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-muted,#64748b);">Current Session</div>
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:8px 18px 10px;">
+                <div style="padding:11px 10px;border-radius:12px;background:rgba(37,99,235,0.08);border:1px solid rgba(37,99,235,0.16);text-align:center;">
+                    <div style="font-size:0.68rem;color:#2563eb;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;">Reads</div>
+                    <div id="ops-total-r" style="font-size:1.4rem;font-weight:800;color:#2563eb;line-height:1.25;">0</div>
                 </div>
-                <div style="padding:10px;border-radius:10px;background:rgba(22,163,74,0.08);text-align:center;">
-                    <div style="font-size:0.7rem;color:#16a34a;font-weight:700;text-transform:uppercase;">Writes</div>
-                    <div id="ops-total-w" style="font-size:1.35rem;font-weight:800;color:#16a34a;">0</div>
+                <div style="padding:11px 10px;border-radius:12px;background:rgba(22,163,74,0.08);border:1px solid rgba(22,163,74,0.16);text-align:center;">
+                    <div style="font-size:0.68rem;color:#16a34a;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;">Writes</div>
+                    <div id="ops-total-w" style="font-size:1.4rem;font-weight:800;color:#16a34a;line-height:1.25;">0</div>
                 </div>
-                <div style="padding:10px;border-radius:10px;background:rgba(220,38,38,0.08);text-align:center;">
-                    <div style="font-size:0.7rem;color:#dc2626;font-weight:700;text-transform:uppercase;">Deletes</div>
-                    <div id="ops-total-d" style="font-size:1.35rem;font-weight:800;color:#dc2626;">0</div>
+                <div style="padding:11px 10px;border-radius:12px;background:rgba(220,38,38,0.08);border:1px solid rgba(220,38,38,0.16);text-align:center;">
+                    <div style="font-size:0.68rem;color:#dc2626;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;">Deletes</div>
+                    <div id="ops-total-d" style="font-size:1.4rem;font-weight:800;color:#dc2626;line-height:1.25;">0</div>
                 </div>
             </div>
-            <div id="ops-breakdown" style="padding:0 16px 10px;font-size:0.73rem;color:var(--text-muted,#64748b);display:flex;flex-wrap:wrap;gap:8px 14px;"></div>
-            <div style="margin:0 16px 10px;padding:10px 12px;border-radius:10px;border:1px solid var(--border,#e2e8f0);background:var(--bg-base,#f8fafc);">
-                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
+            <div id="ops-breakdown" style="padding:0 18px 12px;font-size:0.71rem;color:var(--text-muted,#64748b);display:grid;grid-template-columns:repeat(3,1fr);gap:6px;"></div>
+
+            <div style="margin:0 18px 12px;padding:12px 14px;border-radius:12px;border:1px solid var(--border,#e2e8f0);background:var(--bg-base,#f8fafc);">
+                <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:8px;">
                     <div>
-                        <div style="font-size:0.74rem;font-weight:700;">Overall for ID: <span id="ops-overall-id">—</span></div>
-                        <div id="ops-overall-start" style="font-size:0.68rem;color:var(--text-muted,#64748b);">Since —</div>
+                        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                            <span style="font-size:0.74rem;font-weight:800;text-transform:uppercase;letter-spacing:0.04em;">Daily Quota</span>
+                            <span id="ops-overall-id" style="font-size:0.7rem;font-weight:800;font-family:ui-monospace,Consolas,monospace;padding:1px 7px;border-radius:999px;background:rgba(37,99,235,0.12);color:#2563eb;">—</span>
+                        </div>
+                        <div id="ops-overall-start" style="font-size:0.68rem;color:var(--text-muted,#64748b);margin-top:2px;">Tracking since —</div>
                     </div>
-                    <button id="ops-reset-overall-btn" type="button" style="padding:3px 8px;border-radius:6px;border:1px solid var(--border,#cbd5e1);background:transparent;color:var(--text-main,#0f172a);font-size:0.68rem;font-weight:600;cursor:pointer;">Reset Overall</button>
+                    <button id="ops-reset-overall-btn" type="button" style="padding:4px 9px;border-radius:7px;border:1px solid var(--border,#cbd5e1);background:var(--surface,#fff);color:var(--text-main,#0f172a);font-size:0.68rem;font-weight:700;cursor:pointer;flex-shrink:0;">Reset Overall</button>
                 </div>
-                <div style="display:flex;gap:14px;font-size:0.76rem;font-weight:700;flex-wrap:wrap;">
-                    <span style="color:#2563eb;">Reads: <b id="ops-overall-r">0</b> <span id="ops-overall-r-pct" style="font-weight:600;opacity:0.8;"></span></span>
-                    <span style="color:#16a34a;">Writes: <b id="ops-overall-w">0</b> <span id="ops-overall-w-pct" style="font-weight:600;opacity:0.8;"></span></span>
-                    <span style="color:#dc2626;">Deletes: <b id="ops-overall-d">0</b> <span id="ops-overall-d-pct" style="font-weight:600;opacity:0.8;"></span></span>
+
+                <div style="display:flex;flex-direction:column;gap:8px;">
+                    <div>
+                        <div style="display:flex;justify-content:space-between;font-size:0.73rem;font-weight:700;margin-bottom:3px;">
+                            <span style="color:#2563eb;">Reads</span>
+                            <span><b id="ops-overall-r">0</b> <span style="color:var(--text-muted,#64748b);font-weight:600;">/ 50,000</span> <span id="ops-overall-r-pct" style="font-weight:700;color:#2563eb;"></span></span>
+                        </div>
+                        <div style="height:6px;border-radius:999px;background:rgba(148,163,184,0.22);overflow:hidden;">
+                            <div id="ops-overall-r-bar" style="height:100%;width:0%;border-radius:999px;background:#2563eb;transition:width 0.25s ease;"></div>
+                        </div>
+                    </div>
+                    <div>
+                        <div style="display:flex;justify-content:space-between;font-size:0.73rem;font-weight:700;margin-bottom:3px;">
+                            <span style="color:#16a34a;">Writes</span>
+                            <span><b id="ops-overall-w">0</b> <span style="color:var(--text-muted,#64748b);font-weight:600;">/ 20,000</span> <span id="ops-overall-w-pct" style="font-weight:700;color:#16a34a;"></span></span>
+                        </div>
+                        <div style="height:6px;border-radius:999px;background:rgba(148,163,184,0.22);overflow:hidden;">
+                            <div id="ops-overall-w-bar" style="height:100%;width:0%;border-radius:999px;background:#16a34a;transition:width 0.25s ease;"></div>
+                        </div>
+                    </div>
+                    <div>
+                        <div style="display:flex;justify-content:space-between;font-size:0.73rem;font-weight:700;margin-bottom:3px;">
+                            <span style="color:#dc2626;">Deletes</span>
+                            <span><b id="ops-overall-d">0</b> <span style="color:var(--text-muted,#64748b);font-weight:600;">/ 20,000</span> <span id="ops-overall-d-pct" style="font-weight:700;color:#dc2626;"></span></span>
+                        </div>
+                        <div style="height:6px;border-radius:999px;background:rgba(148,163,184,0.22);overflow:hidden;">
+                            <div id="ops-overall-d-bar" style="height:100%;width:0%;border-radius:999px;background:#dc2626;transition:width 0.25s ease;"></div>
+                        </div>
+                    </div>
                 </div>
-                <div style="font-size:0.66rem;color:var(--text-muted,#64748b);margin-top:4px;">Persists per ID across logout/refresh · Auto-resets daily at <b>1:30 PM IST</b> (midnight PT).</div>
+
+                <div style="margin-top:10px;padding:7px 10px;border-radius:8px;background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.28);font-size:0.7rem;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                    <span style="font-weight:700;color:#b45309;">Next Reset (IST)</span>
+                    <span id="ops-next-reset" style="font-weight:800;color:var(--text-main,#0f172a);">—</span>
+                </div>
+                <div style="font-size:0.65rem;color:var(--text-muted,#64748b);margin-top:5px;">Saved locally per ID across logout &amp; refresh · Auto-resets daily at midnight PT (~1:30 PM IST).</div>
             </div>
-            <div style="padding:8px 16px;font-size:0.72rem;font-weight:700;color:var(--text-muted,#64748b);border-top:1px solid var(--border,#e2e8f0);border-bottom:1px solid var(--border,#e2e8f0);">Recent Operations (latest 40)</div>
-            <div id="ops-log-list" style="padding:8px 16px 14px;overflow-y:auto;font-size:0.72rem;font-family:ui-monospace,Consolas,monospace;display:flex;flex-direction:column;gap:5px;"></div>
+
+            <div style="padding:8px 18px;font-size:0.69rem;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-muted,#64748b);border-top:1px solid var(--border,#e2e8f0);border-bottom:1px solid var(--border,#e2e8f0);">Recent Operations (latest 40)</div>
+            <div id="ops-log-list" style="padding:8px 18px 14px;overflow-y:auto;font-size:0.71rem;font-family:ui-monospace,Consolas,monospace;display:flex;flex-direction:column;gap:5px;"></div>
         </div>
     </div>
 
@@ -21593,20 +21630,47 @@ Upload the correct file.`);
                     if (typeof window._getFbOverallStats === 'function') {
                         const ov = window._getFbOverallStats();
                         const lim = ov.limits || { reads: 50000, writes: 20000, deletes: 20000 };
-                        const pct = (v, m) => m > 0 ? `(${Math.min(999, (v / m) * 100).toFixed(1)}% of ${(m / 1000)}K)` : '';
+                        const pctNum = (v, m) => m > 0 ? Math.min(100, (v / m) * 100) : 0;
+                        const pctTxt = (v, m) => m > 0 ? `(${Math.min(999, (v / m) * 100).toFixed(1)}%)` : '';
+                        const barColor = (p, base) => p >= 90 ? '#dc2626' : (p >= 70 ? '#d97706' : base);
+                        const applyBar = (barId, pctId, val, max, base) => {
+                            const p = pctNum(val, max);
+                            const col = barColor(p, base);
+                            const barEl = document.getElementById(barId);
+                            if (barEl) { barEl.style.width = `${p.toFixed(1)}%`; barEl.style.background = col; }
+                            const pEl = document.getElementById(pctId);
+                            if (pEl) { pEl.textContent = pctTxt(val, max); pEl.style.color = col; }
+                        };
+                        const rVal = Number(ov.reads || 0), wVal = Number(ov.writes || 0), dVal = Number(ov.deletes || 0);
                         setTxt('ops-overall-id', ov.ownerId || '—');
                         setTxt('ops-overall-start', 'Tracking since ' + (ov.startedAt || '—'));
-                        setTxt('ops-overall-r', Number(ov.reads || 0).toLocaleString());
-                        setTxt('ops-overall-w', Number(ov.writes || 0).toLocaleString());
-                        setTxt('ops-overall-d', Number(ov.deletes || 0).toLocaleString());
-                        setTxt('ops-overall-r-pct', pct(Number(ov.reads || 0), lim.reads));
-                        setTxt('ops-overall-w-pct', pct(Number(ov.writes || 0), lim.writes));
-                        setTxt('ops-overall-d-pct', pct(Number(ov.deletes || 0), lim.deletes));
+                        setTxt('ops-overall-r', rVal.toLocaleString());
+                        setTxt('ops-overall-w', wVal.toLocaleString());
+                        setTxt('ops-overall-d', dVal.toLocaleString());
+                        applyBar('ops-overall-r-bar', 'ops-overall-r-pct', rVal, lim.reads, '#2563eb');
+                        applyBar('ops-overall-w-bar', 'ops-overall-w-pct', wVal, lim.writes, '#16a34a');
+                        applyBar('ops-overall-d-bar', 'ops-overall-d-pct', dVal, lim.deletes, '#dc2626');
+
+                        // Compute exact next Firestore daily quota reset (08:00 UTC = 1:30 PM IST standard)
+                        const now = new Date();
+                        const nextReset = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 8, 0, 0));
+                        if (nextReset.getTime() <= now.getTime()) nextReset.setUTCDate(nextReset.getUTCDate() + 1);
+                        const diffMs = Math.max(0, nextReset.getTime() - now.getTime());
+                        const hrs = Math.floor(diffMs / 3600000);
+                        const mins = Math.floor((diffMs % 3600000) / 60000);
+                        const resetFmt = nextReset.toLocaleString('en-IN', {
+                            timeZone: 'Asia/Kolkata',
+                            day: '2-digit', month: 'short', year: 'numeric',
+                            hour: 'numeric', minute: '2-digit', hour12: true
+                        });
+                        setTxt('ops-next-reset', `${resetFmt} IST · in ${hrs}h ${mins}m`);
                     }
                     const br = document.getElementById('ops-breakdown');
                     if (br) {
                         const bt = st.byType || {};
-                        br.innerHTML = Object.keys(bt).map(k => `<span><b>${esc(k)}</b>: ${bt[k]}</span>`).join('');
+                        br.innerHTML = Object.keys(bt).map(k =>
+                            `<div style="padding:4px 8px;border-radius:7px;background:var(--bg-base,#f8fafc);border:1px solid var(--border,#e2e8f0);display:flex;justify-content:space-between;gap:6px;"><span>${esc(k)}</span><b style="color:var(--text-main,#0f172a);">${bt[k]}</b></div>`
+                        ).join('');
                     }
                     const ll = document.getElementById('ops-log-list');
                     if (ll) {
