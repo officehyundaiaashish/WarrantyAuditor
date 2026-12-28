@@ -14067,17 +14067,17 @@
                 ].filter(Boolean).join(' · ');
                 const auditMonthLabel = dashClaimMonthMap[claimNo] || '-';
                 tr.innerHTML = `
-                    <td>${claimNo}</td>
+                    <td>${escapeHtml(claimNo)}</td>
                     <td class="audit-month"></td>
                     <td><div class="audit-status">${statusHtml}</div></td>
                     <td class="claim-status">${dashClaimStatusHtml}</td>
-                    <td>${row[dashColMap.ro_no] || '-'}</td>
-                    <td class="claim-reg-no">${getNdmsRegNo(row, dashColMap) || '-'}</td>
-                    <td>${row[dashColMap.claim_type] || '-'}</td>
-                    <td>${row[dashColMap.causal_part] || '-'}</td>
-                    <td class="claim-part-desc" style="color:var(--text-muted);">${row[dashColMap.part_desc] || '-'}</td>
-                    <td>${row[dashColMap.prod_date] || '-'}</td>
-                    <td>${row[dashColMap.amount] || '-'}</td>
+                    <td>${escapeHtml(row[dashColMap.ro_no] || '-')}</td>
+                    <td class="claim-reg-no">${escapeHtml(getNdmsRegNo(row, dashColMap) || '-')}</td>
+                    <td>${escapeHtml(row[dashColMap.claim_type] || '-')}</td>
+                    <td>${escapeHtml(row[dashColMap.causal_part] || '-')}</td>
+                    <td class="claim-part-desc" style="color:var(--text-muted);">${escapeHtml(row[dashColMap.part_desc] || '-')}</td>
+                    <td>${escapeHtml(row[dashColMap.prod_date] || '-')}</td>
+                    <td>${escapeHtml(row[dashColMap.amount] || '-')}</td>
                     <td class="claim-findings"></td>
                     <td class="claim-remarks"></td>`;
                 tr.title = dTooltip;
@@ -14895,16 +14895,16 @@
                     entry.findings && entry.findings[0] ? entry.findings[0].split(' [')[0].split(' (')[0] : ''
                 ].filter(Boolean).join(' · ');
                 tr.innerHTML = `
-                    <td>${claimNo}</td>
+                    <td>${escapeHtml(claimNo)}</td>
                     <td><div class="audit-status">${statusHtml}</div></td>
                     <td class="claim-status">${wsClaimStatusHtml}</td>
-                    <td>${row[colMap.ro_no] || '-'}</td>
-                    <td class="claim-reg-no">${getNdmsRegNo(row, colMap) || '-'}</td>
-                    <td>${row[colMap.claim_type] || '-'}</td>
-                    <td>${row[colMap.causal_part] || '-'}</td>
-                    <td class="claim-part-desc" style="color:var(--text-muted);">${row[colMap.part_desc] || '-'}</td>
-                    <td>${row[colMap.prod_date] || '-'}</td>
-                    <td>${row[colMap.amount] || '-'}</td>
+                    <td>${escapeHtml(row[colMap.ro_no] || '-')}</td>
+                    <td class="claim-reg-no">${escapeHtml(getNdmsRegNo(row, colMap) || '-')}</td>
+                    <td>${escapeHtml(row[colMap.claim_type] || '-')}</td>
+                    <td>${escapeHtml(row[colMap.causal_part] || '-')}</td>
+                    <td class="claim-part-desc" style="color:var(--text-muted);">${escapeHtml(row[colMap.part_desc] || '-')}</td>
+                    <td>${escapeHtml(row[colMap.prod_date] || '-')}</td>
+                    <td>${escapeHtml(row[colMap.amount] || '-')}</td>
                     <td class="claim-findings"></td>
                     <td class="claim-remarks"></td>`;
                 tr.title = tooltipText;
@@ -16254,7 +16254,7 @@ Upload the correct file.`);
                 tr.innerHTML = `
                 <td style="font-weight:600;">${displayPeriod}${revBadge}${_jcBadge}${tempDraftBadge}<br>
                     <span style="font-size:0.7rem; color:var(--text-muted); font-weight:normal;">${displaySavedDate}</span>
-                    ${meta.audit_remark ? `<br><span style="font-size:0.7rem; color:var(--accent); font-weight:600; font-style:italic;">"${meta.audit_remark}"</span>` : ''}
+                    ${meta.audit_remark ? `<br><span style="font-size:0.7rem; color:var(--accent); font-weight:600; font-style:italic;">"${escapeHtml(meta.audit_remark)}"</span>` : ''}
                 </td>
                 <td style="font-size:0.8rem;">
                     ${auditNum ? `<span style="font-family:monospace;font-weight:800;color:var(--success);background:rgba(16,185,129,0.1);padding:3px 10px;border-radius:999px;border:1px solid rgba(16,185,129,0.3);">${auditNum}</span>${cancelBadge}` : '<span style="color:var(--text-muted);font-size:0.72rem;">Not generated</span>'}
@@ -16343,7 +16343,7 @@ Upload the correct file.`);
                                 <div>
                                     <div class="archive-card-period">${displayPeriod}${meta.revision_number ? ` <span style="font-size:0.75rem;font-weight:700;color:#6366f1;background:rgba(99,102,241,0.1);padding:1px 8px;border-radius:999px;">Audit ${meta.revision_number}</span>` : ''}${_mJc}${(_archiveTempDrafts && _archiveTempDrafts[key]) ? ` <span style="font-size:0.65rem;font-weight:700;color:#b45309;background:rgba(245,158,11,0.15);border:1px solid rgba(245,158,11,0.35);padding:1px 7px;border-radius:999px;">Unsaved draft</span>` : ''}</div>
                                     <div class="archive-card-date">${_mIsReopened && _mStDateFmt ? `Reopened: ${_mStDateFmt}` : (_mSt === 'closed' && _mStDateFmt ? `Closed: ${_mStDateFmt}` : displaySavedDate)}</div>
-                                    ${meta.audit_remark ? `<div class="archive-card-remark">"${meta.audit_remark}"</div>` : ''}
+                                    ${meta.audit_remark ? `<div class="archive-card-remark">"${escapeHtml(meta.audit_remark)}"</div>` : ''}
                                 </div>
                                 ${_mBadge}
                             </div>
@@ -20051,10 +20051,10 @@ Upload the correct file.`);
                     card.innerHTML = `
                         <div class="user-card-header">
                             <div style="display:flex; align-items:center;">
-                                <div class="user-avatar">${u.dealerID ? u.dealerID.charAt(0) : '?'}</div>
+                                <div class="user-avatar">${u.dealerID ? escapeHtml(u.dealerID.charAt(0)) : '?'}</div>
                                 <div class="user-info">
-                                    <div class="user-name">${u.dealerID || 'Unknown User'}</div>
-                                    <div class="user-email">${u.email || ''}</div>
+                                    <div class="user-name">${escapeHtml(u.dealerID || 'Unknown User')}</div>
+                                    <div class="user-email">${escapeHtml(u.email || '')}</div>
                                 </div>
                             </div>
                             <span class="user-status-badge ${isBlocked ? 'badge-blocked' : 'badge-active'}">${isBlocked ? 'Blocked' : 'Active'}</span>
@@ -20062,7 +20062,7 @@ Upload the correct file.`);
                         ${u.pendingPasswordReset ? `
                         <div style="background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.3);border-radius:8px;padding:9px 12px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
                             <div style="font-size:0.78rem;color:#f59e0b;font-weight:700;display:flex;align-items:center;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:middle;margin-right:5px;flex-shrink:0;"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>Password Reset Requested</div>
-                            <button onclick="approvePasswordReset('${uid}', '${u.dealerID}', this)"
+                            <button data-uid="${escapeAttr(uid)}" data-dealerid="${escapeAttr(u.dealerID || '')}" onclick="approvePasswordReset(this.dataset.uid, this.dataset.dealerid, this)"
                                 style="padding:5px 12px;border-radius:6px;border:none;background:#f59e0b;color:#000;font-size:0.75rem;font-weight:800;cursor:pointer;white-space:nowrap;flex-shrink:0;display:inline-flex;align-items:center;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:middle;margin-right:4px;flex-shrink:0;"><polyline points="20 6 9 17 4 12"/></svg>Approve
                             </button>
                         </div>` : ''}
@@ -20109,18 +20109,18 @@ Upload the correct file.`);
                         </div>
 
                         <div class="user-actions" style="display:flex !important; flex-wrap:wrap; gap:8px; margin-top:12px; border-top: 1px dashed var(--border); padding-top: 12px; visibility:visible !important; opacity:1 !important;">
-                            <button class="btn" style="flex:1; min-width:80px; padding:6px 12px; font-size:0.75rem;" onclick="resetUserTOTP('${uid}', '${u.dealerID}')">Reset TOTP</button>
-                            <button class="btn" style="flex:1; min-width:80px; padding:6px 12px; font-size:0.75rem; color:#f59e0b; border-color:#f59e0b;" onclick="toggleUser2FA('${uid}', '${u.dealerID}', ${!!u.totpDisabled})">${u.totpDisabled === true ? 'Enable 2FA' : 'Disable 2FA'}</button>
+                            <button class="btn" style="flex:1; min-width:80px; padding:6px 12px; font-size:0.75rem;" data-uid="${escapeAttr(uid)}" data-dealerid="${escapeAttr(u.dealerID || '')}" onclick="resetUserTOTP(this.dataset.uid, this.dataset.dealerid)">Reset TOTP</button>
+                            <button class="btn" style="flex:1; min-width:80px; padding:6px 12px; font-size:0.75rem; color:#f59e0b; border-color:#f59e0b;" data-uid="${escapeAttr(uid)}" data-dealerid="${escapeAttr(u.dealerID || '')}" data-disabled="${u.totpDisabled === true ? '1' : '0'}" onclick="toggleUser2FA(this.dataset.uid, this.dataset.dealerid, this.dataset.disabled==='1')">${u.totpDisabled === true ? 'Enable 2FA' : 'Disable 2FA'}</button>
                             <button class="btn" style="flex:1; min-width:80px; padding:6px 12px; font-size:0.75rem; color:var(--accent);border-color:var(--accent);"
-                                data-uid="${uid}" data-dealerid="${u.dealerID || ''}"
+                                data-uid="${escapeAttr(uid)}" data-dealerid="${escapeAttr(u.dealerID || '')}"
                                 onclick="openAdminChangePwd(this.dataset.uid, this.dataset.dealerid)">Change Password</button>
                             ${isBlocked
-                            ? `<button class="btn" style="flex:1; min-width:80px; padding:6px 12px; font-size:0.75rem; color:var(--success); border-color:var(--success);" onclick="toggleUserBlock('${uid}', false)">Unblock</button>`
-                            : `<button class="btn danger" style="flex:1; min-width:80px; padding:6px 12px; font-size:0.75rem;" onclick="toggleUserBlock('${uid}', true)">Block</button>`
+                            ? `<button class="btn" style="flex:1; min-width:80px; padding:6px 12px; font-size:0.75rem; color:var(--success); border-color:var(--success);" data-uid="${escapeAttr(uid)}" onclick="toggleUserBlock(this.dataset.uid, false)">Unblock</button>`
+                            : `<button class="btn danger" style="flex:1; min-width:80px; padding:6px 12px; font-size:0.75rem;" data-uid="${escapeAttr(uid)}" onclick="toggleUserBlock(this.dataset.uid, true)">Block</button>`
                         }
                             <button class="btn danger"
                                 style="flex:1; min-width:80px; padding:6px 12px; font-size:0.75rem;"
-                                data-uid="${uid}" data-dealerid="${u.dealerID || ''}"
+                                data-uid="${escapeAttr(uid)}" data-dealerid="${escapeAttr(u.dealerID || '')}"
                                 onclick="deleteUserAccount(this.dataset.uid, this.dataset.dealerid)">Delete</button>
                         </div>
                     `;

@@ -708,7 +708,7 @@
 
         function showError(id, message) {
             const el = document.getElementById(id);
-            el.innerHTML = message;
+            el.textContent = message;
             el.classList.remove('hidden');
             el.style.display = 'block';
         }
@@ -1262,7 +1262,7 @@
             const badge = document.getElementById('pending-badge');
 
             const showFpErr = (msg) => { 
-                errEl.innerHTML = msg; 
+                errEl.textContent = msg; 
                 errEl.classList.remove('hidden');
                 errEl.style.display = 'block';
             };
@@ -1283,12 +1283,12 @@
 
                 if (!snap.exists()) {
                     hideLoading();
-                    return showFpErr('User ID not found. Please check and try again.');
+                    return showFpErr('If this account is eligible, your request has been submitted.');
                 }
                 const data = snap.data();
                 if (data.status === 'blocked') {
                     hideLoading();
-                    return showFpErr('This account is blocked. Contact your administrator.');
+                    return showFpErr('If this account is eligible, your request has been submitted.');
                 }
                 if (data.pendingPasswordReset) {
                     hideLoading();
@@ -1311,7 +1311,7 @@
             } catch(e) {
                 hideLoading();
                 if (e && e.code === 'permission-denied') {
-                    showFpErr('Password reset requests are not allowed for this account. Please contact your administrator.');
+                    showFpErr('If this account is eligible, your request has been submitted.');
                 } else {
                     showFpErr(getFriendlyAuthError(e));
                 }
