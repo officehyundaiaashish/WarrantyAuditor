@@ -461,8 +461,21 @@ service cloud.firestore {
     }
 
     function isValidAuditUpdate() {
+      let allowedKeys = [
+        'auditId', 'dealerID', 'month', 'year', 'root_key', 'revision_number',
+        'col_map', 'base_rows_json', 'base_rows_encoding', 'base_row_count',
+        'finalized', 'last_saved', 'audit_remark',
+        'audit_status', 'status_updated_at', 'reopened_at', 'closed_at', 'job_card_no',
+        'auditor_id', 'auditor_name', 'auditor_dealer_code', 'auditor_designation',
+        'auditor_phone', 'auditor_email', 'auditor_dob', 'auditor_marital_status',
+        'audit_number', 'audit_cancel_count', 'audit_cancel_history',
+        'notif_total', 'notif_clear', 'notif_unclear', 'notif_pending', 'notif_suspense',
+        'entries_bundle_json', 'entries_bundle_encoding', 'entries_bundle_count', 'entries_bundle_updated_at_ms',
+        'createdAt', 'createdByUid', 'updatedAt', 'updatedAtMs', 'updatedByDevice'
+      ];
       let d = request.resource.data;
-      return d.finalized is bool
+      return hasOnlyAllowedFields(allowedKeys)
+        && d.finalized is bool
         && d.updatedAt is string && d.updatedAt.size() >= 1 && d.updatedAt.size() <= 64
         && d.updatedAtMs is int && d.updatedAtMs > 0
         && (!('audit_status' in d) || (d.audit_status is string && d.audit_status in ['open', 'closed', 'reopened', 'generated']))
@@ -486,6 +499,30 @@ service cloud.firestore {
         && (!('entries_bundle_updated_at_ms' in d) || (d.entries_bundle_updated_at_ms is int && d.entries_bundle_updated_at_ms >= 0));
     }
 
+    function isCancellingAuditNumber() {
+      return request.resource.data.get('audit_number', '') == ''
+        && request.resource.data.get('audit_cancel_count', 0) is int
+        && request.resource.data.get('audit_cancel_count', 0) == resource.data.get('audit_cancel_count', 0) + 1
+        && request.resource.data.get('audit_cancel_history', []) is list
+        && request.resource.data.get('audit_cancel_history', []).size() == resource.data.get('audit_cancel_history', []).size() + 1;
+    }
+
+    function isValidFrozenAuditUpdate() {
+      return resource.data.get('audit_number', '') == ''
+        || isCancellingAuditNumber()
+        || (
+          request.resource.data.get('audit_number', '') == resource.data.get('audit_number', '')
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'notif_total', 'notif_clear', 'notif_unclear', 'notif_pending', 'notif_suspense',
+            'updatedAt', 'updatedAtMs', 'updatedByDevice', 'last_saved', 'audit_remark'
+          ])
+        );
+    }
+
+    function isAuditNotFrozen(userId, auditId) {
+      return get(/databases/$(database)/documents/users/$(userId)/audits/$(auditId)).data.get('audit_number', '') == '';
+    }
+
     function isValidAuditEntry(data) {
       let allowedKeys = ['claimNo', 'cleared', 'entry', 'updatedAt', 'updatedAtMs', 'updatedByDevice'];
       let requiredKeys = ['claimNo', 'cleared', 'updatedAt', 'updatedAtMs'];
@@ -493,7 +530,7 @@ service cloud.firestore {
         && hasRequiredFields(requiredKeys)
         && data.claimNo is string && data.claimNo.size() >= 1 && data.claimNo.size() <= 120
         && data.cleared is bool
-        && (!('entry' in data) || data.entry == null || data.entry is map)
+        && (!('entry' in data) || data.entry == null || (data.entry is map && data.entry.keys().size() <= 40))
         && data.updatedAt is string && data.updatedAt.size() >= 1 && data.updatedAt.size() <= 64
         && data.updatedAtMs is int && data.updatedAtMs > 0
         && isValidOptionalString('updatedByDevice', 0, 80);
@@ -639,6 +676,9 @@ service cloud.firestore {
             'base_rows_json', 'base_rows_encoding', 'base_row_count',
             'createdAt', 'createdByUid', 'job_card_no'
           ])
+          // Audit freeze guardrail: once an official audit number is set, only
+          // explicit audit-number cancellation or narrow summary/metadata updates are allowed
+          && isValidFrozenAuditUpdate()
           // Auditor guardrail: changing auditor_id to a new non-empty value requires a verified registered auditor profile
           && (
             !(
@@ -683,20 +723,25 @@ service cloud.firestore {
             )
           );
 
-        // Only triggered after explicit user confirmation + PIN check in the app
-        allow delete: if isMasterAdmin() || (isActiveCaller() && isOwner(userId));
+        // Only triggered after explicit user confirmation + PIN check in the app;
+        // frozen audits with an official audit number cannot be deleted until cancelled
+        allow delete: if isMasterAdmin()
+          || (isActiveCaller() && isOwner(userId) && resource.data.get('audit_number', '') == '');
 
         // Individual writable claim markings (auto-synced per claim ID)
         match /entries/{entryId} {
           allow read: if isMasterAdmin() || (isActiveCaller() && isOwner(userId));
           allow create: if isActiveCaller()
             && isOwner(userId)
+            && isAuditNotFrozen(userId, auditId)
             && isValidAuditEntry(request.resource.data);
           allow update: if isActiveCaller()
             && isOwner(userId)
+            && isAuditNotFrozen(userId, auditId)
             && isValidAuditEntry(request.resource.data)
             && request.resource.data.claimNo == resource.data.claimNo;
-          allow delete: if isMasterAdmin() || (isActiveCaller() && isOwner(userId));
+          allow delete: if isMasterAdmin()
+            || (isActiveCaller() && isOwner(userId) && isAuditNotFrozen(userId, auditId));
         }
       }
 
