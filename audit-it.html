@@ -6316,6 +6316,83 @@
         .modal-dialog {
             animation: iosSheetSpring 0.36s var(--ios-spring-pop) both;
         }
+        /* ═══ Accent-Colored Bottom-Center iPhone Spring Toasts (All Screens) ═══ */
+        #wa-toast-stack {
+            position: fixed;
+            left: 0;
+            right: 0;
+            bottom: max(18px, env(safe-area-inset-bottom, 18px));
+            z-index: 1000000;
+            display: flex;
+            flex-direction: column-reverse;
+            align-items: center;
+            gap: 8px;
+            padding: 0 14px;
+            pointer-events: none;
+        }
+        @keyframes waToastSpringIn {
+            0%   { opacity: 0; transform: translate3d(0, 26px, 0) scale(0.9); }
+            62%  { opacity: 1; transform: translate3d(0, -3px, 0) scale(1.015); }
+            100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+        }
+        @keyframes waToastSpringOut {
+            from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+            to   { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.92); }
+        }
+        .wa-toast {
+            pointer-events: auto;
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            width: auto;
+            max-width: min(460px, calc(100vw - 24px));
+            padding: 11px 16px;
+            border-radius: 22px;
+            border: 1.5px solid color-mix(in srgb, var(--toast-accent, var(--primary, #1a73e8)) 38%, var(--border, #cbd5e1));
+            background: color-mix(in srgb, var(--toast-accent, var(--primary, #1a73e8)) 14%, var(--surface, #ffffff));
+            color: var(--text-main, #0f172a);
+            box-shadow: 0 14px 36px rgba(15, 23, 42, 0.2), 0 0 0 1px color-mix(in srgb, var(--toast-accent, var(--primary, #1a73e8)) 12%, transparent) inset;
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            font-size: 0.82rem;
+            line-height: 1.42;
+            cursor: pointer;
+            word-break: break-word;
+            overflow-wrap: anywhere;
+            white-space: normal;
+            animation: waToastSpringIn 0.42s cubic-bezier(0.32, 1.28, 0.58, 1) both;
+        }
+        .wa-toast.is-leaving {
+            animation: waToastSpringOut 0.26s cubic-bezier(0.4, 0, 1, 1) forwards;
+        }
+        .wa-toast-icon {
+            flex: 0 0 auto;
+            width: 22px;
+            height: 22px;
+            border-radius: 999px;
+            background: color-mix(in srgb, var(--toast-accent, var(--primary, #1a73e8)) 20%, transparent);
+            color: var(--toast-accent, var(--primary, #1a73e8));
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            margin-top: 1px;
+        }
+        .wa-toast-body {
+            flex: 1 1 auto;
+            min-width: 0;
+        }
+        .wa-toast-title {
+            font-weight: 800;
+            font-size: 0.8rem;
+            color: var(--toast-accent, var(--primary, #1a73e8));
+            margin-bottom: 1px;
+        }
+        .wa-toast-msg {
+            font-weight: 600;
+            color: var(--text-main, #0f172a);
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
         /* Smooth 60fps circular reveal for Light ↔ Dark theme switch */
         html.wa-theme-switching *,
         html.wa-theme-switching *::before,
@@ -12390,10 +12467,77 @@
                 applyKeyboardMode('dialog-input', kbBtn, savedDialogMode, false);
             });
         }
+        function _inferToastType(msg) {
+            const s = String(msg || '').toLowerCase();
+            if (/(error|failed|danger|could not|couldn't|cannot|invalid|denied|rejected|wrong|missing|blocked|required)/.test(s)) return 'error';
+            if (/(warning|heads up|notice|no changes|already|offline|internet|slow|too many|limit|duplicate|paused|locked)/.test(s)) return 'warning';
+            if (/(success|saved|updated|synced|completed|approved|deleted|removed|restored|backed up|connected|verified|done)/.test(s)) return 'success';
+            return 'info';
+        }
+
+        function _showSpringToast(msg, type, title, dur) {
+            const text = String(msg == null ? '' : msg).replace(/<[^>]+>/g, '').trim();
+            if (!text) return;
+            let stack = document.getElementById('wa-toast-stack');
+            if (!stack) {
+                stack = document.createElement('div');
+                stack.id = 'wa-toast-stack';
+                document.body.appendChild(stack);
+            }
+            // Keep max 3 stacked toasts so mobile stays super clean
+            while (stack.children.length >= 3) {
+                stack.firstElementChild.remove();
+            }
+            const t = String(type || 'info').toLowerCase();
+            const isOk = t === 'success';
+            const isWarn = t === 'warning';
+            const isErr = t === 'error' || t === 'danger';
+            const accent = isOk ? '#10b981' : (isWarn ? '#d97706' : (isErr ? '#ef4444' : 'var(--primary, #1a73e8)'));
+            const iconSvg = isOk
+                ? '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>'
+                : (isWarn
+                    ? '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>'
+                    : (isErr
+                        ? '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>'
+                        : '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>'));
+
+            const el = document.createElement('div');
+            el.className = 'wa-toast';
+            el.setAttribute('role', 'status');
+            el.style.setProperty('--toast-accent', accent);
+            const iconDiv = document.createElement('span');
+            iconDiv.className = 'wa-toast-icon';
+            iconDiv.innerHTML = iconSvg;
+            const bodyDiv = document.createElement('div');
+            bodyDiv.className = 'wa-toast-body';
+            if (title) {
+                const titleEl = document.createElement('div');
+                titleEl.className = 'wa-toast-title';
+                titleEl.textContent = String(title);
+                bodyDiv.appendChild(titleEl);
+            }
+            const msgEl = document.createElement('div');
+            msgEl.className = 'wa-toast-msg';
+            msgEl.textContent = text;
+            bodyDiv.appendChild(msgEl);
+            el.appendChild(iconDiv);
+            el.appendChild(bodyDiv);
+            stack.appendChild(el);
+
+            const dismiss = () => {
+                if (el.classList.contains('is-leaving')) return;
+                el.classList.add('is-leaving');
+                setTimeout(() => { el.remove(); }, 270);
+            };
+            el.addEventListener('click', dismiss);
+            const autoMs = typeof dur === 'number' && dur > 0
+                ? Math.max(2200, dur)
+                : Math.min(7000, Math.max(isErr ? 4800 : 3400, text.length * 42));
+            setTimeout(dismiss, autoMs);
+        }
+
         function showAppAlert(msg) {
-            const iconEl = document.getElementById('dialog-icon');
-            if (iconEl) iconEl.innerHTML = '<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#6366f1" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
-            document.getElementById('dialog-msg').innerText = msg; document.getElementById('dialog-input-wrapper').style.display = 'none'; document.getElementById('dialog-btn-no').style.display = 'none'; document.getElementById('dialog-btn-yes').onclick = closeDialog; _openAppDialog();
+            _showSpringToast(msg, _inferToastType(msg), '', 0);
         }
         function showAppConfirm(msg, onYes) {
             const iconEl = document.getElementById('dialog-icon');
@@ -14871,6 +15015,12 @@
 
         function showSaveResultDialog(type, title, message, options) {
             const opts = options || {};
+            // Only keep blocking modal when caller explicitly provides interactive actions
+            if (!opts.onSaveTemp && !opts.requireAck) {
+                _showSpringToast(message, type || 'info', title || '', opts.duration || 0);
+                if (typeof opts.onClose === 'function') opts.onClose();
+                return;
+            }
             const isOk = type === 'success';
             const isWarn = type === 'warning';
             const isInfo = type === 'info';
@@ -18076,17 +18226,7 @@ Upload the correct file.`);
         // JS § 11 — TOAST NOTIFICATIONS
         // ═══════════════════════════════════════════════════════ââ€¢
         function showToast(msg, type, dur) {
-            const old = document.getElementById('gist-toast');
-            if (old) old.remove();
-            const map = {
-                success: { dlgType: 'success', title: 'Done' },
-                warning: { dlgType: 'warning', title: 'Notice' },
-                danger: { dlgType: 'error', title: 'Something Went Wrong' },
-                error: { dlgType: 'error', title: 'Something Went Wrong' },
-                info: { dlgType: 'info', title: 'Info' }
-            };
-            const cfg = map[String(type || 'info').toLowerCase()] || map.info;
-            showSaveResultDialog(cfg.dlgType, cfg.title, String(msg || ''));
+            _showSpringToast(msg, type || 'info', '', typeof dur === 'number' ? dur : 0);
         }
 
         let _syncTimer = null, _syncing = false, _syncPending = false;
