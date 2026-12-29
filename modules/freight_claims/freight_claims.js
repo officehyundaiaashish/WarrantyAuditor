@@ -707,6 +707,26 @@
         font-weight: 700;
         color: var(--text-muted, #64748b);
     }
+    #screen-freight-claims .fc-table input[type="checkbox"],
+    #screen-freight-claims .fc-table .fc-claim-chk,
+    #screen-freight-claims .fc-table #fc-select-all-page {
+        width: 18px !important;
+        height: 18px !important;
+        min-width: 18px !important;
+        min-height: 18px !important;
+        max-width: 18px !important;
+        max-height: 18px !important;
+        aspect-ratio: 1 / 1 !important;
+        padding: 0 !important;
+        margin: 0 auto !important;
+        border-radius: 5px !important;
+        box-sizing: border-box !important;
+        flex: 0 0 18px !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        vertical-align: middle !important;
+    }
     .fc-table tbody tr:hover {
         background: rgba(42, 181, 165, 0.05);
     }
