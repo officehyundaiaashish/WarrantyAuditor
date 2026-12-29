@@ -200,23 +200,8 @@ service cloud.firestore {
         && (!changed.hasAny(['totpSecret']) || !('totpSecret' in resource.data) || resource.data.totpSecret == null || resource.data.totpSecret == '');
     }
 
-    function isValidForgotPasswordUpdate() {
-      let changed = request.resource.data.diff(resource.data).affectedKeys();
-      return request.auth == null
-        && resource.data.get('status', 'active') != 'blocked'
-        && resource.data.get('role', '') != 'master'
-        && !hasScreenUsersPerm(resource.data)
-        && resource.data.get('pendingPasswordReset', false) != true
-        && changed.hasOnly(['pendingPasswordReset', 'pendingNewPassword', 'pendingPasswordRequestedAt'])
-        && changed.hasAll(['pendingPasswordReset', 'pendingNewPassword', 'pendingPasswordRequestedAt'])
-        && request.resource.data.pendingPasswordReset == true
-        && request.resource.data.pendingNewPassword is string
-        && request.resource.data.pendingNewPassword.size() >= 6
-        && request.resource.data.pendingNewPassword.size() <= 128
-        && request.resource.data.pendingPasswordRequestedAt is string
-        && request.resource.data.pendingPasswordRequestedAt.size() > 0
-        && request.resource.data.pendingPasswordRequestedAt.size() <= 64;
-    }
+    // Forgot-password requests are strictly server-verified via /api/password-reset.
+    // Unauthenticated clients are NEVER allowed to write to /users/{userId}.
 
     function isValidAuditorSchema(data, userId, auditorId) {
       let allowedKeys = [
@@ -612,7 +597,6 @@ service cloud.firestore {
         && (
           isMasterAdmin()
           || (isActiveCaller() && isOwner(userId) && isValidOwnerUserUpdate())
-          || isValidForgotPasswordUpdate()
         );
 
       allow delete: if isMasterAdmin();
@@ -896,6 +880,15 @@ service cloud.firestore {
 
       allow delete: if isMasterAdmin();
     }
+
+    // ===============================================================
+    // Server-Only Password Reset Queue (Admin SDK / Vercel API only)
+    // ===============================================================
+
+    match /passwordResetRequests/{userId} {
+      allow read, write: if false;
+    }
+
 
     // ===============================================================
     // Legacy Blocked Collections

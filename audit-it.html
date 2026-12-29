@@ -20152,11 +20152,16 @@ Upload the correct file.`);
                             <span class="user-status-badge ${isBlocked ? 'badge-blocked' : 'badge-active'}">${isBlocked ? 'Blocked' : 'Active'}</span>
                         </div>
                         ${u.pendingPasswordReset ? `
-                        <div style="background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.3);border-radius:8px;padding:9px 12px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                        <div style="background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.3);border-radius:8px;padding:9px 12px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
                             <div style="font-size:0.78rem;color:#f59e0b;font-weight:700;display:flex;align-items:center;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:middle;margin-right:5px;flex-shrink:0;"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>Password Reset Requested</div>
-                            <button data-uid="${escapeAttr(uid)}" data-dealerid="${escapeAttr(u.dealerID || '')}" onclick="approvePasswordReset(this.dataset.uid, this.dataset.dealerid, this)"
-                                style="padding:5px 12px;border-radius:6px;border:none;background:#f59e0b;color:#000;font-size:0.75rem;font-weight:800;cursor:pointer;white-space:nowrap;flex-shrink:0;display:inline-flex;align-items:center;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:middle;margin-right:4px;flex-shrink:0;"><polyline points="20 6 9 17 4 12"/></svg>Approve
-                            </button>
+                            <div style="display:flex;align-items:center;gap:6px;">
+                                <button data-uid="${escapeAttr(uid)}" data-dealerid="${escapeAttr(u.dealerID || '')}" onclick="approvePasswordReset(this.dataset.uid, this.dataset.dealerid, this)"
+                                    style="padding:5px 12px;border-radius:6px;border:none;background:#f59e0b;color:#000;font-size:0.75rem;font-weight:800;cursor:pointer;white-space:nowrap;flex-shrink:0;display:inline-flex;align-items:center;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:middle;margin-right:4px;flex-shrink:0;"><polyline points="20 6 9 17 4 12"/></svg>Approve
+                                </button>
+                                <button data-uid="${escapeAttr(uid)}" data-dealerid="${escapeAttr(u.dealerID || '')}" onclick="rejectPasswordReset(this.dataset.uid, this.dataset.dealerid, this)"
+                                    style="padding:5px 10px;border-radius:6px;border:1px solid rgba(239,68,68,0.4);background:rgba(239,68,68,0.1);color:#ef4444;font-size:0.75rem;font-weight:700;cursor:pointer;white-space:nowrap;flex-shrink:0;">Reject
+                                </button>
+                            </div>
                         </div>` : ''}
                         <div style="font-size:0.75rem; color:var(--text-muted); margin-bottom:10px;">
                             <b>TOTP:</b> ${u.totpDisabled === true ? '<span style="color:var(--text-muted)">Disabled</span>' : (hasTotp ? '<span style="color:var(--success)">Configured</span>' : (u.pendingTotpSecret ? '<span style="color:var(--warning)">Pending Setup</span>' : '<span style="color:var(--danger)">Not Setup</span>'))}&nbsp;&nbsp;
@@ -20224,66 +20229,58 @@ Upload the correct file.`);
             });
         }
 
+        const PASSWORD_RESET_ENDPOINT = 'https://warranty-auditor.vercel.app/api/password-reset';
+
+        async function _callPasswordResetApi(payload) {
+            const user = window._fbAuth && window._fbAuth.currentUser;
+            if (!user) throw new Error('Not logged in.');
+            const idToken = await user.getIdToken();
+            const res = await fetch(PASSWORD_RESET_ENDPOINT, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': 'Bearer ' + idToken
+                },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.error || 'Server request failed.');
+            return data;
+        }
+
         async function approvePasswordReset(uid, dealerID, btn) {
-            // Get the pending new password from Firestore, apply it via Firebase Auth Admin
-            // Since client SDK can't change another user's password, we use a workaround:
-            // We store the new password temporarily and the user will be able to login with it
-            // after we set their Firebase Auth password using a temp sign-in.
+            const targetId = String(dealerID || uid || '').trim().toUpperCase();
+            if (!targetId) return showAppAlert('User ID not found.');
             showLoader(true);
             try {
-                const ref = window._fbDoc(window._fbDb, 'users', uid);
-                const snap = await window._fbGetDoc(ref);
-                if (!snap.exists()) { showLoader(false); return showAppAlert('User not found.'); }
-
-                const data = snap.data();
-                const newPwd = data.pendingNewPassword;
-
-                if (!newPwd) {
-                    showLoader(false);
-                    return showAppAlert('No pending password found for this user.');
-                }
-
-                // Use a temporary Firebase app to update the user's password
-                const { initializeApp, deleteApp } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js');
-                const { getAuth, signInWithEmailAndPassword, updatePassword } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js');
-
-                const tempName = 'TempApprove_' + Date.now();
-                const tempApp = initializeApp({
-                    apiKey: 'AIzaSyAJZDURUl_Xh2FWjoVwGLZ4yuhVdFUZMHc',
-                    authDomain: 'warranty-auditor.firebaseapp.com',
-                    projectId: 'warranty-auditor',
-                    storageBucket: 'warranty-auditor.firebasestorage.app',
-                    messagingSenderId: '972734980479',
-                    appId: '1:972734980479:web:21cfbcf8a1d195f3fffa4a'
-                }, tempName);
-                const tempAuth = getAuth(tempApp);
-
-                // Sign in as user with their OLD password to get their credential — not possible
-                // Alternative: we already stored the new password plaintext (temp), just update Firestore flag
-                // The actual Firebase Auth password change needs the user to do it themselves.
-                // So we: (1) mark approved in Firestore, (2) user will use new pwd which was stored.
-                // For the password to actually work in Firebase Auth, we need a Cloud Function.
-                // Best client-side approach: store approved=true, let user login — if fails, show "reset approved, use new password".
-                // SIMPLER: We just approve the Firestore record. The user's Firebase Auth password hasn't changed yet.
-                // We need to sign in as the user with their CURRENT (old) password — but we don't have it.
-                // So: mark pendingPasswordApproved = true. On login in index.html, if approved, update Firebase Auth password.
-
-                await deleteApp(tempApp).catch(() => { });
-
-                // Mark as approved — index.html will handle the actual Auth password update on next login
-                await window._fbUpdateDoc(ref, {
-                    pendingPasswordApproved: true,
-                    pendingPasswordReset: window._fbDeleteField(),
-                    pendingPasswordRequestedAt: window._fbDeleteField()
+                const data = await _callPasswordResetApi({
+                    action: 'approve',
+                    dealerID: targetId
                 });
-
                 showLoader(false);
-                showToast(`Password reset approved for ${dealerID}. They can now login with new password.`, 'success', 4000);
-                // Refresh user list
-                setTimeout(openUserManagement, 500);
+                showToast(data.message || `Password updated for ${targetId}. They can now login with their new password.`, 'success', 4000);
+                setTimeout(openUserManagement, 400);
             } catch (e) {
                 showLoader(false);
-                showAppAlert(getFriendlyFirebaseError(e, "Could not approve the password reset. Please try again."));
+                showAppAlert(e && e.message ? e.message : 'Could not approve the password reset. Please try again.');
+            }
+        }
+
+        async function rejectPasswordReset(uid, dealerID, btn) {
+            const targetId = String(dealerID || uid || '').trim().toUpperCase();
+            if (!targetId) return showAppAlert('User ID not found.');
+            showLoader(true);
+            try {
+                const data = await _callPasswordResetApi({
+                    action: 'reject',
+                    dealerID: targetId
+                });
+                showLoader(false);
+                showToast(data.message || `Password reset rejected for ${targetId}.`, 'info', 3500);
+                setTimeout(openUserManagement, 400);
+            } catch (e) {
+                showLoader(false);
+                showAppAlert(e && e.message ? e.message : 'Could not reject the password reset. Please try again.');
             }
         }
 
@@ -20329,22 +20326,20 @@ Upload the correct file.`);
         }
 
         async function _adminSetUserPassword(uid, dealerID, newPwd) {
-            if (!uid || !newPwd) return showAppAlert('Missing user ID or password. Cannot proceed.');
-            // Store pending password in Firestore. On next login, Firebase Auth updates it via reauthentication.
+            const targetId = String(dealerID || uid || '').trim().toUpperCase();
+            if (!targetId || !newPwd) return showAppAlert('Missing user ID or password. Cannot proceed.');
             showLoader(true);
             try {
-                const ref = window._fbDoc(window._fbDb, 'users', String(uid));
-                await window._fbUpdateDoc(ref, {
-                    pendingNewPassword: newPwd,
-                    pendingPasswordReset: true,
-                    pendingPasswordApproved: true,
-                    pendingPasswordRequestedAt: new Date().toISOString()
+                const data = await _callPasswordResetApi({
+                    action: 'admin-set',
+                    dealerID: targetId,
+                    newPassword: newPwd
                 });
                 showLoader(false);
-                showToast('Password reset queued for ' + dealerID + '. They will use new password on next login.', 'success', 4000);
+                showToast(data.message || ('Password updated immediately for ' + targetId + '.'), 'success', 4000);
             } catch (e) {
                 showLoader(false);
-                showAppAlert(getFriendlyFirebaseError(e, "Could not update the password. Please try again."));
+                showAppAlert(e && e.message ? e.message : 'Could not update the password. Please try again.');
             }
         }
 

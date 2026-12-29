@@ -1254,6 +1254,9 @@
         }
 
         // ââ€â‚¬ââ€â‚¬ Submit Forgot Password ââ€â‚¬ââ€â‚¬
+        // Server-verified Forgot Password API endpoint (no plaintext in Firestore)
+        const PASSWORD_RESET_ENDPOINT = 'https://warranty-auditor.vercel.app/api/password-reset';
+
         async function submitForgotPassword() {
             const uid   = document.getElementById('fp-uid').value.trim().toUpperCase();
             const pwd   = document.getElementById('fp-pwd').value;
@@ -1261,8 +1264,8 @@
             const errEl = document.getElementById('fp-error');
             const badge = document.getElementById('pending-badge');
 
-            const showFpErr = (msg) => { 
-                errEl.textContent = msg; 
+            const showFpErr = (msg) => {
+                errEl.textContent = msg;
                 errEl.classList.remove('hidden');
                 errEl.style.display = 'block';
             };
@@ -1270,51 +1273,40 @@
             errEl.style.display = 'none';
             badge.classList.remove('show');
 
-            if (!uid)               return showFpErr('Please enter your User ID.');
-            if (!pwd || pwd.length < 6) return showFpErr('Password must be at least 6 characters.');
-            if (!/[a-zA-Z]/.test(pwd)) return showFpErr('Password must contain at least one letter.');
-            if (!/[0-9]/.test(pwd))    return showFpErr('Password must contain at least one number.');
+            const commonPasswords = ['password', 'password1', 'password123', '123456', '12345678', '1234567890', 'qwerty', 'abc123', 'letmein', 'welcome', 'admin', 'admin123', 'iloveyou', 'sunshine', 'monkey', 'shadow', 'master', 'dragon', 'passw0rd', '111111', '000000'];
+
+            if (!uid || !/^[A-Z0-9._-]{1,50}$/.test(uid)) return showFpErr('Please enter a valid User ID.');
+            if (!pwd || pwd.length < 8) return showFpErr('Password must be at least 8 characters.');
+            if (!/[a-zA-Z]/.test(pwd)) return showFpErr('Password must contain at least one letter (A–Z).');
+            if (!/[0-9]/.test(pwd))    return showFpErr('Password must contain at least one number (0–9).');
+            if (commonPasswords.includes(pwd.toLowerCase())) return showFpErr('This password is too common. Choose a more unique password.');
             if (pwd !== pwd2)       return showFpErr('Passwords do not match.');
 
             showLoading();
             try {
-                const ref  = window._fbDoc(window._fbDb, 'users', uid);
-                const snap = await window._fbGetDoc(ref);
-
-                if (!snap.exists()) {
-                    hideLoading();
-                    return showFpErr('If this account is eligible, your request has been submitted.');
-                }
-                const data = snap.data();
-                if (data.status === 'blocked') {
-                    hideLoading();
-                    return showFpErr('If this account is eligible, your request has been submitted.');
-                }
-                if (data.pendingPasswordReset) {
-                    hideLoading();
-                    badge.querySelector('span').textContent = 'A reset request is already pending approval.';
-                    badge.classList.add('show');
-                    return;
-                }
-
-                await window._fbUpdateDoc(ref, {
-                    pendingPasswordReset: true,
-                    pendingNewPassword: pwd,
-                    pendingPasswordRequestedAt: new Date().toISOString()
+                const res = await fetch(PASSWORD_RESET_ENDPOINT, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        action: 'request',
+                        dealerID: uid,
+                        newPassword: pwd
+                    })
                 });
-
+                const data = await res.json().catch(() => ({}));
                 hideLoading();
+
+                if (!res.ok) {
+                    return showFpErr(data.error || 'Could not submit request. Please try again.');
+                }
+
                 document.getElementById('fp-pwd').value = '';
                 document.getElementById('fp-pwd2').value = '';
-                badge.querySelector('span').textContent = 'Request sent! Awaiting administrator approval.';
+                badge.querySelector('span').textContent = data.message || 'If this account is eligible, your request has been submitted.';
                 badge.classList.add('show');
             } catch(e) {
                 hideLoading();
-                if (e && e.code === 'permission-denied') {
-                    showFpErr('If this account is eligible, your request has been submitted.');
-                } else {
-                    showFpErr(getFriendlyAuthError(e));
-                }
+                showFpErr('Unable to reach the server. Please check your connection and try again.');
             }
         }
 
