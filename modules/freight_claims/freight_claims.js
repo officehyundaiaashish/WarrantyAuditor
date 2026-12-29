@@ -1789,24 +1789,19 @@
                     jsonData = parseSheetJsToRows(data);
                 }
 
-                // Pull latest freight ledger from online first so import diffs against real up-to-date records
+                // Always pull latest online freight ledger first so comparison is against true live records
                 if (typeof navigator !== 'undefined' && navigator.onLine && window.CloudSyncModule && typeof window.CloudSyncModule.fetchRemoteLedgerPayload === 'function') {
                     try {
                         const remote = await window.CloudSyncModule.fetchRemoteLedgerPayload('freight_claims');
-                        if (remote && Array.isArray(remote.claims)) {
-                            const remoteTs = Number(remote.updatedAtMs || remote.updated_at_ms || 0);
-                            const localTs = Number((ledgerState && (ledgerState.updatedAtMs || ledgerState.updated_at_ms)) || 0);
-                            if (remoteTs === 0 || remoteTs > localTs || !Array.isArray(ledgerState.claims) || ledgerState.claims.length === 0) {
-                                ledgerState = normalizeState(remote);
-                                await saveState();
-                            }
-                        } else if (remote && remote.payload && Array.isArray(remote.payload.claims)) {
-                            ledgerState = normalizeState(remote.payload);
-                            await saveState();
+                        if (remote && remote.payload && Array.isArray(remote.payload.claims)) {
+                            ledgerState = remote.payload;
+                        } else if (remote && Array.isArray(remote.claims)) {
+                            ledgerState = remote;
                         }
-                    } catch (_) { /* continue with local cache if offline/timeout */ }
+                    } catch (fetchErr) {
+                        console.warn('FreightClaimsModule: Online fetch before import failed, using local copy:', fetchErr);
+                    }
                 }
-
                 if (!savedLedgerSnapshot) {
                     savedLedgerSnapshot = cloneObj(ledgerState);
                 }
@@ -2648,22 +2643,38 @@ ${bodyRowsHtml.join('')}
                 ? claimNo
                 : (normAuditKeyMap[normalizeClaimKey(claimNo)] || claimNo);
             const existing = session.audit_data[existingKey];
+            const podVal = summary.pod || (existing && (existing.pod_number || existing.suspense_pod)) || '';
+            const freightClaimNo = summary.freightClaimNo || (existing && existing.freight_claim_no) || '';
+            const freightDate = summary.freightDate || (existing && existing.freight_date) || '';
+            const freightStatus = summary.freightStatus || (existing && existing.freight_status) || '';
+            const freightStage = summary.stage || (existing && existing.freight_stage) || '';
+            const freightSendTo = summary.sendTo || (existing && existing.freight_send_to) || '';
+            const consignmentDate = summary.consignmentDate || (existing && existing.consignment_date) || '';
+
             const isAlreadyCode1 = existing && existing.audited && (
                 existing.discrepancy_code === '1' ||
                 (existing.findings && existing.findings[0] && existing.findings[0].includes('Sent HMIL Suspense'))
             );
             const isSuspenseNotSent = existing && (existing.suspense_pending || existing.suspense_sent === 'no');
-            const needsPodFill = isAlreadyCode1 && summary.pod && (!existing.pod_number || !existing.suspense_pod);
+            const needsPodFill = podVal && (!existing || existing.pod_number !== podVal || existing.suspense_pod !== podVal);
+            const needsFreightDetailUpdate = !existing
+                || (freightClaimNo && existing.freight_claim_no !== freightClaimNo)
+                || (freightDate && existing.freight_date !== freightDate)
+                || (freightStatus && existing.freight_status !== freightStatus)
+                || (freightStage && existing.freight_stage !== freightStage)
+                || (freightSendTo && existing.freight_send_to !== freightSendTo)
+                || (consignmentDate && existing.consignment_date !== consignmentDate);
             const needsMarkSent = !existing || !existing.audited || isSuspenseNotSent || !isAlreadyCode1;
 
-            if (!needsMarkSent && !needsPodFill) continue;
+            if (!needsMarkSent && !needsPodFill && !needsFreightDetailUpdate) continue;
 
-            const podVal = summary.pod || (existing && (existing.pod_number || existing.suspense_pod)) || '';
             const findingStr = 'Part is clean (Sent HMIL Suspense)' + (podVal ? ` [POD: ${podVal}]` : '');
             const autoRemarkParts = [];
-            if (summary.freightClaimNo) autoRemarkParts.push(`Freight: ${summary.freightClaimNo}`);
-            if (summary.consignmentDate) autoRemarkParts.push(`Sent: ${summary.consignmentDate}`);
-            else if (summary.freightDate) autoRemarkParts.push(`Dt: ${summary.freightDate}`);
+            if (freightClaimNo) autoRemarkParts.push(`Freight: ${freightClaimNo}`);
+            if (consignmentDate) autoRemarkParts.push(`Sent: ${consignmentDate}`);
+            else if (freightDate) autoRemarkParts.push(`Dt: ${freightDate}`);
+            if (freightStage) autoRemarkParts.push(`Stage: ${freightStage}`);
+            if (freightSendTo) autoRemarkParts.push(`To: ${freightSendTo}`);
 
             const nextEntry = {
                 ...(existing || {}),
@@ -2675,10 +2686,16 @@ ${bodyRowsHtml.join('')}
                 courier_provider: (existing && existing.courier_provider) || 'Track-On Couriers',
                 findings: [findingStr],
                 suspense_sent: 'done',
-                suspense_pending: false
+                suspense_pending: false,
+                freight_claim_no: freightClaimNo,
+                freight_date: freightDate,
+                freight_status: freightStatus,
+                freight_stage: freightStage,
+                freight_send_to: freightSendTo,
+                consignment_date: consignmentDate
             };
             if (podVal) nextEntry.suspense_pod = podVal;
-            if (!nextEntry.optional_remark && autoRemarkParts.length) {
+            if (autoRemarkParts.length) {
                 nextEntry.optional_remark = autoRemarkParts.join(' | ');
             }
 
