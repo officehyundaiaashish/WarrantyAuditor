@@ -6214,6 +6214,93 @@
         #btn-dash-period-fetch:active:not(:disabled) {
             transform: scale(0.97);
         }
+
+        /* ═══ Unified iPhone-Style Relaxed Spring Animation System (All Screens) ═══ */
+        :root {
+            --ios-spring: cubic-bezier(0.22, 1, 0.36, 1);
+            --ios-spring-soft: cubic-bezier(0.25, 0.9, 0.3, 1);
+            --ios-spring-pop: cubic-bezier(0.32, 1.24, 0.6, 1);
+        }
+        @keyframes iosScreenSpring {
+            from { opacity: 0; transform: translate3d(0, 12px, 0) scale(0.992); }
+            to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+        }
+        @keyframes iosCardSpring {
+            from { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.985); }
+            to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+        }
+        @keyframes iosCollapseIn {
+            from { opacity: 0; transform: translate3d(0, -8px, 0) scaleY(0.97); transform-origin: top center; }
+            to   { opacity: 1; transform: translate3d(0, 0, 0) scaleY(1); transform-origin: top center; }
+        }
+        @keyframes iosPopoverIn {
+            from { opacity: 0; transform: translate3d(0, -6px, 0) scale(0.94); }
+            to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+        }
+        @keyframes iosSheetSpring {
+            from { opacity: 0; transform: translate3d(0, 18px, 0) scale(0.96); }
+            to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+        }
+
+        /* 1. Screens */
+        .screen.active {
+            animation: iosScreenSpring 0.36s var(--ios-spring) both;
+        }
+        /* 2. Collapsibles & Accordions */
+        #dash-period-body[style*="block"],
+        #ps-usage-body[style*="flex"],
+        .ps-claim-list:not([style*="none"]),
+        .fc-upload-body.open {
+            animation: iosCollapseIn 0.34s var(--ios-spring) both;
+        }
+        /* 3. Dropdowns & More Menus */
+        .fc-more-menu.open,
+        .sc-more-menu.open,
+        .custom-select-wrapper.open .custom-options {
+            transform-origin: top right;
+            animation: iosPopoverIn 0.28s var(--ios-spring-pop) both !important;
+        }
+        /* 4. Cards, Photo Groups & Photo Items */
+        .ps-group-card,
+        .ps-claim-group,
+        .ps-item,
+        .dash-period-action-card,
+        .fc-ledger-card,
+        .sc-card {
+            animation: iosCardSpring 0.38s var(--ios-spring-soft) both;
+        }
+        /* 5. Side Panels & Dialogs */
+        .ps-side-panel {
+            transition: transform 0.42s var(--ios-spring) !important;
+        }
+        .ps-side-backdrop.open {
+            animation: fadeIn 0.28s var(--ios-spring-soft) both;
+        }
+        #app-dialog .modal-content,
+        .modal-dialog {
+            animation: iosSheetSpring 0.36s var(--ios-spring-pop) both;
+        }
+        /* Respect reduced-motion preference */
+        @media (prefers-reduced-motion: reduce) {
+            .screen.active,
+            #dash-period-body,
+            #ps-usage-body,
+            .ps-claim-list,
+            .fc-upload-body,
+            .fc-more-menu,
+            .sc-more-menu,
+            .ps-group-card,
+            .ps-claim-group,
+            .ps-item,
+            .dash-period-action-card,
+            .fc-ledger-card,
+            .sc-card,
+            #app-dialog .modal-content,
+            .modal-dialog {
+                animation: none !important;
+                transition: none !important;
+            }
+        }
         /* Google Material 3 pill-rounded input fields globally */
         .input:not(textarea),
         input[type="text"],
