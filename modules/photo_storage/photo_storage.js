@@ -477,15 +477,30 @@
         .ps-search-row {
             display: flex;
             align-items: center;
-            justify-content: space-between;
             gap: 10px;
-            flex-wrap: wrap;
+            flex-wrap: nowrap;
             margin-bottom: 12px;
         }
+        .ps-search-wrap {
+            position: relative;
+            flex: 1 1 auto;
+            min-width: 0;
+        }
+        .ps-search-wrap svg {
+            position: absolute;
+            left: 14px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 15px;
+            height: 15px;
+            stroke: var(--text-muted, #64748b);
+            fill: none;
+            pointer-events: none;
+        }
         .ps-search {
-            flex: 1 1 240px;
-            max-width: 380px;
-            padding: 9px 16px;
+            width: 100%;
+            max-width: none !important;
+            padding: 10px 16px 10px 38px;
             border-radius: 9999px !important;
             border: 1px solid var(--border, #cbd5e1);
             background: var(--bg-base, #f8fafc);
@@ -622,10 +637,13 @@
             border-color: rgba(239, 68, 68, 0.3);
         }
         .ps-empty {
-            padding: 28px 14px;
+            padding: 24px 16px;
             text-align: center;
             color: var(--text-muted, #64748b);
-            font-size: 0.85rem;
+            font-size: 0.82rem;
+            border: 1px dashed var(--border, #cbd5e1);
+            border-radius: 12px;
+            background: var(--bg-base, #f8fafc);
         }
         .ps-bar-fill.warn {
             background: linear-gradient(90deg, #f59e0b, #ef4444);
@@ -1032,9 +1050,12 @@
                         <span style="font-size:0.84rem;font-weight:800;color:var(--text-main,#0f172a);">Uploaded Photos</span>
                         <span class="ps-meter-sub" id="ps-gallery-count">Tap Search to load</span>
                     </div>
-                    <div class="ps-search-row" style="display:flex;align-items:center;gap:8px;flex-wrap:nowrap;">
-                        <input type="search" id="ps-search" class="ps-search" style="flex:1 1 auto;min-width:0;" placeholder="Search by Claim No, Month, or Remark...">
-                        <button type="button" id="ps-btn-inquire" class="ps-inquire-btn" style="flex:0 0 auto;margin-left:auto;">Search</button>
+                    <div class="ps-search-row">
+                        <div class="ps-search-wrap">
+                            <svg viewBox="0 0 24 24" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                            <input type="search" id="ps-search" class="ps-search" placeholder="Search by Claim No, Month, or Remark...">
+                        </div>
+                        <button type="button" id="ps-btn-inquire" class="ps-inquire-btn" style="flex:0 0 auto;">Search</button>
                     </div>
                     <div id="ps-gallery-wrap">
                         <div class="ps-empty">Enter a Claim No, Month, or leave blank and tap <b>Search</b> to view photos grouped by Audit Month &amp; Year.</div>
