@@ -1563,7 +1563,10 @@
                 dateFilterActive = !!(dateFrom || dateTo);
                 searchQuery = searchInput ? searchInput.value.trim().toLowerCase() : '';
                 currentPage = 1;
-                if (typeof window.showLoader === 'function') window.showLoader(true);
+                const tableWrap = document.getElementById('fc-table-wrap');
+                if (tableWrap) {
+                    tableWrap.innerHTML = '<div class="wa-table-loading"><span class="wa-table-spinner"></span><span>Searching freight claims...</span></div>';
+                }
                 setTimeout(() => {
                     renderLedger();
                     if (typeof window.showToast === 'function' && getFilteredClaims().length === 0) {
@@ -1573,8 +1576,7 @@
                             3000
                         );
                     }
-                    if (typeof window.showLoader === 'function') window.showLoader(false);
-                }, 240);
+                }, 120);
             });
         }
         if (clearFiltersBtn) {
@@ -2647,7 +2649,10 @@ ${bodyRowsHtml.join('')}
             resyncBtn.disabled = true;
             resyncBtn.classList.add('syncing');
         }
-        if (!silent && typeof window.showLoader === 'function') window.showLoader(true);
+        const _fcWrap = document.getElementById('fc-table-wrap');
+        if (!silent && _fcWrap) {
+            _fcWrap.innerHTML = '<div class="wa-table-loading"><span class="wa-table-spinner"></span><span>Syncing freight claims with audits...</span></div>';
+        }
 
         try {
             if (typeof window.localforage === 'undefined') {
@@ -2795,7 +2800,6 @@ ${bodyRowsHtml.join('')}
             }
             return { sessionsScanned: 0, auditsUpdated: 0, claimsUpdatedInAudits: 0, ledgerUpdated: 0 };
         } finally {
-            if (!silent && typeof window.showLoader === 'function') window.showLoader(false);
             if (resyncBtn) {
                 resyncBtn.classList.remove('syncing');
                 resyncBtn.disabled = ledgerState.claims.length === 0;

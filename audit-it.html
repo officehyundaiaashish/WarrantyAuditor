@@ -12807,7 +12807,29 @@
         // ═══════════════════════════════════════════════════════ââ€¢
         // JS § 5 — CORE: showLoader, showScreen (base)
         // ═══════════════════════════════════════════════════════ââ€¢
-        function showLoader(show) { document.getElementById('loader').style.display = show ? 'flex' : 'none'; }
+        let _loaderTimeoutTimer = null;
+        function showLoader(show) {
+            const el = document.getElementById('loader');
+            if (!el) return;
+            if (_loaderTimeoutTimer) { clearTimeout(_loaderTimeoutTimer); _loaderTimeoutTimer = null; }
+            const oldHint = document.getElementById('loader-timeout-hint');
+            if (oldHint) oldHint.remove();
+            el.onclick = null;
+            el.style.cursor = '';
+            el.style.display = show ? 'flex' : 'none';
+            if (show) {
+                _loaderTimeoutTimer = setTimeout(() => {
+                    if (el.style.display !== 'flex') return;
+                    el.style.cursor = 'pointer';
+                    const hint = document.createElement('div');
+                    hint.id = 'loader-timeout-hint';
+                    hint.style.cssText = 'position:fixed;bottom:28px;left:50%;transform:translateX(-50%);background:rgba(15,23,42,0.86);color:#fff;padding:8px 16px;border-radius:9999px;font-size:0.78rem;font-weight:600;z-index:100001;box-shadow:0 8px 24px rgba(0,0,0,0.22);pointer-events:none;';
+                    hint.textContent = 'Taking too long? Tap anywhere to cancel';
+                    el.appendChild(hint);
+                    el.onclick = () => showLoader(false);
+                }, 15000);
+            }
+        }
         function dismissNotif(e, id, key) {
             e.stopPropagation(); // don't trigger parent onclick
             const el = document.getElementById(id);
@@ -15987,7 +16009,6 @@ Upload the correct file.`);
         }
 
         async function openArchive(showFinalized) {
-            showLoader(true);
             document.getElementById('archive-title').innerText = showFinalized ? "Previous Audits" : "Drafts";
             const legendEl = document.getElementById('archive-legend-hint');
             if (legendEl) {
@@ -16061,7 +16082,11 @@ Upload the correct file.`);
 
         function applyArchiveSearchFilters() {
             _archiveHasSearched = true;
-            showLoader(true);
+            const _archTbody = document.getElementById('archive-tbody');
+            const _archCards = document.getElementById('archive-cards');
+            const _spinHtml = '<div class="wa-table-loading"><span class="wa-table-spinner"></span><span>Searching records...</span></div>';
+            if (_archTbody) _archTbody.innerHTML = `<tr><td colspan="10">${_spinHtml}</td></tr>`;
+            if (_archCards) _archCards.innerHTML = _spinHtml;
             const q = (document.getElementById('archive-search-input')?.value || '').trim().toLowerCase();
             const fVal = document.getElementById('archive-date-from')?.value || '';
             const tVal = document.getElementById('archive-date-to')?.value || '';
@@ -16090,8 +16115,7 @@ Upload the correct file.`);
                 if (currentArchiveData.length === 0) {
                     showToast(q ? `No records found matching "${q}".` : 'No records found in this date range.', 'warning', 3000);
                 }
-                showLoader(false);
-            }, 240);
+            }, 120);
         }
 
         function clearArchiveSearchFilters() {
@@ -20081,7 +20105,6 @@ Upload the correct file.`);
             // Unsubscribe previous listener if any
             if (_userMgmtUnsubscribe) { _userMgmtUnsubscribe(); _userMgmtUnsubscribe = null; }
 
-            showLoader(true);
             showScreen('screen-users');
             loadAdminAuditorEditRequests();
 

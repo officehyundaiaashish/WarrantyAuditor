@@ -2799,10 +2799,9 @@
                 filterDateTo = (filterToEl && filterToEl.value) || '';
                 ncHasSearched = true;
                 currentPage = 1;
+                const reqSeq = (window._ncSearchSeq = (window._ncSearchSeq || 0) + 1);
                 const host = document.getElementById('ncListHost');
                 const isOnline = typeof navigator !== 'undefined' && navigator.onLine && !!getDealerId() && !!window._fbDb;
-                ncApplySearchBtn.disabled = true;
-                if (typeof window.showLoader === 'function') window.showLoader(true);
                 if (host) {
                     const msg = isOnline ? 'Fetching latest NDMS claims from server...' : 'Searching saved NDMS claims...';
                     host.innerHTML = `<div class="wa-table-loading nc-loading-card"><span class="wa-table-spinner"></span><span>${msg}</span></div>`;
@@ -2813,6 +2812,7 @@
                     if (isOnline) {
                         pullOk = await pullFromCloud(true, true);
                     }
+                    if (reqSeq !== window._ncSearchSeq) return;
                     renderAll();
                     if (!pullOk && typeof window.showToast === 'function') {
                         window.showToast(`Server fetch failed: ${lastCloudError || 'Check connection and retry.'}`, 'warning', 4000);
@@ -2829,7 +2829,6 @@
                         }
                     }
                 } finally {
-                    if (typeof window.showLoader === 'function') window.showLoader(false);
                     ncApplySearchBtn.disabled = false;
                 }
             };

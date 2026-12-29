@@ -726,7 +726,10 @@
     }
 
     async function loadSubletData() {
-        if (typeof window.showLoader === 'function') window.showLoader(true);
+        const tableWrap = document.getElementById('sc-table-wrap');
+        if (tableWrap) {
+            tableWrap.innerHTML = '<div class="wa-table-loading"><span class="wa-table-spinner"></span><span>Loading sublet claims...</span></div>';
+        }
         try {
             const dbIdx = window.dbIndex || (await window.localforage.getItem('db_index')) || {};
             const keys = typeof window.getSortedKeys === 'function'
@@ -828,7 +831,7 @@
         } catch (err) {
             console.error('SubletClaimsModule: loadSubletData failed:', err);
         } finally {
-            if (typeof window.showLoader === 'function') window.showLoader(false);
+            // Inline spinner cleared by renderSublet()
         }
     }
 
