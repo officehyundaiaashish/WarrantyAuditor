@@ -16,8 +16,22 @@
 }(typeof self !== 'undefined' ? self : this, function () {
     'use strict';
 
-    const STORAGE_KEY = 'audit_rules_ledger';
+    const STORAGE_KEY_PREFIX = 'audit_rules_ledger';
     const LEDGER_ID = 'audit_rules';
+    let loadedForDealerId = '';
+
+    function getDealerId() {
+        try {
+            if (window._fbUser && window._fbUser.email) {
+                return window._fbUser.email.split('@')[0].toUpperCase();
+            }
+        } catch (_) {}
+        return 'LOCAL';
+    }
+
+    function getStorageKey() {
+        return `${STORAGE_KEY_PREFIX}_${getDealerId()}`;
+    }
 
     const DEFAULT_RULES = [
         {
@@ -144,10 +158,17 @@
     }
 
     async function loadRules(forceOnline = false) {
-        // 1. Read local cache first (0 reads)
+        const curDealer = getDealerId();
+        if (loadedForDealerId !== curDealer) {
+            rulesState = { rules: cloneRules(DEFAULT_RULES), updatedAt: '', updatedAtMs: 0 };
+            isLoaded = false;
+            loadedForDealerId = curDealer;
+        }
+        const storageKey = getStorageKey();
+        // 1. Read per-user local cache first (0 reads)
         if (!forceOnline && typeof window.localforage !== 'undefined') {
             try {
-                const local = await window.localforage.getItem(STORAGE_KEY);
+                const local = await window.localforage.getItem(storageKey);
                 if (local && Array.isArray(local.rules)) {
                     rulesState = {
                         rules: local.rules.map(normalizeRule),
@@ -178,7 +199,7 @@
                                 updatedAtMs: rTs
                             };
                             if (typeof window.localforage !== 'undefined') {
-                                await window.localforage.setItem(STORAGE_KEY, rulesState);
+                                await window.localforage.setItem(storageKey, rulesState);
                             }
                         }
                     }
@@ -202,7 +223,7 @@
         if (typeof window.showLoader === 'function') window.showLoader(true);
         try {
             if (typeof window.localforage !== 'undefined') {
-                await window.localforage.setItem(STORAGE_KEY, payload);
+                await window.localforage.setItem(getStorageKey(), payload);
             }
             const isOnline = typeof navigator !== 'undefined' && navigator.onLine;
             const cs = window.CloudSyncModule;
@@ -501,14 +522,33 @@
         el.querySelector('#ar-f-op').addEventListener('change', (e) => {
             document.getElementById('ar-f-amt').disabled = e.target.value === 'any';
         });
-        el.querySelector('#ar-reset-btn').addEventListener('click', () => {
+        el.querySelector('#ar-reset-btn').addEventListener('click', async () => {
             const doReset = () => {
                 rulesState.rules = cloneRules(DEFAULT_RULES);
                 closeEditor();
                 renderList();
+                if (typeof window.showToast === 'function') {
+                    window.showToast('Default rules loaded. Tap Save Rules to apply.', 'info', 3000);
+                }
             };
-            if (typeof window.showAppConfirm === 'function') {
-                window.showAppConfirm('Reset filter rules back to defaults? (Tap Save Rules to apply online.)', doReset);
+            // Check if Master PIN is configured for this user
+            let hasPin = !!(window.secConfig && window.secConfig.masterHash);
+            if (!hasPin && typeof window.getServerMasterPinHash === 'function') {
+                try {
+                    const h = await window.getServerMasterPinHash(false);
+                    hasPin = !!(h && String(h).length > 0);
+                } catch (_) {}
+            }
+            if (hasPin && typeof window.verifyPasswordFlow === 'function') {
+                window.verifyPasswordFlow(() => {
+                    if (typeof window.showAppConfirm === 'function') {
+                        window.showAppConfirm('PIN verified. Reset your Audit Filter Rules back to defaults?', doReset);
+                    } else {
+                        doReset();
+                    }
+                });
+            } else if (typeof window.showAppConfirm === 'function') {
+                window.showAppConfirm('Reset your Audit Filter Rules back to defaults? (Tap Save Rules to apply online.)', doReset);
             } else {
                 doReset();
             }
