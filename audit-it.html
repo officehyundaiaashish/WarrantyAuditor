@@ -6316,14 +6316,21 @@
         .modal-dialog {
             animation: iosSheetSpring 0.36s var(--ios-spring-pop) both;
         }
-        /* Smooth circular reveal for Light ↔ Dark theme switch */
+        /* Smooth 60fps circular reveal for Light ↔ Dark theme switch */
+        html.wa-theme-switching *,
+        html.wa-theme-switching *::before,
+        html.wa-theme-switching *::after {
+            transition: none !important;
+        }
         ::view-transition-old(root),
         ::view-transition-new(root) {
             animation: none;
             mix-blend-mode: normal;
+            transform: translateZ(0);
         }
         ::view-transition-new(root) {
             z-index: 999999;
+            will-change: clip-path;
         }
         ::view-transition-old(root) {
             z-index: 1;
@@ -11703,19 +11710,20 @@
         }
 
         function toggleTheme(evt) {
-            const doSwitch = () => {
-                savedTheme = savedTheme === 'dark' ? 'light' : 'dark';
-                applyTheme(savedTheme);
-                localStorage.setItem('auditor_theme', savedTheme);
+            const nextTheme = savedTheme === 'dark' ? 'light' : 'dark';
+            const persistAfter = () => {
+                localStorage.setItem('auditor_theme', nextTheme);
                 if (window.UserPrefsSync && typeof window.UserPrefsSync.pushKeys === 'function') {
-                    window.UserPrefsSync.pushKeys({ auditor_theme: savedTheme });
+                    window.UserPrefsSync.pushKeys({ auditor_theme: nextTheme });
                 }
                 renderAccentSwatches();
             };
 
             const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
             if (!document.startViewTransition || reduceMotion) {
-                doSwitch();
+                savedTheme = nextTheme;
+                applyTheme(savedTheme);
+                persistAfter();
                 return;
             }
 
@@ -11731,10 +11739,15 @@
                 y = evt.clientY;
             }
             const endRadius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+            const root = document.documentElement;
+            root.classList.add('wa-theme-switching');
 
-            const transition = document.startViewTransition(doSwitch);
+            const transition = document.startViewTransition(() => {
+                savedTheme = nextTheme;
+                applyTheme(savedTheme);
+            });
             transition.ready.then(() => {
-                document.documentElement.animate(
+                root.animate(
                     {
                         clipPath: [
                             `circle(0px at ${x}px ${y}px)`,
@@ -11742,12 +11755,16 @@
                         ]
                     },
                     {
-                        duration: 520,
-                        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+                        duration: 380,
+                        easing: 'cubic-bezier(0.2, 0.9, 0.2, 1)',
                         pseudoElement: '::view-transition-new(root)'
                     }
                 );
             }).catch(() => {});
+            transition.finished.finally(() => {
+                root.classList.remove('wa-theme-switching');
+                setTimeout(persistAfter, 0);
+            });
         }
         renderAccentSwatches();
 
