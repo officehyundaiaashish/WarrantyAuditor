@@ -8837,14 +8837,22 @@
                     </div>
                 </div>
             </div>
-            <div class="custom-select-wrapper" id="wrap-dash-scope">
-                <input type="hidden" id="dash-scope" value="">
-                <div class="custom-select-trigger"><span class="trigger-text">Select an Audit to View...</span> <svg
-                        style="width:16px;height:16px;" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                        stroke-width="2">
-                        <polyline points="6 9 12 15 18 9"></polyline>
-                    </svg></div>
-                <div class="custom-options" id="options-dash-scope"></div>
+            <div style="display:flex; align-items:stretch; gap:8px; flex-wrap:wrap;">
+                <div class="custom-select-wrapper" id="wrap-dash-scope" style="flex:1 1 220px; min-width:0;">
+                    <input type="hidden" id="dash-scope" value="">
+                    <div class="custom-select-trigger"><span class="trigger-text">Select an Audit to View...</span> <svg
+                            style="width:16px;height:16px;" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2">
+                            <polyline points="6 9 12 15 18 9"></polyline>
+                        </svg></div>
+                    <div class="custom-options" id="options-dash-scope"></div>
+                </div>
+                <button type="button" id="btn-dash-period-fetch" onclick="fetchSelectedDashPeriod()"
+                    class="btn"
+                    style="width:auto; flex:0 0 auto; margin:0; padding:10px 18px; border-radius:12px; background:var(--primary,#1a73e8); color:var(--primary-text,#fff); border:none; font-weight:700; font-size:0.82rem; display:inline-flex; align-items:center; justify-content:center; gap:7px; cursor:pointer; white-space:nowrap; box-shadow:0 4px 12px color-mix(in srgb, var(--primary,#1a73e8) 28%, transparent);">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                    <span>Fetch</span>
+                </button>
             </div>
             </div>
         </div>
@@ -12003,7 +12011,22 @@
                 if (document.activeElement) document.activeElement.blur();
 
                 if (hiddenInput.id === 'modal-discrepancy') handleDiscrepancyChange(val);
-                if (hiddenInput.id === 'dash-scope') loadDashboardMonth(val);
+                if (hiddenInput.id === 'dash-scope') {
+                    // No auto-fetch: only update pending selection, toggle range bar & keep card expanded for Fetch button
+                    const rangeBar = document.getElementById('dash-range-bar');
+                    if (rangeBar) rangeBar.style.display = val === '__all__' ? 'block' : 'none';
+                    const actionPill = document.getElementById('dash-period-action-pill');
+                    if (actionPill) {
+                        actionPill.textContent = val === '__all__'
+                            ? 'All Combined (tap Fetch)'
+                            : (((typeof formatSessionLabel === 'function') ? formatSessionLabel(val, { hideStatus: true }) : ((dbIndex[val] && dbIndex[val].month) || val)) + ' • Tap Fetch');
+                    }
+                    const fetchBtn = document.getElementById('btn-dash-period-fetch');
+                    if (fetchBtn) {
+                        fetchBtn.focus({ preventScroll: true });
+                    }
+                    if (typeof toggleDashPeriodPanel === 'function') toggleDashPeriodPanel(true);
+                }
                 if (hiddenInput.id === 'dash-search-field') {
                     const label = optTextEl ? optTextEl.innerText.trim() : option.innerText.trim();
                     updateSearchPlaceholder('dash-search', val, label);
@@ -13692,6 +13715,42 @@
             }, 80);
         }
 
+        async function fetchSelectedDashPeriod() {
+            const scopeEl = document.getElementById('dash-scope');
+            const sessionKey = (scopeEl && scopeEl.value) || (window._sessionRamCache && window._sessionRamCache.lastDashKey) || '';
+            if (!sessionKey) {
+                if (typeof showToast === 'function') showToast('Please select an audit period first.', 'warning', 2500);
+                if (typeof toggleDashPeriodPanel === 'function') toggleDashPeriodPanel(true);
+                return;
+            }
+            const btn = document.getElementById('btn-dash-period-fetch');
+            const origHtml = btn ? btn.innerHTML : '';
+            const reqSeq = (window._dashFetchSeq = (window._dashFetchSeq || 0) + 1);
+            if (btn) {
+                btn.innerHTML = '<span class="wa-table-spinner" style="width:13px;height:13px;border-width:2px;"></span><span>Fetching...</span>';
+            }
+            const dashContent = document.getElementById('dash-content-area');
+            if (dashContent) dashContent.style.display = 'block';
+            const dashTbody = document.getElementById('dash-tbody');
+            if (dashTbody) {
+                dashTbody.innerHTML = '<tr><td colspan="12"><div class="wa-table-loading"><span class="wa-table-spinner"></span><span>Fetching selected audit period from server...</span></div></td></tr>';
+            }
+            try {
+                // Fetch completely fresh from server (skips RAM & local cache)
+                await loadDashboardMonth(sessionKey, true, true);
+                if (reqSeq !== window._dashFetchSeq) return;
+                if (typeof toggleDashPeriodPanel === 'function') toggleDashPeriodPanel(false);
+                if (typeof showToast === 'function') {
+                    showToast(navigator.onLine ? 'Audit period fetched fresh from server.' : 'Loaded saved data (offline).', 'success', 2200);
+                }
+            } catch (err) {
+                if (reqSeq !== window._dashFetchSeq) return;
+                if (typeof showToast === 'function') showToast('Fetch failed. Tap Fetch again to retry.', 'warning', 3200);
+            } finally {
+                if (btn && reqSeq === window._dashFetchSeq) btn.innerHTML = origHtml;
+            }
+        }
+
         function toggleDashPeriodPanel(forceOpen) {
             const body = document.getElementById('dash-period-body');
             const head = document.getElementById('dash-period-toggle');
@@ -13759,7 +13818,12 @@
                 const actionPill = document.getElementById('dash-period-action-pill');
                 if (actionPill) actionPill.textContent = badgeText || 'Select Month';
             }
-            if (!silent) showLoader(true);
+            if (!silent) {
+                const dashTbody = document.getElementById('dash-tbody');
+                if (dashTbody) {
+                    dashTbody.innerHTML = '<tr><td colspan="12"><div class="wa-table-loading"><span class="wa-table-spinner"></span><span>Loading audit insights...</span></div></td></tr>';
+                }
+            }
             if (window.FreightClaimsModule && typeof window.FreightClaimsModule.whenReady === 'function') {
                 await window.FreightClaimsModule.whenReady();
             }
