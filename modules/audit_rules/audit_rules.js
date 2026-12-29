@@ -429,7 +429,10 @@
             .ar-input:disabled { opacity:0.55; cursor:not-allowed; }
             #screen-audit-rules .custom-select-trigger { height:42px !important; min-height:42px !important; padding:0 14px !important; border-radius:9999px !important; border:1px solid var(--border,#cbd5e1) !important; background:var(--bg-base,#f8fafc) !important; font-size:0.84rem !important; font-weight:600 !important; box-sizing:border-box !important; }
             #screen-audit-rules .custom-select-trigger .trigger-text { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-            .ar-cond-box { margin-top:16px; padding:14px 16px; border:1px dashed var(--border,#cbd5e1); border-radius:14px; background:var(--bg-base,#f8fafc); }
+            .ar-sec { margin-top:12px; padding:14px 16px; border:1px solid var(--border,#e2e8f0); border-radius:14px; background:var(--bg-base,#f8fafc); }
+            .ar-sec-title { font-size:0.74rem; font-weight:800; color:var(--primary,#1a73e8); text-transform:uppercase; letter-spacing:0.04em; margin:0 0 10px 0; display:flex; align-items:center; gap:7px; }
+            .ar-sec-num { display:inline-flex; align-items:center; justify-content:center; width:18px; height:18px; border-radius:999px; background:color-mix(in srgb,var(--primary,#1a73e8) 15%,transparent); color:var(--primary,#1a73e8); font-size:0.66rem; font-weight:800; }
+            .ar-cond-box { margin-top:12px; padding:14px 16px; border:1px dashed var(--border,#cbd5e1); border-radius:14px; background:var(--bg-base,#f8fafc); }
             .ar-cond-head { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
             .ar-cond-controls { display:flex; align-items:center; gap:8px; flex-wrap:nowrap; }
             .ar-cond-controls .custom-select-wrapper { min-width:168px; }
@@ -660,54 +663,65 @@
                         <h4 id="ar-editor-title" style="margin:0;">New Filter Rule</h4>
                         <button type="button" class="btn" style="width:auto;padding:6px 12px;font-size:0.75rem;" id="ar-ed-cancel">Cancel</button>
                     </div>
-                    <div class="ar-form-grid">
-                        <div class="ar-field">
-                            <label for="ar-f-name">Rule Name</label>
-                            <input id="ar-f-name" class="ar-input" placeholder="e.g. Exclude FSC Claims">
-                        </div>
-                        <div class="ar-field">
-                            <label>Action</label>
-                            ${buildCustomSelect('ar-f-action', [
-                                { value: 'exclude', label: 'Exclude (Skip from Audit)' },
-                                { value: 'include', label: 'Include (Always Keep)' }
-                            ], 'exclude')}
-                        </div>
-                    </div>
-                    <div class="ar-form-grid-3">
-                        <div class="ar-field">
-                            <label for="ar-f-types">Claim Type Keywords</label>
-                            <input id="ar-f-types" class="ar-input" placeholder="e.g. FREE SERVICE, FSC">
-                        </div>
-                        <div class="ar-field">
-                            <label>Amount Condition</label>
-                            ${buildCustomSelect('ar-f-op', [
-                                { value: 'any', label: 'Any Amount' },
-                                { value: '<', label: 'Less than (<)' },
-                                { value: '<=', label: 'Less or equal (<=)' },
-                                { value: '>', label: 'Greater than (>)' },
-                                { value: '>=', label: 'Greater or equal (>=)' },
-                                { value: '=', label: 'Equal to (=)' }
-                            ], 'any')}
-                        </div>
-                        <div class="ar-field">
-                            <label for="ar-f-amt">Amount Value</label>
-                            <input id="ar-f-amt" type="number" step="any" class="ar-input" placeholder="e.g. 300" disabled>
+                    <div class="ar-sec" style="margin-top:0;">
+                        <div class="ar-sec-title"><span class="ar-sec-num">1</span>Rule Details</div>
+                        <div class="ar-form-grid">
+                            <div class="ar-field">
+                                <label for="ar-f-name">Rule Name</label>
+                                <input id="ar-f-name" class="ar-input" placeholder="e.g. Exclude FSC Claims">
+                            </div>
+                            <div class="ar-field">
+                                <label>Action</label>
+                                ${buildCustomSelect('ar-f-action', [
+                                    { value: 'exclude', label: 'Exclude (Skip from Audit)' },
+                                    { value: 'include', label: 'Include (Always Keep)' }
+                                ], 'exclude')}
+                            </div>
                         </div>
                     </div>
-                    <div class="ar-form-grid" style="margin-top:14px;">
-                        <div class="ar-field">
-                            <label for="ar-f-desc">Part Desc Keywords (optional)</label>
-                            <input id="ar-f-desc" class="ar-input" placeholder="comma separated keywords">
+
+                    <div class="ar-sec">
+                        <div class="ar-sec-title"><span class="ar-sec-num">2</span>Quick Match Criteria</div>
+                        <div class="ar-form-grid-3" style="margin-top:0;">
+                            <div class="ar-field">
+                                <label for="ar-f-types">Claim Type Keywords</label>
+                                <input id="ar-f-types" class="ar-input" placeholder="e.g. FREE SERVICE, FSC">
+                            </div>
+                            <div class="ar-field">
+                                <label>Amount Condition</label>
+                                ${buildCustomSelect('ar-f-op', [
+                                    { value: 'any', label: 'Any Amount' },
+                                    { value: '<', label: 'Less than (<)' },
+                                    { value: '<=', label: 'Less or equal (<=)' },
+                                    { value: '>', label: 'Greater than (>)' },
+                                    { value: '>=', label: 'Greater or equal (>=)' },
+                                    { value: '=', label: 'Equal to (=)' }
+                                ], 'any')}
+                            </div>
+                            <div class="ar-field">
+                                <label for="ar-f-amt">Amount Value</label>
+                                <input id="ar-f-amt" type="number" step="any" class="ar-input" placeholder="e.g. 300" disabled>
+                            </div>
                         </div>
-                        <div class="ar-field">
-                            <label for="ar-f-exc">Keep If Part Desc Contains (optional)</label>
-                            <input id="ar-f-exc" class="ar-input" placeholder="e.g. POWER WINDOW, FUEL PUMP">
+                    </div>
+
+                    <div class="ar-sec">
+                        <div class="ar-sec-title"><span class="ar-sec-num">3</span>Part Description Filter</div>
+                        <div class="ar-form-grid">
+                            <div class="ar-field">
+                                <label for="ar-f-desc">Part Desc Keywords (optional)</label>
+                                <input id="ar-f-desc" class="ar-input" placeholder="comma separated keywords">
+                            </div>
+                            <div class="ar-field">
+                                <label for="ar-f-exc">Keep If Part Desc Contains (Exception)</label>
+                                <input id="ar-f-exc" class="ar-input" placeholder="e.g. POWER WINDOW, FUEL PUMP">
+                            </div>
                         </div>
                     </div>
 
                     <div class="ar-cond-box">
                         <div class="ar-cond-head">
-                            <span style="font-size:0.8rem;font-weight:800;color:var(--text-main,#0f172a);">Custom Excel Column Conditions</span>
+                            <span class="ar-sec-title" style="margin:0;"><span class="ar-sec-num">4</span>Custom Excel Column Conditions</span>
                             <div class="ar-cond-controls">
                                 ${buildCustomSelect('ar-f-mode', [
                                     { value: 'all', label: 'Match ALL (AND)' },
