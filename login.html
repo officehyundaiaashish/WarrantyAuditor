@@ -798,9 +798,9 @@
                 case 'auth/network-request-failed':
                 case 'unavailable':
                 case 'deadline-exceeded':
-                    return 'Unable to connect to the server. Please check your internet connection and try again.';
+                    return 'Unable to connect right now. Please check your internet connection and try again.';
                 case 'permission-denied':
-                    return 'Access could not be verified with the server. Please contact your administrator.';
+                    return 'Access could not be verified right now. Please contact your administrator.';
                 case 'resource-exhausted':
                 case 'quota-exceeded':
                     return 'The service is temporarily busy. Please try again in a moment.';
@@ -1397,7 +1397,7 @@
                     setTimeout(() => document.getElementById('fp-pwd').focus(), 80);
                 } catch (e) {
                     hideLoading();
-                    showFpErr('Unable to reach the server. Please check your connection and try again.');
+                    showFpErr('Unable to connect right now. Please check your connection and try again.');
                 }
                 return;
             }
@@ -1441,7 +1441,7 @@
                 badge.classList.add('show');
             } catch(e) {
                 hideLoading();
-                showFpErr('Unable to reach the server. Please check your connection and try again.');
+                showFpErr('Unable to connect right now. Please check your connection and try again.');
             }
         }
 

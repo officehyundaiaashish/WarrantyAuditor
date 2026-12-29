@@ -2803,7 +2803,7 @@
                 const host = document.getElementById('ncListHost');
                 const isOnline = typeof navigator !== 'undefined' && navigator.onLine && !!getDealerId() && !!window._fbDb;
                 if (host) {
-                    const msg = isOnline ? 'Fetching latest NDMS claims from server...' : 'Searching saved NDMS claims...';
+                    const msg = isOnline ? 'Fetching latest NDMS claims from cloud...' : 'Searching saved NDMS claims...';
                     host.innerHTML = `<div class="wa-table-loading nc-loading-card"><span class="wa-table-spinner"></span><span>${msg}</span></div>`;
                 }
                 let pullOk = true;
@@ -2815,7 +2815,7 @@
                     if (reqSeq !== window._ncSearchSeq) return;
                     renderAll();
                     if (!pullOk && typeof window.showToast === 'function') {
-                        window.showToast(`Server fetch failed: ${lastCloudError || 'Check connection and retry.'}`, 'warning', 4000);
+                        window.showToast(`Sync failed: ${lastCloudError || 'Check connection and retry.'}`, 'warning', 4000);
                     } else if (typeof window.showToast === 'function') {
                         const matchedCount = activeTab === 'claims'
                             ? getFilteredClaims().length

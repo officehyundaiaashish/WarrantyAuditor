@@ -8485,7 +8485,7 @@
         style="display:none;position:fixed;bottom:0;left:0;right:0;background:var(--surface);border-radius:20px 20px 0 0;padding:24px 20px 40px;z-index:4001;max-width:480px;margin:0 auto;box-shadow:0 -8px 32px rgba(0,0,0,0.2);animation:slideFadeUp 0.25s ease;">
         <div style="width:36px;height:4px;background:var(--border);border-radius:2px;margin:0 auto 20px;"></div>
         <h3 style="margin:0 0 4px;font-size:1.05rem;">Change Password</h3>
-        <p style="color:var(--text-muted);font-size:0.8rem;margin:0 0 8px;">Your new password will be updated on the server immediately.</p>
+        <p style="color:var(--text-muted);font-size:0.8rem;margin:0 0 8px;">Your new password will be updated immediately.</p>
         <div
             style="background:rgba(99,102,241,0.08);border:1px solid rgba(99,102,241,0.2);border-radius:8px;padding:8px 12px;margin-bottom:16px;font-size:0.74rem;color:var(--text-muted);line-height:1.6;">
             <strong style="color:var(--text-main);display:block;margin-bottom:2px;">Password Rules:</strong>
@@ -8745,7 +8745,7 @@
             </div>
             <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
                 <button type="button" class="btn" id="btn-refresh-insights" style="width:auto; margin:0; padding: 8px 12px; flex-shrink:0; display:inline-flex; align-items:center; gap:5px; font-size:0.8rem;"
-                    onclick="refreshInsights()" title="Re-pull latest data from server">
+                    onclick="refreshInsights()" title="Re-pull latest data">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
                     <span>Refresh Insights</span>
                 </button>
@@ -10253,7 +10253,7 @@
                     <button type="button" class="btn primary" style="width:auto; margin:0; padding:7px 14px; font-size:0.78rem;"
                         onclick="changeMasterPinFlow()">Change Master PIN</button>
                 </div>
-                <p style="font-size:0.75rem; margin:10px 0 0 0; color:var(--text-muted);">Update the Master PIN stored on the server for locks and protected actions.</p>
+                <p style="font-size:0.75rem; margin:10px 0 0 0; color:var(--text-muted);">Update the Master PIN stored securely for locks and protected actions.</p>
             </div>
 
             <button class="btn" onclick="showScreen('screen-menu')" style="display:none;"></button>
@@ -10305,7 +10305,7 @@
             <div class="backup-tab-panel" id="bpanel-drive" style="display:none !important;">
                 <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:12px;">
                     <span
-                        style="font-size:0.7rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:var(--text-muted);">Server</span>
+                        style="font-size:0.7rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:var(--text-muted);">Cloud</span>
                     <span id="gdrive-status-dot"
                         style="font-size:0.72rem; font-weight:700; padding:2px 9px; border-radius:20px; background:rgba(100,116,139,0.1); color:var(--text-muted);">Not
                         Connected</span>
@@ -10344,7 +10344,7 @@
                     <div
                         style="background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.3); border-radius:12px; padding:12px 14px; margin-bottom:12px; font-size:0.8rem;">
                         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
-                            <div style="font-weight:700; color:var(--success);">Connected to Server</div>
+                            <div style="font-weight:700; color:var(--success);">Connected to Cloud</div>
                             <button type="button" onclick="renameBackupDevice()" style="background:none;border:1px solid var(--border);border-radius:999px;padding:2px 9px;font-size:0.65rem;font-weight:700;color:var(--text-muted);cursor:pointer;">Rename Device</button>
                         </div>
                         <div style="color:var(--text-muted);" id="gdrive-info-text">Loading account info...</div>
@@ -10379,7 +10379,7 @@
                                 <line x1="12" y1="12" x2="12" y2="21" />
                                 <path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3" />
                             </svg>
-                            Backup to Server
+                            Backup to Cloud
                         </button>
                         <button class="btn" id="gdrive-restore-btn" onclick="restoreFromGoogleDrive()"
                             style="margin:0; font-weight:700;">
@@ -10404,7 +10404,7 @@
                             viewBox="0 0 24 24">
                             <path d="M18 6L6 18M6 6l12 12" />
                         </svg>
-                        Disconnect Server
+                        Disconnect Cloud
                     </button>
                 </div>
                 <!-- ═════════════════════════════════════════════ââ€¢ -->
@@ -11482,7 +11482,7 @@
                                 ? window.UserPrefsSync.getLastError()
                                 : '';
                             window.showToast(
-                                reason ? `Accent sync failed: ${reason}` : 'Could not sync accent color to server.',
+                                reason ? `Accent sync failed: ${reason}` : 'Could not sync accent color to cloud.',
                                 'warning',
                                 3500
                             );
@@ -12263,7 +12263,7 @@
 
         async function verifyPasswordFlow(onSuccess) {
             if (!navigator.onLine || !window._fbUser || !window._fbDb || !window._fbDoc || !window._fbGetDoc) {
-                return showAppAlert("Please check your internet connection and sign in to verify this action on the server.");
+                return showAppAlert("Please check your internet connection and sign in to verify this action.");
             }
             showAppPrompt('Enter Master Password / PIN:', true, async (attempt) => {
                 showLoader(true);
@@ -12274,7 +12274,7 @@
                         return showAppAlert("Unable to reach backend for Master PIN verification. Access Denied.");
                     }
                     if (!serverHash) {
-                        return showAppConfirm("No Master PIN is configured on the server.\n\nWould you like to create and save a Master PIN to the server now?", () => {
+                        return showAppConfirm("No Master PIN is configured yet.\n\nWould you like to create and save a Master PIN now?", () => {
                             showAppPrompt('Create Master Password / PIN:', true, (p1) => {
                                 showAppPrompt('Confirm Master Password / PIN:', true, async (p2) => {
                                     if (p1 !== p2) return showAppAlert("Passwords do not match. Aborted.");
@@ -12285,7 +12285,7 @@
                                         localStorage.setItem('auditor_sec', JSON.stringify(secConfig));
                                         await saveServerMasterPin(newHash, secConfig.appLock, secConfig.protectArchive);
                                         showLoader(false);
-                                        showToast('Master PIN saved to server.', 'success', 2500);
+                                        showToast('Master PIN saved.', 'success', 2500);
                                         onSuccess();
                                     } catch (err) {
                                         showLoader(false);
@@ -12319,7 +12319,7 @@
                             localStorage.setItem('auditor_sec', JSON.stringify(secConfig));
                             await saveServerMasterPin(newHash, secConfig.appLock, secConfig.protectArchive);
                             showLoader(false);
-                            showAppAlert("Master PIN updated on server.");
+                            showAppAlert("Master PIN updated.");
                         } catch (err) {
                             showLoader(false);
                             showAppAlert(getFriendlyFirebaseError(err, "Unable to update Master PIN right now. Please try again."));
@@ -13733,7 +13733,7 @@
             if (dashContent) dashContent.style.display = 'block';
             const dashTbody = document.getElementById('dash-tbody');
             if (dashTbody) {
-                dashTbody.innerHTML = '<tr><td colspan="12"><div class="wa-table-loading"><span class="wa-table-spinner"></span><span>Fetching selected audit period from server...</span></div></td></tr>';
+                dashTbody.innerHTML = '<tr><td colspan="12"><div class="wa-table-loading"><span class="wa-table-spinner"></span><span>Fetching selected audit period...</span></div></td></tr>';
             }
             try {
                 // Fetch completely fresh from server (skips RAM & local cache)
@@ -13741,7 +13741,7 @@
                 if (reqSeq !== window._dashFetchSeq) return;
                 if (typeof toggleDashPeriodPanel === 'function') toggleDashPeriodPanel(false);
                 if (typeof showToast === 'function') {
-                    showToast(navigator.onLine ? 'Audit period fetched fresh from server.' : 'Loaded saved data (offline).', 'success', 2200);
+                    showToast(navigator.onLine ? 'Audit period synced.' : 'Loaded saved data (offline).', 'success', 2200);
                 }
             } catch (err) {
                 if (reqSeq !== window._dashFetchSeq) return;
@@ -13766,7 +13766,7 @@
             const scopeEl = document.getElementById('dash-scope');
             const sessionKey = (scopeEl && scopeEl.value) || (window._sessionRamCache && window._sessionRamCache.lastDashKey) || '__all__';
             if (!navigator.onLine) {
-                if (typeof showToast === 'function') showToast('Connect to the internet to refresh Insights from the server.', 'warning', 3000);
+                if (typeof showToast === 'function') showToast('Connect to the internet to refresh Insights from the cloud.', 'warning', 3000);
                 return;
             }
             const btn = document.getElementById('btn-refresh-insights');
@@ -13778,7 +13778,7 @@
                 if (typeof loadDashboardNotifications === 'function') {
                     loadDashboardNotifications();
                 }
-                if (typeof showToast === 'function') showToast('Insights checked with server (only changed audits re-fetched).', 'success', 2500);
+                if (typeof showToast === 'function') showToast('Insights synced (only changed audits re-fetched).', 'success', 2500);
             } finally {
                 if (btn) btn.disabled = false;
             }
@@ -14497,7 +14497,7 @@
                         }
                     } else {
                         showLoader(false);
-                        return showAppAlert('Internet connection is required to create a new audit and get the next sequential Job Card number from the server.');
+                        return showAppAlert('Internet connection is required to create a new audit and get the next sequential Job Card number from the cloud.');
                     }
                     currentAuditData = {}; workspaceCurrentFilter = 'all'; currentFilteredData = [...currentData]; currentPage = 1; _isNewSession = true; _sessionSnapshot = null;
                     const sessionToSave = {
@@ -15814,7 +15814,7 @@
                 // Server must verify & approve closing before marking it closed locally
                 if (!navigator.onLine) {
                     showLoader(false);
-                    return showSaveResultDialog('error', "Internet Required to Close", "Closing an audit requires an active internet connection so the server can verify your auditor profile and save the closing time.");
+                    return showSaveResultDialog('error', "Internet Required to Close", "Closing an audit requires an active internet connection so we can verify your auditor profile and save the closing time.");
                 }
                 if (window.CloudSyncModule && typeof window.CloudSyncModule.commitAuditChanges === 'function') {
                     const res = await window.CloudSyncModule.commitAuditChanges(currentSessionKey, session, _sessionSnapshot || {});
@@ -15822,7 +15822,7 @@
                         showLoader(false);
                         const msg = (res && res.offline)
                             ? "Please check your internet connection and try closing again."
-                            : "The server rejected closing this audit. Please confirm your Auditor Profile is registered and your session is active, then try again.";
+                            : "Could not close this audit. Please confirm your Auditor Profile is registered and your session is active, then try again.";
                         return showSaveResultDialog('error', "Couldn't Close Audit", msg);
                     }
                 }
@@ -16580,7 +16580,7 @@ Upload the correct file.`);
                 }
             }
             if (!navigator.onLine || !window._fbRunTransaction || !window._fbDb || !window._fbDoc || !window._fbUser || !window._fbUser.email) {
-                throw new Error('Internet connection is required to allocate the next Audit Number from the server.');
+                throw new Error('Internet connection is required to allocate the next Audit Number from the cloud.');
             }
             const dealerId = String(window._fbUser.email).split('@')[0].toUpperCase();
             const counterRef = window._fbDoc(window._fbDb, 'users', dealerId, 'counters', 'audit_number_' + yy);
@@ -16611,13 +16611,13 @@ Upload the correct file.`);
 
             const previewNum = _generateAuditNumber(key);
             showAppConfirm(
-                `Generate Audit Number?\n\nAudit: ${meta.month}\nNext Number (server-verified): ${previewNum}\n\nOnce generated, this audit will be FROZEN.\nNo changes can be made without cancelling the number.\n\nAre you sure?`,
+                `Generate Audit Number?\n\nAudit: ${meta.month}\nNext Number (verified): ${previewNum}\n\nOnce generated, this audit will be FROZEN.\nNo changes can be made without cancelling the number.\n\nAre you sure?`,
                 async () => {
                     showLoader(true);
                     try {
                         if (!navigator.onLine) {
                             showLoader(false);
-                            return showSaveResultDialog('error', "Internet Required", "Generating an audit number requires an active internet connection so the server can verify this closed audit and freeze it safely.");
+                            return showSaveResultDialog('error', "Internet Required", "Generating an audit number requires an active internet connection so we can verify this closed audit and freeze it safely.");
                         }
                         let session = await getSessionFromRamOrStorage(key);
                         if (!session && window.CloudSyncModule && typeof window.CloudSyncModule.fetchFreshAuditSession === 'function') {
@@ -16640,7 +16640,7 @@ Upload the correct file.`);
                                 showLoader(false);
                                 const msg = (res && res.offline)
                                     ? "Please check your internet connection and try again."
-                                    : "The server could not approve this audit number. Make sure this audit is already closed with a valid Auditor Profile.";
+                                    : "Could not approve this audit number. Make sure this audit is already closed with a valid Auditor Profile.";
                                 return showSaveResultDialog('error', "Couldn't Generate Audit Number", msg);
                             }
                         }
@@ -16697,7 +16697,7 @@ Upload the correct file.`);
                             if (window.CloudSyncModule && typeof window.CloudSyncModule.commitAuditChanges === 'function') {
                                 if (!navigator.onLine) {
                                     showLoader(false);
-                                    return showSaveResultDialog('error', "Internet Required to Cancel", "Cancelling an audit number requires an active internet connection so the server can unfreeze this audit.");
+                                    return showSaveResultDialog('error', "Internet Required to Cancel", "Cancelling an audit number requires an active internet connection so we can unfreeze this audit.");
                                 }
                                 const baseSession = session || { finalized: true, audit_data: {} };
                                 const prevAd = JSON.parse(JSON.stringify(baseSession.audit_data || {}));
@@ -16716,7 +16716,7 @@ Upload the correct file.`);
                                     const refTag = '';
                                     const friendly = (res && res.error)
                                         ? toFriendlySaveError(res.error) + refTag
-                                        : "The server could not cancel this audit number right now. Please try again." + refTag;
+                                        : "Could not cancel this audit number right now. Please try again." + refTag;
                                     return showSaveResultDialog('error', "Couldn't Cancel Audit Number", friendly);
                                 }
                             }
@@ -16765,7 +16765,7 @@ Upload the correct file.`);
                 if (isFinalized && archiveShowFinalized) {
                     // Record Reopen status & exact timestamp on the server FIRST
                     if (!navigator.onLine) {
-                        return showSaveResultDialog('error', "Internet Required to Reopen", "Reopening a closed audit requires an active internet connection so the server can record the Reopened status and time.");
+                        return showSaveResultDialog('error', "Internet Required to Reopen", "Reopening a closed audit requires an active internet connection so we can record the Reopened status and time.");
                     }
                     showLoader(true);
                     try {
@@ -16789,7 +16789,7 @@ Upload the correct file.`);
                                 const refTag = '';
                                 const friendly = (res && res.error)
                                     ? toFriendlySaveError(res.error) + refTag
-                                    : "The server could not approve reopening this audit right now. Please check your connection and try again." + refTag;
+                                    : "Could not approve reopening this audit right now. Please check your connection and try again." + refTag;
                                 return showSaveResultDialog('error', "Couldn't Reopen Audit", friendly);
                             }
                         }
@@ -17083,7 +17083,7 @@ Upload the correct file.`);
             const scope = document.getElementById('report-scope').value; const filter = document.getElementById('report-filter').value;
             // Reports (Excel & PDF) require live server verification before downloading
             if (!navigator.onLine || !window._fbUser) {
-                return showSaveResultDialog('error', "Internet Required for Reports", "Please connect to the internet and sign in so the server can verify your account before downloading this report.");
+                return showSaveResultDialog('error', "Internet Required for Reports", "Please connect to the internet and sign in so we can verify your account before downloading this report.");
             }
             showLoader(true);
             try {
@@ -17869,7 +17869,7 @@ Upload the correct file.`);
 
             const options = [];
             if (hasFirebase) options.push({
-                key: 'firebase', label: 'Server', sub: 'Cloud Storage',
+                key: 'firebase', label: 'Cloud', sub: 'Cloud Storage',
                 icon: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 22 22 7 12 2"/><line x1="12" y1="22" x2="12" y2="2"/><line x1="2" y1="7" x2="22" y2="7"/></svg>`
             });
             if (hasGithub) options.push({
@@ -18707,7 +18707,7 @@ Upload the correct file.`);
             try {
                 if (!window._fbSignIn || !window._fbAuth || !window._fbProvider) {
                     showLoader(false);
-                    return showAppAlert("Server connection is still starting. Please wait a moment and try again.");
+                    return showAppAlert("Cloud connection is still starting. Please wait a moment and try again.");
                 }
                 const result = await window._fbSignIn(window._fbAuth, window._fbProvider);
                 window._fbUser = result.user;
@@ -19147,7 +19147,7 @@ Upload the correct file.`);
                     statusBody.innerHTML = `
                     <div style="display:flex;align-items:center;gap:8px;margin-top:6px;">
                         <svg style="width:18px;height:18px;stroke:var(--text-muted);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0;" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-                        <div style="font-size:0.78rem;color:var(--text-muted);">No cloud backup found. Click <b>Backup to Server</b> to create one.</div>
+                        <div style="font-size:0.78rem;color:var(--text-muted);">No cloud backup found. Click <b>Backup to Cloud</b> to create one.</div>
                     </div>`;
                 }
             } catch (e) {
@@ -19160,7 +19160,7 @@ Upload the correct file.`);
         // Delete a specific backup version (explicit user action only)
         async function deleteFirebaseBackupVersion(versionId) {
             if (!window._fbUser) return showAppAlert("Please sign in with Google first.");
-            showAppConfirm("Delete this cloud backup version?\n\nThis version will be permanently removed from the server.", async () => {
+            showAppConfirm("Delete this cloud backup version?\n\nThis version will be permanently removed from the cloud.", async () => {
                 showLoader(true);
                 try {
                     const dealerID = window._fbUser.email.split('@')[0].toUpperCase();
@@ -19206,7 +19206,7 @@ Upload the correct file.`);
                 }
 
                 const ok = await _openFbSummaryModal({
-                    title: 'Confirm Server Backup',
+                    title: 'Confirm Cloud Backup',
                     subtitle: 'Review the records and device info before uploading',
                     bodyHtml: _renderManifestHtml({
                         manifest,
@@ -19273,7 +19273,7 @@ Upload the correct file.`);
                 showLoader(false);
 
                 const ok = await _openFbSummaryModal({
-                    title: 'Confirm Server Restore',
+                    title: 'Confirm Cloud Restore',
                     subtitle: 'Review backup contents and impact before restoring',
                     bodyHtml: _renderManifestHtml({
                         manifest: bkManifest,
@@ -19286,7 +19286,7 @@ Upload the correct file.`);
                         },
                         diff,
                         safetyNote: hasLocalData
-                            ? '<b>Automatic Safety Backup:</b> Before replacing local data, your current device data will be automatically backed up to the server with a <b>Safety</b> tag.'
+                            ? '<b>Automatic Safety Backup:</b> Before replacing local data, your current device data will be automatically backed up to the cloud with a <b>Safety</b> tag.'
                             : 'This device currently has no audit records, so restoring will cleanly populate it.'
                     }),
                     confirmLabel: 'Confirm & Restore',
@@ -19652,7 +19652,7 @@ Upload the correct file.`);
                 const check = await verifyRegisteredAuditorProfilesRemote();
                 if (!check.ok) {
                     showLoader(false);
-                    showAppAlert("Internet connection is required to verify your registered Auditor Profile on the server before starting a new audit.");
+                    showAppAlert("Internet connection is required to verify your registered Auditor Profile before starting a new audit.");
                     return null;
                 }
                 if (!Array.isArray(check.profiles) || check.profiles.length === 0) {
@@ -19660,7 +19660,7 @@ Upload the correct file.`);
                     window._pendingNewAuditAfterAuditorCreate = true;
                     showLoader(false);
                     openAuditorProfiles();
-                    showAppAlert("Auditor Profile Required\n\nPlease register your Auditor Profile before starting or loading a new audit. This is enforced by the server and cannot be skipped.");
+                    showAppAlert("Auditor Profile Required\n\nPlease register your Auditor Profile before starting or loading a new audit. This is enforced automatically and cannot be skipped.");
                     return null;
                 }
                 window._auditorVerifiedInSession = { dealerId, profile: check.profiles[0] };
@@ -19672,7 +19672,7 @@ Upload the correct file.`);
                 return check.profiles[0];
             } catch (err) {
                 showLoader(false);
-                showAppAlert("Could not verify your Auditor Profile with the server. Please check your connection and try again.");
+                showAppAlert("Could not verify your Auditor Profile with your cloud records. Please check your connection and try again.");
                 return null;
             }
         }
@@ -20331,7 +20331,7 @@ Upload the correct file.`);
                 body: JSON.stringify(payload)
             });
             const data = await res.json().catch(() => ({}));
-            if (!res.ok) throw new Error(data.error || 'Server request failed.');
+            if (!res.ok) throw new Error(data.error || 'Request failed.');
             return data;
         }
 
@@ -20565,7 +20565,7 @@ Upload the correct file.`);
         }
 
         async function deleteUserAccount(uid, dealerID) {
-            showAppConfirm(`DANGER: Delete user account ${dealerID}?\n\nThis removes their server records. Please also remove their login access from the server console if needed.`, async () => {
+            showAppConfirm(`DANGER: Delete user account ${dealerID}?\n\nThis removes their cloud records. Please also remove their login access from the server console if needed.`, async () => {
                 showLoader(true);
                 try {
                     const docRef = window._fbDoc(window._fbDb, 'users', uid);
@@ -20610,7 +20610,7 @@ Upload the correct file.`);
                 case 'auth/network-request-failed':
                 case 'unavailable':
                 case 'deadline-exceeded':
-                    return 'Unable to connect to the server. Please check your internet connection and try again.';
+                    return 'Unable to connect right now. Please check your internet connection and try again.';
                 case 'permission-denied':
                     return 'You do not have permission to perform this action. Please contact your administrator.';
                 case 'not-found':
@@ -20619,7 +20619,7 @@ Upload the correct file.`);
                 case 'quota-exceeded':
                     return 'The service is temporarily busy. Please try again in a moment.';
                 default:
-                    return fallback || 'Something went wrong while communicating with the server. Please try again.';
+                    return fallback || 'Something went wrong while syncing your data. Please try again.';
             }
         }
 
@@ -21856,7 +21856,7 @@ Upload the correct file.`);
                     const ll = document.getElementById('ops-log-list');
                     if (ll) {
                         if (!st.log.length) {
-                            ll.innerHTML = '<div style="color:var(--text-muted,#64748b);padding:8px 0;">No server operations recorded yet in this session.</div>';
+                            ll.innerHTML = '<div style="color:var(--text-muted,#64748b);padding:8px 0;">No sync activity recorded yet in this session.</div>';
                         } else {
                             ll.innerHTML = st.log.map(item => {
                                 const color = item.kind === 'reads' ? '#2563eb' : (item.kind === 'writes' ? '#16a34a' : '#dc2626');

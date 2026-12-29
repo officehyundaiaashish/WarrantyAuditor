@@ -1467,7 +1467,7 @@
                     <div class="fc-modify-bar" id="fc-modify-bar">
                         <button type="button" class="btn fc-modify-btn" id="fc-modify-btn">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
-                            <span id="fc-modify-label">Modify Server</span>
+                            <span id="fc-modify-label">Save to Cloud</span>
                         </button>
                         <button type="button" class="btn fc-temp-btn" id="fc-temp-save-btn" style="display:none;">
                             Save Temporary Draft on Device
@@ -1567,7 +1567,7 @@
                 const tableWrap = document.getElementById('fc-table-wrap');
                 const isOnline = typeof navigator !== 'undefined' && navigator.onLine;
                 if (tableWrap) {
-                    const msg = isOnline ? 'Checking latest freight claims from server...' : 'Searching saved freight claims...';
+                    const msg = isOnline ? 'Checking latest freight claims from cloud...' : 'Searching saved freight claims...';
                     tableWrap.innerHTML = `<div class="wa-table-loading"><span class="wa-table-spinner"></span><span>${msg}</span></div>`;
                 }
                 if (isOnline && window.CloudSyncModule && typeof window.CloudSyncModule.fetchRemoteLedgerPayload === 'function') {
@@ -1796,7 +1796,7 @@
                 if (summary.added > 0) parts.push(`+${summary.added} new row(s)`);
                 if (summary.updated > 0) parts.push(`~${summary.updated} updated row(s)`);
                 const msg = parts.length > 0
-                    ? `Staged ${parts.join(', ')}. Tap Modify below to update server.${summary.duplicates > 0 ? ` (${summary.duplicates} unchanged)` : ''}`
+                    ? `Staged ${parts.join(', ')}. Tap Modify below to save changes.${summary.duplicates > 0 ? ` (${summary.duplicates} unchanged)` : ''}`
                     : `No new or changed entries (${summary.duplicates} duplicate(s) already in ledger).`;
                 if (typeof window.showToast === 'function') {
                     window.showToast(msg, parts.length > 0 ? 'info' : 'warning', 4500);
@@ -1957,7 +1957,7 @@
                         showUnsavedDialog({ offlineOnly: true, onSuccess });
                         return false;
                     }
-                    throw new Error((res && res.error) || 'Failed to update server.');
+                    throw new Error((res && res.error) || 'Failed to save changes.');
                 }
             }
 
@@ -1973,16 +1973,16 @@
                 const parts = [];
                 if (aCount > 0) parts.push(`+${aCount} new`);
                 if (uCount > 0) parts.push(`~${uCount} updated`);
-                window.showToast(`Server modified safely (${parts.join(', ')}).`, 'success', 4000);
+                window.showToast(`Changes saved (${parts.join(', ')}).`, 'success', 4000);
             }
             if (typeof onSuccess === 'function') onSuccess();
             return true;
         } catch (err) {
             if (typeof window.showLoader === 'function') window.showLoader(false);
             if (typeof window.showAppAlert === 'function') {
-                window.showAppAlert(err.message || 'Failed to modify server.');
+                window.showAppAlert(err.message || 'Failed to save changes.');
             } else {
-                alert(err.message || 'Failed to modify server.');
+                alert(err.message || 'Failed to save changes.');
             }
             return false;
         } finally {
@@ -2014,7 +2014,7 @@
                     You have <b>${total}</b> pending change${total === 1 ? '' : 's'} (${[a ? `+${a} new` : '', u ? `~${u} updated` : ''].filter(Boolean).join(', ')}) not yet updated on server.
                 </p>
                 <div style="display:flex;flex-direction:column;gap:8px;">
-                    ${showModify ? `<button type="button" id="fc-exit-modify" class="btn primary" style="margin:0;width:100%;background:#10b981;border-color:#10b981;color:#fff;border-radius:9999px;">Modify Server &amp; Exit</button>` : ''}
+                    ${showModify ? `<button type="button" id="fc-exit-modify" class="btn primary" style="margin:0;width:100%;background:#10b981;border-color:#10b981;color:#fff;border-radius:9999px;">Save to Cloud &amp; Exit</button>` : ''}
                     ${showTemp ? `<button type="button" id="fc-exit-temp" class="btn" style="margin:0;width:100%;color:#b45309;border-color:rgba(245,158,11,0.5);border-radius:9999px;font-weight:700;">Save Temporary Draft on Device</button>` : ''}
                     <button type="button" id="fc-exit-discard" class="btn danger" style="margin:0;width:100%;border-radius:9999px;">Discard Changes (${total})</button>
                     <button type="button" id="fc-exit-cancel" class="btn" style="margin:0;width:100%;border-radius:9999px;">Stay Here</button>
@@ -2347,7 +2347,7 @@
             renderLedger();
             if (typeof window.showToast === 'function') {
                 window.showToast(
-                    synced ? `Removed entry for ${claimKey} from ledger & server.` : `Removed entry for ${claimKey} locally.`,
+                    synced ? `Removed entry for ${claimKey} from ledger.` : `Removed entry for ${claimKey} locally.`,
                     'info',
                     2500
                 );
@@ -2357,8 +2357,8 @@
         const proceedWithPin = () => requireMasterPin(doDelete);
 
         if (typeof window.showAppConfirm === 'function') {
-            window.showAppConfirm(`Remove this part entry for claim "${claimKey}" from the Freight Claims Ledger & server?`, proceedWithPin);
-        } else if (confirm(`Remove this part entry for claim "${claimKey}" from the Freight Claims Ledger & server?`)) {
+            window.showAppConfirm(`Remove this part entry for claim "${claimKey}" from the Freight Claims Ledger?`, proceedWithPin);
+        } else if (confirm(`Remove this part entry for claim "${claimKey}" from the Freight Claims Ledger?`)) {
             proceedWithPin();
         }
     }
@@ -2376,7 +2376,7 @@
             if (typeof window.showToast === 'function') {
                 window.showToast(
                     synced
-                        ? `Deleted ${uniqueKeys.length} claim(s) (${removedCount} part row(s)) from ledger & server.`
+                        ? `Deleted ${uniqueKeys.length} claim(s) (${removedCount} part row(s)) from ledger.`
                         : `Deleted ${uniqueKeys.length} claim(s) locally.`,
                     'info',
                     3000
@@ -2386,8 +2386,8 @@
 
         const proceedWithPin = () => requireMasterPin(doDelete);
         const msg = uniqueKeys.length === 1
-            ? `Delete claim "${uniqueKeys[0]}" (all parts) from the Freight Claims Ledger & server?`
-            : `Delete ${uniqueKeys.length} selected claims from the Freight Claims Ledger & server?`;
+            ? `Delete claim "${uniqueKeys[0]}" (all parts) from the Freight Claims Ledger?`
+            : `Delete ${uniqueKeys.length} selected claims from the Freight Claims Ledger?`;
 
         if (typeof window.showAppConfirm === 'function') {
             window.showAppConfirm(msg, proceedWithPin);
@@ -2421,7 +2421,7 @@
             renderLedger();
             if (typeof window.showToast === 'function') {
                 window.showToast(
-                    deletedCloud ? 'Freight Claims Ledger cleared locally & from server.' : 'Freight Claims Ledger cleared locally.',
+                    deletedCloud ? 'Freight Claims Ledger cleared locally & from cloud.' : 'Freight Claims Ledger cleared locally.',
                     'info',
                     3000
                 );

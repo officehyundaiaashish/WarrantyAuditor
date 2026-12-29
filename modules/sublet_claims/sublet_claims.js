@@ -525,7 +525,7 @@
                         <span class="sc-badge-green" id="sc-total-badge">0 Sublet Claims</span>
                     </div>
                     <div class="sc-actions">
-                        <button type="button" class="sc-btn-sm sc-btn-sync" id="sc-refresh-btn" title="Check all server audits for new or updated sublet claims">
+                        <button type="button" class="sc-btn-sm sc-btn-sync" id="sc-refresh-btn" title="Check all audits for new or updated sublet claims">
                             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="margin-right:4px;vertical-align:middle;"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
                             <span>Sync Audits</span>
                         </button>
@@ -821,9 +821,9 @@
             _setSaveBtnState(false, 'Save Changes');
             if (typeof window.showLoader === 'function') window.showLoader(false);
             if (typeof window.showSaveResultDialog === 'function') {
-                window.showSaveResultDialog('success', 'Sublet Claims Saved', `Saved ${savedCount} sublet claim(s) to server successfully.`);
+                window.showSaveResultDialog('success', 'Sublet Claims Saved', `Saved ${savedCount} sublet claim(s) successfully.`);
             } else if (typeof window.showAppAlert === 'function') {
-                window.showAppAlert(`Saved ${savedCount} sublet claim(s) to server successfully.`);
+                window.showAppAlert(`Saved ${savedCount} sublet claim(s) successfully.`);
             }
         } catch (err) {
             if (typeof window.showLoader === 'function') window.showLoader(false);
@@ -843,7 +843,7 @@
         }
         if (tableWrap) {
             tableWrap.innerHTML = '<div class="wa-table-loading"><span class="wa-table-spinner"></span><span>'
-                + (isExplicitSync ? 'Syncing all audits from server for sublet claims...' : 'Loading sublet claims...')
+                + (isExplicitSync ? 'Syncing all audits for sublet claims...' : 'Loading sublet claims...')
                 + '</span></div>';
         }
         try {
@@ -962,15 +962,15 @@
                         if (addedCount > 0) parts.push(`${addedCount} new`);
                         if (updatedCount > 0) parts.push(`${updatedCount} updated`);
                         if (removedCount > 0) parts.push(`${removedCount} removed`);
-                        window.showToast(`Sublet sync found ${parts.join(', ')}. Tap Save Changes to update server.`, 'success', 4500);
+                        window.showToast(`Sublet sync found ${parts.join(', ')}. Tap Save Changes to save changes.`, 'success', 4500);
                     }
                 } else {
                     pendingSubletPayload = null;
                     _setSaveBtnState(false, 'Save Changes');
                     if (typeof window.showSaveResultDialog === 'function') {
-                        window.showSaveResultDialog('info', 'No Changes Found', 'All sublet claims are already up to date with the server.');
+                        window.showSaveResultDialog('info', 'No Changes Found', 'All sublet claims are already up to date with your cloud records.');
                     } else if (typeof window.showAppAlert === 'function') {
-                        window.showAppAlert('No changes found. All sublet claims are already up to date with the server.');
+                        window.showAppAlert('No changes found. All sublet claims are already up to date with your cloud records.');
                     }
                 }
             } else if (hasDiff) {
