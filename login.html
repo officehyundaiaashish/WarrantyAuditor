@@ -691,7 +691,7 @@
     </div>
 
     <!-- PWA Install Banner -->
-    <div id="pwa-install-banner" style="display:none; position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); z-index:3000;
+    <div id="pwa-install-banner" style="display:none; position:fixed; bottom:16px; left:50%; transform:translateX(-50%); z-index:3000;
         width:calc(100vw - 28px); max-width:360px;
         background: #ffffff; color: #0f172a;
         border: 1px solid #e2e8f0; border-radius: 9999px;
@@ -700,8 +700,8 @@
         font-family:'Poppins',sans-serif;">
         <style>
             @keyframes slideUpBanner {
-                from { transform: translate(-50%, -50%) scale(0.94); opacity: 0; }
-                to   { transform: translate(-50%, -50%) scale(1);    opacity: 1; }
+                from { transform: translate(-50%, 16px); opacity: 0; }
+                to   { transform: translate(-50%, 0);    opacity: 1; }
             }
             #pwa-install-banner { animation: slideUpBanner 0.28s cubic-bezier(0.16,1,0.3,1); }
             /* Prevent text/image selection & dragging except inputs */
