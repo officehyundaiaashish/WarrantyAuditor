@@ -544,8 +544,8 @@
                 <!-- FORGOT PASSWORD PANEL -->
                 <div id="forgot-panel" class="forgot-panel mt-5 px-1">
                     <div class="border-t border-slate-100 pt-5">
-                        <h3 class="text-base font-bold text-slate-800 mb-1.5">Reset Password</h3>
-                        <p class="text-xs text-slate-500 mb-4 leading-relaxed">Enter your User ID and new password. Your request will be sent to the administrator for approval.</p>
+                        <h3 id="fp-title" class="text-base font-bold text-slate-800 mb-1.5">Reset Password</h3>
+                        <p id="fp-subtitle" class="text-xs text-slate-500 mb-4 leading-relaxed">Enter your User ID and new password. Your request will be sent to the administrator for approval.</p>
                         
                         <div class="space-y-3">
                             <input 
@@ -1293,6 +1293,16 @@
             if (toggle) toggle.textContent = masterRecoveryMode
                 ? 'Standard user? Request admin approval instead'
                 : 'Master Admin? Use Recovery Key';
+            const titleEl = document.getElementById('fp-title');
+            const subEl = document.getElementById('fp-subtitle');
+            if (titleEl) titleEl.textContent = !masterRecoveryMode
+                ? 'Reset Password'
+                : (verified ? 'Set New Password' : 'Master Recovery');
+            if (subEl) subEl.textContent = !masterRecoveryMode
+                ? 'Enter your User ID and new password. Your request will be sent to the administrator for approval.'
+                : (verified
+                    ? 'Recovery key verified. Enter and confirm your new Master password.'
+                    : 'Enter your Master User ID and Recovery Key to verify your identity.');
             if (btn) btn.textContent = !masterRecoveryMode
                 ? 'Submit Request'
                 : (verified ? 'Reset Master Password' : 'Verify Key');
