@@ -6316,6 +6316,18 @@
         .modal-dialog {
             animation: iosSheetSpring 0.36s var(--ios-spring-pop) both;
         }
+        /* Smooth circular reveal for Light ↔ Dark theme switch */
+        ::view-transition-old(root),
+        ::view-transition-new(root) {
+            animation: none;
+            mix-blend-mode: normal;
+        }
+        ::view-transition-new(root) {
+            z-index: 999999;
+        }
+        ::view-transition-old(root) {
+            z-index: 1;
+        }
         /* Respect reduced-motion preference */
         @media (prefers-reduced-motion: reduce) {
             .screen.active,
@@ -8347,7 +8359,7 @@
                     <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
                 </svg>
             </button>
-            <button class="theme-toggle" onclick="toggleTheme()" title="Toggle Theme">
+            <button class="theme-toggle" onclick="toggleTheme(event)" title="Toggle Theme">
                 <svg class="icon-sun" viewBox="0 0 24 24">
                     <circle cx="12" cy="12" r="5"></circle>
                     <line x1="12" y1="1" x2="12" y2="3"></line>
@@ -11690,14 +11702,52 @@
             applyAccent(savedAccentId, savedAccentMode, false);
         }
 
-        function toggleTheme() {
-            savedTheme = savedTheme === 'dark' ? 'light' : 'dark';
-            applyTheme(savedTheme);
-            localStorage.setItem('auditor_theme', savedTheme);
-            if (window.UserPrefsSync && typeof window.UserPrefsSync.pushKeys === 'function') {
-                window.UserPrefsSync.pushKeys({ auditor_theme: savedTheme });
+        function toggleTheme(evt) {
+            const doSwitch = () => {
+                savedTheme = savedTheme === 'dark' ? 'light' : 'dark';
+                applyTheme(savedTheme);
+                localStorage.setItem('auditor_theme', savedTheme);
+                if (window.UserPrefsSync && typeof window.UserPrefsSync.pushKeys === 'function') {
+                    window.UserPrefsSync.pushKeys({ auditor_theme: savedTheme });
+                }
+                renderAccentSwatches();
+            };
+
+            const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            if (!document.startViewTransition || reduceMotion) {
+                doSwitch();
+                return;
             }
-            renderAccentSwatches();
+
+            let x = window.innerWidth - 40;
+            let y = 32;
+            const btn = (evt && evt.currentTarget) || document.querySelector('.theme-toggle');
+            if (btn && btn.getBoundingClientRect) {
+                const r = btn.getBoundingClientRect();
+                x = r.left + r.width / 2;
+                y = r.top + r.height / 2;
+            } else if (evt && typeof evt.clientX === 'number') {
+                x = evt.clientX;
+                y = evt.clientY;
+            }
+            const endRadius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+
+            const transition = document.startViewTransition(doSwitch);
+            transition.ready.then(() => {
+                document.documentElement.animate(
+                    {
+                        clipPath: [
+                            `circle(0px at ${x}px ${y}px)`,
+                            `circle(${endRadius}px at ${x}px ${y}px)`
+                        ]
+                    },
+                    {
+                        duration: 520,
+                        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+                        pseudoElement: '::view-transition-new(root)'
+                    }
+                );
+            }).catch(() => {});
         }
         renderAccentSwatches();
 
