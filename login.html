@@ -557,14 +557,6 @@
                             <div id="fp-master-fields" class="hidden space-y-3">
                                 <input 
                                     type="text" 
-                                    id="fp-totp"
-                                    inputmode="numeric"
-                                    maxlength="6"
-                                    placeholder="6-digit Authenticator Code"
-                                    class="w-full py-3 px-5 rounded-full bg-[#f3f5f8] border border-transparent text-sm text-slate-700 placeholder:text-slate-400 outline-none focus:bg-white focus:border-[#2ab5a5]/40 focus:ring-2 focus:ring-slate-300/60 transition-all"
-                                />
-                                <input 
-                                    type="text" 
                                     id="fp-recovery-key"
                                     style="-webkit-text-security:disc;text-security:disc;"
                                     placeholder="Master Recovery Key (WA-XXXX-...)"
@@ -607,7 +599,7 @@
                         </button>
                         <div class="mt-3 text-center">
                             <a href="javascript:void(0)" id="fp-mode-toggle" onclick="toggleMasterRecoveryMode()" class="text-[11px] font-semibold text-slate-400 hover:text-[#2ab5a5] transition-colors">
-                                Master Admin? Use 2FA + Recovery Key
+                                Master Admin? Use Recovery Key
                             </a>
                         </div>
                     </div>
@@ -1291,14 +1283,12 @@
             if (fields) fields.classList.toggle('hidden', !masterRecoveryMode);
             if (toggle) toggle.textContent = masterRecoveryMode
                 ? 'Standard user? Request admin approval instead'
-                : 'Master Admin? Use 2FA + Recovery Key';
+                : 'Master Admin? Use Recovery Key';
             if (btn) btn.textContent = masterRecoveryMode ? 'Verify & Reset Master Password' : 'Submit Request';
             if (errEl) { errEl.classList.add('hidden'); errEl.style.display = 'none'; }
             if (badge) badge.classList.remove('show');
             if (!masterRecoveryMode) {
-                const totpEl = document.getElementById('fp-totp');
                 const keyEl = document.getElementById('fp-recovery-key');
-                if (totpEl) totpEl.value = '';
                 if (keyEl) keyEl.value = '';
             }
         }
@@ -1331,8 +1321,7 @@
             const payload = masterRecoveryMode
                 ? {
                     action: 'master-recover',
-                    dealerID: uid,
-                    totpCode: (document.getElementById('fp-totp').value || '').replace(/\s+/g, ''),
+                    dealerID: uid, ''),
                     recoveryKey: (document.getElementById('fp-recovery-key').value || '').trim(),
                     newPassword: pwd
                 }
@@ -1343,7 +1332,6 @@
                 };
 
             if (masterRecoveryMode) {
-                if (!/^\d{6}$/.test(payload.totpCode)) return showFpErr('Please enter a valid 6-digit Authenticator code.');
                 if (!payload.recoveryKey) return showFpErr('Please enter your Master Recovery Key.');
             }
 
@@ -1364,7 +1352,6 @@
                 document.getElementById('fp-pwd').value = '';
                 document.getElementById('fp-pwd2').value = '';
                 if (masterRecoveryMode) {
-                    document.getElementById('fp-totp').value = '';
                     document.getElementById('fp-recovery-key').value = '';
                 }
                 badge.querySelector('span').textContent = data.message || 'If this account is eligible, your request has been submitted.';

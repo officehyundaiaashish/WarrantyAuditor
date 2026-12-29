@@ -10,8 +10,6 @@ const {
     encryptPassword,
     decryptPassword,
     hasMasterPrivilege,
-    generateTotpCodeForStep,
-    verifyTotpCode,
     verifyRecoveryKeyHash
 } = api._internals;
 const crypto = require('crypto');
@@ -53,14 +51,7 @@ assert.ok(/match \/passwordResetRequests\/\{userId\}[\s\S]*?allow read, write: i
 assert.ok(/match \/masterResetGuards\/\{userId\}[\s\S]*?allow read, write: if false;/.test(rules),
     'masterResetGuards must be locked down to server-only');
 
-// 5b. RFC 6238 TOTP & Master Recovery Key hash checks
-const testSecret = 'JBSWY3DPEHPK3PXP';
-const fixedNow = 1798558700000;
-const fixedStep = Math.floor(fixedNow / 1000 / 30);
-const validCode = generateTotpCodeForStep(testSecret, fixedStep);
-assert.strictEqual(verifyTotpCode(testSecret, validCode, fixedNow).valid, true);
-assert.strictEqual(verifyTotpCode(testSecret, validCode, fixedNow, fixedStep).valid, false, 'replay must be rejected');
-assert.strictEqual(verifyTotpCode(testSecret, '000000', fixedNow).valid, false);
+// 5b. Master Recovery Key hash checks
 const testKey = 'WA-AAAA-BBBB-CCCC-DDDD-EEEE-FFFF';
 const testHash = crypto.createHash('sha256').update(testKey).digest('hex');
 assert.strictEqual(verifyRecoveryKeyHash(testKey, testHash), true);

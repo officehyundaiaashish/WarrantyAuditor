@@ -12,10 +12,9 @@
  *   - reject    (master only): Admin rejects/clears a pending request.
  *   - admin-set      (master only): Admin immediately updates a user's real Firebase Auth
  *                                   password via Identity Toolkit Admin API.
- *   - master-recover (2FA + key):   Self-service Master ID recovery requiring BOTH a live
- *                                   6-digit TOTP code (server-verified RFC 6238 with replay
- *                                   protection) AND the offline Master Recovery Key whose
- *                                   SHA-256 hash is stored in MASTER_RECOVERY_KEY_HASH.
+ *   - master-recover (recovery key): Self-service Master ID recovery verified against the
+ *                                   offline Master Recovery Key (SHA-256 hash stored in
+ *                                   MASTER_RECOVERY_KEY_HASH). Rate-limited server-side.
  *
  * Required Vercel Environment Variables (Settings → Environment Variables):
  *   - FIREBASE_SERVICE_ACCOUNT_JSON  (JSON string of Firebase Service Account key)
@@ -60,61 +59,12 @@ const RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000; // 1 hour
 const MASTER_MAX_FAILS = 5;
 const MASTER_LOCK_MS = 60 * 60 * 1000; // 1 hour lockout after 5 failed attempts
 
-// ── RFC 6238 TOTP & Recovery Key helpers (zero dependencies) ──
-const BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-
-function decodeBase32(input) {
-    const clean = String(input || '').toUpperCase().replace(/[^A-Z2-7]/g, '');
-    let bits = 0;
-    let value = 0;
-    const out = [];
-    for (let i = 0; i < clean.length; i++) {
-        const idx = BASE32_ALPHABET.indexOf(clean[i]);
-        if (idx === -1) continue;
-        value = (value << 5) | idx;
-        bits += 5;
-        if (bits >= 8) {
-            out.push((value >>> (bits - 8)) & 0xff);
-            bits -= 8;
-        }
-    }
-    return Buffer.from(out);
-}
-
-function generateTotpCodeForStep(secretBase32, counter) {
-    const key = decodeBase32(secretBase32);
-    const buf = Buffer.alloc(8);
-    buf.writeBigUInt64BE(BigInt(counter), 0);
-    const hmac = crypto.createHmac('sha1', key).update(buf).digest();
-    const offset = hmac[hmac.length - 1] & 0x0f;
-    const bin =
-        ((hmac[offset] & 0x7f) << 24) |
-        ((hmac[offset + 1] & 0xff) << 16) |
-        ((hmac[offset + 2] & 0xff) << 8) |
-        (hmac[offset + 3] & 0xff);
-    return String(bin % 1000000).padStart(6, '0');
-}
-
+// ── Recovery Key helper (zero dependencies) ──
 function timingSafeEqualStr(a, b) {
     const ba = Buffer.from(String(a || ''), 'utf8');
     const bb = Buffer.from(String(b || ''), 'utf8');
     if (ba.length !== bb.length) return false;
     return crypto.timingSafeEqual(ba, bb);
-}
-
-function verifyTotpCode(secretBase32, code, nowMs = Date.now(), lastUsedStep = -1) {
-    const cleanCode = String(code || '').replace(/\s+/g, '');
-    if (!/^\d{6}$/.test(cleanCode) || !secretBase32) return { valid: false, step: -1 };
-    const currentStep = Math.floor(nowMs / 1000 / 30);
-    for (const delta of [0, -1, 1]) {
-        const step = currentStep + delta;
-        if (step <= lastUsedStep) continue;
-        const expected = generateTotpCodeForStep(secretBase32, step);
-        if (timingSafeEqualStr(expected, cleanCode)) {
-            return { valid: true, step };
-        }
-    }
-    return { valid: false, step: -1 };
 }
 
 function verifyRecoveryKeyHash(rawKey, expectedHexHash) {
@@ -593,15 +543,14 @@ async function handler(req, res) {
             });
         }
 
-        // ── ACTION: master-recover (Master ID self-service: TOTP + Recovery Key) ──
+        // ── ACTION: master-recover (Master ID self-service: offline Recovery Key) ──
         if (action === 'master-recover') {
             const pwdErr = validatePasswordPolicy(body.newPassword);
             if (pwdErr) return res.status(400).json({ error: pwdErr });
 
             const recoveryKey = String(body.recoveryKey || '').trim();
-            const totpCode = String(body.totpCode || '').replace(/\s+/g, '');
-            if (!recoveryKey || !/^\d{6}$/.test(totpCode)) {
-                return res.status(400).json({ error: 'Master Recovery Key and 6-digit Authenticator code are required.' });
+            if (!recoveryKey) {
+                return res.status(400).json({ error: 'Master Recovery Key is required.' });
             }
 
             const nowMs = Date.now();
@@ -633,17 +582,10 @@ async function handler(req, res) {
             const isEligibleMaster = !!(
                 userDoc &&
                 userDoc.status !== 'blocked' &&
-                hasMasterPrivilege(userDoc) &&
-                userDoc.totpDisabled !== true &&
-                userDoc.totpSecret
+                hasMasterPrivilege(userDoc)
             );
 
-            const lastUsedStep = Number(guard.lastUsedTotpStep || -1);
-            const totpResult = isEligibleMaster
-                ? verifyTotpCode(userDoc.totpSecret, totpCode, nowMs, lastUsedStep)
-                : { valid: false, step: -1 };
-
-            if (!keyOk || !isEligibleMaster || !totpResult.valid) {
+            if (!keyOk || !isEligibleMaster) {
                 await recordFailure();
                 return res.status(403).json({ error: 'Master recovery verification failed.' });
             }
@@ -656,7 +598,6 @@ async function handler(req, res) {
                 failedAttempts: 0,
                 lockedUntil: 0,
                 windowStart: 0,
-                lastUsedTotpStep: totpResult.step,
                 lastRecoveredAt: nowIso
             });
             await fsPatch(
@@ -782,8 +723,5 @@ module.exports._internals = {
     encryptPassword,
     decryptPassword,
     hasMasterPrivilege,
-    decodeBase32,
-    generateTotpCodeForStep,
-    verifyTotpCode,
     verifyRecoveryKeyHash
 };
