@@ -6257,32 +6257,44 @@
             to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
         }
 
-        /* 1. Screens */
+        /* 1. Screens (backwards fill-mode so transform clears after entrance — never traps dropdown z-index!) */
         .screen.active {
-            animation: iosScreenSpring 0.36s var(--ios-spring) both;
+            animation: iosScreenSpring 0.36s var(--ios-spring) backwards;
         }
         /* 2. Collapsibles & Accordions */
         #dash-period-body[style*="block"],
         #ps-usage-body[style*="flex"],
         .ps-claim-list:not([style*="none"]),
         .fc-upload-body.open {
-            animation: iosCollapseIn 0.34s var(--ios-spring) both;
+            animation: iosCollapseIn 0.34s var(--ios-spring) backwards;
         }
-        /* 3. Dropdowns & More Menus */
+        /* 3. Dropdowns & More Menus — elevated above all sibling cards */
+        .custom-select-wrapper.open,
+        .fc-more-wrap:has(.open),
+        .sc-more-wrap:has(.open),
+        .dash-period-action-card:has(.open),
+        .fc-ledger-header:has(.open),
+        .sc-header-row:has(.open),
+        .fc-filter-box:has(.open),
+        .sc-filter-box:has(.open) {
+            position: relative !important;
+            z-index: 9999 !important;
+        }
         .fc-more-menu.open,
         .sc-more-menu.open,
         .custom-select-wrapper.open .custom-options {
             transform-origin: top right;
-            animation: iosPopoverIn 0.28s var(--ios-spring-pop) both !important;
+            z-index: 10000 !important;
+            animation: iosPopoverIn 0.28s var(--ios-spring-pop) backwards !important;
         }
-        /* 4. Cards, Photo Groups & Photo Items */
+        /* 4. Cards, Photo Groups & Photo Items (backwards so no stuck stacking context!) */
         .ps-group-card,
         .ps-claim-group,
         .ps-item,
         .dash-period-action-card,
         .fc-ledger-card,
         .sc-card {
-            animation: iosCardSpring 0.38s var(--ios-spring-soft) both;
+            animation: iosCardSpring 0.38s var(--ios-spring-soft) backwards;
         }
         /* 5. Side Panels & Dialogs */
         .ps-side-panel {
