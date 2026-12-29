@@ -57,12 +57,23 @@
         { value: 'not_equals', label: 'Not equals' },
         { value: 'starts_with', label: 'Starts with' },
         { value: 'ends_with', label: 'Ends with' },
+        { value: 'in_list', label: 'In list (a, b, c)' },
+        { value: 'not_in_list', label: 'Not in list (a, b, c)' },
         { value: '<', label: 'Less than (<)' },
         { value: '<=', label: 'Less or equal (<=)' },
         { value: '>', label: 'Greater than (>)' },
         { value: '>=', label: 'Greater or equal (>=)' },
+        { value: 'between', label: 'Between (min, max)' },
         { value: 'empty', label: 'Is empty' },
         { value: 'not_empty', label: 'Is not empty' }
+    ];
+
+    const COND_PRESETS = [
+        { label: '+ Labour Amt > 0', column: 'Labour Amt', op: '>', value: '0' },
+        { label: '+ Part Amt = 0', column: 'Part Amt', op: 'equals', value: '0' },
+        { label: '+ Sublet Amt > 0', column: 'Sublet Amt', op: '>', value: '0' },
+        { label: '+ Model', column: 'Model', op: 'contains', value: '' },
+        { label: '+ Repair Type', column: 'Repair Type', op: 'contains', value: '' }
     ];
 
     let rulesState = { rules: clone(DEFAULT_RULES), updatedAt: '', updatedAtMs: 0 };
@@ -101,7 +112,7 @@
         const col = String((c && c.column) || '').trim();
         const op = COND_OPS.some(o => o.value === (c && c.op)) ? c.op : 'contains';
         const val = (op === 'empty' || op === 'not_empty') ? '' : String((c && c.value) == null ? '' : c.value).trim();
-        return { column: col, op, value: val };
+        return { column: col, op, value: val, caseSensitive: !!(c && c.caseSensitive) };
     }
 
     function normalizeRule(r, idx) {
@@ -156,19 +167,33 @@
 
     function evalCondition(cond, row) {
         const raw = getRowColValue(row, cond.column);
-        const s = String(raw == null ? '' : raw).trim().toUpperCase();
-        const v = String(cond.value == null ? '' : cond.value).trim().toUpperCase();
+        const rawStr = String(raw == null ? '' : raw).trim();
+        const valStr = String(cond.value == null ? '' : cond.value).trim();
+        const s = cond.caseSensitive ? rawStr : rawStr.toUpperCase();
+        const v = cond.caseSensitive ? valStr : valStr.toUpperCase();
         const op = cond.op;
-        if (op === 'empty') return s === '';
-        if (op === 'not_empty') return s !== '';
+        if (op === 'empty') return rawStr === '';
+        if (op === 'not_empty') return rawStr !== '';
         if (op === 'contains') return v ? s.includes(v) : true;
         if (op === 'not_contains') return v ? !s.includes(v) : true;
         if (op === 'equals') return s === v;
         if (op === 'not_equals') return s !== v;
         if (op === 'starts_with') return v ? s.startsWith(v) : true;
         if (op === 'ends_with') return v ? s.endsWith(v) : true;
-        const nRow = parseFloat(String(raw == null ? '' : raw).replace(/[^0-9.\-]/g, ''));
-        const nVal = parseFloat(String(cond.value == null ? '' : cond.value).replace(/[^0-9.\-]/g, ''));
+        if (op === 'in_list' || op === 'not_in_list') {
+            const list = v.split(',').map(x => x.trim()).filter(Boolean);
+            const found = list.includes(s);
+            return op === 'in_list' ? found : !found;
+        }
+        const nRow = parseFloat(rawStr.replace(/[^0-9.\-]/g, ''));
+        if (op === 'between') {
+            const parts = valStr.split(',').map(x => parseFloat(x.trim().replace(/[^0-9.\-]/g, '')));
+            if (isNaN(nRow) || parts.length < 2 || isNaN(parts[0]) || isNaN(parts[1])) return false;
+            const lo = Math.min(parts[0], parts[1]);
+            const hi = Math.max(parts[0], parts[1]);
+            return nRow >= lo && nRow <= hi;
+        }
+        const nVal = parseFloat(valStr.replace(/[^0-9.\-]/g, ''));
         if (isNaN(nRow) || isNaN(nVal)) return false;
         if (op === '<') return nRow < nVal;
         if (op === '<=') return nRow <= nVal;
@@ -368,6 +393,29 @@
         if (t) t.textContent = label;
     }
 
+    function positionDropdownViewportAware(wrap) {
+        const menu = wrap.querySelector('.custom-options');
+        const trigger = wrap.querySelector('.custom-select-trigger');
+        if (!menu || !trigger) return;
+        const rect = trigger.getBoundingClientRect();
+        const spaceBelow = window.innerHeight - rect.bottom - 12;
+        const spaceAbove = rect.top - 12;
+        const openUp = spaceBelow < 220 && spaceAbove > spaceBelow;
+        wrap.classList.toggle('ar-open-up', openUp);
+        const avail = Math.max(120, Math.min(260, openUp ? spaceAbove : spaceBelow));
+        menu.style.maxHeight = `${avail}px`;
+        menu.style.overflowY = 'auto';
+        if (openUp) {
+            menu.style.top = 'auto';
+            menu.style.bottom = 'calc(100% + 6px)';
+            menu.style.transformOrigin = 'bottom center';
+        } else {
+            menu.style.bottom = 'auto';
+            menu.style.top = 'calc(100% + 6px)';
+            menu.style.transformOrigin = 'top center';
+        }
+    }
+
     function bindCustomSelect(wrap, onChange) {
         if (!wrap || wrap.dataset.arBound === '1') return;
         wrap.dataset.arBound = '1';
@@ -378,7 +426,10 @@
             e.stopPropagation();
             const isOpen = wrap.classList.contains('open');
             document.querySelectorAll('.custom-select-wrapper.open').forEach(w => w.classList.remove('open'));
-            if (!isOpen) wrap.classList.add('open');
+            if (!isOpen) {
+                wrap.classList.add('open');
+                positionDropdownViewportAware(wrap);
+            }
         });
         wrap.querySelectorAll('.custom-option').forEach(opt => {
             opt.addEventListener('click', (e) => {
@@ -401,7 +452,21 @@
         style.textContent = `
             #screen-audit-rules.active { padding-top: 4px; }
             .ar-wrap { display:flex; flex-direction:column; gap:14px; padding-bottom:24px; }
-            .ar-card { background:var(--surface,#fff); border:1px solid var(--border,#e2e8f0); border-radius:16px; padding:18px 20px; box-shadow:0 4px 16px rgba(15,23,42,0.04); animation:iosCardSpring 0.36s cubic-bezier(0.25,0.9,0.3,1) backwards; }
+            .ar-card { background:var(--surface,#fff); border:1px solid var(--border,#e2e8f0); border-radius:16px; padding:18px 20px; box-shadow:0 4px 16px rgba(15,23,42,0.04); overflow:visible !important; animation:iosCardSpring 0.36s cubic-bezier(0.25,0.9,0.3,1) backwards; }
+            .ar-sec { margin-top:12px; padding:14px 16px; border:1px solid var(--border,#e2e8f0); border-radius:14px; background:var(--bg-base,#f8fafc); overflow:visible !important; }
+            .ar-cond-box { margin-top:12px; padding:14px 16px; border:1px dashed var(--border,#cbd5e1); border-radius:14px; background:var(--bg-base,#f8fafc); overflow:visible !important; }
+            .ar-preset-bar { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+            .ar-chip { border:1px solid var(--border,#cbd5e1); background:var(--surface,#fff); color:var(--text-main,#0f172a); border-radius:999px; padding:4px 11px; font-size:0.7rem; font-weight:700; cursor:pointer; transition:border-color 0.16s ease, background 0.16s ease; }
+            .ar-chip:hover { border-color:var(--primary,#1a73e8); color:var(--primary,#1a73e8); }
+            .ar-logic-pill { display:inline-block; margin:6px 0 0 8px; padding:2px 9px; border-radius:999px; font-size:0.64rem; font-weight:800; letter-spacing:0.05em; background:color-mix(in srgb,var(--primary,#1a73e8) 12%,transparent); color:var(--primary,#1a73e8); }
+            .ar-cond-card { margin-top:8px; padding:10px 12px; border:1px solid var(--border,#e2e8f0); border-radius:12px; background:var(--surface,#fff); overflow:visible !important; }
+            .ar-cond-row { display:grid; grid-template-columns:minmax(140px,1.2fr) minmax(160px,1.1fr) minmax(130px,1.2fr) auto; gap:8px; align-items:center; }
+            .ar-cond-tools { display:flex; align-items:center; gap:4px; flex-wrap:nowrap; }
+            .ar-mini-act { height:36px; min-width:34px; padding:0 9px; border-radius:999px; border:1px solid var(--border,#cbd5e1); background:var(--bg-base,#f8fafc); color:var(--text-main,#0f172a); font-size:0.72rem; font-weight:700; cursor:pointer; }
+            .ar-mini-act.on { background:color-mix(in srgb,var(--primary,#1a73e8) 16%,transparent); border-color:var(--primary,#1a73e8); color:var(--primary,#1a73e8); }
+            .ar-mini-act.del { color:#dc2626; border-color:rgba(239,68,68,0.35); background:rgba(239,68,68,0.08); }
+            .ar-sec:has(.open), .ar-cond-box:has(.open), .ar-cond-card:has(.open), .ar-card:has(.open) { position:relative; z-index:9999 !important; }
+            .ar-open-up .custom-options { bottom:calc(100% + 6px) !important; top:auto !important; }
             .ar-head { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:14px; }
             .ar-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:flex-end; }
             .ar-badge { font-size:0.72rem; font-weight:700; padding:4px 10px; border-radius:999px; background:color-mix(in srgb,var(--primary,#1a73e8) 12%,transparent); color:var(--primary,#1a73e8); white-space:nowrap; }
@@ -472,31 +537,60 @@
     function renderConditionsEditor() {
         const list = document.getElementById('ar-cond-list');
         if (!list) return;
+        const modeEl = document.getElementById('ar-f-mode');
+        const mode = (modeEl && modeEl.value === 'any') ? 'OR' : 'AND';
+        const hintEl = document.getElementById('ar-cond-hint');
+        if (hintEl) {
+            hintEl.textContent = mode === 'OR'
+                ? 'Rule matches if ANY condition below is true.'
+                : 'Rule matches only when ALL conditions below are true.';
+        }
         if (!draftConditions.length) {
-            list.innerHTML = '<div style="font-size:0.75rem;color:var(--text-muted,#64748b);margin-top:6px;">No custom column conditions yet. Tap <b>+ Add Condition</b> to match any column from your Excel file.</div>';
+            list.innerHTML = '<div style="font-size:0.75rem;color:var(--text-muted,#64748b);margin-top:8px;">No custom column conditions yet. Use a quick preset above or tap <b>+ Add Condition</b>.</div>';
             return;
         }
-        list.innerHTML = draftConditions.map((c, idx) => `
-            <div class="ar-cond-row" data-ci="${idx}">
-                <input class="ar-input ar-cond-col" list="ar-excel-cols" placeholder="Column name (e.g. Model)" value="${esc(c.column)}">
-                ${buildCustomSelect(`ar-cond-op-${idx}`, COND_OPS, c.op)}
-                <input class="ar-input ar-cond-val" placeholder="Value" value="${esc(c.value)}" ${c.op === 'empty' || c.op === 'not_empty' ? 'disabled' : ''}>
-                <button type="button" class="btn danger ar-cond-del" style="width:auto;padding:6px 12px;font-size:0.74rem;" data-ci="${idx}">Remove</button>
-            </div>
-        `).join('');
+        list.innerHTML = draftConditions.map((c, idx) => {
+            const ph = c.op === 'between' ? 'min, max (e.g. 100, 500)'
+                : (c.op === 'in_list' || c.op === 'not_in_list') ? 'a, b, c'
+                : 'Value';
+            return `
+            ${idx > 0 ? `<span class="ar-logic-pill">${mode}</span>` : ''}
+            <div class="ar-cond-card" data-ci="${idx}">
+                <div class="ar-cond-row">
+                    <input class="ar-input ar-cond-col" list="ar-excel-cols" placeholder="Column name (e.g. Model)" value="${esc(c.column)}">
+                    ${buildCustomSelect(`ar-cond-op-${idx}`, COND_OPS, c.op)}
+                    <input class="ar-input ar-cond-val" placeholder="${ph}" value="${esc(c.value)}" ${c.op === 'empty' || c.op === 'not_empty' ? 'disabled' : ''}>
+                    <div class="ar-cond-tools">
+                        <button type="button" class="ar-mini-act ${c.caseSensitive ? 'on' : ''}" data-act="case" title="Case-sensitive match">Aa</button>
+                        <button type="button" class="ar-mini-act" data-act="dup" title="Duplicate condition">⧉</button>
+                        <button type="button" class="ar-mini-act del" data-act="del" title="Remove condition">✕</button>
+                    </div>
+                </div>
+            </div>`;
+        }).join('');
 
-        list.querySelectorAll('.ar-cond-row').forEach(row => {
-            const idx = Number(row.getAttribute('data-ci'));
-            row.querySelector('.ar-cond-col').addEventListener('input', (e) => { draftConditions[idx].column = e.target.value; });
-            const valInput = row.querySelector('.ar-cond-val');
+        list.querySelectorAll('.ar-cond-card').forEach(card => {
+            const idx = Number(card.getAttribute('data-ci'));
+            card.querySelector('.ar-cond-col').addEventListener('input', (e) => { draftConditions[idx].column = e.target.value; });
+            const valInput = card.querySelector('.ar-cond-val');
             valInput.addEventListener('input', (e) => { draftConditions[idx].value = e.target.value; });
-            const opWrap = row.querySelector(`#wrap-ar-cond-op-${idx}`);
+            const opWrap = card.querySelector(`#wrap-ar-cond-op-${idx}`);
             bindCustomSelect(opWrap, (val) => {
                 draftConditions[idx].op = val;
                 valInput.disabled = (val === 'empty' || val === 'not_empty');
+                valInput.placeholder = val === 'between' ? 'min, max (e.g. 100, 500)'
+                    : (val === 'in_list' || val === 'not_in_list') ? 'a, b, c' : 'Value';
                 if (valInput.disabled) { valInput.value = ''; draftConditions[idx].value = ''; }
             });
-            row.querySelector('.ar-cond-del').addEventListener('click', () => {
+            card.querySelector('[data-act="case"]').addEventListener('click', () => {
+                draftConditions[idx].caseSensitive = !draftConditions[idx].caseSensitive;
+                renderConditionsEditor();
+            });
+            card.querySelector('[data-act="dup"]').addEventListener('click', () => {
+                draftConditions.splice(idx + 1, 0, clone(draftConditions[idx]));
+                renderConditionsEditor();
+            });
+            card.querySelector('[data-act="del"]').addEventListener('click', () => {
                 draftConditions.splice(idx, 1);
                 renderConditionsEditor();
             });
@@ -721,7 +815,10 @@
 
                     <div class="ar-cond-box">
                         <div class="ar-cond-head">
-                            <span class="ar-sec-title" style="margin:0;"><span class="ar-sec-num">4</span>Custom Excel Column Conditions</span>
+                            <div>
+                                <span class="ar-sec-title" style="margin:0;"><span class="ar-sec-num">4</span>Custom Excel Column Conditions</span>
+                                <div id="ar-cond-hint" style="font-size:0.72rem;color:var(--text-muted,#64748b);margin-top:3px;">Rule matches only when ALL conditions below are true.</div>
+                            </div>
                             <div class="ar-cond-controls">
                                 ${buildCustomSelect('ar-f-mode', [
                                     { value: 'all', label: 'Match ALL (AND)' },
@@ -729,6 +826,9 @@
                                 ], 'all')}
                                 <button type="button" class="btn" style="width:auto;height:36px;padding:0 14px;font-size:0.75rem;white-space:nowrap;" id="ar-add-cond">+ Add Condition</button>
                             </div>
+                        </div>
+                        <div class="ar-preset-bar">
+                            ${COND_PRESETS.map((p, pi) => `<button type="button" class="ar-chip" data-ar-preset="${pi}">${esc(p.label)}</button>`).join('')}
                         </div>
                         <div id="ar-cond-list"></div>
                     </div>
@@ -745,7 +845,15 @@
         bindCustomSelect(el.querySelector('#wrap-ar-f-op'), (val) => {
             document.getElementById('ar-f-amt').disabled = val === 'any';
         });
-        bindCustomSelect(el.querySelector('#wrap-ar-f-mode'));
+        bindCustomSelect(el.querySelector('#wrap-ar-f-mode'), () => renderConditionsEditor());
+        el.querySelectorAll('[data-ar-preset]').forEach(chip => {
+            chip.addEventListener('click', () => {
+                const p = COND_PRESETS[Number(chip.getAttribute('data-ar-preset'))];
+                if (!p) return;
+                draftConditions.push({ column: p.column, op: p.op, value: p.value, caseSensitive: false });
+                renderConditionsEditor();
+            });
+        });
 
         el.querySelector('#ar-back-btn').addEventListener('click', () => {
             if (typeof window.showScreen === 'function') window.showScreen('screen-menu');
