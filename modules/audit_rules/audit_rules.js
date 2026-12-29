@@ -399,29 +399,47 @@
         const style = document.createElement('style');
         style.id = 'ar-styles';
         style.textContent = `
-            .ar-wrap { display:flex; flex-direction:column; gap:14px; }
-            .ar-card { background:var(--surface,#fff); border:1px solid var(--border,#e2e8f0); border-radius:16px; padding:16px; box-shadow:0 4px 16px rgba(15,23,42,0.04); animation:iosCardSpring 0.36s cubic-bezier(0.25,0.9,0.3,1) backwards; }
-            .ar-head { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:12px; }
+            #screen-audit-rules.active { padding-top: 4px; }
+            .ar-wrap { display:flex; flex-direction:column; gap:14px; padding-bottom:24px; }
+            .ar-card { background:var(--surface,#fff); border:1px solid var(--border,#e2e8f0); border-radius:16px; padding:18px 20px; box-shadow:0 4px 16px rgba(15,23,42,0.04); animation:iosCardSpring 0.36s cubic-bezier(0.25,0.9,0.3,1) backwards; }
+            .ar-head { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:14px; }
             .ar-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:flex-end; }
-            .ar-badge { font-size:0.72rem; font-weight:700; padding:4px 10px; border-radius:999px; background:color-mix(in srgb,var(--primary,#1a73e8) 12%,transparent); color:var(--primary,#1a73e8); }
+            .ar-badge { font-size:0.72rem; font-weight:700; padding:4px 10px; border-radius:999px; background:color-mix(in srgb,var(--primary,#1a73e8) 12%,transparent); color:var(--primary,#1a73e8); white-space:nowrap; }
             .ar-list { display:flex; flex-direction:column; gap:10px; }
-            .ar-rule { border:1px solid var(--border,#e2e8f0); border-radius:14px; padding:12px 14px; background:var(--bg-base,#f8fafc); display:flex; align-items:flex-start; justify-content:space-between; gap:12px; flex-wrap:wrap; animation:iosCardSpring 0.3s cubic-bezier(0.25,0.9,0.3,1) backwards; }
+            .ar-rule { border:1px solid var(--border,#e2e8f0); border-radius:14px; padding:12px 16px; background:var(--bg-base,#f8fafc); display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; transition:border-color 0.18s ease, box-shadow 0.18s ease; animation:iosCardSpring 0.3s cubic-bezier(0.25,0.9,0.3,1) backwards; }
+            .ar-rule:hover { border-color:color-mix(in srgb,var(--primary,#1a73e8) 38%,var(--border,#e2e8f0)); box-shadow:0 4px 12px rgba(15,23,42,0.05); }
             .ar-rule.is-off { opacity:0.55; }
             .ar-rule-main { flex:1 1 240px; min-width:0; }
-            .ar-rule-title { display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-weight:800; font-size:0.88rem; color:var(--text-main,#0f172a); margin-bottom:4px; }
-            .ar-pill { font-size:0.65rem; font-weight:800; text-transform:uppercase; letter-spacing:0.04em; padding:2px 8px; border-radius:999px; }
+            .ar-rule-title { display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-weight:800; font-size:0.88rem; color:var(--text-main,#0f172a); margin-bottom:3px; }
+            .ar-pill { font-size:0.64rem; font-weight:800; text-transform:uppercase; letter-spacing:0.04em; padding:2px 9px; border-radius:999px; }
             .ar-pill.exclude { background:rgba(239,68,68,0.12); color:#dc2626; }
             .ar-pill.include { background:rgba(16,185,129,0.14); color:#059669; }
             .ar-meta { font-size:0.76rem; color:var(--text-muted,#64748b); line-height:1.45; }
-            .ar-rule-btns { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
-            .ar-form-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:12px; }
-            .ar-field { display:flex; flex-direction:column; gap:5px; }
-            .ar-field label { font-size:0.7rem; font-weight:700; color:var(--text-muted,#64748b); text-transform:uppercase; letter-spacing:0.03em; }
-            .ar-input { width:100%; padding:10px 14px; border-radius:9999px; border:1px solid var(--border,#cbd5e1); background:var(--bg-base,#f8fafc); color:var(--text-main,#0f172a); font-size:0.84rem; outline:none; box-sizing:border-box; }
+            .ar-rule-btns { display:flex; align-items:center; gap:6px; flex-wrap:nowrap; flex-shrink:0; }
+            .ar-form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px 16px; align-items:end; }
+            .ar-form-grid-3 { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px 16px; align-items:end; margin-top:14px; }
+            @media (max-width:780px) {
+                .ar-form-grid, .ar-form-grid-3 { grid-template-columns:1fr; }
+                .ar-card { padding:14px 15px; }
+            }
+            .ar-field { display:flex; flex-direction:column; gap:6px; min-width:0; }
+            .ar-field label { font-size:0.7rem; font-weight:700; color:var(--text-muted,#64748b); text-transform:uppercase; letter-spacing:0.03em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+            .ar-input { width:100%; height:42px; padding:0 16px; border-radius:9999px; border:1px solid var(--border,#cbd5e1); background:var(--bg-base,#f8fafc); color:var(--text-main,#0f172a); font-size:0.84rem; outline:none; box-sizing:border-box; }
             .ar-input:focus { border-color:var(--primary,#1a73e8); background:var(--surface,#fff); }
-            .ar-cond-box { margin-top:14px; padding:12px; border:1px dashed var(--border,#cbd5e1); border-radius:14px; background:var(--bg-base,#f8fafc); }
-            .ar-cond-row { display:grid; grid-template-columns:minmax(140px,1.2fr) minmax(140px,1fr) minmax(130px,1.2fr) auto; gap:8px; align-items:center; margin-top:8px; }
-            @media (max-width:640px) { .ar-cond-row { grid-template-columns:1fr; } }
+            .ar-input:disabled { opacity:0.55; cursor:not-allowed; }
+            #screen-audit-rules .custom-select-trigger { height:42px !important; min-height:42px !important; padding:0 14px !important; border-radius:9999px !important; border:1px solid var(--border,#cbd5e1) !important; background:var(--bg-base,#f8fafc) !important; font-size:0.84rem !important; font-weight:600 !important; box-sizing:border-box !important; }
+            #screen-audit-rules .custom-select-trigger .trigger-text { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+            .ar-cond-box { margin-top:16px; padding:14px 16px; border:1px dashed var(--border,#cbd5e1); border-radius:14px; background:var(--bg-base,#f8fafc); }
+            .ar-cond-head { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+            .ar-cond-controls { display:flex; align-items:center; gap:8px; flex-wrap:nowrap; }
+            .ar-cond-controls .custom-select-wrapper { min-width:168px; }
+            .ar-cond-controls .custom-select-trigger { height:36px !important; min-height:36px !important; font-size:0.78rem !important; }
+            .ar-cond-row { display:grid; grid-template-columns:minmax(140px,1.2fr) minmax(150px,1fr) minmax(130px,1.2fr) auto; gap:8px; align-items:center; margin-top:10px; }
+            @media (max-width:640px) {
+                .ar-cond-row { grid-template-columns:1fr; }
+                .ar-cond-controls { width:100%; justify-content:space-between; }
+                .ar-cond-controls .custom-select-wrapper { flex:1; min-width:0; }
+            }
             .ar-empty { text-align:center; padding:22px; color:var(--text-muted,#64748b); font-size:0.82rem; border:1px dashed var(--border,#cbd5e1); border-radius:12px; }
         `;
         document.head.appendChild(style);
@@ -654,8 +672,10 @@
                                 { value: 'include', label: 'Include (Always Keep)' }
                             ], 'exclude')}
                         </div>
+                    </div>
+                    <div class="ar-form-grid-3">
                         <div class="ar-field">
-                            <label for="ar-f-types">Claim Type Contains (comma separated)</label>
+                            <label for="ar-f-types">Claim Type Keywords</label>
                             <input id="ar-f-types" class="ar-input" placeholder="e.g. FREE SERVICE, FSC">
                         </div>
                         <div class="ar-field">
@@ -673,25 +693,27 @@
                             <label for="ar-f-amt">Amount Value</label>
                             <input id="ar-f-amt" type="number" step="any" class="ar-input" placeholder="e.g. 300" disabled>
                         </div>
+                    </div>
+                    <div class="ar-form-grid" style="margin-top:14px;">
                         <div class="ar-field">
-                            <label for="ar-f-desc">Part Desc Contains (optional)</label>
+                            <label for="ar-f-desc">Part Desc Keywords (optional)</label>
                             <input id="ar-f-desc" class="ar-input" placeholder="comma separated keywords">
                         </div>
-                        <div class="ar-field" style="grid-column:1/-1;">
-                            <label for="ar-f-exc">Exception — Ignore Rule If Part Desc Contains (optional)</label>
+                        <div class="ar-field">
+                            <label for="ar-f-exc">Keep If Part Desc Contains (optional)</label>
                             <input id="ar-f-exc" class="ar-input" placeholder="e.g. POWER WINDOW, FUEL PUMP">
                         </div>
                     </div>
 
                     <div class="ar-cond-box">
-                        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-                            <span style="font-size:0.78rem;font-weight:800;color:var(--text-main,#0f172a);">Custom Excel Column Conditions</span>
-                            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                        <div class="ar-cond-head">
+                            <span style="font-size:0.8rem;font-weight:800;color:var(--text-main,#0f172a);">Custom Excel Column Conditions</span>
+                            <div class="ar-cond-controls">
                                 ${buildCustomSelect('ar-f-mode', [
                                     { value: 'all', label: 'Match ALL (AND)' },
                                     { value: 'any', label: 'Match ANY (OR)' }
                                 ], 'all')}
-                                <button type="button" class="btn" style="width:auto;padding:6px 12px;font-size:0.74rem;" id="ar-add-cond">+ Add Condition</button>
+                                <button type="button" class="btn" style="width:auto;height:36px;padding:0 14px;font-size:0.75rem;white-space:nowrap;" id="ar-add-cond">+ Add Condition</button>
                             </div>
                         </div>
                         <div id="ar-cond-list"></div>
