@@ -15922,6 +15922,10 @@
             currentAuditData[claimNo] = entry;
 
             closeModal(); updateStats(); updateWorkspaceDirtyUI();
+            if (typeof showToast === 'function') {
+                const isCleanSave = entry.discrepancy_code === '0' || entry.discrepancy_code === '1';
+                showToast(`Entry saved for ${claimNo}.`, isCleanSave ? 'success' : 'info', 2200);
+            }
 
             const nextInput = document.getElementById('search-claim');
             if (nextInput) {

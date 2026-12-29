@@ -1862,6 +1862,52 @@
         return task;
     }
 
+    async function pullAuditHeaderSummaries(dealerId) {
+        if (!isFbReady() || !dealerId || typeof navigator === 'undefined' || !navigator.onLine) return false;
+        try {
+            const colRef = window._fbCollection(window._fbDb, 'users', dealerId, 'audits');
+            const snap = await window._fbGetDocs(colRef);
+            if (!snap || snap.empty) return false;
+            const idx = (window.dbIndex && typeof window.dbIndex === 'object') ? window.dbIndex : {};
+            let updated = 0;
+            snap.forEach(docSnap => {
+                const d = docSnap.data();
+                if (!d) return;
+                const key = docSnap.id;
+                const cur = idx[key] || {};
+                const remoteMs = Number(d.updatedAtMs || 0);
+                const merged = {
+                    ...cur,
+                    month: d.month !== undefined ? d.month : cur.month,
+                    finalized: d.finalized !== undefined ? d.finalized : cur.finalized,
+                    audit_status: d.audit_status !== undefined ? d.audit_status : cur.audit_status,
+                    audit_number: d.audit_number !== undefined ? d.audit_number : cur.audit_number,
+                    notify_in_dashboard: d.notify_in_dashboard !== undefined ? d.notify_in_dashboard : cur.notify_in_dashboard,
+                    base_row_count: d.base_row_count !== undefined ? d.base_row_count : cur.base_row_count,
+                    _remoteUpdatedAtMs: remoteMs || cur._remoteUpdatedAtMs || 0
+                };
+                if (d.notif_total !== undefined && d.notif_total !== null) merged.notif_total = d.notif_total;
+                if (d.notif_clear !== undefined && d.notif_clear !== null) merged.notif_clear = d.notif_clear;
+                if (d.notif_unclear !== undefined && d.notif_unclear !== null) merged.notif_unclear = d.notif_unclear;
+                if (d.notif_pending !== undefined && d.notif_pending !== null) merged.notif_pending = d.notif_pending;
+                if (d.notif_suspense !== undefined && d.notif_suspense !== null) merged.notif_suspense = d.notif_suspense;
+                idx[key] = merged;
+                updated++;
+            });
+            window.dbIndex = idx;
+            if (typeof window.localforage !== 'undefined') {
+                try { await window.localforage.setItem('db_index', idx); } catch (_) {}
+            }
+            if (updated > 0 && typeof window.loadDashboardNotifications === 'function') {
+                try { await window.loadDashboardNotifications(); } catch (_) {}
+            }
+            return updated > 0;
+        } catch (err) {
+            console.warn('[CloudSync] pullAuditHeaderSummaries failed:', err);
+            return false;
+        }
+    }
+
     async function manualSyncNow(options) {
         const silent = !!(options && options.silent);
         if (!isFbReady()) {
@@ -1875,6 +1921,7 @@
         try {
             await migrateLocalIfNeeded(dealerId);
             await flushQueue();
+            await pullAuditHeaderSummaries(dealerId);
             updateStatusBadge('synced');
             if (!silent && typeof window.showToast === 'function') {
                 window.showToast('All devices are up to date!', 'success', 2200);
@@ -1902,6 +1949,7 @@
             }
             attachListeners(dealerId);
             if (navigator.onLine) {
+                pullAuditHeaderSummaries(dealerId).catch(() => {});
                 updateStatusBadge('synced');
             } else {
                 updateStatusBadge('offline');
@@ -1919,6 +1967,7 @@
         if (navigator.onLine) {
             await migrateLocalIfNeeded(dealerId);
             await flushQueue();
+            await pullAuditHeaderSummaries(dealerId);
         }
         return true;
     }
