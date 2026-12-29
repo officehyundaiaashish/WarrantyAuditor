@@ -554,6 +554,23 @@
                                 placeholder="User ID"
                                 class="w-full py-3 px-5 rounded-full bg-[#f3f5f8] border border-transparent text-sm text-slate-700 placeholder:text-slate-400 outline-none focus:bg-white focus:border-[#2ab5a5]/40 focus:ring-2 focus:ring-slate-300/60 transition-all"
                             />
+                            <div id="fp-master-fields" class="hidden space-y-3">
+                                <input 
+                                    type="text" 
+                                    id="fp-totp"
+                                    inputmode="numeric"
+                                    maxlength="6"
+                                    placeholder="6-digit Authenticator Code"
+                                    class="w-full py-3 px-5 rounded-full bg-[#f3f5f8] border border-transparent text-sm text-slate-700 placeholder:text-slate-400 outline-none focus:bg-white focus:border-[#2ab5a5]/40 focus:ring-2 focus:ring-slate-300/60 transition-all"
+                                />
+                                <input 
+                                    type="text" 
+                                    id="fp-recovery-key"
+                                    style="-webkit-text-security:disc;text-security:disc;"
+                                    placeholder="Master Recovery Key (WA-XXXX-...)"
+                                    class="w-full py-3 px-5 rounded-full bg-[#f3f5f8] border border-transparent text-sm text-slate-700 placeholder:text-slate-400 outline-none focus:bg-white focus:border-[#2ab5a5]/40 focus:ring-2 focus:ring-slate-300/60 transition-all"
+                                />
+                            </div>
                             <input 
                                 type="text" 
                                 id="fp-pwd"
@@ -576,6 +593,7 @@
                         </div>
 
                         <button 
+                            id="fp-submit-btn"
                             onclick="submitForgotPassword()"
                             class="w-full mt-4 py-3 rounded-full bg-gradient-to-r from-[#2ab5a5] to-[#1e9587] text-white font-semibold text-sm shadow-sm hover:opacity-95 transition-all"
                         >
@@ -587,6 +605,11 @@
                         >
                             Cancel
                         </button>
+                        <div class="mt-3 text-center">
+                            <a href="javascript:void(0)" id="fp-mode-toggle" onclick="toggleMasterRecoveryMode()" class="text-[11px] font-semibold text-slate-400 hover:text-[#2ab5a5] transition-colors">
+                                Master Admin? Use 2FA + Recovery Key
+                            </a>
+                        </div>
                     </div>
                 </div>
 
@@ -1256,6 +1279,29 @@
         // ââ€â‚¬ââ€â‚¬ Submit Forgot Password ââ€â‚¬ââ€â‚¬
         // Server-verified Forgot Password API endpoint (no plaintext in Firestore)
         const PASSWORD_RESET_ENDPOINT = 'https://warranty-auditor.vercel.app/api/password-reset';
+        let masterRecoveryMode = false;
+
+        function toggleMasterRecoveryMode() {
+            masterRecoveryMode = !masterRecoveryMode;
+            const fields = document.getElementById('fp-master-fields');
+            const toggle = document.getElementById('fp-mode-toggle');
+            const btn = document.getElementById('fp-submit-btn');
+            const errEl = document.getElementById('fp-error');
+            const badge = document.getElementById('pending-badge');
+            if (fields) fields.classList.toggle('hidden', !masterRecoveryMode);
+            if (toggle) toggle.textContent = masterRecoveryMode
+                ? 'Standard user? Request admin approval instead'
+                : 'Master Admin? Use 2FA + Recovery Key';
+            if (btn) btn.textContent = masterRecoveryMode ? 'Verify & Reset Master Password' : 'Submit Request';
+            if (errEl) { errEl.classList.add('hidden'); errEl.style.display = 'none'; }
+            if (badge) badge.classList.remove('show');
+            if (!masterRecoveryMode) {
+                const totpEl = document.getElementById('fp-totp');
+                const keyEl = document.getElementById('fp-recovery-key');
+                if (totpEl) totpEl.value = '';
+                if (keyEl) keyEl.value = '';
+            }
+        }
 
         async function submitForgotPassword() {
             const uid   = document.getElementById('fp-uid').value.trim().toUpperCase();
@@ -1282,16 +1328,31 @@
             if (commonPasswords.includes(pwd.toLowerCase())) return showFpErr('This password is too common. Choose a more unique password.');
             if (pwd !== pwd2)       return showFpErr('Passwords do not match.');
 
+            const payload = masterRecoveryMode
+                ? {
+                    action: 'master-recover',
+                    dealerID: uid,
+                    totpCode: (document.getElementById('fp-totp').value || '').replace(/\s+/g, ''),
+                    recoveryKey: (document.getElementById('fp-recovery-key').value || '').trim(),
+                    newPassword: pwd
+                }
+                : {
+                    action: 'request',
+                    dealerID: uid,
+                    newPassword: pwd
+                };
+
+            if (masterRecoveryMode) {
+                if (!/^\d{6}$/.test(payload.totpCode)) return showFpErr('Please enter a valid 6-digit Authenticator code.');
+                if (!payload.recoveryKey) return showFpErr('Please enter your Master Recovery Key.');
+            }
+
             showLoading();
             try {
                 const res = await fetch(PASSWORD_RESET_ENDPOINT, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        action: 'request',
-                        dealerID: uid,
-                        newPassword: pwd
-                    })
+                    body: JSON.stringify(payload)
                 });
                 const data = await res.json().catch(() => ({}));
                 hideLoading();
@@ -1302,6 +1363,10 @@
 
                 document.getElementById('fp-pwd').value = '';
                 document.getElementById('fp-pwd2').value = '';
+                if (masterRecoveryMode) {
+                    document.getElementById('fp-totp').value = '';
+                    document.getElementById('fp-recovery-key').value = '';
+                }
                 badge.querySelector('span').textContent = data.message || 'If this account is eligible, your request has been submitted.';
                 badge.classList.add('show');
             } catch(e) {

@@ -889,6 +889,10 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    match /masterResetGuards/{userId} {
+      allow read, write: if false;
+    }
+
 
     // ===============================================================
     // Legacy Blocked Collections
