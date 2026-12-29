@@ -1556,27 +1556,43 @@
             });
         }
         if (searchApplyBtn) {
-            searchApplyBtn.addEventListener('click', function () {
+            searchApplyBtn.addEventListener('click', async function () {
                 hasSearched = true;
                 dateFrom = dateFromEl ? dateFromEl.value : '';
                 dateTo = dateToEl ? dateToEl.value : '';
                 dateFilterActive = !!(dateFrom || dateTo);
                 searchQuery = searchInput ? searchInput.value.trim().toLowerCase() : '';
                 currentPage = 1;
+                const reqSeq = (window._fcSearchSeq = (window._fcSearchSeq || 0) + 1);
                 const tableWrap = document.getElementById('fc-table-wrap');
+                const isOnline = typeof navigator !== 'undefined' && navigator.onLine;
                 if (tableWrap) {
-                    tableWrap.innerHTML = '<div class="wa-table-loading"><span class="wa-table-spinner"></span><span>Searching freight claims...</span></div>';
+                    const msg = isOnline ? 'Checking latest freight claims from server...' : 'Searching saved freight claims...';
+                    tableWrap.innerHTML = `<div class="wa-table-loading"><span class="wa-table-spinner"></span><span>${msg}</span></div>`;
                 }
-                setTimeout(() => {
-                    renderLedger();
-                    if (typeof window.showToast === 'function' && getFilteredClaims().length === 0) {
-                        window.showToast(
-                            searchQuery ? `No freight claims found matching "${searchQuery}".` : 'No freight claims found in this date range.',
-                            'warning',
-                            3000
-                        );
-                    }
-                }, 120);
+                if (isOnline && window.CloudSyncModule && typeof window.CloudSyncModule.fetchRemoteLedgerPayload === 'function') {
+                    try {
+                        const remote = await window.CloudSyncModule.fetchRemoteLedgerPayload('freight_claims');
+                        if (reqSeq !== window._fcSearchSeq) return;
+                        if (remote && Array.isArray(remote.claims)) {
+                            const remoteTs = Number(remote.updatedAtMs || remote.updated_at_ms || 0);
+                            const localTs = Number((ledgerState && (ledgerState.updatedAtMs || ledgerState.updated_at_ms)) || 0);
+                            if (remoteTs === 0 || remoteTs > localTs || !Array.isArray(ledgerState.claims) || ledgerState.claims.length === 0) {
+                                ledgerState = normalizeState(remote);
+                                await saveState();
+                            }
+                        }
+                    } catch (_) { /* keep local cache if offline/timeout */ }
+                }
+                if (reqSeq !== window._fcSearchSeq) return;
+                renderLedger();
+                if (typeof window.showToast === 'function' && getFilteredClaims().length === 0) {
+                    window.showToast(
+                        searchQuery ? `No freight claims found matching "${searchQuery}".` : 'No freight claims found in this date range.',
+                        'warning',
+                        3000
+                    );
+                }
             });
         }
         if (clearFiltersBtn) {

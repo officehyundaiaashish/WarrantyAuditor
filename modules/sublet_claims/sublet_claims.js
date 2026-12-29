@@ -744,8 +744,15 @@
 
             for (const key of keys) {
                 let session = (window._sessionRamCache && window._sessionRamCache.audits && window._sessionRamCache.audits[key]) || null;
-                if (!session && hasSearched && navigator.onLine && window.CloudSyncModule && typeof window.CloudSyncModule.fetchFreshAuditSession === 'function') {
-                    session = await window.CloudSyncModule.fetchFreshAuditSession(key);
+                if (hasSearched && navigator.onLine && window.CloudSyncModule && typeof window.CloudSyncModule.fetchFreshAuditSession === 'function') {
+                    // 1-read version gate: skips /entries download if updatedAtMs is unchanged on server
+                    const fresh = await window.CloudSyncModule.fetchFreshAuditSession(key);
+                    if (fresh) {
+                        session = fresh;
+                        if (window._sessionRamCache && window._sessionRamCache.audits) {
+                            window._sessionRamCache.audits[key] = fresh;
+                        }
+                    }
                 }
                 if (!session && window.localforage) {
                     session = await window.localforage.getItem(key);
