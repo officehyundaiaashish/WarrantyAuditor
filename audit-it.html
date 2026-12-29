@@ -6178,6 +6178,42 @@
         .nc-btn {
             border-radius: 9999px !important;
         }
+        /* Unified Material 3 Pill Button System across all screens */
+        .btn,
+        .fc-btn-sm,
+        .sc-btn-sm,
+        .ps-pill-btn,
+        .ps-inquire-btn,
+        .ps-warn-btn,
+        .np-icon-btn,
+        .np-nav-btn,
+        .np-mode-btn,
+        .np-act-btn,
+        .np-sec-btn,
+        .archive-btn,
+        #btn-dash-period-fetch {
+            border-radius: 9999px !important;
+            font-weight: 700 !important;
+            transition: transform 0.14s ease, box-shadow 0.18s ease, background-color 0.18s ease, border-color 0.18s ease, opacity 0.18s ease;
+        }
+        .fc-btn-sm,
+        .sc-btn-sm,
+        .ps-mini-btn,
+        .np-act-btn,
+        .archive-btn {
+            border-radius: 9999px !important;
+            font-size: 0.75rem !important;
+            font-weight: 700 !important;
+            padding: 6px 13px !important;
+            line-height: 1.2 !important;
+        }
+        .btn:active:not(:disabled),
+        .fc-btn-sm:active:not(:disabled),
+        .sc-btn-sm:active:not(:disabled),
+        .ps-inquire-btn:active:not(:disabled),
+        #btn-dash-period-fetch:active:not(:disabled) {
+            transform: scale(0.97);
+        }
         /* Google Material 3 pill-rounded input fields globally */
         .input:not(textarea),
         input[type="text"],
