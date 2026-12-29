@@ -8868,6 +8868,14 @@
                         </svg>
                         <span>Security Settings</span>
                     </div>
+                    <div class="menu-card" id="tile-audit-rules" data-tile-id="audit_rules" tabindex="0" onclick="if(window.AuditRulesModule) window.AuditRulesModule.open(); else showScreen('screen-audit-rules');"
+                        onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();if(window.AuditRulesModule) window.AuditRulesModule.open(); else showScreen('screen-audit-rules');}">
+                        <svg class="menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
+                            stroke-linecap="round" stroke-linejoin="round">
+                            <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>
+                        </svg>
+                        <span>Audit Filter Rules</span>
+                    </div>
                     <div class="menu-card" data-tile-id="custom_codes" tabindex="0" onclick="openSettingsScreen()"
                         onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openSettingsScreen();}">
                         <svg class="menu-icon" viewBox="0 0 24 24">
@@ -10261,6 +10269,7 @@
                     <label class="perm-box"><input type="checkbox" value="screen-ndms-claims"> NDMS Claims</label>
                     <label class="perm-box"><input type="checkbox" value="screen-ndms-portal"> NDMS Portal</label>
                     <label class="perm-box"><input type="checkbox" value="screen-sublet-claims"> Sublet Claims</label>
+                                <label class="perm-box"><input type="checkbox" value="screen-audit-rules" checked> Audit Filter Rules</label>
                     <label class="perm-box"><input type="checkbox" value="screen-freight-claims"> Freight Claims</label>
                     <label class="perm-box"><input type="checkbox" value="screen-reports"> Reports Export</label>
                     <label class="perm-box"><input type="checkbox" value="screen-backup"> Backup &amp; Restore</label>
@@ -10849,6 +10858,7 @@
          HTML § 7C — SCREEN: SUBLET CLAIMS
          ═══════════════════════════════════════════════════════ -->
     <div id="screen-sublet-claims" class="screen"></div>
+    <div id="screen-audit-rules" class="screen"></div>
     <div id="screen-photo-storage" class="screen"></div>
     <div id="screen-ndms-claims" class="screen"><div style="padding:24px;text-align:center;color:var(--text-muted,#64748b);font-size:0.9rem;">NDMS Claims module script (<code>modules/ndms_claims/ndms_claims.js</code>) did not load. Please confirm it is committed at that exact path and hard-refresh (Ctrl+Shift+R).<br><br><button type="button" class="btn-main-menu" onclick="showScreen('screen-menu')">← Back to Menu</button></div></div>
     <div id="screen-ndms-portal" class="screen"></div>
@@ -16140,6 +16150,9 @@
         // ◀◀ Refresh Table from Saved Excel Data ◀◀
         // Helper — same filter rules applied at upload time
         function applyAuditFilter(rows, cm) {
+            if (window.AuditRulesModule && typeof window.AuditRulesModule.filterRows === 'function') {
+                return window.AuditRulesModule.filterRows(rows, cm);
+            }
             return rows.filter(row => {
                 const type = String(row[cm.claim_type] || '').toUpperCase();
                 const amt = parseFloat(row[cm.amount]) || 0;
@@ -18687,7 +18700,7 @@ Upload the correct file.`);
             if (e.key === 'Escape') {
                 e.preventDefault();
                 if (workspaceActive) { requestExitWorkspace(); return; } // #8
-                const screens = ['screen-dashboard', 'screen-archive', 'screen-reports', 'screen-security', 'screen-backup', 'screen-settings', 'screen-new-audit', 'screen-freight-claims', 'screen-sublet-claims', 'screen-ndms-claims', 'screen-ndms-portal', 'screen-photo-storage'];
+                const screens = ['screen-dashboard', 'screen-archive', 'screen-reports', 'screen-security', 'screen-backup', 'screen-settings', 'screen-new-audit', 'screen-audit-rules', 'screen-freight-claims', 'screen-sublet-claims', 'screen-ndms-claims', 'screen-ndms-portal', 'screen-photo-storage'];
                 for (const sid of screens) {
                     if (document.getElementById(sid).classList.contains('active')) {
                         showScreen('screen-menu'); return;
@@ -20432,6 +20445,7 @@ Upload the correct file.`);
                         { id: 'screen-ndms-claims', label: 'NDMS Claims' },
                         { id: 'screen-ndms-portal', label: 'NDMS Portal' },
                         { id: 'screen-sublet-claims', label: 'Sublet Claims' },
+                    { id: 'screen-audit-rules', label: 'Audit Filter Rules' },
                         { id: 'screen-freight-claims', label: 'Freight Claims' },
                         { id: 'screen-reports', label: 'Reports Export' },
                         { id: 'screen-backup', label: 'Backup & Restore' },
@@ -21442,6 +21456,8 @@ Upload the correct file.`);
     <script src="modules/freight_claims/freight_claims.js?v=1.2.3"></script>
     <!-- Sublet Claims Module (Self-Contained Module Script) -->
     <script src="modules/sublet_claims/sublet_claims.js?v=1.0.9"></script>
+    <!-- Audit Filter Rules Module (Self-Contained Module Script) -->
+    <script src="modules/audit_rules/audit_rules.js?v=1.0.0"></script>
     <script src="modules/claim_photos/claim_photos.js?v=1.8.0"></script>
     <script src="modules/photo_storage/photo_storage.js?v=2.0.0"></script>
     <!-- Home Menu Reorder Module (Self-Contained Module Script) -->

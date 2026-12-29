@@ -118,6 +118,7 @@ service cloud.firestore {
     function allowedScreenIds() {
       return [
         'screen-new-audit',
+        'screen-audit-rules',
         'screen-archive',
         'screen-dashboard',
         'screen-mrs-assigner',
