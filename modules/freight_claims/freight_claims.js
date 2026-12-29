@@ -1390,20 +1390,20 @@
                         <h4>Freight Claims</h4>
                         <span class="fc-count-badge" id="fc-total-badge">0 Claims</span>
                     </div>
-                    <div class="fc-ledger-actions">
+                    <div class="fc-ledger-actions" style="flex-wrap:wrap;justify-content:flex-end;">
+                        <button type="button" class="fc-btn-sm fc-btn-resync" id="fc-resync-btn" title="Save freight changes and sync matching audit claims as Clean / HMIL" disabled>
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="23 4 23 10 17 10"></polyline>
+                                <polyline points="1 20 1 14 7 14"></polyline>
+                                <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+                            </svg>
+                            <span id="fc-resync-label">Save Changes</span>
+                        </button>
                         <button class="fc-btn-sm" id="fc-export-btn" disabled>Export Excel</button>
                         <div class="fc-more-wrap">
                             <button type="button" class="fc-btn-sm" id="fc-more-btn" aria-expanded="false" title="More options">More ▾</button>
                             <div class="fc-more-menu" id="fc-more-menu">
                                 <button type="button" class="fc-btn-sm" id="fc-cols-toggle-btn" disabled>All Columns</button>
-                                <button type="button" class="fc-btn-sm fc-btn-resync" id="fc-resync-btn" title="Re-sync Freight Ledger with all current and newly added audits" disabled>
-                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-                                        <polyline points="23 4 23 10 17 10"></polyline>
-                                        <polyline points="1 20 1 14 7 14"></polyline>
-                                        <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
-                                    </svg>
-                                    Re-Sync
-                                </button>
                                 <button type="button" class="fc-btn-sm fc-btn-danger-solid" id="fc-clear-btn" disabled>Clear Ledger</button>
                             </div>
                         </div>
@@ -1643,7 +1643,15 @@
                 renderLedger();
             });
         }
-        if (resyncBtn) resyncBtn.addEventListener('click', resyncWithAudits);
+        if (resyncBtn) {
+            resyncBtn.addEventListener('click', () => {
+                if (hasPendingChanges()) {
+                    commitPendingChanges();
+                } else {
+                    resyncWithAudits();
+                }
+            });
+        }
         if (exportBtn) exportBtn.addEventListener('click', exportLedgerToExcel);
         if (clearBtn) clearBtn.addEventListener('click', confirmClearLedger);
         if (prevBtn) {
@@ -1795,11 +1803,21 @@
                 const parts = [];
                 if (summary.added > 0) parts.push(`+${summary.added} new row(s)`);
                 if (summary.updated > 0) parts.push(`~${summary.updated} updated row(s)`);
-                const msg = parts.length > 0
-                    ? `Staged ${parts.join(', ')}. Tap Modify below to save changes.${summary.duplicates > 0 ? ` (${summary.duplicates} unchanged)` : ''}`
-                    : `No new or changed entries (${summary.duplicates} duplicate(s) already in ledger).`;
-                if (typeof window.showToast === 'function') {
-                    window.showToast(msg, parts.length > 0 ? 'info' : 'warning', 4500);
+                if (parts.length > 0) {
+                    const rb = document.getElementById('fc-resync-btn');
+                    const rl = document.getElementById('fc-resync-label');
+                    if (rb) rb.disabled = false;
+                    if (rl) rl.textContent = `Save Changes (${summary.added + summary.updated})`;
+                    if (typeof window.showToast === 'function') {
+                        window.showToast(`Staged ${parts.join(', ')}. Tap Save Changes to update ledger & audits.${summary.duplicates > 0 ? ` (${summary.duplicates} unchanged)` : ''}`, 'info', 4500);
+                    }
+                } else {
+                    const noChangeMsg = `All imported freight claims already match the existing table (${summary.duplicates} unchanged).`;
+                    if (typeof window.showSaveResultDialog === 'function') {
+                        window.showSaveResultDialog('info', 'No Changes Found', noChangeMsg);
+                    } else if (typeof window.showAppAlert === 'function') {
+                        window.showAppAlert(noChangeMsg);
+                    }
                 }
             } catch (err) {
                 if (typeof window.showLoader === 'function') window.showLoader(false);
@@ -1966,14 +1984,22 @@
             savedLedgerSnapshot = null;
             pendingDelta = createEmptyDelta();
             await clearTempDraft();
-            await resyncWithAudits({ silent: true });
+            const syncRes = await resyncWithAudits({ silent: true });
+            const rl = document.getElementById('fc-resync-label');
+            if (rl) rl.textContent = 'Save Changes';
             renderLedger();
             if (typeof window.showLoader === 'function') window.showLoader(false);
-            if (typeof window.showToast === 'function') {
-                const parts = [];
-                if (aCount > 0) parts.push(`+${aCount} new`);
-                if (uCount > 0) parts.push(`~${uCount} updated`);
-                window.showToast(`Changes saved (${parts.join(', ')}).`, 'success', 4000);
+            const parts = [];
+            if (aCount > 0) parts.push(`+${aCount} new`);
+            if (uCount > 0) parts.push(`~${uCount} updated`);
+            const auditNote = (syncRes && syncRes.claimsUpdatedInAudits > 0)
+                ? ` Also synced ${syncRes.claimsUpdatedInAudits} claim(s) across ${syncRes.auditsUpdated} audit(s) as Clean / HMIL.`
+                : '';
+            const okMsg = `Freight changes saved (${parts.join(', ')}).${auditNote}`;
+            if (typeof window.showSaveResultDialog === 'function') {
+                window.showSaveResultDialog('success', 'Freight Claims Saved', okMsg);
+            } else if (typeof window.showToast === 'function') {
+                window.showToast(okMsg, 'success', 4000);
             }
             if (typeof onSuccess === 'function') onSuccess();
             return true;
