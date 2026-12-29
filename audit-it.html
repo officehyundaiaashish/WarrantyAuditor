@@ -6296,6 +6296,15 @@
         .sc-card {
             animation: iosCardSpring 0.38s var(--ios-spring-soft) backwards;
         }
+        /* 4b. Table Rows (present & clear — subtle relaxed spring, backwards so zero z-index trap) */
+        #dash-tbody tr,
+        #archive-tbody tr,
+        #workspace-tbody tr,
+        .fc-table tbody tr,
+        .sc-table tbody tr,
+        #ncListHost tbody tr {
+            animation: iosCardSpring 0.28s var(--ios-spring-soft) backwards;
+        }
         /* 5. Side Panels & Dialogs */
         .ps-side-panel {
             transition: transform 0.42s var(--ios-spring) !important;
