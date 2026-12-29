@@ -343,9 +343,19 @@
             }
             rulesState = payload;
             savedSig = computeSig(rulesState.rules);
+            // Instantly re-apply saved rules to any currently open New Audit / Workspace session
+            let liveInfo = '';
+            if (typeof window.reapplyAuditRulesToActiveSession === 'function') {
+                try {
+                    const r = await window.reapplyAuditRulesToActiveSession();
+                    if (r && r.applied) {
+                        liveInfo = ` Active New Audit updated (${r.kept}/${r.total} rows matched).`;
+                    }
+                } catch (_) {}
+            }
             if (typeof window.showLoader === 'function') window.showLoader(false);
             updateSaveButtonUI();
-            const okMsg = `${payload.rules.length} audit filter rule(s) saved and active for all new audits.`;
+            const okMsg = `${payload.rules.length} audit filter rule(s) saved and active immediately for New Audit.${liveInfo}`;
             if (typeof window.showSaveResultDialog === 'function') {
                 window.showSaveResultDialog('success', 'Filter Rules Saved', okMsg);
             } else if (typeof window.showAppAlert === 'function') {

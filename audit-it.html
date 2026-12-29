@@ -16149,6 +16149,30 @@
 
         // ◀◀ Refresh Table from Saved Excel Data ◀◀
         // Helper — same filter rules applied at upload time
+        window.reapplyAuditRulesToActiveSession = async function () {
+            if (!currentSessionKey || !colMap) return { applied: false };
+            const session = (typeof getSessionFromRamOrStorage === 'function')
+                ? await getSessionFromRamOrStorage(currentSessionKey)
+                : null;
+            const raw = (session && Array.isArray(session.raw_data) && session.raw_data.length)
+                ? session.raw_data
+                : null;
+            if (!raw) return { applied: false };
+            const filtered = applyAuditFilter(raw, colMap);
+            currentData = filtered;
+            currentFilteredData = [...filtered];
+            currentPage = 1;
+            if (session) {
+                session.filtered_data = filtered;
+                if (window._sessionRamCache && window._sessionRamCache.audits) {
+                    window._sessionRamCache.audits[currentSessionKey] = session;
+                }
+            }
+            if (typeof renderTablePage === 'function') renderTablePage();
+            if (typeof updateWorkspaceHeaderStats === 'function') updateWorkspaceHeaderStats();
+            return { applied: true, kept: filtered.length, total: raw.length };
+        };
+
         function applyAuditFilter(rows, cm) {
             if (window.AuditRulesModule && typeof window.AuditRulesModule.filterRows === 'function') {
                 return window.AuditRulesModule.filterRows(rows, cm);
