@@ -1028,6 +1028,17 @@
                 const rows = (Array.isArray(s.filtered_data) && s.filtered_data.length) ? s.filtered_data : (s.raw_data || []);
                 indexRows(k, (dbIdx[k] && dbIdx[k].month) || s.month || 'General', rows, s.col_map || {}, s.audit_data || s.auditData || {});
             });
+            // Also index locally cached audits from localforage (0 database reads!)
+            if (window.localforage && typeof window.localforage.getItem === 'function') {
+                const idx = Object.keys(dbIdx).length ? dbIdx : ((await window.localforage.getItem('db_index')) || {});
+                for (const k of Object.keys(idx)) {
+                    if (ramAudits[k]) continue;
+                    const s = await window.localforage.getItem(k);
+                    if (!s) continue;
+                    const rows = (Array.isArray(s.filtered_data) && s.filtered_data.length) ? s.filtered_data : (s.raw_data || []);
+                    indexRows(k, (idx[k] && idx[k].month) || s.month || 'General', rows, s.col_map || {}, s.audit_data || s.auditData || {});
+                }
+            }
         } catch (_) {}
 
         // Fetch strictly the REAL existing images directly from the media server (0 database reads!)
@@ -1052,13 +1063,39 @@
             if (!res.ok) throw new Error('list_failed');
             const data = await res.json();
             const rawList = (data && data.ok && Array.isArray(data.items)) ? data.items : [];
+            // If any photo claim is missing metadata locally, fetch only uncached audits via 1-read version gate (early-exit once resolved)
+            const neededClaims = new Set();
+            rawList.forEach(r => {
+                const cn = String(r.claimNo || '').trim().toUpperCase();
+                if (cn && !cn.startsWith('_') && !metaByClaim[cn]) neededClaims.add(cn);
+            });
+            if (neededClaims.size > 0 && navigator.onLine && window.CloudSyncModule && typeof window.CloudSyncModule.fetchFreshAuditSession === 'function') {
+                const allKeys = Object.keys(dbIdx);
+                const ramAudits = (window._sessionRamCache && window._sessionRamCache.audits) || {};
+                for (const k of allKeys) {
+                    if (neededClaims.size === 0) break;
+                    if (ramAudits[k]) continue;
+                    try {
+                        const fresh = await window.CloudSyncModule.fetchFreshAuditSession(k);
+                        if (!fresh) continue;
+                        const rows = (Array.isArray(fresh.filtered_data) && fresh.filtered_data.length) ? fresh.filtered_data : (fresh.raw_data || []);
+                        indexRows(k, (dbIdx[k] && dbIdx[k].month) || fresh.month || 'General', rows, fresh.col_map || {}, fresh.audit_data || fresh.auditData || {});
+                        if (window._sessionRamCache && window._sessionRamCache.audits) {
+                            window._sessionRamCache.audits[k] = fresh;
+                        }
+                        for (const cn of Array.from(neededClaims)) {
+                            if (metaByClaim[cn]) neededClaims.delete(cn);
+                        }
+                    } catch (_) {}
+                }
+            }
             rawList.forEach(r => {
                 const cn = String(r.claimNo || 'Unassigned').trim().toUpperCase();
                 if (cn.startsWith('_')) return; // hide internal test folders like _verify
                 const m = metaByClaim[cn] || {};
                 items.push({
                     auditKey: m.auditKey || '',
-                    month: m.month || 'Server Library',
+                    month: m.month || 'Media Library',
                     claimNo: r.claimNo || cn,
                     regNo: m.regNo || '',
                     roNo: m.roNo || '',
