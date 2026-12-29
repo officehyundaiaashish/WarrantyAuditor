@@ -886,6 +886,19 @@
                 </div>
             </div>
             <div class="ps-wrap">
+                <div class="ps-card" id="ps-usage-card" style="padding:0;overflow:hidden;">
+                    <div id="ps-usage-toggle" role="button" tabindex="0" aria-expanded="false"
+                        style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 16px;cursor:pointer;user-select:none;">
+                        <span style="font-size:0.86rem;font-weight:800;color:var(--text-main,#0f172a);display:inline-flex;align-items:center;gap:8px;">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--primary,#1a73e8)" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M18 20V10"/><path d="M12 20V4"/><path d="M6 20v-6"/></svg>
+                            <span>Usage &amp; Quota Details</span>
+                        </span>
+                        <span style="display:inline-flex;align-items:center;gap:8px;">
+                            <span id="ps-usage-summary-pill" style="font-size:0.68rem;font-weight:700;padding:3px 10px;border-radius:999px;background:color-mix(in srgb, var(--primary,#1a73e8) 12%, transparent);color:var(--primary,#1a73e8);">Show Usage</span>
+                            <svg id="ps-usage-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="transition:transform 0.2s ease;"><polyline points="6 9 12 15 18 9"/></svg>
+                        </span>
+                    </div>
+                    <div id="ps-usage-body" style="display:none;padding:14px 16px;border-top:1px solid var(--border,#e2e8f0);display:none;flex-direction:column;gap:12px;">
                 <div class="ps-toggle-card">
                     <div class="ps-toggle-info">
                         <p class="ps-toggle-title">Show Header Usage Pill</p>
@@ -1005,12 +1018,17 @@
                         <div class="ps-sync-note">Daily quota</div>
                     </div>
                 </div>
+                    </div>
+                </div>
 
                 <div class="ps-card">
-                    <div class="ps-search-row" style="flex-wrap:wrap;">
-                        <input type="search" id="ps-search" class="ps-search" placeholder="Search by Claim No, Month, or Remark...">
-                        <button type="button" id="ps-btn-inquire" class="ps-inquire-btn">Search</button>
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+                        <span style="font-size:0.84rem;font-weight:800;color:var(--text-main,#0f172a);">Uploaded Photos</span>
                         <span class="ps-meter-sub" id="ps-gallery-count">Tap Search to load</span>
+                    </div>
+                    <div class="ps-search-row" style="display:flex;align-items:center;gap:8px;flex-wrap:nowrap;">
+                        <input type="search" id="ps-search" class="ps-search" style="flex:1 1 auto;min-width:0;" placeholder="Search by Claim No, Month, or Remark...">
+                        <button type="button" id="ps-btn-inquire" class="ps-inquire-btn" style="flex:0 0 auto;margin-left:auto;">Search</button>
                     </div>
                     <div id="ps-gallery-wrap">
                         <div class="ps-empty">Enter a Claim No, Month, or leave blank and tap <b>Search</b> to view photos grouped by Audit Month &amp; Year.</div>
@@ -1029,6 +1047,23 @@
                 <div id="ps-side-body" class="ps-side-body"></div>
             </aside>
         `;
+        const usageToggle = el.querySelector('#ps-usage-toggle');
+        const usageBody = el.querySelector('#ps-usage-body');
+        const usageChev = el.querySelector('#ps-usage-chevron');
+        const usagePill = el.querySelector('#ps-usage-summary-pill');
+        if (usageToggle && usageBody) {
+            const toggleUsage = () => {
+                const open = usageBody.style.display === 'none';
+                usageBody.style.display = open ? 'flex' : 'none';
+                usageToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+                if (usageChev) usageChev.style.transform = open ? 'rotate(180deg)' : 'rotate(0deg)';
+                if (usagePill) usagePill.textContent = open ? 'Hide Usage' : 'Show Usage';
+            };
+            usageToggle.addEventListener('click', toggleUsage);
+            usageToggle.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleUsage(); }
+            });
+        }
         el.querySelector('#ps-btn-back').addEventListener('click', () => {
             if (typeof window.showScreen === 'function') window.showScreen('screen-menu');
         });
