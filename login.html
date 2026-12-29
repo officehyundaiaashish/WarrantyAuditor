@@ -559,10 +559,11 @@
                                     type="text" 
                                     id="fp-recovery-key"
                                     style="-webkit-text-security:disc;text-security:disc;"
-                                    placeholder="Master Recovery Key (WA-XXXX-...)"
+                                    placeholder="Master Recovery Key"
                                     class="w-full py-3 px-5 rounded-full bg-[#f3f5f8] border border-transparent text-sm text-slate-700 placeholder:text-slate-400 outline-none focus:bg-white focus:border-[#2ab5a5]/40 focus:ring-2 focus:ring-slate-300/60 transition-all"
                                 />
                             </div>
+                            <div id="fp-password-fields" class="space-y-3">
                             <input 
                                 type="text" 
                                 id="fp-pwd"
@@ -577,6 +578,7 @@
                                 placeholder="Confirm New Password"
                                 class="w-full py-3 px-5 rounded-full bg-[#f3f5f8] border border-transparent text-sm text-slate-700 placeholder:text-slate-400 outline-none focus:bg-white focus:border-[#2ab5a5]/40 focus:ring-2 focus:ring-slate-300/60 transition-all"
                             />
+                            </div>
                         </div>
 
                         <div id="fp-error" class="hidden text-red-500 text-xs font-medium text-center bg-red-50 border border-red-200 rounded-full px-4 py-2.5 mt-3"></div>
@@ -1272,31 +1274,49 @@
         // Server-verified Forgot Password API endpoint (no plaintext in Firestore)
         const PASSWORD_RESET_ENDPOINT = 'https://warranty-auditor.vercel.app/api/password-reset';
         let masterRecoveryMode = false;
+        let masterRecoveryToken = '';
+        let masterRecoveryUid = '';
 
-        function toggleMasterRecoveryMode() {
-            masterRecoveryMode = !masterRecoveryMode;
-            const fields = document.getElementById('fp-master-fields');
+        function _syncForgotModeUI() {
+            const masterFields = document.getElementById('fp-master-fields');
+            const pwdFields = document.getElementById('fp-password-fields');
+            const uidEl = document.getElementById('fp-uid');
+            const keyEl = document.getElementById('fp-recovery-key');
             const toggle = document.getElementById('fp-mode-toggle');
             const btn = document.getElementById('fp-submit-btn');
-            const errEl = document.getElementById('fp-error');
-            const badge = document.getElementById('pending-badge');
-            if (fields) fields.classList.toggle('hidden', !masterRecoveryMode);
+            const verified = masterRecoveryMode && !!masterRecoveryToken;
+
+            if (masterFields) masterFields.classList.toggle('hidden', !masterRecoveryMode || verified);
+            if (pwdFields) pwdFields.classList.toggle('hidden', masterRecoveryMode && !verified);
+            if (uidEl) uidEl.disabled = verified;
+            if (keyEl && !verified) keyEl.value = keyEl.value;
             if (toggle) toggle.textContent = masterRecoveryMode
                 ? 'Standard user? Request admin approval instead'
                 : 'Master Admin? Use Recovery Key';
-            if (btn) btn.textContent = masterRecoveryMode ? 'Verify & Reset Master Password' : 'Submit Request';
+            if (btn) btn.textContent = !masterRecoveryMode
+                ? 'Submit Request'
+                : (verified ? 'Reset Master Password' : 'Verify Key');
+        }
+
+        function toggleMasterRecoveryMode() {
+            masterRecoveryMode = !masterRecoveryMode;
+            masterRecoveryToken = '';
+            masterRecoveryUid = '';
+            const errEl = document.getElementById('fp-error');
+            const badge = document.getElementById('pending-badge');
+            const keyEl = document.getElementById('fp-recovery-key');
+            const pwdEl = document.getElementById('fp-pwd');
+            const pwd2El = document.getElementById('fp-pwd2');
             if (errEl) { errEl.classList.add('hidden'); errEl.style.display = 'none'; }
             if (badge) badge.classList.remove('show');
-            if (!masterRecoveryMode) {
-                const keyEl = document.getElementById('fp-recovery-key');
-                if (keyEl) keyEl.value = '';
-            }
+            if (keyEl) keyEl.value = '';
+            if (pwdEl) pwdEl.value = '';
+            if (pwd2El) pwd2El.value = '';
+            _syncForgotModeUI();
         }
 
         async function submitForgotPassword() {
             const uid   = document.getElementById('fp-uid').value.trim().toUpperCase();
-            const pwd   = document.getElementById('fp-pwd').value;
-            const pwd2  = document.getElementById('fp-pwd2').value;
             const errEl = document.getElementById('fp-error');
             const badge = document.getElementById('pending-badge');
 
@@ -1309,9 +1329,42 @@
             errEl.style.display = 'none';
             badge.classList.remove('show');
 
+            if (!uid || !/^[A-Z0-9._-]{1,50}$/.test(uid)) return showFpErr('Please enter a valid User ID.');
+
+            // Master Recovery — Step 1: Verify Key first
+            if (masterRecoveryMode && !masterRecoveryToken) {
+                const recoveryKey = (document.getElementById('fp-recovery-key').value || '').trim();
+                if (!recoveryKey) return showFpErr('Please enter your Master Recovery Key.');
+                showLoading();
+                try {
+                    const res = await fetch(PASSWORD_RESET_ENDPOINT, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ action: 'master-verify', dealerID: uid, recoveryKey })
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    hideLoading();
+                    if (!res.ok || !data.recoveryToken) {
+                        return showFpErr(data.error || 'Master recovery verification failed.');
+                    }
+                    masterRecoveryToken = data.recoveryToken;
+                    masterRecoveryUid = uid;
+                    document.getElementById('fp-recovery-key').value = '';
+                    _syncForgotModeUI();
+                    badge.querySelector('span').textContent = data.message || 'Key verified. Set your new password.';
+                    badge.classList.add('show');
+                    setTimeout(() => document.getElementById('fp-pwd').focus(), 80);
+                } catch (e) {
+                    hideLoading();
+                    showFpErr('Unable to reach the server. Please check your connection and try again.');
+                }
+                return;
+            }
+
+            const pwd  = document.getElementById('fp-pwd').value;
+            const pwd2 = document.getElementById('fp-pwd2').value;
             const commonPasswords = ['password', 'password1', 'password123', '123456', '12345678', '1234567890', 'qwerty', 'abc123', 'letmein', 'welcome', 'admin', 'admin123', 'iloveyou', 'sunshine', 'monkey', 'shadow', 'master', 'dragon', 'passw0rd', '111111', '000000'];
 
-            if (!uid || !/^[A-Z0-9._-]{1,50}$/.test(uid)) return showFpErr('Please enter a valid User ID.');
             if (!pwd || pwd.length < 8) return showFpErr('Password must be at least 8 characters.');
             if (!/[a-zA-Z]/.test(pwd)) return showFpErr('Password must contain at least one letter (A–Z).');
             if (!/[0-9]/.test(pwd))    return showFpErr('Password must contain at least one number (0–9).');
@@ -1319,21 +1372,8 @@
             if (pwd !== pwd2)       return showFpErr('Passwords do not match.');
 
             const payload = masterRecoveryMode
-                ? {
-                    action: 'master-recover',
-                    dealerID: uid, ''),
-                    recoveryKey: (document.getElementById('fp-recovery-key').value || '').trim(),
-                    newPassword: pwd
-                }
-                : {
-                    action: 'request',
-                    dealerID: uid,
-                    newPassword: pwd
-                };
-
-            if (masterRecoveryMode) {
-                if (!payload.recoveryKey) return showFpErr('Please enter your Master Recovery Key.');
-            }
+                ? { action: 'master-recover', dealerID: masterRecoveryUid || uid, recoveryToken: masterRecoveryToken, newPassword: pwd }
+                : { action: 'request', dealerID: uid, newPassword: pwd };
 
             showLoading();
             try {
@@ -1352,7 +1392,9 @@
                 document.getElementById('fp-pwd').value = '';
                 document.getElementById('fp-pwd2').value = '';
                 if (masterRecoveryMode) {
-                    document.getElementById('fp-recovery-key').value = '';
+                    masterRecoveryToken = '';
+                    masterRecoveryUid = '';
+                    _syncForgotModeUI();
                 }
                 badge.querySelector('span').textContent = data.message || 'If this account is eligible, your request has been submitted.';
                 badge.classList.add('show');

@@ -67,6 +67,31 @@ function timingSafeEqualStr(a, b) {
     return crypto.timingSafeEqual(ba, bb);
 }
 
+function createRecoveryToken(dealerID, secret, ttlMs = 5 * 60 * 1000) {
+    const exp = Date.now() + ttlMs;
+    const payload = b64UrlEncode(JSON.stringify({ dealerID, exp, purpose: 'master-recover' }));
+    const sig = crypto.createHmac('sha256', String(secret)).update(payload).digest('base64')
+        .replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
+    return `${payload}.${sig}`;
+}
+
+function verifyRecoveryToken(token, dealerID, secret, nowMs = Date.now()) {
+    const parts = String(token || '').split('.');
+    if (parts.length !== 2) return false;
+    const [payload, sig] = parts;
+    const expectedSig = crypto.createHmac('sha256', String(secret)).update(payload).digest('base64')
+        .replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
+    if (!timingSafeEqualStr(sig, expectedSig)) return false;
+    try {
+        const data = JSON.parse(b64UrlToBuffer(payload).toString('utf8'));
+        return data.purpose === 'master-recover'
+            && data.dealerID === dealerID
+            && Number(data.exp) > nowMs;
+    } catch (_) {
+        return false;
+    }
+}
+
 function verifyRecoveryKeyHash(rawKey, expectedHexHash) {
     const normalized = String(rawKey || '').trim().toUpperCase();
     const expected = String(expectedHexHash || '').trim().toLowerCase();
@@ -439,16 +464,16 @@ async function handler(req, res) {
         try { body = JSON.parse(body); } catch (_) { body = {}; }
     }
     const action = String(body.action || '').trim().toLowerCase();
-    if (!['request', 'approve', 'reject', 'admin-set', 'master-recover'].includes(action)) {
+    if (!['request', 'approve', 'reject', 'admin-set', 'master-verify', 'master-recover'].includes(action)) {
         return res.status(400).json({ error: 'Invalid action' });
     }
 
     const encKey = process.env.PASSWORD_RESET_ENC_KEY;
-    if ((action === 'request' || action === 'approve') && (!encKey || encKey.length < 16)) {
+    if ((action === 'request' || action === 'approve' || action === 'master-verify' || action === 'master-recover') && (!encKey || encKey.length < 16)) {
         return res.status(500).json({ error: 'Server missing PASSWORD_RESET_ENC_KEY' });
     }
     const masterKeyHash = process.env.MASTER_RECOVERY_KEY_HASH;
-    if (action === 'master-recover' && (!masterKeyHash || !/^[a-f0-9]{64}$/i.test(masterKeyHash.trim()))) {
+    if ((action === 'master-verify' || action === 'master-recover') && (!masterKeyHash || !/^[a-f0-9]{64}$/i.test(masterKeyHash.trim()))) {
         return res.status(500).json({ error: 'Server missing MASTER_RECOVERY_KEY_HASH' });
     }
 
@@ -543,14 +568,66 @@ async function handler(req, res) {
             });
         }
 
-        // ── ACTION: master-recover (Master ID self-service: offline Recovery Key) ──
+        // ── ACTION: master-verify (Step 1: verify Master ID + offline Recovery Key) ──
+        if (action === 'master-verify') {
+            const recoveryKey = String(body.recoveryKey || '').trim();
+            if (!recoveryKey) {
+                return res.status(400).json({ error: 'Master Recovery Key is required.' });
+            }
+
+            const nowMs = Date.now();
+            const guardPath = `masterResetGuards/${encodeURIComponent(dealerID)}`;
+            const guard = (await fsGet(sa.projectId, accessToken, guardPath)) || {};
+            if (Number(guard.lockedUntil || 0) > nowMs) {
+                return res.status(429).json({
+                    error: 'Too many failed recovery attempts. Master recovery is temporarily locked for 1 hour.'
+                });
+            }
+
+            const keyOk = verifyRecoveryKeyHash(recoveryKey, masterKeyHash);
+            const userDoc = await fsGet(sa.projectId, accessToken, `users/${encodeURIComponent(dealerID)}`);
+            const isEligibleMaster = !!(
+                userDoc &&
+                userDoc.status !== 'blocked' &&
+                hasMasterPrivilege(userDoc)
+            );
+
+            if (!keyOk || !isEligibleMaster) {
+                const prevFails = Number(guard.windowStart || 0) && (nowMs - Number(guard.windowStart) <= MASTER_LOCK_MS)
+                    ? Number(guard.failedAttempts || 0)
+                    : 0;
+                const nextFails = prevFails + 1;
+                await fsPatch(sa.projectId, accessToken, guardPath, {
+                    failedAttempts: nextFails,
+                    windowStart: prevFails === 0 ? nowMs : Number(guard.windowStart),
+                    lockedUntil: nextFails >= MASTER_MAX_FAILS ? (nowMs + MASTER_LOCK_MS) : 0,
+                    lastFailedAt: new Date(nowMs).toISOString()
+                });
+                return res.status(403).json({ error: 'Master recovery verification failed.' });
+            }
+
+            await fsPatch(sa.projectId, accessToken, guardPath, {
+                failedAttempts: 0,
+                lockedUntil: 0,
+                windowStart: 0
+            });
+
+            return res.status(200).json({
+                ok: true,
+                recoveryToken: createRecoveryToken(dealerID, encKey),
+                message: 'Key verified. Set your new password.'
+            });
+        }
+
+        // ── ACTION: master-recover (Step 2: reset using verified token or Recovery Key) ──
         if (action === 'master-recover') {
             const pwdErr = validatePasswordPolicy(body.newPassword);
             if (pwdErr) return res.status(400).json({ error: pwdErr });
 
+            const recoveryToken = String(body.recoveryToken || '').trim();
             const recoveryKey = String(body.recoveryKey || '').trim();
-            if (!recoveryKey) {
-                return res.status(400).json({ error: 'Master Recovery Key is required.' });
+            if (!recoveryToken && !recoveryKey) {
+                return res.status(400).json({ error: 'Master verification is required.' });
             }
 
             const nowMs = Date.now();
@@ -577,7 +654,9 @@ async function handler(req, res) {
                 });
             };
 
-            const keyOk = verifyRecoveryKeyHash(recoveryKey, masterKeyHash);
+            const authOk = recoveryToken
+                ? verifyRecoveryToken(recoveryToken, dealerID, encKey, nowMs)
+                : verifyRecoveryKeyHash(recoveryKey, masterKeyHash);
             const userDoc = await fsGet(sa.projectId, accessToken, `users/${encodeURIComponent(dealerID)}`);
             const isEligibleMaster = !!(
                 userDoc &&
@@ -585,7 +664,7 @@ async function handler(req, res) {
                 hasMasterPrivilege(userDoc)
             );
 
-            if (!keyOk || !isEligibleMaster) {
+            if (!authOk || !isEligibleMaster) {
                 await recordFailure();
                 return res.status(403).json({ error: 'Master recovery verification failed.' });
             }
@@ -723,5 +802,7 @@ module.exports._internals = {
     encryptPassword,
     decryptPassword,
     hasMasterPrivilege,
-    verifyRecoveryKeyHash
+    verifyRecoveryKeyHash,
+    createRecoveryToken,
+    verifyRecoveryToken
 };

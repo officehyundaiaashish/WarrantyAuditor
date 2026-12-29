@@ -10,7 +10,9 @@ const {
     encryptPassword,
     decryptPassword,
     hasMasterPrivilege,
-    verifyRecoveryKeyHash
+    verifyRecoveryKeyHash,
+    createRecoveryToken,
+    verifyRecoveryToken
 } = api._internals;
 const crypto = require('crypto');
 
@@ -57,6 +59,11 @@ const testHash = crypto.createHash('sha256').update(testKey).digest('hex');
 assert.strictEqual(verifyRecoveryKeyHash(testKey, testHash), true);
 assert.strictEqual(verifyRecoveryKeyHash('wa-aaaa-bbbb-cccc-dddd-eeee-ffff', testHash), true);
 assert.strictEqual(verifyRecoveryKeyHash('WA-WRONG-KEY', testHash), false);
+const rTok = createRecoveryToken('MASTER1', 'enc-secret-test-1234', 60000);
+assert.strictEqual(verifyRecoveryToken(rTok, 'MASTER1', 'enc-secret-test-1234'), true);
+assert.strictEqual(verifyRecoveryToken(rTok, 'OTHER', 'enc-secret-test-1234'), false);
+assert.strictEqual(verifyRecoveryToken(rTok, 'MASTER1', 'wrong-secret'), false);
+assert.strictEqual(verifyRecoveryToken(rTok, 'MASTER1', 'enc-secret-test-1234', Date.now() + 120000), false);
 
 const loginHtml = fs.readFileSync(path.join(root, 'login.html'), 'utf8');
 assert.ok(loginHtml.includes('/api/password-reset'), 'login.html must call /api/password-reset');
