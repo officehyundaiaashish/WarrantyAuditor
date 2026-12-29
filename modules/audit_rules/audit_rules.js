@@ -514,9 +514,25 @@
             .ar-cond-controls .custom-select-trigger { height:36px !important; min-height:36px !important; font-size:0.78rem !important; }
             .ar-cond-row { display:grid; grid-template-columns:minmax(140px,1.2fr) minmax(150px,1fr) minmax(130px,1.2fr) auto; gap:8px; align-items:center; margin-top:10px; }
             @media (max-width:640px) {
-                .ar-cond-row { grid-template-columns:1fr; }
-                .ar-cond-controls { width:100%; justify-content:space-between; }
+                .ar-wrap { gap:12px; padding-bottom:32px; }
+                .ar-card { padding:13px 13px; border-radius:14px; }
+                .ar-sec, .ar-cond-box { padding:12px 12px; border-radius:12px; }
+                .ar-head { flex-direction:column; align-items:stretch; gap:10px; }
+                .ar-actions { width:100%; display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+                .ar-actions #ar-save-btn { grid-column:1 / -1; width:100% !important; height:42px; }
+                .ar-actions #ar-reset-btn, .ar-actions #ar-add-btn { width:100% !important; height:38px; justify-content:center; }
+                .ar-rule { flex-direction:column; align-items:stretch; gap:10px; padding:12px; }
+                .ar-rule-main { flex:1 1 auto; }
+                .ar-rule-btns { width:100%; display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
+                .ar-rule-btns .btn { width:100% !important; padding:7px 8px !important; text-align:center; justify-content:center; }
+                .ar-cond-head { flex-direction:column; align-items:stretch; gap:8px; }
+                .ar-cond-controls { width:100%; display:flex; gap:8px; flex-wrap:nowrap; }
                 .ar-cond-controls .custom-select-wrapper { flex:1; min-width:0; }
+                .ar-cond-row { grid-template-columns:1fr; gap:8px; }
+                .ar-cond-tools { width:100%; justify-content:flex-end; }
+                .ar-chip { padding:6px 12px; font-size:0.72rem; }
+                #ar-ed-apply { width:100% !important; height:42px; justify-content:center; }
+                #ar-ed-cancel { align-self:flex-end; }
             }
             .ar-empty { text-align:center; padding:22px; color:var(--text-muted,#64748b); font-size:0.82rem; border:1px dashed var(--border,#cbd5e1); border-radius:12px; }
         `;
