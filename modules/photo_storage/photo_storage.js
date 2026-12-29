@@ -1009,11 +1009,11 @@
                 <div class="ps-card">
                     <div class="ps-search-row" style="flex-wrap:wrap;">
                         <input type="search" id="ps-search" class="ps-search" placeholder="Search by Claim No, Month, or Remark...">
-                        <button type="button" id="ps-btn-inquire" class="ps-inquire-btn">Inquire</button>
-                        <span class="ps-meter-sub" id="ps-gallery-count">Tap Inquire to load</span>
+                        <button type="button" id="ps-btn-inquire" class="ps-inquire-btn">Search</button>
+                        <span class="ps-meter-sub" id="ps-gallery-count">Tap Search to load</span>
                     </div>
                     <div id="ps-gallery-wrap">
-                        <div class="ps-empty">Enter a Claim No, Month, or leave blank and tap <b>Inquire</b> to view photos grouped by Audit Month &amp; Year.</div>
+                        <div class="ps-empty">Enter a Claim No, Month, or leave blank and tap <b>Search</b> to view photos grouped by Audit Month &amp; Year.</div>
                     </div>
                 </div>
             </div>
@@ -1062,7 +1062,7 @@
             const wrap = document.getElementById('ps-gallery-wrap');
             if (inquireBtn) inquireBtn.disabled = true;
             if (wrap) {
-                wrap.innerHTML = '<div class="wa-table-loading"><span class="wa-table-spinner"></span><span>Inquiring photos &amp; audit details...</span></div>';
+                wrap.innerHTML = '<div class="wa-table-loading"><span class="wa-table-spinner"></span><span>Searching photos &amp; audit details...</span></div>';
             }
             try {
                 allItems = await collectAllPhotos(false);
@@ -1467,8 +1467,8 @@
         const cntEl = document.getElementById('ps-gallery-count');
         if (!wrap) return;
         if (!hasInquiredOnce) {
-            if (cntEl) cntEl.textContent = 'Tap Inquire to load';
-            wrap.innerHTML = '<div class="ps-empty">Enter a Claim No, Month, or leave blank and tap <b>Inquire</b> to view photos grouped by Audit Month &amp; Year.</div>';
+            if (cntEl) cntEl.textContent = 'Tap Search to load';
+            wrap.innerHTML = '<div class="ps-empty">Enter a Claim No, Month, or leave blank and tap <b>Search</b> to view photos grouped by Audit Month &amp; Year.</div>';
             return;
         }
 
