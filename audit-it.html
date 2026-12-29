@@ -13259,28 +13259,46 @@
             const keys = getSortedKeys();
             if (keys.length === 0) return showAppAlert("No audits saved.");
 
+            // Clear any previous date range filter so Suspense(P) parts from ALL months appear
+            const fromEl = document.getElementById('dash-range-from');
+            const toEl = document.getElementById('dash-range-to');
+            if (fromEl) fromEl.value = '';
+            if (toEl) toEl.value = '';
+            const fromLbl = document.getElementById('mp-dash-from-label');
+            const toLbl = document.getElementById('mp-dash-to-label');
+            if (fromLbl) { fromLbl.textContent = 'Select month'; fromLbl.classList.add('placeholder'); }
+            if (toLbl) { toLbl.textContent = 'Select month'; toLbl.classList.add('placeholder'); }
+
             // Build options
             const optContainer = document.getElementById('options-dash-scope');
             optContainer.innerHTML = buildDashScopeOptionsHtml(keys);
 
             // Set trigger text directly — no DOM read
             const wrapper = document.getElementById('wrap-dash-scope');
-            wrapper.querySelector('.trigger-text').innerText = 'All Months Combined';
-            wrapper.classList.add('has-value');
-            document.getElementById('dash-scope').value = '__all__';
+            if (wrapper) {
+                wrapper.querySelector('.trigger-text').innerText = 'All Months Combined';
+                wrapper.classList.add('has-value');
+            }
+            const scopeEl = document.getElementById('dash-scope');
+            if (scopeEl) scopeEl.value = '__all__';
+            if (typeof toggleDashPeriodPanel === 'function') toggleDashPeriodPanel(false);
 
             showScreen('screen-dashboard');
+            const dashContent = document.getElementById('dash-content-area');
+            if (dashContent) dashContent.style.display = 'block';
+            const dashTbody = document.getElementById('dash-tbody');
+            if (dashTbody) {
+                dashTbody.innerHTML = '<tr><td colspan="12"><div class="wa-table-loading"><span class="wa-table-spinner"></span><span>Loading Suspense(P) items...</span></div></td></tr>';
+            }
 
-            // Always use All Months Combined so suspense items from ALL months are visible
-            setTimeout(async () => {
-                optContainer.querySelectorAll('.custom-option').forEach(o => {
-                    o.classList.remove('selected');
-                    if (o.getAttribute('data-value') === '__all__') o.classList.add('selected');
-                });
-                sessionStorage.setItem('dash_last_key', '__all__');
-                await loadDashboardMonth('__all__', true);
-                setDashFilter('suspense');
-            }, 150);
+            // Always use All Months Combined (version-gated fresh fetch) so suspense items from ALL months are visible
+            optContainer.querySelectorAll('.custom-option').forEach(o => {
+                o.classList.remove('selected');
+                if (o.getAttribute('data-value') === '__all__') o.classList.add('selected');
+            });
+            sessionStorage.setItem('dash_last_key', '__all__');
+            await loadDashboardMonth('__all__', true, true);
+            setDashFilter('suspense');
         }
 
         function updateAuditPeriodDisplay() {
@@ -13654,6 +13672,27 @@
                     }
                 } else {
                     pendingDrafts++;
+                    // Also count urgent Suspense(P) parts inside open Draft audits
+                    if (notifyOn) {
+                        const shortMonthLabel = (typeof formatShortMonthTitle === 'function')
+                            ? formatShortMonthTitle(idxMeta.month)
+                            : (idxMeta.month || '');
+                        let dSusp = 0;
+                        const ramDraft = (window._sessionRamCache && window._sessionRamCache.audits && window._sessionRamCache.audits[key]) || null;
+                        if (ramDraft && ramDraft.audit_data) {
+                            Object.values(ramDraft.audit_data).forEach(entry => {
+                                if (isSuspenseUrgentEntry(entry)) dSusp++;
+                            });
+                        } else if (Number(idxMeta.notif_suspense || 0) > 0) {
+                            dSusp = Math.max(0, Math.floor(Number(idxMeta.notif_suspense || 0)));
+                        }
+                        if (dSusp > 0) {
+                            tsuspense += dSusp;
+                            if (shortMonthLabel && !suspenseMonths.includes(shortMonthLabel)) {
+                                suspenseMonths.push(shortMonthLabel);
+                            }
+                        }
+                    }
                 }
             }
 
@@ -14359,8 +14398,9 @@
                 if (amountStats) amountStats.style.display = 'block';
                 // Only show suspense notif if it was meant to be shown (count > 0)
                 if (suspenseNotif) {
-                    const count = parseInt(document.getElementById('dash-suspense-count').innerText) || 0;
-                    if (count > 0) suspenseNotif.style.display = 'flex';
+                    const countEl = document.getElementById('dash-suspense-count');
+                    const count = countEl ? (parseInt(countEl.innerText, 10) || 0) : 0;
+                    suspenseNotif.style.display = (count > 0 || filterType === 'suspense') ? 'flex' : 'none';
                 }
                 if (mrsLedger) mrsLedger.style.display = 'none';
                 applyDashFilters();
