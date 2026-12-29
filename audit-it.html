@@ -10305,7 +10305,7 @@
             <div class="backup-tab-panel" id="bpanel-drive" style="display:none !important;">
                 <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:12px;">
                     <span
-                        style="font-size:0.7rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:var(--text-muted);">Cloud</span>
+                        style="font-size:0.7rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:var(--text-muted);">Sync</span>
                     <span id="gdrive-status-dot"
                         style="font-size:0.72rem; font-weight:700; padding:2px 9px; border-radius:20px; background:rgba(100,116,139,0.1); color:var(--text-muted);">Not
                         Connected</span>
@@ -10344,7 +10344,7 @@
                     <div
                         style="background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.3); border-radius:12px; padding:12px 14px; margin-bottom:12px; font-size:0.8rem;">
                         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
-                            <div style="font-weight:700; color:var(--success);">Connected to Cloud</div>
+                            <div style="font-weight:700; color:var(--success);">Connected</div>
                             <button type="button" onclick="renameBackupDevice()" style="background:none;border:1px solid var(--border);border-radius:999px;padding:2px 9px;font-size:0.65rem;font-weight:700;color:var(--text-muted);cursor:pointer;">Rename Device</button>
                         </div>
                         <div style="color:var(--text-muted);" id="gdrive-info-text">Loading account info...</div>
@@ -10358,7 +10358,7 @@
                             style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:0;">
                             <div
                                 style="font-size:0.68rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:var(--text-muted);">
-                                Cloud Status</div>
+                                Backup Status</div>
                             <button onclick="checkGdriveBackupStatus()" id="gdrive-refresh-btn"
                                 style="background:none;border:none;cursor:pointer;font-size:0.68rem;color:var(--accent);font-weight:700;padding:0;">
                                 <svg style="width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
@@ -10379,7 +10379,7 @@
                                 <line x1="12" y1="12" x2="12" y2="21" />
                                 <path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3" />
                             </svg>
-                            Backup to Cloud
+                            Backup Now
                         </button>
                         <button class="btn" id="gdrive-restore-btn" onclick="restoreFromGoogleDrive()"
                             style="margin:0; font-weight:700;">
@@ -10395,7 +10395,7 @@
                     <!-- New device hint -->
                     <div id="gdrive-new-device-hint"
                         style="display:none; background:rgba(59,130,246,0.08); border:1px solid rgba(59,130,246,0.25); border-radius:8px; padding:10px 12px; margin-bottom:10px; font-size:0.72rem; color:var(--accent); line-height:1.6;">
-                        Cloud backup from <span id="gdrive-hint-date" style="font-weight:700;"></span> — click Restore
+                        Backup from <span id="gdrive-hint-date" style="font-weight:700;"></span> — click Restore
                         to load.
                     </div>
                     <button class="btn" onclick="disconnectGoogleDrive()"
@@ -10404,7 +10404,7 @@
                             viewBox="0 0 24 24">
                             <path d="M18 6L6 18M6 6l12 12" />
                         </svg>
-                        Disconnect Cloud
+                        Disconnect
                     </button>
                 </div>
                 <!-- ═════════════════════════════════════════════ââ€¢ -->
@@ -10460,7 +10460,7 @@
                             <div>
                                 <div
                                     style="font-size:0.68rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:var(--text-muted); margin-bottom:3px;">
-                                    Last Cloud Backup</div>
+                                    Last Backup</div>
                                 <div id="last-sync-display"
                                     style="font-size:0.88rem; font-weight:700; color:var(--text-main);">—</div>
                                 <div id="last-sync-age"
@@ -10521,7 +10521,7 @@
                                 <line x1="12" y1="12" x2="12" y2="3" />
                                 <path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3" />
                             </svg>
-                            Restore from Cloud
+                            Restore Backup
                         </button>
                     </div>
                     <div class="grid-2" style="gap:8px; margin-top:8px;">
@@ -11482,7 +11482,7 @@
                                 ? window.UserPrefsSync.getLastError()
                                 : '';
                             window.showToast(
-                                reason ? `Accent sync failed: ${reason}` : 'Could not sync accent color to cloud.',
+                                reason ? `Accent sync failed: ${reason}` : 'Could not sync accent color.',
                                 'warning',
                                 3500
                             );
@@ -13766,7 +13766,7 @@
             const scopeEl = document.getElementById('dash-scope');
             const sessionKey = (scopeEl && scopeEl.value) || (window._sessionRamCache && window._sessionRamCache.lastDashKey) || '__all__';
             if (!navigator.onLine) {
-                if (typeof showToast === 'function') showToast('Connect to the internet to refresh Insights from the cloud.', 'warning', 3000);
+                if (typeof showToast === 'function') showToast('Connect to the internet to refresh Insights online.', 'warning', 3000);
                 return;
             }
             const btn = document.getElementById('btn-refresh-insights');
@@ -14497,7 +14497,7 @@
                         }
                     } else {
                         showLoader(false);
-                        return showAppAlert('Internet connection is required to create a new audit and get the next sequential Job Card number from the cloud.');
+                        return showAppAlert('Internet connection is required to create a new audit and get the next sequential Job Card number online.');
                     }
                     currentAuditData = {}; workspaceCurrentFilter = 'all'; currentFilteredData = [...currentData]; currentPage = 1; _isNewSession = true; _sessionSnapshot = null;
                     const sessionToSave = {
@@ -16580,7 +16580,7 @@ Upload the correct file.`);
                 }
             }
             if (!navigator.onLine || !window._fbRunTransaction || !window._fbDb || !window._fbDoc || !window._fbUser || !window._fbUser.email) {
-                throw new Error('Internet connection is required to allocate the next Audit Number from the cloud.');
+                throw new Error('Internet connection is required to allocate the next Audit Number online.');
             }
             const dealerId = String(window._fbUser.email).split('@')[0].toUpperCase();
             const counterRef = window._fbDoc(window._fbDb, 'users', dealerId, 'counters', 'audit_number_' + yy);
@@ -17869,7 +17869,7 @@ Upload the correct file.`);
 
             const options = [];
             if (hasFirebase) options.push({
-                key: 'firebase', label: 'Cloud', sub: 'Cloud Storage',
+                key: 'firebase', label: 'Account', sub: 'Online Backup',
                 icon: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 22 22 7 12 2"/><line x1="12" y1="22" x2="12" y2="2"/><line x1="2" y1="7" x2="22" y2="7"/></svg>`
             });
             if (hasGithub) options.push({
@@ -17878,7 +17878,7 @@ Upload the correct file.`);
             });
 
             if (options.length === 0) {
-                showAppAlert("No cloud connected.\nGo to Backup & Restore to connect.");
+                showAppAlert("No backup account connected.\nGo to Backup & Restore to connect.");
                 return;
             }
             if (options.length === 1) {
@@ -18009,9 +18009,9 @@ Upload the correct file.`);
         function updateHeaderUploadBtn() {
             const connected = !!localStorage.getItem('gist_token_enc') || !!window._fbUser;
             const up = document.getElementById('header-upload-btn');
-            if (up) { up.style.opacity = connected ? '1' : '0.35'; up.title = 'Backup to Cloud'; }
+            if (up) { up.style.opacity = connected ? '1' : '0.35'; up.title = 'Backup Now'; }
             const re = document.getElementById('header-restore-btn');
-            if (re) { re.style.opacity = connected ? '1' : '0.35'; re.title = 'Restore from Cloud'; }
+            if (re) { re.style.opacity = connected ? '1' : '0.35'; re.title = 'Restore Backup'; }
         }
 
         function initGistUI() {
@@ -18087,7 +18087,7 @@ Upload the correct file.`);
 
         async function restoreFromGist() {
             if (!localStorage.getItem('gist_token_enc')) return showAppAlert("Not connected.");
-            showAppConfirm("Restore from GitHub Cloud? This will OVERWRITE all local data.", async () => {
+            showAppConfirm("Restore from GitHub? This will OVERWRITE all local data.", async () => {
                 const tok = await getDecryptedToken(); if (!tok) return;
                 showLoader(true);
                 try {
@@ -18124,7 +18124,7 @@ Upload the correct file.`);
             const gid = localStorage.getItem('gist_id');
             if (!gid) return showAppAlert("No cloud file to delete.");
             verifyPasswordFlow(async () => {
-                showAppConfirm("Delete cloud backup file from GitHub? Local data is NOT affected.", async () => {
+                showAppConfirm("Delete backup file from GitHub? Local data is NOT affected.", async () => {
                     const tok = await getDecryptedToken(); if (!tok) return;
                     showLoader(true);
                     try {
@@ -18137,7 +18137,7 @@ Upload the correct file.`);
         }
 
         function disconnectGist() {
-            showAppConfirm("Disconnect GitHub? Cloud backup stays safe. Only this device connection is removed.", () => {
+            showAppConfirm("Disconnect GitHub? Your backup stays safe. Only this device connection is removed.", () => {
                 ['gist_token_enc', 'gist_id', 'gist_last_sync', 'gist_autosync', 'gist_dirty_flag', 'gist_rate_data'].forEach(k => localStorage.removeItem(k));
                 _gistPassCache = null; stopSyncTimer(); initGistUI(); showAppAlert("Disconnected from GitHub.");
             });
@@ -18707,7 +18707,7 @@ Upload the correct file.`);
             try {
                 if (!window._fbSignIn || !window._fbAuth || !window._fbProvider) {
                     showLoader(false);
-                    return showAppAlert("Cloud connection is still starting. Please wait a moment and try again.");
+                    return showAppAlert("Connection is still starting. Please wait a moment and try again.");
                 }
                 const result = await window._fbSignIn(window._fbAuth, window._fbProvider);
                 window._fbUser = result.user;
@@ -19048,11 +19048,11 @@ Upload the correct file.`);
                 });
                 chunks.sort((a, b) => a.idx - b.idx);
                 if (chunks.length !== meta._totalChunks) {
-                    throw new Error(`Cloud backup incomplete (${chunks.length}/${meta._totalChunks} chunks found). Local data is untouched.`);
+                    throw new Error(`Backup incomplete (${chunks.length}/${meta._totalChunks} chunks found). Local data is untouched.`);
                 }
                 let fullJson = chunks.map(c => c.data).join('');
                 if (meta._compressed === 'gzip-b64') {
-                    if (typeof DecompressionStream !== 'function') throw new Error('This browser cannot decompress gzip cloud backups. Please update your browser.');
+                    if (typeof DecompressionStream !== 'function') throw new Error('This browser cannot decompress gzip backups. Please update your browser.');
                     const bin = atob(fullJson);
                     const bytes = new Uint8Array(bin.length);
                     for (let p = 0; p < bin.length; p++) bytes[p] = bin.charCodeAt(p);
@@ -19073,7 +19073,7 @@ Upload the correct file.`);
             if (!statusBody) return;
 
             if (!window._fbUser) {
-                statusBody.innerHTML = '<div style="color:var(--text-muted);font-size:0.78rem;">Sign in to check cloud status.</div>';
+                statusBody.innerHTML = '<div style="color:var(--text-muted);font-size:0.78rem;">Sign in to check backup status.</div>';
                 return;
             }
 
@@ -19147,11 +19147,11 @@ Upload the correct file.`);
                     statusBody.innerHTML = `
                     <div style="display:flex;align-items:center;gap:8px;margin-top:6px;">
                         <svg style="width:18px;height:18px;stroke:var(--text-muted);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0;" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-                        <div style="font-size:0.78rem;color:var(--text-muted);">No cloud backup found. Click <b>Backup to Cloud</b> to create one.</div>
+                        <div style="font-size:0.78rem;color:var(--text-muted);">No backup found. Click <b>Backup Now</b> to create one.</div>
                     </div>`;
                 }
             } catch (e) {
-                statusBody.innerHTML = `<div style="color:var(--danger);font-size:0.76rem;">${getFriendlyFirebaseError(e, 'Could not check cloud backup status. Please check your connection.')}</div>`;
+                statusBody.innerHTML = `<div style="color:var(--danger);font-size:0.76rem;">${getFriendlyFirebaseError(e, 'Could not check backup status. Please check your connection.')}</div>`;
             } finally {
                 if (refreshBtn) refreshBtn.classList.remove('is-refreshing');
             }
@@ -19160,7 +19160,7 @@ Upload the correct file.`);
         // Delete a specific backup version (explicit user action only)
         async function deleteFirebaseBackupVersion(versionId) {
             if (!window._fbUser) return showAppAlert("Please sign in with Google first.");
-            showAppConfirm("Delete this cloud backup version?\n\nThis version will be permanently removed from the cloud.", async () => {
+            showAppConfirm("Delete this backup version?\n\nThis version will be permanently removed.", async () => {
                 showLoader(true);
                 try {
                     const dealerID = window._fbUser.email.split('@')[0].toUpperCase();
@@ -19170,7 +19170,7 @@ Upload the correct file.`);
                     showToast("Backup version deleted.", "success", 3000);
                 } catch (e) {
                     showLoader(false);
-                    showAppAlert(getFriendlyFirebaseError(e, "Could not delete the cloud backup. Please try again."));
+                    showAppAlert(getFriendlyFirebaseError(e, "Could not delete the backup. Please try again."));
                 }
             });
         }
@@ -19202,11 +19202,11 @@ Upload the correct file.`);
 
                 let safetyNote = 'Older backups will <b>never</b> be overwritten or auto-deleted. This will be saved as a new version in your history.';
                 if (existingVersions.length > 0 && typeof existingVersions[0].data._auditCount === 'number' && manifest.auditCount < existingVersions[0].data._auditCount) {
-                    safetyNote = `<b>Heads up:</b> Your latest cloud backup has <b>${existingVersions[0].data._auditCount}</b> audit month(s), while this device has <b>${manifest.auditCount}</b>. Both versions will be kept safely.`;
+                    safetyNote = `<b>Heads up:</b> Your latest backup has <b>${existingVersions[0].data._auditCount}</b> audit month(s), while this device has <b>${manifest.auditCount}</b>. Both versions will be kept safely.`;
                 }
 
                 const ok = await _openFbSummaryModal({
-                    title: 'Confirm Cloud Backup',
+                    title: 'Confirm Backup',
                     subtitle: 'Review the records and device info before uploading',
                     bodyHtml: _renderManifestHtml({
                         manifest,
@@ -19227,7 +19227,7 @@ Upload the correct file.`);
                 showToast(`Backup saved (${res.backupId} · ${res.sizeMB} MB · ${res.totalChunks} chunks)`, 'success', 5000);
             } catch (e) {
                 showLoader(false);
-                showAppAlert(getFriendlyFirebaseError(e, "Could not complete the cloud backup. Your existing cloud backups are still safe."));
+                showAppAlert(getFriendlyFirebaseError(e, "Could not complete the backup. Your existing backups are still safe."));
             }
         }
 
@@ -19244,7 +19244,7 @@ Upload the correct file.`);
                     const versions = await getFirebaseBackupVersions(dealerID);
                     if (!versions.length) {
                         showLoader(false);
-                        return showAppAlert("No backup found on cloud. Please backup first.");
+                        return showAppAlert("No backup found. Please backup first.");
                     }
                     targetId = versions[0].id;
                     meta = versions[0].data;
@@ -19253,7 +19253,7 @@ Upload the correct file.`);
                     const metaSnap = await window._fbGetDoc(metaRef);
                     if (!metaSnap.exists()) {
                         showLoader(false);
-                        return showAppAlert("Selected backup version was not found on cloud.");
+                        return showAppAlert("Selected backup version was not found.");
                     }
                     meta = metaSnap.data();
                 }
@@ -19273,7 +19273,7 @@ Upload the correct file.`);
                 showLoader(false);
 
                 const ok = await _openFbSummaryModal({
-                    title: 'Confirm Cloud Restore',
+                    title: 'Confirm Restore',
                     subtitle: 'Review backup contents and impact before restoring',
                     bodyHtml: _renderManifestHtml({
                         manifest: bkManifest,
@@ -19371,13 +19371,13 @@ Upload the correct file.`);
                 setTimeout(() => window.location.reload(), 2800);
             } catch (e) {
                 showLoader(false);
-                showAppAlert(getFriendlyFirebaseError(e, "Could not restore the cloud backup. Your local data is untouched."));
+                showAppAlert(getFriendlyFirebaseError(e, "Could not restore the backup. Your local data is untouched."));
             }
         }
 
         // Disconnect
         function disconnectGoogleDrive() {
-            showAppConfirm("Disconnect Google account?\n\nYour cloud backup stays safe.", async () => {
+            showAppConfirm("Disconnect Google account?\n\nYour backup stays safe.", async () => {
                 ['gdrive_connected', 'gdrive_user_email', 'gdrive_user_name', 'gdrive_last_sync'].forEach(k => localStorage.removeItem(k));
                 if (window._fbAuth && window._fbSignOut) await window._fbSignOut(window._fbAuth);
                 window._fbUser = null;
@@ -19672,7 +19672,7 @@ Upload the correct file.`);
                 return check.profiles[0];
             } catch (err) {
                 showLoader(false);
-                showAppAlert("Could not verify your Auditor Profile with your cloud records. Please check your connection and try again.");
+                showAppAlert("Could not verify your Auditor Profile right now. Please check your connection and try again.");
                 return null;
             }
         }
@@ -20565,7 +20565,7 @@ Upload the correct file.`);
         }
 
         async function deleteUserAccount(uid, dealerID) {
-            showAppConfirm(`DANGER: Delete user account ${dealerID}?\n\nThis removes their cloud records. Please also remove their login access from the server console if needed.`, async () => {
+            showAppConfirm(`DANGER: Delete user account ${dealerID}?\n\nThis removes their records. Please also remove their login access from the server console if needed.`, async () => {
                 showLoader(true);
                 try {
                     const docRef = window._fbDoc(window._fbDb, 'users', uid);
@@ -20809,7 +20809,7 @@ Upload the correct file.`);
                 }
                 showToast('Profile saved!', 'success', 2500);
             } catch (e) {
-                showToast('Saved locally (cloud sync failed).', 'warning', 3000);
+                showToast('Saved locally (sync failed).', 'warning', 3000);
             }
         }
 

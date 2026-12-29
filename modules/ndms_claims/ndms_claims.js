@@ -494,7 +494,7 @@
 
     async function gunzipBase64ToString(b64) {
         if (typeof DecompressionStream === 'undefined' || typeof Response === 'undefined') {
-            throw new Error('This browser cannot decompress gzip cloud backup.');
+            throw new Error('This browser cannot decompress compressed backup.');
         }
         const bin = atob(b64);
         const bytes = new Uint8Array(bin.length);
@@ -506,13 +506,13 @@
     async function pushToCloud() {
         const dealerId = getDealerId();
         if (!dealerId || !window._fbDb || !window._fbSetDoc || !window._fbDoc) {
-            lastCloudError = 'Sign in to Warranty Auditor cloud to push data for mobile.';
+            lastCloudError = 'Sign in to your account to sync data for mobile.';
             setStatusText(lastCloudError, true);
             return false;
         }
         try {
             lastCloudError = '';
-            setStatusText('Syncing to cloud for mobile access...');
+            setStatusText('Syncing for mobile access...');
             const jsonStr = JSON.stringify(store);
             let encoding = 'json';
             let payloadStr = jsonStr;
@@ -581,16 +581,16 @@
                 } catch (_) {}
             }
             await saveStore();
-            setStatusText(`Cloud synced (${Object.keys(store.claims).length} claims ready on mobile).`);
+            setStatusText(`Synced (${Object.keys(store.claims).length} claims ready on mobile).`);
             renderHeaderStats();
             return true;
         } catch (err) {
             const msg = String((err && err.message) || err || '');
             lastCloudError = msg;
             if (/permission/i.test(msg) || (err && err.code === 'permission-denied')) {
-                setStatusText('Saved locally — cloud sync blocked by Firestore rules (users/{dealerID}/backups permission denied).', true);
+                setStatusText('Saved locally — online sync permission denied.', true);
             } else {
-                setStatusText('Cloud push failed: ' + msg, true);
+                setStatusText('Sync failed: ' + msg, true);
             }
             return false;
         }
@@ -599,18 +599,18 @@
     async function pullFromCloud(silent, skipRender) {
         const dealerId = getDealerId();
         if (!dealerId || !window._fbDb || !window._fbGetDoc || !window._fbDoc) {
-            lastCloudError = 'Sign in to Warranty Auditor cloud to pull mobile data.';
+            lastCloudError = 'Sign in to your account to load mobile data.';
             if (!silent) setStatusText(lastCloudError, true);
             return false;
         }
         try {
             lastCloudError = '';
-            if (!silent) setStatusText('Checking cloud backup...');
+            if (!silent) setStatusText('Checking backup...');
             const verId = 'ndms_claims_latest';
             const mRef = window._fbDoc(window._fbDb, 'users', dealerId, 'backups', verId);
             const mSnap = await window._fbGetDoc(mRef);
             if (!mSnap.exists()) {
-                lastCloudError = 'No cloud data yet — import from NDMS on PC first.';
+                lastCloudError = 'No synced data yet — import from NDMS on PC first.';
                 if (!silent) setStatusText(lastCloudError);
                 return false;
             }
@@ -639,7 +639,7 @@
                     byIdx.set(idx, data.data || '');
                 });
                 if (byIdx.size !== count) {
-                    throw new Error(`Incomplete cloud snapshot (${byIdx.size}/${count} chunks).`);
+                    throw new Error(`Incomplete snapshot (${byIdx.size}/${count} chunks).`);
                 }
                 const parts = new Array(count);
                 for (let i = 0; i < count; i++) parts[i] = byIdx.get(i) || '';
@@ -656,7 +656,7 @@
                             if (!cSnap.exists()) throw new Error(`Missing cloud chunk ${i}`);
                             const cData = cSnap.data() || {};
                             if (expectedBatch && Number(cData.batch || 0) !== expectedBatch) {
-                                throw new Error(`Stale cloud chunk ${i}`);
+                                throw new Error(`Stale data chunk ${i}`);
                             }
                             parts[i] = cData.data || '';
                         }));
@@ -674,7 +674,7 @@
             if (!skipRender) renderAll();
             return true;
         } catch (err) {
-            lastCloudError = String((err && err.message) || err || 'Cloud pull failed.');
+            lastCloudError = String((err && err.message) || err || 'Sync failed.');
             if (!silent) setStatusText('Cloud pull failed: ' + lastCloudError, true);
             return false;
         }

@@ -1467,7 +1467,7 @@
                     <div class="fc-modify-bar" id="fc-modify-bar">
                         <button type="button" class="btn fc-modify-btn" id="fc-modify-btn">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
-                            <span id="fc-modify-label">Save to Cloud</span>
+                            <span id="fc-modify-label">Save Changes</span>
                         </button>
                         <button type="button" class="btn fc-temp-btn" id="fc-temp-save-btn" style="display:none;">
                             Save Temporary Draft on Device
@@ -2014,7 +2014,7 @@
                     You have <b>${total}</b> pending change${total === 1 ? '' : 's'} (${[a ? `+${a} new` : '', u ? `~${u} updated` : ''].filter(Boolean).join(', ')}) not yet updated on server.
                 </p>
                 <div style="display:flex;flex-direction:column;gap:8px;">
-                    ${showModify ? `<button type="button" id="fc-exit-modify" class="btn primary" style="margin:0;width:100%;background:#10b981;border-color:#10b981;color:#fff;border-radius:9999px;">Save to Cloud &amp; Exit</button>` : ''}
+                    ${showModify ? `<button type="button" id="fc-exit-modify" class="btn primary" style="margin:0;width:100%;background:#10b981;border-color:#10b981;color:#fff;border-radius:9999px;">Save Changes &amp; Exit</button>` : ''}
                     ${showTemp ? `<button type="button" id="fc-exit-temp" class="btn" style="margin:0;width:100%;color:#b45309;border-color:rgba(245,158,11,0.5);border-radius:9999px;font-weight:700;">Save Temporary Draft on Device</button>` : ''}
                     <button type="button" id="fc-exit-discard" class="btn danger" style="margin:0;width:100%;border-radius:9999px;">Discard Changes (${total})</button>
                     <button type="button" id="fc-exit-cancel" class="btn" style="margin:0;width:100%;border-radius:9999px;">Stay Here</button>
@@ -2421,7 +2421,7 @@
             renderLedger();
             if (typeof window.showToast === 'function') {
                 window.showToast(
-                    deletedCloud ? 'Freight Claims Ledger cleared locally & from cloud.' : 'Freight Claims Ledger cleared locally.',
+                    deletedCloud ? 'Freight Claims Ledger cleared locally and online.' : 'Freight Claims Ledger cleared locally.',
                     'info',
                     3000
                 );
