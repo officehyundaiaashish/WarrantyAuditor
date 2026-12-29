@@ -21051,7 +21051,7 @@ Upload the correct file.`);
 
             const bar = document.createElement('div');
             bar.id = 'pwa-dash-banner';
-            bar.style.cssText = 'position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:99995;width:calc(100vw - 28px);max-width:360px;background:var(--surface);color:var(--text-main);border:1px solid var(--border);border-radius:9999px;padding:8px 10px;box-shadow:0 14px 36px rgba(15,23,42,0.18);display:flex;align-items:center;justify-content:space-between;gap:10px;animation:npPopIn 0.22s cubic-bezier(0.16,1,0.3,1) both;';
+            bar.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:99995;width:calc(100vw - 28px);max-width:360px;background:var(--surface);color:var(--text-main);border:1px solid var(--border);border-radius:9999px;padding:8px 10px;box-shadow:0 14px 36px rgba(15,23,42,0.18);display:flex;align-items:center;justify-content:space-between;gap:10px;animation:npPopIn 0.22s cubic-bezier(0.16,1,0.3,1) both;';
             bar.innerHTML = `
                 <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;">
                     <img src="./icon-192.png?v=2" alt="Audit-it" style="width:32px;height:32px;border-radius:9999px;flex-shrink:0;border:1px solid var(--border);">
