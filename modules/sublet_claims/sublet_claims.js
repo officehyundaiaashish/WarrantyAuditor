@@ -93,6 +93,40 @@
         flex-wrap: nowrap;
         position: relative;
     }
+    .sc-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+    }
+    .sc-btn-sync {
+        background: var(--surface, #fff);
+        color: var(--primary, #1a73e8);
+        border: 1.5px solid color-mix(in srgb, var(--primary, #1a73e8) 38%, var(--border, #cbd5e1));
+        font-weight: 700;
+    }
+    .sc-btn-sync:hover:not(:disabled) {
+        background: color-mix(in srgb, var(--primary, #1a73e8) 8%, var(--surface, #fff));
+    }
+    .sc-btn-sync.syncing svg {
+        animation: scSpin 0.8s linear infinite;
+    }
+    @keyframes scSpin { to { transform: rotate(360deg); } }
+    .sc-btn-save {
+        background: var(--primary, #1a73e8);
+        color: #fff;
+        border: 1px solid transparent;
+        font-weight: 700;
+        box-shadow: 0 3px 10px color-mix(in srgb, var(--primary, #1a73e8) 28%, transparent);
+    }
+    .sc-btn-save:disabled {
+        background: var(--bg-base, #e2e8f0);
+        color: var(--text-muted, #94a3b8);
+        box-shadow: none;
+        cursor: not-allowed;
+        opacity: 0.72;
+    }
     .sc-more-wrap {
         position: relative;
     }
@@ -491,12 +525,18 @@
                         <span class="sc-badge-green" id="sc-total-badge">0 Sublet Claims</span>
                     </div>
                     <div class="sc-actions">
+                        <button type="button" class="sc-btn-sm sc-btn-sync" id="sc-refresh-btn" title="Check all server audits for new or updated sublet claims">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="margin-right:4px;vertical-align:middle;"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                            <span>Sync Audits</span>
+                        </button>
+                        <button type="button" class="sc-btn-sm sc-btn-save" id="sc-save-btn" disabled title="Save new or changed sublet claims to server">
+                            <span>Save Changes</span>
+                        </button>
                         <button class="sc-btn-sm" id="sc-export-btn" disabled>Export Excel</button>
                         <div class="sc-more-wrap">
                             <button type="button" class="sc-btn-sm" id="sc-more-btn" aria-expanded="false" title="More options">More ▾</button>
                             <div class="sc-more-menu" id="sc-more-menu">
                                 <button type="button" class="sc-btn-sm" id="sc-cols-toggle-btn">All Columns</button>
-                                <button type="button" class="sc-btn-sm" id="sc-refresh-btn">Refresh</button>
                             </div>
                         </div>
                     </div>
@@ -577,6 +617,7 @@
         const searchByWrap = document.getElementById('sc-search-by-wrap');
         const colsBtn = document.getElementById('sc-cols-toggle-btn');
         const refreshBtn = document.getElementById('sc-refresh-btn');
+        const saveBtn = document.getElementById('sc-save-btn');
         const exportBtn = document.getElementById('sc-export-btn');
         const moreBtn = document.getElementById('sc-more-btn');
         const moreMenu = document.getElementById('sc-more-menu');
@@ -667,8 +708,11 @@
         if (refreshBtn) {
             refreshBtn.addEventListener('click', () => {
                 hasSearched = true;
-                loadSubletData();
+                loadSubletData(true);
             });
+        }
+        if (saveBtn) {
+            saveBtn.addEventListener('click', saveSubletChanges);
         }
         if (exportBtn) {
             exportBtn.addEventListener('click', exportToExcel);
@@ -725,12 +769,102 @@
         }
     }
 
-    async function loadSubletData() {
+    let pendingSubletPayload = null;
+    let hasPendingSubletChanges = false;
+
+    function _rowSig(x) {
+        return `${x.subletAmt}|${x.totalAmt}|${(x.entry && x.entry.status) || ''}|${(x.entry && x.entry.remark) || ''}`;
+    }
+
+    function _setSaveBtnState(enabled, label) {
+        hasPendingSubletChanges = !!enabled;
+        const btn = document.getElementById('sc-save-btn');
+        if (!btn) return;
+        btn.disabled = !enabled;
+        const span = btn.querySelector('span');
+        if (span) span.textContent = label || (enabled ? 'Save Changes' : 'Save Changes');
+    }
+
+    function _buildSubletPayload(rows) {
+        return {
+            rows: rows.map(x => ({
+                claimNo: x.claimNo,
+                auditPeriod: x.auditPeriod,
+                sessionKey: x.sessionKey,
+                subletAmt: x.subletAmt,
+                totalAmt: x.totalAmt,
+                status: (x.entry && x.entry.status) || '',
+                remark: (x.entry && x.entry.remark) || ''
+            })),
+            lastUpdated: new Date().toISOString()
+        };
+    }
+
+    async function saveSubletChanges() {
+        if (!hasPendingSubletChanges || !pendingSubletPayload) return;
+        const saveBtn = document.getElementById('sc-save-btn');
+        if (saveBtn) saveBtn.disabled = true;
+        if (typeof window.showLoader === 'function') window.showLoader(true);
+        try {
+            if (window.localforage) {
+                await window.localforage.setItem('sublet_claims_ledger', pendingSubletPayload);
+            }
+            if (typeof navigator !== 'undefined' && navigator.onLine && window.CloudSyncModule) {
+                if (typeof window.CloudSyncModule.commitLedgerPayload === 'function') {
+                    await window.CloudSyncModule.commitLedgerPayload('sublet_claims', pendingSubletPayload, pendingSubletPayload.rows.length);
+                } else if (typeof window.CloudSyncModule.queueLedgerSync === 'function') {
+                    window.CloudSyncModule.queueLedgerSync('sublet_claims');
+                }
+            }
+            const savedCount = pendingSubletPayload.rows.length;
+            pendingSubletPayload = null;
+            _setSaveBtnState(false, 'Save Changes');
+            if (typeof window.showLoader === 'function') window.showLoader(false);
+            if (typeof window.showSaveResultDialog === 'function') {
+                window.showSaveResultDialog('success', 'Sublet Claims Saved', `Saved ${savedCount} sublet claim(s) to server successfully.`);
+            } else if (typeof window.showAppAlert === 'function') {
+                window.showAppAlert(`Saved ${savedCount} sublet claim(s) to server successfully.`);
+            }
+        } catch (err) {
+            if (typeof window.showLoader === 'function') window.showLoader(false);
+            _setSaveBtnState(true, 'Save Changes');
+            if (typeof window.showAppAlert === 'function') {
+                window.showAppAlert((err && err.message) || 'Could not save sublet claims. Please try again.');
+            }
+        }
+    }
+
+    async function loadSubletData(isExplicitSync = false) {
         const tableWrap = document.getElementById('sc-table-wrap');
+        const syncBtn = document.getElementById('sc-refresh-btn');
+        if (syncBtn && isExplicitSync) {
+            syncBtn.classList.add('syncing');
+            syncBtn.disabled = true;
+        }
         if (tableWrap) {
-            tableWrap.innerHTML = '<div class="wa-table-loading"><span class="wa-table-spinner"></span><span>Loading sublet claims...</span></div>';
+            tableWrap.innerHTML = '<div class="wa-table-loading"><span class="wa-table-spinner"></span><span>'
+                + (isExplicitSync ? 'Syncing all audits from server for sublet claims...' : 'Loading sublet claims...')
+                + '</span></div>';
         }
         try {
+            // Baseline map from previously saved ledger (or current table rows)
+            const prevMap = new Map();
+            let baselineRows = allSubletRows;
+            if ((!baselineRows || baselineRows.length === 0) && window.localforage) {
+                const stored = await window.localforage.getItem('sublet_claims_ledger');
+                if (stored && Array.isArray(stored.rows)) {
+                    baselineRows = stored.rows.map(r => ({
+                        claimNo: r.claimNo,
+                        sessionKey: r.sessionKey,
+                        subletAmt: r.subletAmt,
+                        totalAmt: r.totalAmt,
+                        entry: { status: r.status || '', remark: r.remark || '' }
+                    }));
+                }
+            }
+            (baselineRows || []).forEach(r => {
+                prevMap.set(`${r.claimNo}|${r.sessionKey}`, _rowSig(r));
+            });
             const dbIdx = window.dbIndex || (await window.localforage.getItem('db_index')) || {};
             const keys = typeof window.getSortedKeys === 'function'
                 ? window.getSortedKeys(undefined, true)
@@ -801,33 +935,49 @@
 
             allSubletRows = collected;
             extraColumnNames = Array.from(extraSet);
-            // Automatically persist & sync derived Sublet Claims snapshot to server when changed
-            try {
-                const sig = collected.map(x => `${x.claimNo}|${x.sessionKey}|${x.subletAmt}|${x.totalAmt}|${(x.entry && x.entry.status) || ''}|${(x.entry && x.entry.remark) || ''}`).join('~');
-                if (sig !== window._lastSubletSyncSig) {
-                    window._lastSubletSyncSig = sig;
-                    const payload = {
-                        rows: collected.map(x => ({
-                            claimNo: x.claimNo,
-                            auditPeriod: x.auditPeriod,
-                            sessionKey: x.sessionKey,
-                            subletAmt: x.subletAmt,
-                            totalAmt: x.totalAmt,
-                            status: (x.entry && x.entry.status) || '',
-                            remark: (x.entry && x.entry.remark) || ''
-                        })),
-                        lastUpdated: new Date().toISOString()
-                    };
-                    if (window.localforage) {
-                        await window.localforage.setItem('sublet_claims_ledger', payload);
-                    }
-                    if (typeof navigator !== 'undefined' && navigator.onLine && window.CloudSyncModule && typeof window.CloudSyncModule.queueLedgerSync === 'function') {
-                        window.CloudSyncModule.queueLedgerSync('sublet_claims');
-                    }
-                }
-            } catch (_) {}
+
+            // Detect added or changed sublet claims against baseline
+            let addedCount = 0;
+            let updatedCount = 0;
+            const nextKeys = new Set();
+            collected.forEach(x => {
+                const k = `${x.claimNo}|${x.sessionKey}`;
+                nextKeys.add(k);
+                if (!prevMap.has(k)) addedCount++;
+                else if (prevMap.get(k) !== _rowSig(x)) updatedCount++;
+            });
+            let removedCount = 0;
+            prevMap.forEach((_, k) => { if (!nextKeys.has(k)) removedCount++; });
+            const hasDiff = addedCount > 0 || updatedCount > 0 || removedCount > 0;
+
             currentPage = 1;
             renderTable();
+
+            if (isExplicitSync) {
+                if (hasDiff) {
+                    pendingSubletPayload = _buildSubletPayload(collected);
+                    _setSaveBtnState(true, `Save Changes (${addedCount + updatedCount + removedCount})`);
+                    if (typeof window.showToast === 'function') {
+                        const parts = [];
+                        if (addedCount > 0) parts.push(`${addedCount} new`);
+                        if (updatedCount > 0) parts.push(`${updatedCount} updated`);
+                        if (removedCount > 0) parts.push(`${removedCount} removed`);
+                        window.showToast(`Sublet sync found ${parts.join(', ')}. Tap Save Changes to update server.`, 'success', 4500);
+                    }
+                } else {
+                    pendingSubletPayload = null;
+                    _setSaveBtnState(false, 'Save Changes');
+                    if (typeof window.showSaveResultDialog === 'function') {
+                        window.showSaveResultDialog('info', 'No Changes Found', 'All sublet claims are already up to date with the server.');
+                    } else if (typeof window.showAppAlert === 'function') {
+                        window.showAppAlert('No changes found. All sublet claims are already up to date with the server.');
+                    }
+                }
+            } else if (hasDiff) {
+                pendingSubletPayload = _buildSubletPayload(collected);
+                _setSaveBtnState(true, `Save Changes (${addedCount + updatedCount + removedCount})`);
+            }
+
             if (typeof window.showToast === 'function' && hasSearched && getFilteredRows().length === 0) {
                 window.showToast(
                     searchQuery ? `No Sublet claims match "${searchQuery}".` : 'No Sublet claims found in this date range.',
@@ -838,7 +988,10 @@
         } catch (err) {
             console.error('SubletClaimsModule: loadSubletData failed:', err);
         } finally {
-            // Inline spinner cleared by renderSublet()
+            if (syncBtn && isExplicitSync) {
+                syncBtn.classList.remove('syncing');
+                syncBtn.disabled = false;
+            }
         }
     }
 
