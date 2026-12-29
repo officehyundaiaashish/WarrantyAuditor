@@ -1789,6 +1789,24 @@
                     jsonData = parseSheetJsToRows(data);
                 }
 
+                // Pull latest freight ledger from online first so import diffs against real up-to-date records
+                if (typeof navigator !== 'undefined' && navigator.onLine && window.CloudSyncModule && typeof window.CloudSyncModule.fetchRemoteLedgerPayload === 'function') {
+                    try {
+                        const remote = await window.CloudSyncModule.fetchRemoteLedgerPayload('freight_claims');
+                        if (remote && Array.isArray(remote.claims)) {
+                            const remoteTs = Number(remote.updatedAtMs || remote.updated_at_ms || 0);
+                            const localTs = Number((ledgerState && (ledgerState.updatedAtMs || ledgerState.updated_at_ms)) || 0);
+                            if (remoteTs === 0 || remoteTs > localTs || !Array.isArray(ledgerState.claims) || ledgerState.claims.length === 0) {
+                                ledgerState = normalizeState(remote);
+                                await saveState();
+                            }
+                        } else if (remote && remote.payload && Array.isArray(remote.payload.claims)) {
+                            ledgerState = normalizeState(remote.payload);
+                            await saveState();
+                        }
+                    } catch (_) { /* continue with local cache if offline/timeout */ }
+                }
+
                 if (!savedLedgerSnapshot) {
                     savedLedgerSnapshot = cloneObj(ledgerState);
                 }
