@@ -657,6 +657,7 @@
                         { id: 'screen-ndms-portal', label: 'NDMS Portal' },
                         { id: 'screen-sublet-claims', label: 'Sublet Claims' },
                     { id: 'screen-audit-rules', label: 'Audit Filter Rules' },
+                        { id: 'screen-batch-decoder', label: 'Batch Decoder' },
                         { id: 'screen-freight-claims', label: 'Freight Claims' },
                         { id: 'screen-reports', label: 'Reports Export' },
                         { id: 'screen-backup', label: 'Backup & Restore' },

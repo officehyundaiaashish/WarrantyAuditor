@@ -126,6 +126,7 @@ service cloud.firestore {
       return [
         'screen-new-audit',
         'screen-audit-rules',
+        'screen-batch-decoder',
         'screen-archive',
         'screen-dashboard',
         'screen-mrs-assigner',
