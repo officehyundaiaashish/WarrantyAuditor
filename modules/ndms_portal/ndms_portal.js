@@ -845,7 +845,7 @@
             if (ctrl.type === 'select') {
                 return `<div class="np-field"><label for="${esc(id)}">${esc(ctrl.label)}</label><select id="${esc(id)}" class="np-input" data-f="${esc(ctrl.name)}">${C.optionsHtml(ctrl.options, f[ctrl.name], ctrl.allLabel !== undefined ? ctrl.allLabel : 'All')}</select></div>`;
             }
-            return `<div class="np-field"><label for="${esc(id)}">${esc(ctrl.label)}</label><input id="${esc(id)}" type="${ctrl.type === 'date' ? 'date' : 'text'}" class="np-input" data-f="${esc(ctrl.name)}" value="${esc(f[ctrl.name] || '')}" placeholder="${esc(Search.filterPlaceholder(ctrl))}"${ctrl.upper ? ' style="text-transform:uppercase;"' : ''}></div>`;
+            return `<div class="np-field"><label for="${esc(id)}">${esc(ctrl.label)}</label><input id="${esc(id)}" type="${ctrl.type === 'date' ? 'date' : 'text'}" class="np-input" data-f="${esc(ctrl.name)}" value="${esc(f[ctrl.name] || '')}" placeholder="${esc(Search.filterPlaceholder(ctrl))}"${ctrl.upper ? ' autocapitalize="characters" autocorrect="off" spellcheck="false" style="text-transform:uppercase;"' : ''}></div>`;
         }).join('');
 
         return `<div class="np-card np-filter-card">

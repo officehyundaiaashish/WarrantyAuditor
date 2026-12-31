@@ -315,6 +315,13 @@
                 addDatePicker(input, wrap);
                 return;
             }
+            const styleStr = (input.getAttribute && input.getAttribute('style')) || '';
+            const isUpper = (input.style && input.style.textTransform === 'uppercase') || /text-transform\s*:\s*uppercase/i.test(styleStr);
+            if (isUpper && !(input.getAttribute && input.getAttribute('autocapitalize'))) {
+                input.setAttribute('autocapitalize', 'characters');
+                input.setAttribute('autocorrect', 'off');
+                input.setAttribute('spellcheck', 'false');
+            }
 
             const button = document.createElement('button');
             button.type = 'button';
