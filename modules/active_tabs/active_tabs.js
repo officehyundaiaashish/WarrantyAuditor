@@ -30,6 +30,7 @@
         'screen-ndms-claims': 'NDMS Claims',
         'screen-freight-claims': 'Freight Claims',
         'screen-sublet-claims': 'Sublet Claims',
+        'screen-batch-decoder': 'Batch Decoder',
         'screen-mrs-assigner': 'Warranty Payments',
         'screen-dashboard': 'Insights',
         'screen-archive': 'Audits / Drafts',
@@ -47,7 +48,7 @@
     const GROUPS = [
         { name: 'Audit', ids: ['screen-workspace', 'screen-new-audit', 'screen-archive', 'screen-dashboard', 'screen-reports'] },
         { name: 'Claims & Ledgers', ids: ['screen-ndms-portal', 'screen-ndms-claims', 'screen-freight-claims', 'screen-sublet-claims', 'screen-mrs-assigner'] },
-        { name: 'System', ids: ['screen-photo-storage', 'screen-settings', 'screen-security', 'screen-users', 'screen-auditors', 'screen-backup', 'screen-faq'] }
+        { name: 'System', ids: ['screen-photo-storage', 'screen-settings', 'screen-security', 'screen-users', 'screen-auditors', 'screen-backup', 'screen-batch-decoder', 'screen-faq'] }
     ];
 
     const ICONS = {
@@ -61,6 +62,7 @@
         'screen-ndms-claims': '<path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/>',
         'screen-freight-claims': '<rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/>',
         'screen-sublet-claims': '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+        'screen-batch-decoder': '<rect x="3" y="4" width="18" height="16" rx="2"/><line x1="7" y1="9" x2="10" y2="9"/><line x1="13" y1="9" x2="17" y2="9"/><line x1="7" y1="14" x2="12" y2="14"/><circle cx="16" cy="14" r="1.5"/>',
         'screen-mrs-assigner': '<rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/>',
         'screen-photo-storage': '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>',
         'screen-settings': '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
