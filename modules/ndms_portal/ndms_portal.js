@@ -906,7 +906,8 @@
         UI.closeDropdown(host, false);
         UI.closeKeypad(host);
         const def = S.getScreen(activeKey);
-        const navHtml = S.SCREEN_DEFS.map(s => `<button type="button" class="np-nav-btn${s.key === activeKey ? ' active' : ''}" data-screen-tab="${esc(s.key)}" aria-label="${esc(s.label)}" aria-pressed="${s.key === activeKey}" title="${esc(s.label)}"><span class="np-nav-long">${esc(s.label)}</span><span class="np-nav-short">${esc(s.short || s.label)}</span></button>`).join('');
+        const navHtml = S.SCREEN_DEFS.map(s => `<button type="button" class="np-nav-btn${s.key === activeKey ? ' active' : ''}" data-screen-tab="${esc(s.key)}" aria-label="${esc(s.label)}" aria-pressed="${s.key === activeKey}" title="${esc(s.label)}"><span class="np-nav-long">${esc(s.label)}</span><span class="np-nav-short">${esc(s.short || s.label)}</span></button>`).join('')
+            + `<button type="button" class="np-nav-btn" id="npOpenNdmsClaimsTab" aria-label="NDMS Claims" title="Open dedicated NDMS Claims screen"><span class="np-nav-long">NDMS Claims</span><span class="np-nav-short">Claims</span></button>`;
 
         const stTop = Supa.getStatus();
         const topSupaBanner = (!stTop.configured && stTop.transport !== 'local')
@@ -967,6 +968,13 @@
             }
         });
         host.querySelector('#npSupaBtn')?.addEventListener('click', openSupabaseModal);
+        host.querySelector('#npOpenNdmsClaimsTab')?.addEventListener('click', () => {
+            if (window.NdmsClaimsModule && typeof window.NdmsClaimsModule.open === 'function') {
+                window.NdmsClaimsModule.open();
+            } else if (typeof window.showScreen === 'function') {
+                window.showScreen('screen-ndms-claims');
+            }
+        });
         host.querySelectorAll('[data-screen-tab]').forEach(btn => {
             btn.onclick = () => {
                 if (activeKey === btn.getAttribute('data-screen-tab')) return;

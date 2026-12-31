@@ -3014,7 +3014,7 @@
         const missingCount = c - enrichedCount;
         const v = Object.keys(store.vehicles).length;
         const r = Object.keys(store.ros).length;
-        if (el) el.textContent = `${c} Claims (${enrichedCount} Mobile Ready) • ${v} Vehicles • ${r} ROs`;
+        if (el) el.textContent = `${c} Claims • ${v} Vehicles • ${r} ROs`;
         // Freeze Delete All button whenever there are no stored records
         const delBtn = document.getElementById('ncBtnDeleteAll');
         if (delBtn) delBtn.disabled = (c + v + r) === 0;
