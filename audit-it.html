@@ -8687,9 +8687,14 @@
                     }
                 }
             </style>
-            <!-- Live Refresh button (always visible on every screen, PC & mobile) -->
+            <!-- Live Refresh button (mobile only; pull-to-refresh disabled for PWA) -->
             <style>
+                html, body { overscroll-behavior-y: none; }
                 @keyframes headerRefreshSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+                #header-refresh-btn { display: none !important; }
+                @media (max-width: 760px) {
+                    #header-refresh-btn { display: flex !important; }
+                }
                 #header-refresh-btn.header-refresh-spinning svg { animation: headerRefreshSpin 0.75s linear infinite; }
                 #header-refresh-btn.header-refresh-spinning { opacity: 0.72; pointer-events: none; }
             </style>
@@ -21842,7 +21847,16 @@ Upload the correct file.`);
                 );
                 return;
             }
-            await doRefresh();
+            if (typeof showAppConfirm === 'function') {
+                showAppConfirm(
+                    'Refresh this screen with the latest data?',
+                    () => { doRefresh(); }
+                );
+                return;
+            }
+            if (window.confirm('Refresh this screen with the latest data?')) {
+                await doRefresh();
+            }
         }
         async function refreshInstalledApp() {
             const refreshBtn = document.getElementById('header-refresh-btn');
