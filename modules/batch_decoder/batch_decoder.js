@@ -44,22 +44,35 @@
     #screen-batch-decoder > .flex-between,
     #screen-batch-decoder > .bd-card {
         width: 100%;
-        max-width: 720px;
-        margin-left: auto;
-        margin-right: auto;
         box-sizing: border-box;
     }
     #screen-batch-decoder .bd-card {
+        width: 100%;
+        flex: 1;
+        min-height: 0;
         background: var(--surface, #ffffff);
         border: 1px solid var(--border, #e2e8f0);
         border-radius: 16px;
-        padding: 18px 20px;
+        padding: 20px 22px;
         box-shadow: var(--shadow, 0 4px 12px rgba(0, 0, 0, 0.06));
         display: flex;
         flex-direction: column;
-        gap: 14px;
+        gap: 16px;
         overflow: visible;
         animation: slideFadeUp 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .bd-main-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 18px;
+        align-items: stretch;
+        width: 100%;
+    }
+    .bd-col {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        min-width: 0;
     }
     .bd-header-row {
         display: flex;
@@ -142,7 +155,7 @@
     }
     .bd-inputs-grid {
         display: grid;
-        grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+        grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
         gap: 12px;
         align-items: end;
         width: 100%;
@@ -367,10 +380,14 @@
         font-size: 0.76rem;
         color: var(--text-muted, #64748b);
     }
-    @media (max-width: 640px) {
+    @media (max-width: 760px) {
         #screen-batch-decoder .bd-card {
             padding: 14px;
             border-radius: 14px;
+            gap: 12px;
+        }
+        .bd-main-grid {
+            grid-template-columns: 1fr;
             gap: 12px;
         }
         .bd-inputs-grid {
@@ -651,54 +668,60 @@
                     </div>
                 </div>
 
-                <div class="bd-inputs-grid">
-                    <div class="bd-field">
-                        <label>Category</label>
-                        <div class="custom-select-wrapper bd-cat-dropdown has-value" id="bd-category-wrap">
-                            <input type="hidden" id="bd-category" value="2005">
-                            <div class="custom-select-trigger" tabindex="0" title="Select category">
-                                <span class="trigger-text">Main (A = 2005)</span>
-                                <svg class="arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                <div class="bd-main-grid">
+                    <div class="bd-col">
+                        <div class="bd-inputs-grid">
+                            <div class="bd-field">
+                                <label>Category</label>
+                                <div class="custom-select-wrapper bd-cat-dropdown has-value" id="bd-category-wrap">
+                                    <input type="hidden" id="bd-category" value="2005">
+                                    <div class="custom-select-trigger" tabindex="0" title="Select category">
+                                        <span class="trigger-text">Main (A = 2005)</span>
+                                        <svg class="arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                    </div>
+                                    <div class="custom-options">
+                                        ${CATEGORIES.map((c, idx) => `<div class="custom-option${idx === 0 ? ' selected' : ''}" data-value="${escapeHtml(c.value)}"><span class="opt-text">${escapeHtml(c.label)}</span></div>`).join('')}
+                                    </div>
+                                </div>
                             </div>
-                            <div class="custom-options">
-                                ${CATEGORIES.map((c, idx) => `<div class="custom-option${idx === 0 ? ' selected' : ''}" data-value="${escapeHtml(c.value)}"><span class="opt-text">${escapeHtml(c.label)}</span></div>`).join('')}
+
+                            <div class="bd-field">
+                                <label for="bd-code-input">Batch Code</label>
+                                <input type="text" id="bd-code-input" class="bd-code-input" placeholder="AFE" maxlength="3" autocomplete="off" autocapitalize="characters" spellcheck="false">
                             </div>
+                        </div>
+
+                        <div class="bd-actions">
+                            <button type="button" class="btn primary" id="bd-decode-btn">Decode</button>
+                            <button type="button" class="btn" id="bd-copy-btn" disabled>Copy Date</button>
+                            <button type="button" class="btn" id="bd-clear-btn">Clear</button>
                         </div>
                     </div>
 
-                    <div class="bd-field">
-                        <label for="bd-code-input">Batch Code</label>
-                        <input type="text" id="bd-code-input" class="bd-code-input" placeholder="AFE" maxlength="3" autocomplete="off" autocapitalize="characters" spellcheck="false">
-                    </div>
-                </div>
+                    <div class="bd-col">
+                        <div class="bd-result-box" id="bd-result-box">
+                            <div class="bd-result-date" id="bd-result-date">— — —</div>
+                            <div class="bd-result-sub" id="bd-result-sub">Enter a 3-character batch code</div>
+                        </div>
 
-                <div class="bd-result-box" id="bd-result-box">
-                    <div class="bd-result-date" id="bd-result-date">— — —</div>
-                    <div class="bd-result-sub" id="bd-result-sub">Enter a 3-character batch code</div>
-                </div>
-
-                <div class="bd-breakdown">
-                    <div class="bd-chip">
-                        <span class="bd-chip-role">Year</span>
-                        <span class="bd-chip-char" id="bd-chip-y-char">—</span>
-                        <span class="bd-chip-val" id="bd-chip-y-val">A=2005</span>
+                        <div class="bd-breakdown">
+                            <div class="bd-chip">
+                                <span class="bd-chip-role">Year</span>
+                                <span class="bd-chip-char" id="bd-chip-y-char">—</span>
+                                <span class="bd-chip-val" id="bd-chip-y-val">A=2005</span>
+                            </div>
+                            <div class="bd-chip">
+                                <span class="bd-chip-role">Month</span>
+                                <span class="bd-chip-char" id="bd-chip-m-char">—</span>
+                                <span class="bd-chip-val" id="bd-chip-m-val">A–L</span>
+                            </div>
+                            <div class="bd-chip">
+                                <span class="bd-chip-role">Day</span>
+                                <span class="bd-chip-char" id="bd-chip-d-char">—</span>
+                                <span class="bd-chip-val" id="bd-chip-d-val">A–Z, 1–5</span>
+                            </div>
+                        </div>
                     </div>
-                    <div class="bd-chip">
-                        <span class="bd-chip-role">Month</span>
-                        <span class="bd-chip-char" id="bd-chip-m-char">—</span>
-                        <span class="bd-chip-val" id="bd-chip-m-val">A–L</span>
-                    </div>
-                    <div class="bd-chip">
-                        <span class="bd-chip-role">Day</span>
-                        <span class="bd-chip-char" id="bd-chip-d-char">—</span>
-                        <span class="bd-chip-val" id="bd-chip-d-val">A–Z, 1–5</span>
-                    </div>
-                </div>
-
-                <div class="bd-actions">
-                    <button type="button" class="btn primary" id="bd-decode-btn">Decode</button>
-                    <button type="button" class="btn" id="bd-copy-btn" disabled>Copy Date</button>
-                    <button type="button" class="btn" id="bd-clear-btn">Clear</button>
                 </div>
 
                 <div class="bd-history-section">

@@ -46,9 +46,9 @@
     };
 
     const GROUPS = [
-        { name: 'Audit', ids: ['screen-workspace', 'screen-new-audit', 'screen-archive', 'screen-dashboard', 'screen-reports'] },
+        { name: 'Audit', ids: ['screen-workspace', 'screen-new-audit', 'screen-archive', 'screen-dashboard', 'screen-reports', 'screen-batch-decoder'] },
         { name: 'Claims & Ledgers', ids: ['screen-ndms-portal', 'screen-ndms-claims', 'screen-freight-claims', 'screen-sublet-claims', 'screen-mrs-assigner'] },
-        { name: 'System', ids: ['screen-photo-storage', 'screen-settings', 'screen-security', 'screen-users', 'screen-auditors', 'screen-backup', 'screen-batch-decoder', 'screen-faq'] }
+        { name: 'System', ids: ['screen-photo-storage', 'screen-settings', 'screen-security', 'screen-users', 'screen-auditors', 'screen-backup', 'screen-faq'] }
     ];
 
     const ICONS = {
