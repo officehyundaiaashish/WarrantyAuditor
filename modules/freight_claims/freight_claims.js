@@ -1323,7 +1323,8 @@
                     columns: Array.isArray(saved.columns) ? saved.columns : [],
                     claimCol: saved.claimCol || '',
                     partCol: savedPartCol,
-                    lastUpdated: saved.lastUpdated || null
+                    lastUpdated: saved.lastUpdated || null,
+                    updatedAtMs: Number(saved.updatedAtMs || saved.updated_at_ms || 0)
                 };
                 // Keep saved claims exactly as they are — never re-seed deleted claims back from FREIGHT_CLAIMS_SEED!
                 await loadTempDraftIfAny();
@@ -1594,15 +1595,45 @@
                     try {
                         const remote = await window.CloudSyncModule.fetchRemoteLedgerPayload('freight_claims');
                         if (reqSeq !== window._fcSearchSeq) return;
-                        if (remote && Array.isArray(remote.claims)) {
-                            const remoteTs = Number(remote.updatedAtMs || remote.updated_at_ms || 0);
+                        const remotePayload = (remote && remote.payload && Array.isArray(remote.payload.claims))
+                            ? remote.payload
+                            : (remote && Array.isArray(remote.claims) ? remote : null);
+                        const remoteMeta = (remote && remote.meta) ? remote.meta : null;
+                        if (remotePayload) {
+                            const remoteTs = Number((remoteMeta && remoteMeta.updatedAtMs) || remotePayload.updatedAtMs || remotePayload.updated_at_ms || 0);
                             const localTs = Number((ledgerState && (ledgerState.updatedAtMs || ledgerState.updated_at_ms)) || 0);
                             if (remoteTs === 0 || remoteTs > localTs || !Array.isArray(ledgerState.claims) || ledgerState.claims.length === 0) {
-                                ledgerState = normalizeState(remote);
-                                await saveState();
+                                const partCol = remotePayload.partCol || detectPartColumn(remotePayload.columns || []);
+                                ledgerState = {
+                                    ...remotePayload,
+                                    claims: remotePayload.claims.map(c => {
+                                        const ck = c._claimKey || normalizeClaimKey((c.data && (c.data[remotePayload.claimCol] || c.data['Claim No'] || c.data['Claim Number'])) || c.claimNo || '');
+                                        return {
+                                            ...c,
+                                            _claimKey: ck,
+                                            _entryKey: c._entryKey || buildEntryKey(ck, c.data, partCol)
+                                        };
+                                    }),
+                                    columns: Array.isArray(remotePayload.columns) ? remotePayload.columns : [],
+                                    claimCol: remotePayload.claimCol || '',
+                                    partCol,
+                                    lastUpdated: remotePayload.lastUpdated || null,
+                                    updatedAtMs: remoteTs > 0 ? remoteTs : (remotePayload.updatedAtMs || Date.now())
+                                };
+                                savedLedgerSnapshot = cloneObj(ledgerState);
+                                if (typeof window.localforage !== 'undefined') {
+                                    await window.localforage.setItem(STORAGE_KEY, ledgerState);
+                                } else {
+                                    localStorage.setItem(STORAGE_KEY, JSON.stringify(ledgerState));
+                                }
+                                if (typeof window.loadDashboardNotifications === 'function') {
+                                    window.loadDashboardNotifications();
+                                }
                             }
                         }
-                    } catch (_) { /* keep local cache if offline/timeout */ }
+                    } catch (fetchErr) {
+                        console.warn('FreightClaimsModule: Online search fetch failed, keeping local copy:', fetchErr);
+                    }
                 }
                 if (reqSeq !== window._fcSearchSeq) return;
                 renderLedger();
