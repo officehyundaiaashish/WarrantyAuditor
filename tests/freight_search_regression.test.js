@@ -45,9 +45,12 @@ async function runTests() {
         'fc-search-apply-btn', 'fc-date-from', 'fc-date-to', 'fc-search',
         'fc-table-wrap', 'fc-total-badge', 'fc-stats-row', 'fc-export-btn',
         'fc-clear-btn', 'fc-pagination', 'fc-page-indicator', 'fc-prev-btn',
-        'fc-next-btn', 'fc-modify-bar', 'fc-modify-label', 'fc-temp-save-btn'
+        'fc-next-btn', 'fc-modify-bar', 'fc-modify-label', 'fc-temp-save-btn',
+        'fc-resync-btn', 'fc-resync-label'
     ];
     ids.forEach(id => elements[id] = makeEl(id));
+    elements['fc-resync-btn'].disabled = true;
+    elements['fc-resync-label'].textContent = 'Save Changes';
     elements['screen-freight-claims'] = {
         id: 'screen-freight-claims',
         classList: { contains: () => true },
@@ -117,6 +120,8 @@ async function runTests() {
     assert.strictEqual(toasts.filter(t => /No freight claims found/i.test(t.msg)).length, 0, 'Must not show empty toast when remote ledger has matching claims');
     assert.strictEqual(store.freight_claims_ledger.claims.length, 1, 'Remote freight ledger must be cached to localforage');
     assert.strictEqual(queueSyncCalls, 0, 'Fetching remote data on Search must NOT re-queue a cloud write');
+    assert.strictEqual(elements['fc-resync-btn'].disabled, true, 'Save Changes button must stay disabled after Search when no actual changes were made');
+    assert.strictEqual(elements['fc-resync-label'].textContent, 'Save Changes', 'Save Changes label must not show a count when no actual changes exist');
 
     console.log('ALL FREIGHT SEARCH REGRESSION TESTS PASSED');
 }

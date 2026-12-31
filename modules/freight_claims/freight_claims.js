@@ -2162,6 +2162,8 @@
         if (!hasSearched) {
             if (badgeEl) badgeEl.textContent = 'Ready to Search';
             if (resyncBtn) resyncBtn.disabled = true;
+            const rl = document.getElementById('fc-resync-label');
+            if (rl && getPendingCount() === 0) rl.textContent = 'Save Changes';
             if (colsBtn) colsBtn.disabled = true;
             if (exportBtn) exportBtn.disabled = true;
             if (clearBtn) clearBtn.disabled = true;
@@ -2196,7 +2198,10 @@
         const uniqueClaims = Object.keys(claimCounts).length;
 
         if (badgeEl) badgeEl.textContent = `${uniqueClaims} Claim${uniqueClaims === 1 ? '' : 's'} · ${total} Part${total === 1 ? '' : 's'}`;
-        if (resyncBtn) resyncBtn.disabled = total === 0;
+        const pendingCount = getPendingCount();
+        if (resyncBtn) resyncBtn.disabled = pendingCount === 0;
+        const rl = document.getElementById('fc-resync-label');
+        if (rl) rl.textContent = pendingCount > 0 ? `Save Changes (${pendingCount})` : 'Save Changes';
         if (colsBtn) colsBtn.disabled = total === 0;
         if (exportBtn) exportBtn.disabled = total === 0;
         if (clearBtn) clearBtn.disabled = total === 0;
@@ -2930,7 +2935,10 @@ ${bodyRowsHtml.join('')}
         } finally {
             if (resyncBtn) {
                 resyncBtn.classList.remove('syncing');
-                resyncBtn.disabled = ledgerState.claims.length === 0;
+                const pendingCount = getPendingCount();
+                resyncBtn.disabled = pendingCount === 0;
+                const rl = document.getElementById('fc-resync-label');
+                if (rl) rl.textContent = pendingCount > 0 ? `Save Changes (${pendingCount})` : 'Save Changes';
             }
         }
     }
