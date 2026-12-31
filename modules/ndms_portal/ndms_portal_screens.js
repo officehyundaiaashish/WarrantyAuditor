@@ -1619,7 +1619,8 @@
             detailAction: 'vehicle.detail',
             defaultFilters: () => ({ sMakerType: 'H', sSaleStrtDate: '', sSaleFnshDate: '', sVinNo: '', sRgstnNo: '', sCustName: '', sSaleDlrNo: '' }),
             filters: [
-                { name: 'sMakerType', label: 'Maker Type', type: 'select', options: C.MAKER_TYPES, allLabel: 'All' },
+                // Hidden per user request; defaultFilters still sends sMakerType: 'H'
+                // { name: 'sMakerType', label: 'Maker Type', type: 'select', options: C.MAKER_TYPES, allLabel: 'All' },
                 { name: 'sVinNo', label: 'VIN', type: 'text', placeholder: 'Full or last 6+ chars', upper: true },
                 { name: 'sRgstnNo', label: 'Reg. No', type: 'text', placeholder: 'e.g. DL01AB1234', upper: true },
                 { name: 'sCustName', label: 'Customer Name', type: 'text', placeholder: 'Customer name' },
