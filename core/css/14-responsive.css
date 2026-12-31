@@ -673,11 +673,27 @@
             #screen-menu.active {
                 /* Keep the viewport as the containing block for the fixed footer. */
                 animation-name: menuFadeIn;
-                padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)) !important;
+                padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)) !important;
+            }
+            #screen-menu .menu-groups-wrap {
+                margin-bottom: 18px !important;
             }
             @keyframes menuFadeIn {
                 from { opacity: 0; }
                 to { opacity: 1; }
+            }
+            @keyframes mobileFooterAutoHide {
+                0% {
+                    opacity: 1;
+                    transform: translate3d(0, 0, 0);
+                    visibility: visible;
+                }
+                100% {
+                    opacity: 0;
+                    transform: translate3d(0, calc(100% + 28px), 0);
+                    pointer-events: none;
+                    visibility: hidden;
+                }
             }
             #screen-menu.active {
                 animation: menuFadeIn 0.16s ease both !important;
@@ -704,6 +720,8 @@
                     0 2px 8px -2px rgba(15, 23, 42, 0.08),
                     inset 0 1px 0 rgba(255, 255, 255, 0.92) !important;
                 overflow: hidden !important;
+                will-change: transform, opacity;
+                animation: mobileFooterAutoHide 0.55s cubic-bezier(0.4, 0, 0.2, 1) 5s forwards !important;
             }
             [data-theme="dark"] #screen-menu .app-footer {
                 background: linear-gradient(135deg, rgba(21, 30, 50, 0.92) 0%, color-mix(in srgb, var(--primary) 10%, rgba(15, 23, 42, 0.90)) 100%) !important;
