@@ -35,7 +35,7 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
         import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut, createUserWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-        import { getFirestore, doc, setDoc, getDoc, updateDoc, deleteField, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+        import { getFirestore, doc, setDoc, getDoc, updateDoc, deleteField, serverTimestamp, Timestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
         const firebaseConfig = {
             apiKey: "AIzaSyAJZDURUl_Xh2FWjoVwGLZ4yuhVdFUZMHc",
@@ -59,6 +59,7 @@
         window._fbDeleteField = deleteField;
         window._fbUpdateDoc = updateDoc;
         window._fbServerTimestamp = serverTimestamp;
+window._fbTimestamp = Timestamp;
         window._fbSignInWithEmail = signInWithEmailAndPassword;
         window._fbCreateUser = createUserWithEmailAndPassword;
 
@@ -1031,7 +1032,7 @@
                         const _uid = _uidUpper;
                         const sessionToken = generateSessionToken();
                         const sessionTokenHash = await sha256Hex(sessionToken);
-                        const sessionExpiresAt = Date.now() + (5 * 60 * 60 * 1000); // 5-hour continuous login limit
+                        const sessionExpiresAt = Date.now() + (4 * 60 * 60 * 1000); // 4-hour continuous login limit
                         setSessionCookie('audit_session', sessionToken);
                         sessionStorage.setItem('audit_session_token', sessionToken);
                         localStorage.removeItem('audit_session_token');
@@ -1047,7 +1048,7 @@
                         });
                         await window._fbSetDoc(
                             window._fbDoc(window._fbDb, 'users', _uid, 'sessions', sessionTokenHash),
-                            { tokenHash: sessionTokenHash, expiresAt: sessionExpiresAt, active: true, ip: _clientIp, createdAt: _now }
+                            { tokenHash: sessionTokenHash, expiresAt: sessionExpiresAt, expireAt: window._fbTimestamp.fromMillis(sessionExpiresAt), active: true, ip: _clientIp, createdAt: _now }
                         );
                         window.location.replace("audit-it.html#st=" + encodeURIComponent(sessionToken));
                         return;
@@ -1220,7 +1221,7 @@
                     // Generate cryptographic session token & store in session cookie + sessionStorage
                     const sessionToken = generateSessionToken();
                     const sessionTokenHash = await sha256Hex(sessionToken);
-                    const sessionExpiresAt = Date.now() + (5 * 60 * 60 * 1000); // 5-hour continuous login limit
+                    const sessionExpiresAt = Date.now() + (4 * 60 * 60 * 1000); // 4-hour continuous login limit
 
                     setSessionCookie('audit_session', sessionToken);
                     sessionStorage.setItem('audit_session_token', sessionToken);
@@ -1244,7 +1245,7 @@
                     });
                     await window._fbSetDoc(
                         window._fbDoc(window._fbDb, 'users', _uidSave, 'sessions', sessionTokenHash),
-                        { tokenHash: sessionTokenHash, expiresAt: sessionExpiresAt, active: true, ip: _clientIp, createdAt: _now }
+                        { tokenHash: sessionTokenHash, expiresAt: sessionExpiresAt, expireAt: window._fbTimestamp.fromMillis(sessionExpiresAt), active: true, ip: _clientIp, createdAt: _now }
                     );
 
                     window.location.replace("audit-it.html#st=" + encodeURIComponent(sessionToken));

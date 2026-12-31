@@ -113,6 +113,7 @@
         { key: 'model', label: 'Model', placeholder: 'Model' },
         { key: 'customer', label: 'Customer', placeholder: 'Customer name' },
         { key: 'part', label: 'Part No.', placeholder: 'Part number' },
+        { key: 'part_desc', label: 'Part Description', placeholder: 'Part description' },
         { key: 'labor', label: 'Labor Code', placeholder: 'Labor code' },
         { key: 'dtc', label: 'DTC', placeholder: 'DTC code' },
         { key: 'all', label: 'All Fields', placeholder: 'Search all' }
@@ -3153,6 +3154,7 @@
             model: () => [c.modelName, veh.modelName, vehicleInfo.modelName, vehicleInfo.modelCode, ci.modelCode, summary.modelCode],
             customer: () => [c.custName, vehicleCustomer.custNm, roInfo.carOwnerNm, roInfo.custNm, roInfo.custName, ci.custName, summary.custName],
             part: () => [ci.causePartNo, summary.causePartNo, ...(Array.isArray(c.claimParts) ? c.claimParts : []).map(part => pick(part, ['partNo', 'itemCd', 'causalPartNo'], ''))],
+            part_desc: () => [ci.causePartName, ci.causePartDesc, summary.causePartName, summary.causePartDesc, ...(Array.isArray(c.claimParts) ? c.claimParts : []).map(part => pick(part, ['partDesc', 'partNm', 'partName', 'partDsctn', 'itemNm', 'itemDesc', 'desc'], ''))],
             labor: () => [ci.mainLabrCode, summary.mainLabrCode, ...(Array.isArray(c.claimLabor) ? c.claimLabor : []).map(row => pick(row, ['labrCd', 'labrCode', 'opCode', 'opCd', 'lbrCd', 'lbrCode'], ''))],
             dtc: () => [ci.dtcCode1, ci.dtcCode2, ci.dtcCode3, summary.dtcCode1, summary.dtcCode2, summary.dtcCode3]
         };

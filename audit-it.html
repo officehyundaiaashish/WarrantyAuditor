@@ -257,21 +257,217 @@
             if (typeof window._updateSessionOpsUI === 'function') window._updateSessionOpsUI();
         };
 
-        // Expose globally (wrapped with lightweight session usage counters)
+        // ── 4-Hour Session Expiration Guard (server-enforced via auth_time in firestore.rules) ──
+        const FOUR_HOURS_MS = 4 * 60 * 60 * 1000;
+        const _activeSnapshotUnsubs = new Set();
+        let _sessionExpiredObserver = null;
+        window._sessionExpired = false;
+        window._sessionExpiresAtMs = Number(sessionStorage.getItem('audit_session_expires_at') || 0) || 0;
+
+        function _isSessionExpiredNow() {
+            return window._sessionExpired === true
+                || (window._sessionExpiresAtMs > 0 && Date.now() >= window._sessionExpiresAtMs);
+        }
+
+        function _makeSessionExpiredError() {
+            const err = new Error('Your session has expired. Please login again.');
+            err.code = 'permission-denied';
+            err.sessionExpired = true;
+            return err;
+        }
+
+        function _unsubscribeAllSnapshots() {
+            _activeSnapshotUnsubs.forEach(unsub => {
+                try { if (typeof unsub === 'function') unsub(); } catch (_) {}
+            });
+            _activeSnapshotUnsubs.clear();
+        }
+
+        async function _completeExpiredLoginRedirect(btn) {
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = 'Redirecting...';
+            }
+            window._isLoggingOut = true;
+            try { if (typeof clearSessionRamCache === 'function') clearSessionRamCache(); } catch (_) {}
+            try {
+                const _rawTok = (typeof getSessionCookie === 'function' ? getSessionCookie('audit_session') : '')
+                    || sessionStorage.getItem('audit_session_token')
+                    || localStorage.getItem('audit_session_token') || '';
+                const _u = window._fbUser || auth.currentUser;
+                if (_u && _u.email && _rawTok) {
+                    const _luid = _u.email.split('@')[0].toUpperCase();
+                    const _tokHash = await sha256HexModule(_rawTok);
+                    await deleteDoc(doc(db, 'users', _luid, 'sessions', _tokHash));
+                }
+            } catch (_) {}
+            try { clearAllLocalSession(); } catch (_) {}
+            try { sessionStorage.removeItem('audit_session_expires_at'); } catch (_) {}
+            try {
+                if (window.CloudSyncModule && typeof window.CloudSyncModule.wipeDeviceBusinessData === 'function') {
+                    await window.CloudSyncModule.wipeDeviceBusinessData();
+                }
+            } catch (_) {}
+            try { await signOut(auth); } catch (_) {}
+            window.location.replace('login.html?reason=expired');
+        }
+
+        function _ensureSessionExpiredDialog() {
+            if (!document.body) return;
+            let overlay = document.getElementById('wa-session-expired-overlay');
+            if (!overlay) {
+                overlay = document.createElement('div');
+                overlay.id = 'wa-session-expired-overlay';
+                overlay.setAttribute('role', 'alertdialog');
+                overlay.setAttribute('aria-modal', 'true');
+                overlay.setAttribute('aria-labelledby', 'wa-session-expired-title');
+                overlay.style.cssText = [
+                    'position:fixed', 'inset:0', 'z-index:2147483647',
+                    'display:flex', 'align-items:center', 'justify-content:center',
+                    'padding:20px', 'background:rgba(15,23,42,0.76)',
+                    'backdrop-filter:blur(6px)', '-webkit-backdrop-filter:blur(6px)',
+                    'pointer-events:all'
+                ].join(';');
+                overlay.innerHTML = `
+                    <div id="wa-session-expired-card" style="
+                        width:100%;max-width:380px;background:var(--surface,#ffffff);
+                        color:var(--text-main,#0f172a);border:1px solid var(--border,#e2e8f0);
+                        border-radius:18px;padding:26px 24px;text-align:center;
+                        box-shadow:0 24px 60px rgba(0,0,0,0.35);font-family:inherit;">
+                        <div style="width:52px;height:52px;margin:0 auto 14px;border-radius:50%;
+                            background:rgba(239,68,68,0.14);color:#ef4444;
+                            display:flex;align-items:center;justify-content:center;">
+                            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+                            </svg>
+                        </div>
+                        <h3 id="wa-session-expired-title" style="margin:0 0 10px;font-size:1.12rem;font-weight:800;">Session Expired</h3>
+                        <p style="margin:0 0 22px;font-size:0.93rem;line-height:1.5;color:var(--text-muted,#475569);">Your session has expired. Please login again.</p>
+                        <button type="button" id="wa-session-expired-login-btn" style="
+                            width:100%;padding:12px 18px;border:none;border-radius:12px;
+                            background:var(--primary,#1a73e8);color:#fff;font-size:0.95rem;
+                            font-weight:700;cursor:pointer;">Login</button>
+                    </div>`;
+                // Block backdrop clicks / outside interaction
+                overlay.addEventListener('click', (e) => {
+                    if (e.target === overlay) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                    }
+                }, true);
+                overlay.addEventListener('mousedown', (e) => {
+                    if (e.target === overlay) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                    }
+                }, true);
+                document.body.appendChild(overlay);
+                const btn = document.getElementById('wa-session-expired-login-btn');
+                if (btn) {
+                    btn.addEventListener('click', () => _completeExpiredLoginRedirect(btn));
+                    try { btn.focus(); } catch (_) {}
+                }
+            } else {
+                overlay.style.display = 'flex';
+                overlay.style.visibility = 'visible';
+                overlay.style.opacity = '1';
+                overlay.style.pointerEvents = 'all';
+            }
+            if (!window._sessionExpiredKeyBound) {
+                window._sessionExpiredKeyBound = true;
+                document.addEventListener('keydown', (e) => {
+                    if (!window._sessionExpired) return;
+                    if (e.key === 'Escape' || e.key === 'Esc') {
+                        e.preventDefault();
+                        e.stopImmediatePropagation();
+                    }
+                }, true);
+            }
+            if (!_sessionExpiredObserver && typeof MutationObserver === 'function') {
+                _sessionExpiredObserver = new MutationObserver(() => {
+                    if (!window._sessionExpired) return;
+                    const el = document.getElementById('wa-session-expired-overlay');
+                    if (!el || el.style.display === 'none' || el.style.visibility === 'hidden' || el.style.opacity === '0') {
+                        _ensureSessionExpiredDialog();
+                    }
+                });
+                _sessionExpiredObserver.observe(document.body, {
+                    childList: true,
+                    attributes: true,
+                    attributeFilter: ['style', 'class', 'hidden']
+                });
+            }
+        }
+
+        function _triggerSessionExpired(reason) {
+            const already = window._sessionExpired === true;
+            window._sessionExpired = true;
+            window._fbAuthVerified = false;
+            if (window._sessionExpiryTimeout) { clearTimeout(window._sessionExpiryTimeout); window._sessionExpiryTimeout = null; }
+            if (window._sessionExpiryTimer) { clearInterval(window._sessionExpiryTimer); window._sessionExpiryTimer = null; }
+            _unsubscribeAllSnapshots();
+            try {
+                if (window.CloudSyncModule && typeof window.CloudSyncModule.stop === 'function') {
+                    window.CloudSyncModule.stop();
+                }
+            } catch (_) {}
+            try { if (typeof window.showLoader === 'function') window.showLoader(false); } catch (_) {}
+            if (!already) {
+                console.warn('[Session] Expired:', reason || 'timeout');
+            }
+            _ensureSessionExpiredDialog();
+        }
+
+        function _handlePossibleSessionError(err) {
+            const code = String((err && err.code) || '').toLowerCase();
+            if (code !== 'permission-denied' && code !== 'unauthenticated') return;
+            if (_isSessionExpiredNow()) {
+                _triggerSessionExpired('server_rejected');
+                return;
+            }
+            const u = auth.currentUser;
+            if (u && typeof u.getIdTokenResult === 'function') {
+                u.getIdTokenResult(false).then(tok => {
+                    const authMs = tok && tok.authTime ? Date.parse(tok.authTime) : 0;
+                    if (authMs > 0 && !isNaN(authMs) && Date.now() >= authMs + FOUR_HOURS_MS) {
+                        window._sessionExpiresAtMs = authMs + FOUR_HOURS_MS;
+                        _triggerSessionExpired('auth_time_rejected');
+                    }
+                }).catch(() => {});
+            }
+        }
+
+        function _guardExpiredOp(ref, isDelete) {
+            if (!_isSessionExpiredNow()) return null;
+            // Allow deleting own session doc only during explicit logout redirect
+            if (isDelete && window._isLoggingOut && String(_refLabel(ref) || '').includes('/sessions/')) {
+                return null;
+            }
+            _triggerSessionExpired('blocked_operation');
+            return _makeSessionExpiredError();
+        }
+
+        // Expose globally (wrapped with lightweight session usage counters + expiry enforcement)
         window._fbAuth = auth;
         window._fbDb = db;
         window._fbDoc = doc;
         window._fbSetDoc = function (ref, ...args) {
+            const blocked = _guardExpiredOp(ref, false);
+            if (blocked) return Promise.reject(blocked);
             _recordOp('writes', 'setDoc', 1, _refLabel(ref));
-            return setDoc(ref, ...args);
+            return setDoc(ref, ...args).catch(err => { _handlePossibleSessionError(err); throw err; });
         };
         window._fbGetDoc = function (ref, ...args) {
+            const blocked = _guardExpiredOp(ref, false);
+            if (blocked) return Promise.reject(blocked);
             _recordOp('reads', 'getDoc', 1, _refLabel(ref));
-            return getDoc(ref, ...args);
+            return getDoc(ref, ...args).catch(err => { _handlePossibleSessionError(err); throw err; });
         };
         window._fbQuery = query;
         window._fbCollection = collection;
         window._fbGetDocs = function (qOrCol, ...args) {
+            const blocked = _guardExpiredOp(qOrCol, false);
+            if (blocked) return Promise.reject(blocked);
             const label = _refLabel(qOrCol);
             return getDocs(qOrCol, ...args).then(snap => {
                 const cnt = (snap && typeof snap.size === 'number') ? Math.max(1, snap.size) : 1;
@@ -279,25 +475,40 @@
                 return snap;
             }).catch(err => {
                 _recordOp('reads', 'getDocs', 1, label + ' (err)');
+                _handlePossibleSessionError(err);
                 throw err;
             });
         };
         window._fbUpdateDoc = function (ref, ...args) {
+            const blocked = _guardExpiredOp(ref, false);
+            if (blocked) return Promise.reject(blocked);
             _recordOp('writes', 'updateDoc', 1, _refLabel(ref));
-            return updateDoc(ref, ...args);
+            return updateDoc(ref, ...args).catch(err => { _handlePossibleSessionError(err); throw err; });
         };
         window._fbDeleteDoc = function (ref, ...args) {
+            const blocked = _guardExpiredOp(ref, true);
+            if (blocked) return Promise.reject(blocked);
             _recordOp('deletes', 'deleteDoc', 1, _refLabel(ref));
-            return deleteDoc(ref, ...args);
+            return deleteDoc(ref, ...args).catch(err => { _handlePossibleSessionError(err); throw err; });
         };
         window._fbDeleteField = deleteField;
-        window._fbRunTransaction = runTransaction;
+        window._fbRunTransaction = function (dbRef, updateFn, options) {
+            const blocked = _guardExpiredOp(dbRef, false);
+            if (blocked) return Promise.reject(blocked);
+            return runTransaction(dbRef, updateFn, options).catch(err => { _handlePossibleSessionError(err); throw err; });
+        };
         window._fbOnSnapshot = function (target, ...args) {
+            const blocked = _guardExpiredOp(target, false);
+            if (blocked) return function () {};
             const label = _refLabel(target);
             let first = true;
             const wrappedArgs = args.map((arg, idx) => {
                 if (idx === 0 && typeof arg === 'function') {
                     return function (snap) {
+                        if (_isSessionExpiredNow()) {
+                            _triggerSessionExpired('snapshot_expired');
+                            return;
+                        }
                         let cnt = 0;
                         if (snap && typeof snap.docChanges === 'function') {
                             cnt = snap.docChanges().length;
@@ -310,10 +521,24 @@
                         return arg(snap);
                     };
                 }
+                if (idx === 1 && typeof arg === 'function') {
+                    return function (err) {
+                        _handlePossibleSessionError(err);
+                        return arg(err);
+                    };
+                }
                 return arg;
             });
-            return onSnapshot(target, ...wrappedArgs);
+            const rawUnsub = onSnapshot(target, ...wrappedArgs);
+            const trackedUnsub = function () {
+                _activeSnapshotUnsubs.delete(trackedUnsub);
+                try { if (typeof rawUnsub === 'function') rawUnsub(); } catch (_) {}
+            };
+            _activeSnapshotUnsubs.add(trackedUnsub);
+            return trackedUnsub;
         };
+        window._triggerSessionExpired = _triggerSessionExpired;
+        window._isSessionExpiredNow = _isSessionExpiredNow;
         window._fbProvider = provider;
         window._fbSignIn = signInWithPopup;
         window._fbSignOut = signOut;
@@ -382,6 +607,20 @@
                         throw lastErr;
                     };
 
+                    // Check Firebase Auth signed auth_time BEFORE making any Firestore reads (saves reads on expired sessions)
+                    let authTimeMs = 0;
+                    try {
+                        const idTok = await user.getIdTokenResult();
+                        authTimeMs = idTok && idTok.authTime ? Date.parse(idTok.authTime) : 0;
+                    } catch (_) {}
+                    const authMaxExp = (authTimeMs > 0 && !isNaN(authTimeMs)) ? (authTimeMs + FOUR_HOURS_MS) : (Date.now() + FOUR_HOURS_MS);
+                    if (Date.now() >= authMaxExp) {
+                        window._sessionExpiresAtMs = authMaxExp;
+                        if (typeof window._hideStartupLoader === 'function') window._hideStartupLoader();
+                        _triggerSessionExpired('auth_time_expired_on_load');
+                        return;
+                    }
+
                     const docRef = doc(db, 'users', expectedUid);
                     const snap = await getDocWithRetry(docRef);
                     if (!snap.exists()) {
@@ -417,58 +656,67 @@
                     const tokenHash = rawSessionToken ? await sha256HexModule(rawSessionToken) : '';
                     let sessValid = false;
                     let why = 'no_local_token';
-                    let resolvedExpiresAt = 0;
-                    const FIVE_HOURS_MS = 5 * 60 * 60 * 1000;
-                    if (tokenHash) {
+                    let resolvedExpiresAt = authMaxExp;
+                    if (Date.now() >= authMaxExp) {
+                        why = 'expired';
+                    } else if (tokenHash) {
                         const sessSnap = await getDocWithRetry(doc(db, 'users', expectedUid, 'sessions', tokenHash));
                         if (sessSnap.exists()) {
                             const sData = sessSnap.data() || {};
                             const serverExp = Number(sData.expiresAt || 0);
                             const createdMs = sData.createdAt ? Date.parse(sData.createdAt) : 0;
-                            // Enforce 5-hour max continuous login even for older sessions that previously had 100-year expiry
-                            const maxExp = (createdMs > 0 && !isNaN(createdMs)) ? (createdMs + FIVE_HOURS_MS) : (Date.now() + FIVE_HOURS_MS);
-                            resolvedExpiresAt = (serverExp > 0 && serverExp <= maxExp) ? serverExp : maxExp;
-                            if (sData.active !== false && Date.now() <= resolvedExpiresAt) {
+                            // Enforce 4-hour max continuous login tied to signed auth_time + session doc
+                            const docMaxExp = (createdMs > 0 && !isNaN(createdMs)) ? (createdMs + FOUR_HOURS_MS) : authMaxExp;
+                            const effectiveMax = Math.min(authMaxExp, docMaxExp);
+                            resolvedExpiresAt = (serverExp > 0 && serverExp <= effectiveMax) ? serverExp : effectiveMax;
+                            if (sData.active !== false && Date.now() < resolvedExpiresAt) {
                                 sessValid = true;
                             } else {
                                 why = 'expired';
                             }
                         } else if (data.sessionTokenHash && data.sessionTokenHash === tokenHash) {
-                            resolvedExpiresAt = Date.now() + FIVE_HOURS_MS;
-                            sessValid = true;
+                            // Never extend past signed Firebase auth_time + 4h
+                            resolvedExpiresAt = authMaxExp;
+                            sessValid = Date.now() < resolvedExpiresAt;
+                            if (!sessValid) why = 'expired';
                         } else {
                             why = 'no_server_session';
                         }
                     }
 
                     if (!sessValid) {
+                        if (why === 'expired') {
+                            window._sessionExpiresAtMs = resolvedExpiresAt || Date.now();
+                            if (typeof window._hideStartupLoader === 'function') window._hideStartupLoader();
+                            _triggerSessionExpired('expired_on_load');
+                            return;
+                        }
                         clearAllLocalSession();
                         await signOut(auth);
                         window.location.href = 'login.html?reason=' + why;
                         return;
                     }
 
-                    // Store expiry locally & auto-logout after 5 hours with ZERO extra Firestore reads
-                    window._sessionExpiresAtMs = resolvedExpiresAt || (Date.now() + FIVE_HOURS_MS);
+                    // Store expiry locally & monitor continuously with exact timeout + backup interval (ZERO extra Firestore reads)
+                    window._sessionExpired = false;
+                    window._sessionExpiresAtMs = Math.min(resolvedExpiresAt || authMaxExp, authMaxExp);
                     try { sessionStorage.setItem('audit_session_expires_at', String(window._sessionExpiresAtMs)); } catch (_) {}
+                    if (window._sessionExpiryTimeout) clearTimeout(window._sessionExpiryTimeout);
                     if (window._sessionExpiryTimer) clearInterval(window._sessionExpiryTimer);
-                    const _enforceSessionExpiry = async () => {
+                    const _enforceSessionExpiry = () => {
                         if (!window._sessionExpiresAtMs || Date.now() < window._sessionExpiresAtMs) return;
-                        if (window._sessionExpiryTimer) { clearInterval(window._sessionExpiryTimer); window._sessionExpiryTimer = null; }
-                        try {
-                            if (typeof window.logoutUser === 'function') {
-                                await window.logoutUser();
-                                return;
-                            }
-                        } catch (_) {}
-                        clearAllLocalSession();
-                        try { await signOut(auth); } catch (_) {}
-                        window.location.href = 'login.html?reason=expired';
+                        _triggerSessionExpired('4h_limit_reached');
                     };
-                    window._sessionExpiryTimer = setInterval(_enforceSessionExpiry, 30000);
-                    document.addEventListener('visibilitychange', () => {
-                        if (document.visibilityState === 'visible') _enforceSessionExpiry();
-                    });
+                    const _remainingMs = Math.max(0, window._sessionExpiresAtMs - Date.now());
+                    window._sessionExpiryTimeout = setTimeout(_enforceSessionExpiry, _remainingMs);
+                    window._sessionExpiryTimer = setInterval(_enforceSessionExpiry, 15000);
+                    if (!window._sessionVisBound) {
+                        window._sessionVisBound = true;
+                        document.addEventListener('visibilitychange', () => {
+                            if (document.visibilityState === 'visible') _enforceSessionExpiry();
+                        });
+                        window.addEventListener('focus', _enforceSessionExpiry);
+                    }
 
                     // Refresh local session flags from verified server state
                     sessionStorage.setItem('totp_verified', 'true');
@@ -507,6 +755,11 @@
                     const isHardAuthError = errCode === 'permission-denied' || errCode === 'unauthenticated';
                     const hasLocalToken = !!(getSessionCookie('audit_session') || sessionStorage.getItem('audit_session_token'));
                     if (isHardAuthError && navigator.onLine && !window._isLoggingOut) {
+                        if (_isSessionExpiredNow()) {
+                            if (typeof window._hideStartupLoader === 'function') window._hideStartupLoader();
+                            _triggerSessionExpired('server_rejected_on_load');
+                            return;
+                        }
                         clearAllLocalSession();
                         await signOut(auth);
                         window.location.href = 'login.html?reason=verify_error';
@@ -21676,7 +21929,7 @@ Upload the correct file.`);
     <script src="modules/cloud_sync/cloud_sync.js?v=1.0.8"></script>
     <!-- NDMS Live Sync & Diff Merge Module -->
     <script src="modules/ndms_sync/ndms_sync.js?v=1.0.1"></script>
-    <script src="modules/ndms_claims/ndms_claims.js?v=6.13.27"></script>
+    <script src="modules/ndms_claims/ndms_claims.js?v=6.13.28"></script>
     <!-- NDMS Remote Portal & Supabase Bridge Modules -->
     <script src="modules/ndms_portal/ndms_codes.js?v=1.0.1"></script>
     <script src="modules/ndms_portal/supabase_client.js?v=1.0.5"></script>

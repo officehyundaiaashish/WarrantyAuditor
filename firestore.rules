@@ -45,8 +45,15 @@ service cloud.firestore {
       return get(callerDocPath()).data;
     }
 
+    function isSessionFresh() {
+      return request.auth != null
+        && ('auth_time' in request.auth.token)
+        && request.time.toMillis() < (request.auth.token.auth_time * 1000) + (4 * 60 * 60 * 1000);
+    }
+
     function isActiveCaller() {
       return isSignedIn()
+        && isSessionFresh()
         && exists(callerDocPath())
         && callerDoc().get('status', 'active') != 'blocked';
     }
@@ -318,13 +325,14 @@ service cloud.firestore {
     }
 
     function isValidSession(data, sessionId) {
-      return hasOnlyAllowedFields(['tokenHash', 'expiresAt', 'active', 'ip', 'createdAt'])
+      return hasOnlyAllowedFields(['tokenHash', 'expiresAt', 'expireAt', 'active', 'ip', 'createdAt'])
         && data.keys().hasAll(['tokenHash', 'expiresAt'])
         && data.tokenHash is string
         && data.tokenHash == sessionId
         && data.tokenHash.size() >= 1
         && data.tokenHash.size() <= 128
-        && data.expiresAt is int && data.expiresAt > 0 && data.expiresAt <= request.time.toMillis() + (5 * 60 * 60 * 1000) + 60000
+        && data.expiresAt is int && data.expiresAt > 0 && data.expiresAt <= request.time.toMillis() + (4 * 60 * 60 * 1000) + 60000
+        && (!('expireAt' in data) || (data.expireAt is timestamp && data.expireAt.toMillis() > 0 && data.expireAt.toMillis() <= request.time.toMillis() + (4 * 60 * 60 * 1000) + 60000))
         && (!('active' in data) || data.active is bool)
         && isValidOptionalString('ip', 1, 64)
         && isValidOptionalString('createdAt', 1, 64);
@@ -584,7 +592,7 @@ service cloud.firestore {
     // ===============================================================
 
     match /users/{userId} {
-      allow get: if isMasterAdmin() || isOwner(userId);
+      allow get: if isMasterAdmin() || (isOwner(userId) && isSessionFresh());
       allow list: if isMasterAdmin();
 
       allow create: if isMasterAdmin()
@@ -627,9 +635,10 @@ service cloud.firestore {
           && callerDealerId() == userId
           && isValidSession(request.resource.data, sessionId)
           && request.resource.data.tokenHash == resource.data.tokenHash && request.resource.data.expiresAt <= resource.data.expiresAt
+          && (!('expireAt' in request.resource.data) || !('expireAt' in resource.data) || request.resource.data.expireAt <= resource.data.expireAt)
           && (!('createdAt' in resource.data) || request.resource.data.createdAt == resource.data.createdAt);
 
-        allow delete: if isMasterAdmin() || (isActiveCaller() && isOwner(userId));
+        allow delete: if isMasterAdmin() || isOwner(userId);
       }
 
       // ---------------------------------------------------------------
