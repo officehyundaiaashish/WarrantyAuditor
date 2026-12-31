@@ -179,8 +179,11 @@
     .fc-ledger-title-group {
         display: flex;
         align-items: center;
+        justify-content: space-between;
         gap: 10px;
         flex-wrap: wrap;
+        flex: 1 1 auto;
+        min-width: 0;
     }
     .fc-ledger-title-group h4 {
         margin: 0;
@@ -189,6 +192,8 @@
         color: var(--text-main, #0f172a);
     }
     .fc-count-badge {
+        margin-left: auto;
+        flex-shrink: 0;
         background: rgba(42, 181, 165, 0.14);
         color: var(--primary, #2ab5a5);
         font-size: 0.74rem;

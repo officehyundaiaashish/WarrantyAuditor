@@ -68,8 +68,11 @@
     .sc-title-group {
         display: flex;
         align-items: center;
+        justify-content: space-between;
         gap: 10px;
         flex-wrap: wrap;
+        flex: 1 1 auto;
+        min-width: 0;
     }
     .sc-title-group h4 {
         margin: 0;
@@ -78,6 +81,8 @@
         color: var(--text-main, #0f172a);
     }
     .sc-badge-green {
+        margin-left: auto;
+        flex-shrink: 0;
         background: rgba(16, 185, 129, 0.14);
         color: #059669;
         border: 1px solid rgba(16, 185, 129, 0.4);
