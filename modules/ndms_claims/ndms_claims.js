@@ -2635,6 +2635,8 @@
                         <div id="ncDrawerSub"></div>
                     </div>
                     <div class="nc-d-actions">
+                        <button type="button" class="nc-btn sm primary" id="ncDrawerOpenPortalClaim" aria-label="Open claim in NDMS Portal" title="Open this Warranty Claim in NDMS Portal" style="display:none;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg><span class="nc-action-label">Open Claim</span></button>
+                        <button type="button" class="nc-btn sm primary" id="ncDrawerOpenPortalRo" aria-label="Open repair order in NDMS Portal" title="Open this Repair Order in NDMS Portal" style="display:none;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg><span class="nc-action-label">Open R/O</span></button>
                         <button type="button" class="nc-btn sm" id="ncDrawerRefresh" aria-label="Refresh claim" title="Refresh claim"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5 8a8 8 0 0 1 13-3l2 3M4 16l2 3a8 8 0 0 0 13-3"/></svg><span class="nc-action-label">Refresh</span></button>
                         <button type="button" class="nc-btn sm danger" id="ncDrawerDelete" aria-label="Delete record" title="Delete record"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg><span class="nc-action-label">Delete</span></button>
                         <button type="button" class="nc-btn sm danger nc-close-btn" id="ncDrawerClose" aria-label="Close claim overview" title="Close claim overview"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg> Close</button>
@@ -2884,6 +2886,43 @@
         }
 
         document.getElementById('ncDrawerClose').onclick = () => closeDrawer();
+        const openClaimBtn = document.getElementById('ncDrawerOpenPortalClaim');
+        if (openClaimBtn) {
+            openClaimBtn.onclick = () => {
+                const claim = detailState && detailState.kind === 'claim' ? store.claims[detailState.id] : null;
+                if (!claim) return;
+                const ci = claim.clmInfo || claim.summary || {};
+                const clmNo = String(claim.clmNo || ci.clmNo || '').trim();
+                if (!clmNo) return;
+                const clmDlrNo = String(claim.dlrNo || ci.clmDlrNo || (claim.summary && claim.summary.clmDlrNo) || '').trim();
+                const roNo = String(claim.roNo || ci.roNo || '').trim();
+                const clmVer = String(claim.clmVer || ci.clmVer || (claim.summary && claim.summary.clmVer) || '1').trim();
+                closeDrawer();
+                if (window.NdmsPortalModule && typeof window.NdmsPortalModule.open === 'function') {
+                    window.NdmsPortalModule.open('warranty_claim', { clmNo, clmDlrNo, roNo, clmVer, openDetail: true });
+                } else if (typeof window.showScreen === 'function') {
+                    window.showScreen('screen-ndms-portal');
+                }
+            };
+        }
+        const openRoBtn = document.getElementById('ncDrawerOpenPortalRo');
+        if (openRoBtn) {
+            openRoBtn.onclick = () => {
+                const claim = detailState && detailState.kind === 'claim' ? store.claims[detailState.id] : null;
+                if (!claim) return;
+                const ci = claim.clmInfo || claim.summary || {};
+                const roNo = String(claim.roNo || ci.roNo || '').trim();
+                if (!roNo) return;
+                const dlrNo = String(claim.dlrNo || ci.clmDlrNo || (claim.summary && claim.summary.clmDlrNo) || '').trim();
+                const vinNo = String(claim.vinNo || ci.vinNo || '').trim();
+                closeDrawer();
+                if (window.NdmsPortalModule && typeof window.NdmsPortalModule.open === 'function') {
+                    window.NdmsPortalModule.open('repair_order', { roNo, dlrNo, vinNo, openDetail: true });
+                } else if (typeof window.showScreen === 'function') {
+                    window.showScreen('screen-ndms-portal');
+                }
+            };
+        }
         document.getElementById('ncDrawerRefresh').onclick = () => {
             if (detailState && detailState.kind === 'claim') enrichSingleClaim(detailState.id, false);
         };
@@ -3475,8 +3514,8 @@
         }
     }
 
-    function kv(k, v) {
-        return `<div class="nc-kv"><div class="k">${esc(k)}</div><div class="v">${esc(v || '-')}</div></div>`;
+    function kv(k, v, isHtml) {
+        return `<div class="nc-kv"><div class="k">${esc(k)}</div><div class="v">${isHtml ? (v || '-') : esc(v || '-')}</div></div>`;
     }
 
     function pick(obj, keys, fallback) {
@@ -3561,6 +3600,16 @@
         const bodyEl = document.getElementById('ncDrawerBody');
         const refBtn = document.getElementById('ncDrawerRefresh');
         if (refBtn) refBtn.style.display = kind === 'claim' ? 'inline-flex' : 'none';
+        const openClaimHeaderBtn = document.getElementById('ncDrawerOpenPortalClaim');
+        if (openClaimHeaderBtn) {
+            const hasClm = !!(claim && (claim.clmNo || (claim.clmInfo && claim.clmInfo.clmNo) || (claim.summary && claim.summary.clmNo)));
+            openClaimHeaderBtn.style.display = (kind === 'claim' && hasClm) ? 'inline-flex' : 'none';
+        }
+        const openRoHeaderBtn = document.getElementById('ncDrawerOpenPortalRo');
+        if (openRoHeaderBtn) {
+            const hasRo = !!(claim && (claim.roNo || (claim.clmInfo && claim.clmInfo.roNo) || (claim.summary && claim.summary.roNo)));
+            openRoHeaderBtn.style.display = (kind === 'claim' && hasRo) ? 'inline-flex' : 'none';
+        }
 
         const regNo = (claim && claim.regNo) || (veh && veh.regNo) || (ro && ro.regNo) || '';
         const engNo = (claim && claim.engNo) || (veh && veh.engNo) || (ro && ro.engNo) || '';
@@ -3630,7 +3679,7 @@
                     <summary class="nc-sec-h"><span>Claim &amp; Vehicle Form Details</span></summary>
                     <div class="nc-sec-body">
                         <div class="nc-kv-grid nc-claim-kv-grid">
-                            ${kv('Claim No', claim.clmNo)}
+                            ${kv('Claim No', claim.clmNo ? `<button type="button" id="ncInlineOpenPortalClaim" style="background:none;border:0;padding:0;color:var(--primary,#1a73e8);font:inherit;font-weight:800;text-decoration:underline;cursor:pointer;">${esc(claim.clmNo)}</button>` : '-', true)}
                             ${kv('Claim Date', fmtDate(ci.clmDate))}
                             ${kv('Customer Name', custNm)}
                             ${kv('Reg No', regNo)}
@@ -3639,7 +3688,7 @@
                             ${kv('Model / Variant / Fuel', [vi.modelName || ci.modelCode, ci.vrntCode, fuelTypeLabel(ci.fuelType)].filter(Boolean).join(' / '))}
                             ${kv('Sale / Prod Date', `${fmtDate(ci.saleDate || vi.saleDate)} / ${fmtDate(ci.prodDate)}`)}
                             ${kv('Mileage', fmtKm(ci.milg))}
-                            ${kv('RO No', claim.roNo)}
+                            ${kv('RO No', claim.roNo ? `<button type="button" id="ncInlineOpenPortalRo" style="background:none;border:0;padding:0;color:var(--primary,#1a73e8);font:inherit;font-weight:800;text-decoration:underline;cursor:pointer;">${esc(claim.roNo)}</button>` : '-', true)}
                             ${kv('RO Open / Close', `${fmtDate(ci.roDate)} / ${fmtDate(ci.roClseDate)}`)}
                             ${kv('Previous RO / Date / KM', ci.prvsRoNo ? `${ci.prvsRoNo} | ${fmtDate(ci.prvRoDt)} | ${fmtKm(ci.prvRoMilg)}` : '-')}
                             ${kv('Sub Claim Type', ci.subClaimName)}
@@ -3714,6 +3763,20 @@
                 </details>` : ''}
             `;
             const renderedDetail = detailState;
+            const inlineClaimBtn = bodyEl.querySelector('#ncInlineOpenPortalClaim');
+            if (inlineClaimBtn) {
+                inlineClaimBtn.addEventListener('click', () => {
+                    const headerBtn = document.getElementById('ncDrawerOpenPortalClaim');
+                    if (headerBtn) headerBtn.click();
+                });
+            }
+            const inlineRoBtn = bodyEl.querySelector('#ncInlineOpenPortalRo');
+            if (inlineRoBtn) {
+                inlineRoBtn.addEventListener('click', () => {
+                    const headerBtn = document.getElementById('ncDrawerOpenPortalRo');
+                    if (headerBtn) headerBtn.click();
+                });
+            }
             bodyEl.querySelectorAll('details.nc-sec-card').forEach(section => {
                 const summary = section.querySelector('summary');
                 const content = section.querySelector('.nc-sec-body');
