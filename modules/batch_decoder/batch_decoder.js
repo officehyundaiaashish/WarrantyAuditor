@@ -787,7 +787,8 @@
             clearBtn.addEventListener('click', () => {
                 if (codeEl) codeEl.value = '';
                 updateDecode(false);
-                if (codeEl) codeEl.focus();
+                const isMobile = window.matchMedia && window.matchMedia('(max-width: 760px)').matches;
+                if (codeEl && !isMobile) codeEl.focus();
             });
         }
         if (refToggle && refBox) {
@@ -831,7 +832,8 @@
             window.showScreen('screen-batch-decoder');
         }
         const codeEl = document.getElementById('bd-code-input');
-        if (codeEl) setTimeout(() => { try { codeEl.focus(); } catch (_) {} }, 120);
+        const isMobile = window.matchMedia && window.matchMedia('(max-width: 760px)').matches;
+        if (codeEl && !isMobile) setTimeout(() => { try { codeEl.focus(); } catch (_) {} }, 120);
     }
 
     if (document.readyState === 'loading') {

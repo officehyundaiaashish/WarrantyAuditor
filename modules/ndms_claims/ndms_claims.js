@@ -3965,7 +3965,6 @@
         } catch (err) {
             setStatusText('Local storage warning: ' + (err.message || err), true);
         }
-        ncHasSearched = false;
         applyDefaultFilterDates();
         renderAll();
         pingBridge();
