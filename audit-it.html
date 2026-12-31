@@ -6613,21 +6613,29 @@
             from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
             to   { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.92); }
         }
+        @keyframes waToastProgress {
+            from { transform: scaleX(1); }
+            to   { transform: scaleX(0); }
+        }
         .wa-toast {
+            position: relative;
+            overflow: hidden;
             pointer-events: auto;
             display: flex;
             align-items: flex-start;
-            gap: 10px;
+            gap: 11px;
             width: auto;
-            max-width: min(460px, calc(100vw - 24px));
-            padding: 11px 16px;
-            border-radius: 22px;
-            border: 1.5px solid color-mix(in srgb, var(--toast-accent, var(--primary, #1a73e8)) 38%, var(--border, #cbd5e1));
-            background: color-mix(in srgb, var(--toast-accent, var(--primary, #1a73e8)) 14%, var(--surface, #ffffff));
+            min-width: 240px;
+            max-width: min(440px, calc(100vw - 24px));
+            padding: 12px 14px 14px;
+            border-radius: 16px;
+            border: 1px solid color-mix(in srgb, var(--toast-accent, var(--primary, #1a73e8)) 30%, var(--border, #cbd5e1));
+            border-left: 4px solid var(--toast-accent, var(--primary, #1a73e8));
+            background: color-mix(in srgb, var(--surface, #ffffff) 88%, var(--toast-accent, var(--primary, #1a73e8)) 12%);
             color: var(--text-main, #0f172a);
-            box-shadow: 0 14px 36px rgba(15, 23, 42, 0.2), 0 0 0 1px color-mix(in srgb, var(--toast-accent, var(--primary, #1a73e8)) 12%, transparent) inset;
-            backdrop-filter: blur(14px);
-            -webkit-backdrop-filter: blur(14px);
+            box-shadow: 0 18px 42px rgba(15, 23, 42, 0.22), 0 4px 12px rgba(15, 23, 42, 0.08);
+            backdrop-filter: blur(18px) saturate(160%);
+            -webkit-backdrop-filter: blur(18px) saturate(160%);
             font-size: 0.82rem;
             line-height: 1.42;
             cursor: pointer;
@@ -6635,16 +6643,22 @@
             overflow-wrap: anywhere;
             white-space: normal;
             animation: waToastSpringIn 0.42s cubic-bezier(0.32, 1.28, 0.58, 1) both;
+            transition: transform 0.18s ease, box-shadow 0.18s ease;
+        }
+        .wa-toast:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 22px 48px rgba(15, 23, 42, 0.26), 0 6px 14px rgba(15, 23, 42, 0.1);
         }
         .wa-toast.is-leaving {
             animation: waToastSpringOut 0.26s cubic-bezier(0.4, 0, 1, 1) forwards;
         }
         .wa-toast-icon {
             flex: 0 0 auto;
-            width: 22px;
-            height: 22px;
+            width: 26px;
+            height: 26px;
             border-radius: 999px;
-            background: color-mix(in srgb, var(--toast-accent, var(--primary, #1a73e8)) 20%, transparent);
+            background: color-mix(in srgb, var(--toast-accent, var(--primary, #1a73e8)) 16%, transparent);
+            box-shadow: 0 0 0 1px color-mix(in srgb, var(--toast-accent, var(--primary, #1a73e8)) 22%, transparent) inset;
             color: var(--toast-accent, var(--primary, #1a73e8));
             display: inline-flex;
             align-items: center;
@@ -6658,14 +6672,51 @@
         .wa-toast-title {
             font-weight: 800;
             font-size: 0.8rem;
+            letter-spacing: -0.01em;
             color: var(--toast-accent, var(--primary, #1a73e8));
-            margin-bottom: 1px;
+            margin-bottom: 2px;
         }
         .wa-toast-msg {
             font-weight: 600;
             color: var(--text-main, #0f172a);
             white-space: pre-wrap;
             word-break: break-word;
+        }
+        .wa-toast-close {
+            flex: 0 0 auto;
+            width: 22px;
+            height: 22px;
+            border: none;
+            border-radius: 999px;
+            background: transparent;
+            color: var(--text-muted, #64748b);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            padding: 0;
+            font-size: 16px;
+            line-height: 1;
+            opacity: 0.7;
+            transition: background 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+        }
+        .wa-toast-close:hover {
+            background: color-mix(in srgb, var(--text-main, #0f172a) 10%, transparent);
+            color: var(--text-main, #0f172a);
+            opacity: 1;
+        }
+        .wa-toast-progress {
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            height: 3px;
+            background: color-mix(in srgb, var(--toast-accent, var(--primary, #1a73e8)) 65%, transparent);
+            transform-origin: left center;
+            animation: waToastProgress var(--toast-dur, 3500ms) linear forwards;
+        }
+        .wa-toast:hover .wa-toast-progress {
+            animation-play-state: paused;
         }
         /* Smooth 60fps circular reveal for Light ↔ Dark theme switch */
         html.wa-theme-switching *,
@@ -12812,20 +12863,51 @@
             msgEl.className = 'wa-toast-msg';
             msgEl.textContent = text;
             bodyDiv.appendChild(msgEl);
-            el.appendChild(iconDiv);
-            el.appendChild(bodyDiv);
-            stack.appendChild(el);
+            const closeBtn = document.createElement('button');
+            closeBtn.type = 'button';
+            closeBtn.className = 'wa-toast-close';
+            closeBtn.setAttribute('aria-label', 'Dismiss notification');
+            closeBtn.innerHTML = '&times;';
 
-            const dismiss = () => {
-                if (el.classList.contains('is-leaving')) return;
-                el.classList.add('is-leaving');
-                setTimeout(() => { el.remove(); }, 270);
-            };
-            el.addEventListener('click', dismiss);
             const autoMs = typeof dur === 'number' && dur > 0
                 ? Math.max(2200, dur)
                 : Math.min(7000, Math.max(isErr ? 4800 : 3400, text.length * 42));
-            setTimeout(dismiss, autoMs);
+            el.style.setProperty('--toast-dur', autoMs + 'ms');
+
+            const progressEl = document.createElement('div');
+            progressEl.className = 'wa-toast-progress';
+
+            el.appendChild(iconDiv);
+            el.appendChild(bodyDiv);
+            el.appendChild(closeBtn);
+            el.appendChild(progressEl);
+            stack.appendChild(el);
+
+            let dismissed = false;
+            let timerId = null;
+            let remaining = autoMs;
+            let startedAt = Date.now();
+            const dismiss = () => {
+                if (dismissed || el.classList.contains('is-leaving')) return;
+                dismissed = true;
+                if (timerId) clearTimeout(timerId);
+                el.classList.add('is-leaving');
+                setTimeout(() => { el.remove(); }, 270);
+            };
+            const startTimer = () => {
+                startedAt = Date.now();
+                timerId = setTimeout(dismiss, remaining);
+            };
+            closeBtn.addEventListener('click', (e) => { e.stopPropagation(); dismiss(); });
+            el.addEventListener('click', dismiss);
+            el.addEventListener('mouseenter', () => {
+                if (timerId) { clearTimeout(timerId); timerId = null; }
+                remaining = Math.max(300, remaining - (Date.now() - startedAt));
+            });
+            el.addEventListener('mouseleave', () => {
+                if (!dismissed) startTimer();
+            });
+            startTimer();
         }
 
         function showAppAlert(msg) {
