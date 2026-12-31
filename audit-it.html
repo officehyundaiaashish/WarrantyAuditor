@@ -297,8 +297,13 @@
                 const _u = window._fbUser || auth.currentUser;
                 if (_u && _u.email && _rawTok) {
                     const _luid = _u.email.split('@')[0].toUpperCase();
-                    const _tokHash = await sha256HexModule(_rawTok);
-                    await deleteDoc(doc(db, 'users', _luid, 'sessions', _tokHash));
+                    const _devId = (localStorage.getItem('auditor_device_id') || '').replace(/[^a-zA-Z0-9_-]/g, '');
+                    if (_devId && _devId.length >= 8) {
+                        await deleteDoc(doc(db, 'users', _luid, 'sessions', _devId));
+                    } else {
+                        const _tokHash = await sha256HexModule(_rawTok);
+                        await deleteDoc(doc(db, 'users', _luid, 'sessions', _tokHash));
+                    }
                 }
             } catch (_) {}
             try { clearAllLocalSession(); } catch (_) {}
@@ -660,8 +665,23 @@
                     if (Date.now() >= authMaxExp) {
                         why = 'expired';
                     } else if (tokenHash) {
-                        const sessSnap = await getDocWithRetry(doc(db, 'users', expectedUid, 'sessions', tokenHash));
-                        if (sessSnap.exists()) {
+                        // Prefer fixed per-device session doc (1 doc per device forever on free Spark plan)
+                        const _devId = (localStorage.getItem('auditor_device_id') || '').replace(/[^a-zA-Z0-9_-]/g, '');
+                        let sessSnap = (_devId && _devId.length >= 8)
+                            ? await getDocWithRetry(doc(db, 'users', expectedUid, 'sessions', _devId))
+                            : null;
+                        let matchedDeviceDoc = false;
+                        if (sessSnap && sessSnap.exists()) {
+                            const dData = sessSnap.data() || {};
+                            if (dData.tokenHash && dData.tokenHash === tokenHash) {
+                                matchedDeviceDoc = true;
+                            }
+                        }
+                        if (!matchedDeviceDoc) {
+                            // Fallback for any legacy {tokenHash} session docs created before per-device rollout
+                            sessSnap = await getDocWithRetry(doc(db, 'users', expectedUid, 'sessions', tokenHash));
+                        }
+                        if (sessSnap && sessSnap.exists()) {
                             const sData = sessSnap.data() || {};
                             const serverExp = Number(sData.expiresAt || 0);
                             const createdMs = sData.createdAt ? Date.parse(sData.createdAt) : 0;
@@ -669,10 +689,11 @@
                             const docMaxExp = (createdMs > 0 && !isNaN(createdMs)) ? (createdMs + FOUR_HOURS_MS) : authMaxExp;
                             const effectiveMax = Math.min(authMaxExp, docMaxExp);
                             resolvedExpiresAt = (serverExp > 0 && serverExp <= effectiveMax) ? serverExp : effectiveMax;
-                            if (sData.active !== false && Date.now() < resolvedExpiresAt) {
+                            const hashOk = !sData.tokenHash || sData.tokenHash === tokenHash;
+                            if (hashOk && sData.active !== false && Date.now() < resolvedExpiresAt) {
                                 sessValid = true;
                             } else {
-                                why = 'expired';
+                                why = hashOk ? 'expired' : 'no_server_session';
                             }
                         } else if (data.sessionTokenHash && data.sessionTokenHash === tokenHash) {
                             // Never extend past signed Firebase auth_time + 4h
@@ -21403,8 +21424,13 @@ Upload the correct file.`);
                     try {
                         const _luid = window._fbUser.email.split('@')[0].toUpperCase();
                         if (_rawTok && window._sha256Hex) {
-                            const _tokHash = await window._sha256Hex(_rawTok);
-                            await window._fbDeleteDoc(window._fbDoc(window._fbDb, 'users', _luid, 'sessions', _tokHash));
+                            const _devId = (localStorage.getItem('auditor_device_id') || '').replace(/[^a-zA-Z0-9_-]/g, '');
+                            if (_devId && _devId.length >= 8) {
+                                await window._fbDeleteDoc(window._fbDoc(window._fbDb, 'users', _luid, 'sessions', _devId));
+                            } else {
+                                const _tokHash = await window._sha256Hex(_rawTok);
+                                await window._fbDeleteDoc(window._fbDoc(window._fbDb, 'users', _luid, 'sessions', _tokHash));
+                            }
                         }
                     } catch (e) {}
                 }

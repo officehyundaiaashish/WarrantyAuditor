@@ -325,12 +325,13 @@ service cloud.firestore {
     }
 
     function isValidSession(data, sessionId) {
-      return hasOnlyAllowedFields(['tokenHash', 'expiresAt', 'expireAt', 'active', 'ip', 'createdAt'])
+      return hasOnlyAllowedFields(['tokenHash', 'deviceId', 'expiresAt', 'expireAt', 'active', 'ip', 'createdAt'])
         && data.keys().hasAll(['tokenHash', 'expiresAt'])
+        && sessionId.matches('^[a-zA-Z0-9_-]{8,128}$')
         && data.tokenHash is string
-        && data.tokenHash == sessionId
-        && data.tokenHash.size() >= 1
+        && data.tokenHash.size() >= 32
         && data.tokenHash.size() <= 128
+        && isValidOptionalString('deviceId', 1, 64)
         && data.expiresAt is int && data.expiresAt > 0 && data.expiresAt <= request.time.toMillis() + (4 * 60 * 60 * 1000) + 60000
         && (!('expireAt' in data) || (data.expireAt is timestamp && data.expireAt.toMillis() > 0 && data.expireAt.toMillis() <= request.time.toMillis() + (4 * 60 * 60 * 1000) + 60000))
         && (!('active' in data) || data.active is bool)
@@ -631,12 +632,8 @@ service cloud.firestore {
           && isValidSession(request.resource.data, sessionId);
 
         allow update: if isActiveCaller()
-          && request.auth.token.email == userId.lower() + "@warrantyauditor.app"
-          && callerDealerId() == userId
-          && isValidSession(request.resource.data, sessionId)
-          && request.resource.data.tokenHash == resource.data.tokenHash && request.resource.data.expiresAt <= resource.data.expiresAt
-          && (!('expireAt' in request.resource.data) || !('expireAt' in resource.data) || request.resource.data.expireAt <= resource.data.expireAt)
-          && (!('createdAt' in resource.data) || request.resource.data.createdAt == resource.data.createdAt);
+          && isOwner(userId)
+          && isValidSession(request.resource.data, sessionId);
 
         allow delete: if isMasterAdmin() || isOwner(userId);
       }

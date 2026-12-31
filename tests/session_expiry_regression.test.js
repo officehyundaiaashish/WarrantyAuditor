@@ -15,6 +15,7 @@ function runTests() {
     const fourHourMatches = loginHtml.match(/4 \* 60 \* 60 \* 1000/g) || [];
     assert.ok(fourHourMatches.length >= 2, 'login.html must set 4-hour expiry for both TOTP-disabled and TOTP login flows');
     assert.ok(loginHtml.includes('expireAt: window._fbTimestamp.fromMillis(sessionExpiresAt)'), 'login.html must store expireAt Timestamp for Firestore TTL');
+    assert.ok(loginHtml.includes("window._getSessionDeviceId()"), 'login.html must store sessions under fixed per-device ID');
 
     // 2. firestore.rules enforces 4-hour auth_time server-side with zero extra reads
     const rules = fs.readFileSync(path.join(ROOT, 'firestore.rules'), 'utf8');
@@ -25,6 +26,8 @@ function runTests() {
     assert.ok(/function isActiveCaller\(\)[\s\S]{0,200}isSessionFresh\(\)/.test(rules), 'isActiveCaller() must require isSessionFresh()');
     assert.ok(rules.includes("allow get: if isMasterAdmin() || (isOwner(userId) && isSessionFresh())"), '/users/{userId} get must require isSessionFresh()');
     assert.ok(rules.includes("'expireAt'"), 'firestore.rules must allow expireAt TTL Timestamp in sessions');
+    assert.ok(rules.includes("'deviceId'"), 'firestore.rules must allow deviceId field for per-device sessions');
+    assert.ok(!rules.includes('data.tokenHash == sessionId'), 'firestore.rules must allow per-device sessionId instead of requiring tokenHash == sessionId');
 
     // 3. audit-it.html enforces 4-hour expiry, intercepts all ops, and shows non-dismissible dialog
     const auditHtml = fs.readFileSync(path.join(ROOT, 'audit-it.html'), 'utf8');

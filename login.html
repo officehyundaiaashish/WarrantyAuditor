@@ -60,6 +60,16 @@
         window._fbUpdateDoc = updateDoc;
         window._fbServerTimestamp = serverTimestamp;
 window._fbTimestamp = Timestamp;
+        window._getSessionDeviceId = function () {
+            let id = (localStorage.getItem('auditor_device_id') || '').replace(/[^a-zA-Z0-9_-]/g, '');
+            if (!id || id.length < 8) {
+                const arr = new Uint8Array(6);
+                crypto.getRandomValues(arr);
+                id = 'DEV-' + Array.from(arr).map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+                localStorage.setItem('auditor_device_id', id);
+            }
+            return id;
+        };
         window._fbSignInWithEmail = signInWithEmailAndPassword;
         window._fbCreateUser = createUserWithEmailAndPassword;
 
@@ -1047,8 +1057,8 @@ window._fbTimestamp = Timestamp;
                             sessionIp: _clientIp
                         });
                         await window._fbSetDoc(
-                            window._fbDoc(window._fbDb, 'users', _uid, 'sessions', sessionTokenHash),
-                            { tokenHash: sessionTokenHash, expiresAt: sessionExpiresAt, expireAt: window._fbTimestamp.fromMillis(sessionExpiresAt), active: true, ip: _clientIp, createdAt: _now }
+                            window._fbDoc(window._fbDb, 'users', _uid, 'sessions', window._getSessionDeviceId()),
+                            { tokenHash: sessionTokenHash, deviceId: window._getSessionDeviceId(), expiresAt: sessionExpiresAt, expireAt: window._fbTimestamp.fromMillis(sessionExpiresAt), active: true, ip: _clientIp, createdAt: _now }
                         );
                         window.location.replace("audit-it.html#st=" + encodeURIComponent(sessionToken));
                         return;
@@ -1244,8 +1254,8 @@ window._fbTimestamp = Timestamp;
                         ...(isFirstTime ? { totpSecret: currentTempSecret, pendingTotpSecret: window._fbDeleteField() } : {})
                     });
                     await window._fbSetDoc(
-                        window._fbDoc(window._fbDb, 'users', _uidSave, 'sessions', sessionTokenHash),
-                        { tokenHash: sessionTokenHash, expiresAt: sessionExpiresAt, expireAt: window._fbTimestamp.fromMillis(sessionExpiresAt), active: true, ip: _clientIp, createdAt: _now }
+                        window._fbDoc(window._fbDb, 'users', _uidSave, 'sessions', window._getSessionDeviceId()),
+                        { tokenHash: sessionTokenHash, deviceId: window._getSessionDeviceId(), expiresAt: sessionExpiresAt, expireAt: window._fbTimestamp.fromMillis(sessionExpiresAt), active: true, ip: _clientIp, createdAt: _now }
                     );
 
                     window.location.replace("audit-it.html#st=" + encodeURIComponent(sessionToken));
