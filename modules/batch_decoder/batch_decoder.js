@@ -800,8 +800,20 @@
         }
         if (clearHistBtn) {
             clearHistBtn.addEventListener('click', () => {
-                saveHistory([]);
-                renderHistory();
+                const count = loadHistory().length;
+                if (count === 0) return;
+                const doClear = () => {
+                    saveHistory([]);
+                    renderHistory();
+                    if (typeof window.showToast === 'function') {
+                        window.showToast('Recent decode history cleared.', 'success', 2000);
+                    }
+                };
+                if (typeof window.showAppConfirm === 'function') {
+                    window.showAppConfirm(`Clear ${count} recent decode${count === 1 ? '' : 's'} from history?`, doClear);
+                } else if (confirm(`Clear ${count} recent decode${count === 1 ? '' : 's'} from history?`)) {
+                    doClear();
+                }
             });
         }
     }
