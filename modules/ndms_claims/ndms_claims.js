@@ -1176,11 +1176,8 @@
             store.meta.lastFromDate = fromDate;
             store.meta.lastToDate = toDate;
 
-            // Determine whether to run full detail enrichment:
-            // - For Import Range & Resync Range: summary-only! All ~3,600 claims load in ~2-4s (only ~8 requests).
-            //   Full claim/vehicle/RO/parts/labor details are fetched on-demand when opening a claim,
-            //   or via "Enrich Page" for the current 40 rows.
-            // - Structural changes (type/version/roNo) on ALREADY-enriched claims are re-enriched in background.
+            // Auto-sync full details (claim/vehicle/RO/parts/labor) for all new, unenriched,
+            // or structurally changed non-frozen claims in the selected range, then push to cloud.
             const toEnrich = [];
             let newCount = 0;
             let changedCount = 0;
@@ -1191,7 +1188,7 @@
                 const diff = inspectIncomingRow(row);
                 if (diff.skip) continue;
                 const ex = store.claims[diff.clmNo];
-                if (diff.frozenAccepted) {
+                if (diff.frozenAccepted && ex && ex.enriched) {
                     skippedCount++;
                     continue;
                 }
@@ -1199,9 +1196,10 @@
                 if (mRes.updated || diff.changed) anySummaryUpdated = true;
                 if (diff.isNew) {
                     newCount++;
-                } else if (ex && ex.enriched && diff.needsEnrich) {
                     toEnrich.push(row);
-                    changedCount++;
+                } else if (!ex || !ex.enriched || diff.needsEnrich) {
+                    toEnrich.push(row);
+                    if (diff.statusChanged || diff.changed) changedCount++;
                 } else if (diff.statusChanged || diff.changed) {
                     // Status/amount patched directly from summary — 0 extra server calls!
                     changedCount++;
@@ -1220,13 +1218,12 @@
             const stats = { checked: rows.length, newCount, changedCount, skippedCount, secs };
             if (!toEnrich.length) {
                 hideProgress();
-                const hint = newCount > 0 ? ' Click any claim for full details, or use Enrich Page for the current 40.' : '';
-                setStatusText(`${label} complete in ${secs}s — ${rows.length} checked, ${newCount} new, ${changedCount} updated, ${skippedCount} unchanged.${hint}`);
+                setStatusText(`${label} complete in ${secs}s — ${rows.length} checked, ${newCount} new, ${changedCount} updated, ${skippedCount} unchanged.`);
                 if ((anySummaryUpdated || newCount > 0) && getDealerId() && window._fbDb) {
                     await pushToCloud();
                 }
             } else {
-                setStatusText(`${label}: ${rows.length} checked in ${secs}s — refreshing ${toEnrich.length} structurally changed claim(s) (${skippedCount} skipped)...`);
+                setStatusText(`${label}: ${rows.length} checked in ${secs}s — auto-syncing full details for ${toEnrich.length} claim(s) (${skippedCount} already synced)...`);
                 await runBatchEnrich(toEnrich, label, stats);
             }
         } catch (err) {
@@ -2553,10 +2550,7 @@
                         <button type="button" class="nc-btn sm" data-nc-preset="year">Year</button>
                     </div>
                     <button type="button" class="nc-btn primary" id="ncBtnImport">Import Range</button>
-                    <button type="button" class="nc-btn" id="ncBtnResyncRange">Resync Range</button>
                     <button type="button" class="nc-btn" id="ncBtnResyncAll">Resync All</button>
-                    <button type="button" class="nc-btn" id="ncBtnEnrichPage" title="Fetch full details for the current page only (max 40)">Enrich Page</button>
-                    <button type="button" class="nc-btn" id="ncBtnPrepareMobile" title="Cache ONLY uncached claims (newest-first, resumable, zero duplicates) so they work offline on mobile">Prepare Mobile</button>
                 </div>
                 <div class="nc-progress" id="ncProgress">
                     <div class="nc-ring-wrap">
@@ -2735,10 +2729,7 @@
             };
         }
         document.getElementById('ncBtnImport').onclick = () => importDateRange('import');
-        document.getElementById('ncBtnResyncRange').onclick = () => importDateRange('resync');
         document.getElementById('ncBtnResyncAll').onclick = () => resyncAllImported();
-        document.getElementById('ncBtnEnrichPage').onclick = () => enrichCurrentPage();
-        document.getElementById('ncBtnPrepareMobile').onclick = () => enrichMissingForMobile();
         document.getElementById('ncBtnDeleteAll').onclick = () => deleteAllRecordsFlow();
         document.getElementById('ncBtnCancelSync').onclick = () => { syncCancelled = true; };
 
@@ -2951,7 +2942,7 @@
     }
 
     function setSyncButtonsDisabled(disabled) {
-        ['ncBtnImport', 'ncBtnResyncRange', 'ncBtnResyncAll', 'ncBtnEnrichPage', 'ncBtnPrepareMobile'].forEach(id => {
+        ['ncBtnImport', 'ncBtnResyncAll'].forEach(id => {
             const b = document.getElementById(id);
             if (b) b.disabled = disabled;
         });
@@ -2988,20 +2979,6 @@
         // Freeze Delete All button whenever there are no stored records
         const delBtn = document.getElementById('ncBtnDeleteAll');
         if (delBtn) delBtn.disabled = (c + v + r) === 0;
-        // Update Prepare Mobile button with exact uncached count
-        const mobBtn = document.getElementById('ncBtnPrepareMobile');
-        if (mobBtn && !isSyncing) {
-            if (c === 0) {
-                mobBtn.textContent = 'Prepare Mobile';
-                mobBtn.disabled = true;
-            } else if (missingCount === 0) {
-                mobBtn.textContent = 'Mobile Ready ✓';
-                mobBtn.disabled = true;
-            } else {
-                mobBtn.textContent = `Prepare Mobile (${missingCount})`;
-                mobBtn.disabled = false;
-            }
-        }
     }
 
     function renderAll() {
