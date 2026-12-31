@@ -1,7 +1,7 @@
 /**
  * Warranty Auditor — Standalone Batch Decoder Screen Module
- * Reuses the exact decoding & validation logic from modules/prdcal.html (with an inline fallback)
- * inside a consistent, responsive card layout matching the rest of the app.
+ * Reuses the exact decoding logic from modules/prdcal.html (with an inline fallback)
+ * and the app's native card, button, animation, and custom-select-wrapper components.
  */
 
 (function (root, factory) {
@@ -29,6 +29,11 @@
     for (let i = 0; i < 26; i++) DAY_ALPHA[String.fromCharCode(65 + i)] = i + 1;
     for (let i = 1; i <= 5; i++) DAY_ALPHA[String(i)] = 26 + i;
 
+    const CATEGORIES = [
+        { value: '2005', label: 'Main (A = 2005)' },
+        { value: '2019', label: 'Cooling Coil (A = 2019)' }
+    ];
+
     let initialized = false;
     let showRef = false;
 
@@ -36,10 +41,15 @@
     #screen-batch-decoder.active {
         padding-top: 4px;
     }
-    #screen-batch-decoder .bd-card {
+    #screen-batch-decoder > .flex-between,
+    #screen-batch-decoder > .bd-card {
         width: 100%;
-        flex: 1;
-        min-height: 0;
+        max-width: 720px;
+        margin-left: auto;
+        margin-right: auto;
+        box-sizing: border-box;
+    }
+    #screen-batch-decoder .bd-card {
         background: var(--surface, #ffffff);
         border: 1px solid var(--border, #e2e8f0);
         border-radius: 16px;
@@ -47,13 +57,12 @@
         box-shadow: var(--shadow, 0 4px 12px rgba(0, 0, 0, 0.06));
         display: flex;
         flex-direction: column;
-        gap: 16px;
-        box-sizing: border-box;
+        gap: 14px;
+        overflow: visible;
         animation: slideFadeUp 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
     .bd-header-row {
         display: flex;
-        flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
         gap: 10px;
@@ -63,12 +72,13 @@
     .bd-title-group {
         display: flex;
         align-items: center;
-        gap: 10px;
+        gap: 8px;
         flex-wrap: wrap;
+        min-width: 0;
     }
     .bd-title-group h4 {
         margin: 0;
-        font-size: 1rem;
+        font-size: 0.98rem;
         font-weight: 800;
         color: var(--text-main, #0f172a);
     }
@@ -76,16 +86,17 @@
         background: color-mix(in srgb, var(--primary, #2ab5a5) 14%, transparent);
         color: var(--primary, #2ab5a5);
         border: 1px solid color-mix(in srgb, var(--primary, #2ab5a5) 36%, transparent);
-        font-size: 0.72rem;
+        font-size: 0.7rem;
         font-weight: 800;
-        padding: 3px 10px;
+        padding: 2px 9px;
         border-radius: 999px;
+        white-space: nowrap;
     }
     .bd-btn-sm {
         padding: 6px 12px;
-        font-size: 0.76rem;
+        font-size: 0.75rem;
         font-weight: 700;
-        border-radius: 8px;
+        border-radius: 999px;
         border: 1px solid var(--border, #e2e8f0);
         background: var(--bg-base, #f8fafc);
         color: var(--text-main, #0f172a);
@@ -93,7 +104,8 @@
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        transition: all 0.15s ease;
+        white-space: nowrap;
+        transition: all 0.16s ease;
     }
     .bd-btn-sm:hover:not(:disabled) {
         border-color: var(--primary, #2ab5a5);
@@ -104,30 +116,36 @@
         border-color: var(--primary, #2ab5a5);
         color: var(--primary, #2ab5a5);
     }
-    .bd-grid {
-        display: grid;
-        grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
-        gap: 16px;
-        align-items: stretch;
-        width: 100%;
-    }
-    .bd-panel {
+    .bd-ref-box {
+        display: none;
         background: var(--bg-base, #f8fafc);
         border: 1px solid var(--border, #e2e8f0);
-        border-radius: 14px;
-        padding: 16px;
-        display: flex;
-        flex-direction: column;
-        gap: 14px;
-        min-width: 0;
-        box-sizing: border-box;
+        border-radius: 12px;
+        padding: 11px 13px;
+        font-size: 0.76rem;
+        color: var(--text-main, #0f172a);
+        line-height: 1.48;
+        animation: uiPopIn 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
-    .bd-panel-label {
-        font-size: 0.72rem;
-        font-weight: 800;
+    .bd-ref-box.open {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 10px;
+    }
+    .bd-ref-item b {
+        display: block;
+        font-size: 0.68rem;
         text-transform: uppercase;
-        letter-spacing: 0.5px;
-        color: var(--text-muted, #64748b);
+        letter-spacing: 0.4px;
+        color: var(--primary, #2ab5a5);
+        margin-bottom: 2px;
+    }
+    .bd-inputs-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+        gap: 12px;
+        align-items: end;
+        width: 100%;
     }
     .bd-field {
         display: flex;
@@ -136,79 +154,89 @@
         min-width: 0;
     }
     .bd-field label {
-        font-size: 0.78rem;
+        font-size: 0.75rem;
         font-weight: 700;
-        color: var(--text-main, #0f172a);
+        color: var(--text-muted, #64748b);
+        text-transform: uppercase;
+        letter-spacing: 0.35px;
         margin: 0;
     }
-    .bd-field .bd-hint {
-        font-size: 0.72rem;
-        color: var(--text-muted, #64748b);
+    #screen-batch-decoder .bd-cat-dropdown {
+        width: 100% !important;
+        margin-bottom: 0 !important;
+        position: relative;
+        z-index: 30;
     }
-    .bd-input,
-    .bd-select {
+    #screen-batch-decoder .bd-cat-dropdown .custom-select-trigger {
         width: 100%;
-        height: 44px;
+        height: 46px !important;
+        min-height: 46px !important;
+        margin: 0 !important;
+        padding: 0 14px !important;
+        border-radius: 12px !important;
+        border: 1px solid var(--border, #cbd5e1) !important;
+        background: var(--bg-base, #f8fafc) !important;
+        color: var(--text-main, #0f172a) !important;
+        font-size: 0.88rem !important;
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        box-sizing: border-box;
+        transition: border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+    #screen-batch-decoder .bd-cat-dropdown.open .custom-select-trigger,
+    #screen-batch-decoder .bd-cat-dropdown .custom-select-trigger:focus {
+        border-color: var(--primary, #2ab5a5) !important;
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary, #2ab5a5) 16%, transparent);
+    }
+    #screen-batch-decoder .bd-cat-dropdown .custom-options {
+        top: calc(100% + 5px) !important;
+        left: 0 !important;
+        right: 0 !important;
+        width: 100% !important;
+        z-index: 9999 !important;
+    }
+    #screen-batch-decoder .bd-code-input {
+        width: 100%;
+        height: 46px;
         padding: 0 14px;
         border-radius: 12px;
         border: 1px solid var(--border, #cbd5e1);
-        background: var(--surface, #ffffff);
+        background: var(--bg-base, #f8fafc);
         color: var(--text-main, #0f172a);
-        font-size: 0.9rem;
+        font-size: 1.25rem;
         font-family: inherit;
-        font-weight: 600;
-        box-sizing: border-box;
-        outline: none;
-        margin: 0;
-        transition: border-color 0.15s ease, box-shadow 0.15s ease;
-    }
-    .bd-input:focus,
-    .bd-select:focus {
-        border-color: var(--primary, #2ab5a5);
-        box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary, #2ab5a5) 16%, transparent);
-    }
-    .bd-code-input {
-        font-size: 1.35rem;
         font-weight: 800;
         letter-spacing: 0.28em;
         text-transform: uppercase;
         text-align: center;
-        height: 54px;
+        box-sizing: border-box;
+        outline: none;
+        margin: 0;
+        transition: border-color 0.16s ease, box-shadow 0.16s ease;
     }
-    .bd-row-2 {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 10px;
-    }
-    .bd-actions {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-        margin-top: auto;
-        padding-top: 4px;
-    }
-    .bd-actions .btn {
-        width: auto !important;
-        margin: 0 !important;
-        flex: 1 1 auto;
-        min-height: 40px;
-        padding: 0 16px;
-        font-size: 0.84rem;
-        border-radius: 10px;
+    #screen-batch-decoder .bd-code-input:focus {
+        border-color: var(--primary, #2ab5a5);
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary, #2ab5a5) 16%, transparent);
     }
     .bd-result-box {
-        background: var(--surface, #ffffff);
+        background: var(--bg-base, #f8fafc);
         border: 1px solid var(--border, #e2e8f0);
-        border-radius: 12px;
-        padding: 16px;
+        border-radius: 14px;
+        padding: 18px 16px;
         text-align: center;
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        gap: 6px;
-        min-height: 112px;
-        transition: all 0.2s ease;
+        gap: 4px;
+        min-height: 92px;
+        transition: background 0.2s ease, border-color 0.2s ease, transform 0.18s ease;
+    }
+    .bd-result-box.pop {
+        animation: uiPopIn 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
     .bd-result-box.valid {
         background: rgba(16, 185, 129, 0.08);
@@ -219,7 +247,7 @@
         border-color: rgba(239, 68, 68, 0.45);
     }
     .bd-result-date {
-        font-size: 1.75rem;
+        font-size: 1.85rem;
         font-weight: 800;
         color: var(--text-main, #0f172a);
         letter-spacing: 0.02em;
@@ -236,92 +264,63 @@
         font-weight: 600;
         color: var(--text-muted, #64748b);
     }
-    .bd-val-banner {
-        display: none;
-        padding: 9px 12px;
-        border-radius: 10px;
-        font-size: 0.8rem;
-        font-weight: 700;
-        text-align: center;
-        line-height: 1.35;
-    }
-    .bd-val-banner.valid {
-        display: block;
-        background: rgba(16, 185, 129, 0.12);
-        color: #059669;
-        border: 1px solid rgba(16, 185, 129, 0.4);
-    }
-    .bd-val-banner.invalid {
-        display: block;
-        background: rgba(239, 68, 68, 0.12);
-        color: var(--danger, #ef4444);
-        border: 1px solid rgba(239, 68, 68, 0.4);
-    }
     .bd-breakdown {
         display: grid;
         grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 8px;
+        gap: 10px;
     }
     .bd-chip {
-        background: var(--surface, #ffffff);
+        background: var(--bg-base, #f8fafc);
         border: 1px solid var(--border, #e2e8f0);
-        border-radius: 10px;
-        padding: 9px 8px;
+        border-radius: 12px;
+        padding: 10px 8px;
         text-align: center;
         display: flex;
         flex-direction: column;
         gap: 2px;
         min-width: 0;
+        transition: border-color 0.16s ease;
     }
     .bd-chip-role {
-        font-size: 0.66rem;
+        font-size: 0.65rem;
         font-weight: 700;
         text-transform: uppercase;
         letter-spacing: 0.4px;
         color: var(--text-muted, #64748b);
     }
     .bd-chip-char {
-        font-size: 1.1rem;
+        font-size: 1.12rem;
         font-weight: 800;
         color: var(--primary, #2ab5a5);
     }
     .bd-chip-val {
-        font-size: 0.74rem;
+        font-size: 0.76rem;
         font-weight: 700;
         color: var(--text-main, #0f172a);
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
     }
-    .bd-ref-box {
-        display: none;
-        background: var(--bg-base, #f8fafc);
-        border: 1px solid var(--border, #e2e8f0);
-        border-radius: 12px;
-        padding: 12px 14px;
-        font-size: 0.78rem;
-        color: var(--text-main, #0f172a);
-        line-height: 1.5;
-        animation: uiPopIn 0.16s cubic-bezier(0.22, 1, 0.36, 1) both;
-    }
-    .bd-ref-box.open {
+    .bd-actions {
         display: grid;
         grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 10px;
+        gap: 8px;
     }
-    .bd-ref-item b {
-        display: block;
-        font-size: 0.72rem;
-        text-transform: uppercase;
-        letter-spacing: 0.4px;
-        color: var(--primary, #2ab5a5);
-        margin-bottom: 3px;
+    #screen-batch-decoder .bd-actions .btn {
+        width: 100% !important;
+        margin: 0 !important;
+        min-height: 40px;
+        padding: 0 12px;
+        font-size: 0.83rem;
+        border-radius: 10px;
+        justify-content: center;
     }
     .bd-history-section {
         display: flex;
         flex-direction: column;
         gap: 8px;
-        padding-top: 4px;
+        padding-top: 10px;
+        border-top: 1px solid var(--border, #e2e8f0);
     }
     .bd-history-head {
         display: flex;
@@ -329,21 +328,28 @@
         justify-content: space-between;
         gap: 8px;
     }
+    .bd-section-label {
+        font-size: 0.7rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.45px;
+        color: var(--text-muted, #64748b);
+    }
     .bd-history-list {
         display: flex;
         flex-wrap: wrap;
-        gap: 8px;
+        gap: 7px;
     }
     .bd-history-pill {
         display: inline-flex;
         align-items: center;
-        gap: 7px;
-        padding: 6px 11px;
+        gap: 6px;
+        padding: 5px 11px;
         border-radius: 999px;
         border: 1px solid var(--border, #e2e8f0);
         background: var(--bg-base, #f8fafc);
         color: var(--text-main, #0f172a);
-        font-size: 0.76rem;
+        font-size: 0.75rem;
         font-weight: 700;
         cursor: pointer;
         transition: all 0.15s ease;
@@ -351,35 +357,43 @@
     .bd-history-pill:hover {
         border-color: var(--primary, #2ab5a5);
         color: var(--primary, #2ab5a5);
+        transform: translateY(-1px);
     }
     .bd-history-pill .bd-hp-date {
         color: var(--text-muted, #64748b);
         font-weight: 600;
     }
     .bd-empty-history {
-        font-size: 0.78rem;
+        font-size: 0.76rem;
         color: var(--text-muted, #64748b);
     }
-    @media (max-width: 760px) {
+    @media (max-width: 640px) {
         #screen-batch-decoder .bd-card {
             padding: 14px;
             border-radius: 14px;
             gap: 12px;
         }
-        .bd-grid {
+        .bd-inputs-grid {
             grid-template-columns: 1fr;
-            gap: 12px;
-        }
-        .bd-panel {
-            padding: 13px;
-            gap: 12px;
+            gap: 10px;
         }
         .bd-ref-box.open {
             grid-template-columns: 1fr;
             gap: 8px;
         }
         .bd-result-date {
-            font-size: 1.5rem;
+            font-size: 1.55rem;
+        }
+        .bd-breakdown {
+            gap: 8px;
+        }
+        .bd-actions {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 6px;
+        }
+        #screen-batch-decoder .bd-actions .btn {
+            font-size: 0.78rem;
+            padding: 0 8px;
         }
     }
     `;
@@ -436,9 +450,25 @@
         try {
             const frame = document.getElementById('prdcal-iframe');
             const d = frame && frame.contentWindow && frame.contentWindow.BatchDecoder;
-            if (d && typeof d.decode === 'function' && typeof d.validate === 'function') return d;
+            if (d && typeof d.decode === 'function') return d;
         } catch (_) {}
         return { decode: fallbackDecode, validate: fallbackValidate };
+    }
+
+    function setCategoryValue(val) {
+        const strVal = String(val || '2005');
+        const item = CATEGORIES.find(c => c.value === strVal) || CATEGORIES[0];
+        const input = document.getElementById('bd-category');
+        const wrap = document.getElementById('bd-category-wrap');
+        if (input) input.value = item.value;
+        if (wrap) {
+            const triggerText = wrap.querySelector('.trigger-text');
+            if (triggerText) triggerText.textContent = item.label;
+            wrap.querySelectorAll('.custom-option').forEach(opt => {
+                opt.classList.toggle('selected', opt.getAttribute('data-value') === item.value);
+            });
+            wrap.classList.add('has-value');
+        }
     }
 
     function loadHistory() {
@@ -458,8 +488,8 @@
     }
 
     function pushHistory(code, baseYear, dateStr) {
-        const list = loadHistory().filter(item => !(item.code === code && item.baseYear === baseYear));
-        list.unshift({ code, baseYear, dateStr, ts: Date.now() });
+        const list = loadHistory().filter(item => !(item.code === code && Number(item.baseYear) === Number(baseYear)));
+        list.unshift({ code, baseYear: Number(baseYear), dateStr, ts: Date.now() });
         saveHistory(list);
         renderHistory();
     }
@@ -471,11 +501,11 @@
         const list = loadHistory();
         if (clearHistBtn) clearHistBtn.style.display = list.length > 0 ? 'inline-flex' : 'none';
         if (list.length === 0) {
-            listEl.innerHTML = '<span class="bd-empty-history">Decoded batch codes will appear here for quick lookup.</span>';
+            listEl.innerHTML = '<span class="bd-empty-history">Decoded codes appear here for quick lookup.</span>';
             return;
         }
         listEl.innerHTML = list.map(item => {
-            const catShort = item.baseYear === 2019 ? 'CC' : 'Main';
+            const catShort = Number(item.baseYear) === 2019 ? 'CC' : 'Main';
             return `<button type="button" class="bd-history-pill" data-code="${escapeHtml(item.code)}" data-year="${escapeHtml(item.baseYear)}">
                 <span>${escapeHtml(item.code)}</span>
                 <span class="bd-hp-date">${escapeHtml(catShort)} · ${escapeHtml(item.dateStr)}</span>
@@ -483,18 +513,12 @@
         }).join('');
         listEl.querySelectorAll('.bd-history-pill').forEach(btn => {
             btn.addEventListener('click', () => {
+                setCategoryValue(btn.getAttribute('data-year') || '2005');
                 const codeEl = document.getElementById('bd-code-input');
-                const catEl = document.getElementById('bd-category');
-                if (catEl) catEl.value = btn.getAttribute('data-year') || '2005';
                 if (codeEl) codeEl.value = btn.getAttribute('data-code') || '';
                 updateDecode(false);
             });
         });
-    }
-
-    function formatIsoToday() {
-        const d = new Date();
-        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     }
 
     function updateBreakdown(code, baseYear, decoded) {
@@ -535,16 +559,21 @@
         }
     }
 
+    function animateResultBox(resBox) {
+        if (!resBox) return;
+        resBox.classList.remove('pop');
+        void resBox.offsetWidth;
+        resBox.classList.add('pop');
+    }
+
     function updateDecode(recordHistory) {
         const codeEl = document.getElementById('bd-code-input');
         const catEl = document.getElementById('bd-category');
-        const claimDateEl = document.getElementById('bd-claim-date');
         const resBox = document.getElementById('bd-result-box');
         const resDate = document.getElementById('bd-result-date');
         const resSub = document.getElementById('bd-result-sub');
-        const valBanner = document.getElementById('bd-val-banner');
         const copyBtn = document.getElementById('bd-copy-btn');
-        if (!codeEl || !catEl || !resBox || !resDate || !resSub || !valBanner) return;
+        if (!codeEl || !catEl || !resBox || !resDate || !resSub) return;
 
         const code = codeEl.value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3);
         if (codeEl.value !== code) codeEl.value = code;
@@ -553,9 +582,7 @@
         if (code.length < 3) {
             resBox.className = 'bd-result-box';
             resDate.textContent = '— — —';
-            resSub.textContent = code.length === 0 ? 'Enter a 3-character batch code to decode' : `Enter ${3 - code.length} more character(s)`;
-            valBanner.className = 'bd-val-banner';
-            valBanner.textContent = '';
+            resSub.textContent = code.length === 0 ? 'Enter a 3-character batch code' : `Enter ${3 - code.length} more character(s)`;
             if (copyBtn) copyBtn.disabled = true;
             updateBreakdown(code, baseYear, null);
             return;
@@ -567,10 +594,9 @@
 
         if (decoded.error) {
             resBox.className = 'bd-result-box invalid';
+            animateResultBox(resBox);
             resDate.textContent = 'Invalid Code';
             resSub.textContent = decoded.error;
-            valBanner.className = 'bd-val-banner invalid';
-            valBanner.textContent = 'Error: ' + decoded.error;
             if (copyBtn) copyBtn.disabled = true;
             return;
         }
@@ -579,35 +605,13 @@
         const ds = dt.toLocaleDateString('en-GB').replace(/\//g, '-');
         const longStr = `${String(dt.getDate()).padStart(2, '0')} ${MONTH_NAMES[dt.getMonth()]} ${dt.getFullYear()}`;
         resBox.className = 'bd-result-box valid';
+        animateResultBox(resBox);
         resDate.textContent = ds;
         resSub.textContent = longStr;
         if (copyBtn) copyBtn.disabled = false;
 
         if (recordHistory) {
             pushHistory(code, baseYear, ds);
-        }
-
-        if (claimDateEl && claimDateEl.value) {
-            const parts = claimDateEl.value.split('-');
-            const claimDate = parts.length === 3
-                ? new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]))
-                : new Date(claimDateEl.value);
-            const validation = decoder.validate(dt, claimDate);
-            if (validation) {
-                const diffDays = Math.round((claimDate.getTime() - dt.getTime()) / (1000 * 60 * 60 * 24));
-                const ageNote = diffDays >= 0 ? ` (${diffDays} day${diffDays === 1 ? '' : 's'} before claim date)` : '';
-                valBanner.className = `bd-val-banner ${validation.status}`;
-                valBanner.textContent = (validation.status === 'valid' ? '' : 'Error: ') + validation.message + ageNote;
-                if (validation.status === 'invalid') {
-                    resBox.className = 'bd-result-box invalid';
-                }
-            } else {
-                valBanner.className = 'bd-val-banner';
-                valBanner.textContent = '';
-            }
-        } else {
-            valBanner.className = 'bd-val-banner';
-            valBanner.textContent = '';
         }
     }
 
@@ -639,81 +643,68 @@
                     </div>
                     <div class="bd-ref-item">
                         <b>2nd Char · Month</b>
-                        A=Jan, B=Feb, C=Mar, D=Apr, E=May, F=Jun, G=Jul, H=Aug, I=Sep, J=Oct, K=Nov, L=Dec
+                        A=Jan … L=Dec
                     </div>
                     <div class="bd-ref-item">
                         <b>3rd Char · Day</b>
-                        A=01 … Z=26, 1=27, 2=28, 3=29, 4=30, 5=31
+                        A=01 … Z=26, 1=27 … 5=31
                     </div>
                 </div>
 
-                <div class="bd-grid">
-                    <div class="bd-panel">
-                        <span class="bd-panel-label">Input</span>
-
-                        <div class="bd-field">
-                            <label for="bd-category">Category</label>
-                            <select id="bd-category" class="bd-select">
-                                <option value="2005">Main (A = 2005)</option>
-                                <option value="2019">Cooling Coil (A = 2019)</option>
-                            </select>
-                        </div>
-
-                        <div class="bd-field">
-                            <label for="bd-code-input">Batch Code (Physical)</label>
-                            <input type="text" id="bd-code-input" class="bd-input bd-code-input" placeholder="e.g. AFE" maxlength="3" autocomplete="off" autocapitalize="characters" spellcheck="false">
-                            <span class="bd-hint">Type a 3-character code (Year · Month · Day) to decode instantly.</span>
-                        </div>
-
-                        <div class="bd-field">
-                            <label for="bd-claim-date">Claim Table Date <span style="font-weight:500;color:var(--text-muted);">(optional, for 6-month check)</span></label>
-                            <div style="display:flex;gap:8px;align-items:center;">
-                                <input type="date" id="bd-claim-date" class="bd-input" style="flex:1;min-width:0;">
-                                <button type="button" class="bd-btn-sm" id="bd-today-btn" style="height:44px;padding:0 14px;border-radius:12px;">Today</button>
+                <div class="bd-inputs-grid">
+                    <div class="bd-field">
+                        <label>Category</label>
+                        <div class="custom-select-wrapper bd-cat-dropdown has-value" id="bd-category-wrap">
+                            <input type="hidden" id="bd-category" value="2005">
+                            <div class="custom-select-trigger" tabindex="0" title="Select category">
+                                <span class="trigger-text">Main (A = 2005)</span>
+                                <svg class="arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
                             </div>
-                        </div>
-
-                        <div class="bd-actions">
-                            <button type="button" class="btn primary" id="bd-decode-btn">Decode</button>
-                            <button type="button" class="btn" id="bd-copy-btn" disabled>Copy Date</button>
-                            <button type="button" class="btn" id="bd-clear-btn">Clear</button>
-                        </div>
-                    </div>
-
-                    <div class="bd-panel">
-                        <span class="bd-panel-label">Decoded Result</span>
-
-                        <div class="bd-result-box" id="bd-result-box">
-                            <div class="bd-result-date" id="bd-result-date">— — —</div>
-                            <div class="bd-result-sub" id="bd-result-sub">Enter a 3-character batch code to decode</div>
-                        </div>
-
-                        <div class="bd-val-banner" id="bd-val-banner"></div>
-
-                        <div class="bd-breakdown">
-                            <div class="bd-chip">
-                                <span class="bd-chip-role">Year</span>
-                                <span class="bd-chip-char" id="bd-chip-y-char">—</span>
-                                <span class="bd-chip-val" id="bd-chip-y-val">A=2005</span>
-                            </div>
-                            <div class="bd-chip">
-                                <span class="bd-chip-role">Month</span>
-                                <span class="bd-chip-char" id="bd-chip-m-char">—</span>
-                                <span class="bd-chip-val" id="bd-chip-m-val">A–L</span>
-                            </div>
-                            <div class="bd-chip">
-                                <span class="bd-chip-role">Day</span>
-                                <span class="bd-chip-char" id="bd-chip-d-char">—</span>
-                                <span class="bd-chip-val" id="bd-chip-d-val">A–Z, 1–5</span>
+                            <div class="custom-options">
+                                ${CATEGORIES.map((c, idx) => `<div class="custom-option${idx === 0 ? ' selected' : ''}" data-value="${escapeHtml(c.value)}"><span class="opt-text">${escapeHtml(c.label)}</span></div>`).join('')}
                             </div>
                         </div>
                     </div>
+
+                    <div class="bd-field">
+                        <label for="bd-code-input">Batch Code</label>
+                        <input type="text" id="bd-code-input" class="bd-code-input" placeholder="AFE" maxlength="3" autocomplete="off" autocapitalize="characters" spellcheck="false">
+                    </div>
+                </div>
+
+                <div class="bd-result-box" id="bd-result-box">
+                    <div class="bd-result-date" id="bd-result-date">— — —</div>
+                    <div class="bd-result-sub" id="bd-result-sub">Enter a 3-character batch code</div>
+                </div>
+
+                <div class="bd-breakdown">
+                    <div class="bd-chip">
+                        <span class="bd-chip-role">Year</span>
+                        <span class="bd-chip-char" id="bd-chip-y-char">—</span>
+                        <span class="bd-chip-val" id="bd-chip-y-val">A=2005</span>
+                    </div>
+                    <div class="bd-chip">
+                        <span class="bd-chip-role">Month</span>
+                        <span class="bd-chip-char" id="bd-chip-m-char">—</span>
+                        <span class="bd-chip-val" id="bd-chip-m-val">A–L</span>
+                    </div>
+                    <div class="bd-chip">
+                        <span class="bd-chip-role">Day</span>
+                        <span class="bd-chip-char" id="bd-chip-d-char">—</span>
+                        <span class="bd-chip-val" id="bd-chip-d-val">A–Z, 1–5</span>
+                    </div>
+                </div>
+
+                <div class="bd-actions">
+                    <button type="button" class="btn primary" id="bd-decode-btn">Decode</button>
+                    <button type="button" class="btn" id="bd-copy-btn" disabled>Copy Date</button>
+                    <button type="button" class="btn" id="bd-clear-btn">Clear</button>
                 </div>
 
                 <div class="bd-history-section">
                     <div class="bd-history-head">
-                        <span class="bd-panel-label">Recent Decodes</span>
-                        <button type="button" class="bd-btn-sm" id="bd-clear-history-btn" style="display:none;padding:4px 10px;font-size:0.72rem;">Clear History</button>
+                        <span class="bd-section-label">Recent Decodes</span>
+                        <button type="button" class="bd-btn-sm" id="bd-clear-history-btn" style="display:none;padding:3px 10px;font-size:0.7rem;">Clear</button>
                     </div>
                     <div class="bd-history-list" id="bd-history-list"></div>
                 </div>
@@ -727,9 +718,7 @@
 
     function bindEvents() {
         const codeEl = document.getElementById('bd-code-input');
-        const catEl = document.getElementById('bd-category');
-        const claimDateEl = document.getElementById('bd-claim-date');
-        const todayBtn = document.getElementById('bd-today-btn');
+        const catWrap = document.getElementById('bd-category-wrap');
         const decodeBtn = document.getElementById('bd-decode-btn');
         const copyBtn = document.getElementById('bd-copy-btn');
         const clearBtn = document.getElementById('bd-clear-btn');
@@ -737,6 +726,15 @@
         const refBox = document.getElementById('bd-ref-box');
         const clearHistBtn = document.getElementById('bd-clear-history-btn');
 
+        if (catWrap) {
+            catWrap.querySelectorAll('.custom-option').forEach(opt => {
+                opt.addEventListener('click', () => {
+                    const val = opt.getAttribute('data-value') || '2005';
+                    setCategoryValue(val);
+                    updateDecode(false);
+                });
+            });
+        }
         if (codeEl) {
             codeEl.addEventListener('input', () => updateDecode(codeEl.value.trim().length === 3));
             codeEl.addEventListener('keydown', (e) => {
@@ -744,14 +742,6 @@
                     e.preventDefault();
                     updateDecode(true);
                 }
-            });
-        }
-        if (catEl) catEl.addEventListener('change', () => updateDecode(false));
-        if (claimDateEl) claimDateEl.addEventListener('change', () => updateDecode(false));
-        if (todayBtn) {
-            todayBtn.addEventListener('click', () => {
-                if (claimDateEl) claimDateEl.value = formatIsoToday();
-                updateDecode(false);
             });
         }
         if (decodeBtn) decodeBtn.addEventListener('click', () => updateDecode(true));
@@ -773,7 +763,6 @@
         if (clearBtn) {
             clearBtn.addEventListener('click', () => {
                 if (codeEl) codeEl.value = '';
-                if (claimDateEl) claimDateEl.value = '';
                 updateDecode(false);
                 if (codeEl) codeEl.focus();
             });
@@ -818,7 +807,7 @@
 
     return {
         name: 'BatchDecoderScreen',
-        version: '1.0.0',
+        version: '1.0.1',
         init,
         open,
         decode: fallbackDecode,
