@@ -16,7 +16,7 @@
     const CSS = `
     .np-kb-wrap { position:relative; display:flex; align-items:stretch; width:100%; min-width:0; flex:1 1 auto; --np-key-size:22px; --np-key-inset:4px; }
     .np-kb-wrap > :is(input,textarea):not(.np-date-picker) { min-width:0; flex:1 1 0; width:100% !important; box-sizing:border-box; margin-bottom:0 !important; padding-inline-end:calc(var(--np-key-size) + 2 * var(--np-key-inset)) !important; }
-    .np-kb-wrap:has(> .np-date-button) > input:not(.np-date-picker) { padding-inline-end:calc(2 * var(--np-key-size) + 3 * var(--np-key-inset)) !important; }
+    .np-kb-wrap:has(> .np-date-button) > input:not(.np-date-picker) { padding-inline-end:calc(var(--np-key-size) + 2 * var(--np-key-inset)) !important; cursor:pointer; }
     .np-kb-btn, .np-date-button { position:absolute; inset-inline-end:var(--np-key-inset); top:50%; transform:translateY(-50%); width:var(--np-key-size); height:var(--np-key-size); min-width:0; min-height:0 !important; box-sizing:border-box; border-radius:6px; display:inline-flex;
         align-items:center; justify-content:center; border:1px solid var(--border); background:var(--surface);
         color:var(--text-muted); padding:0; cursor:pointer; transition:background .18s, border-color .18s, color .18s; }
@@ -24,8 +24,8 @@
     .np-kb-btn svg, .np-date-button svg { flex-shrink:0; width:12px; height:12px; }
     .np-kb-wrap:has(> :disabled) > .np-kb-btn,
     .np-kb-wrap:has(> :disabled) > .np-date-button { display:none !important; }
-    .np-kb-wrap:has(> :disabled) > :is(input,textarea):not(.np-date-picker) { padding-inline-end:6px !important; }
-    .np-date-button { inset-inline-end:calc(var(--np-key-size) + 2 * var(--np-key-inset)); border-radius:9999px; }
+    .np-kb-wrap:has(> :disabled) > :is(input,textarea):not(.np-date-picker) { padding-inline-end:6px !important; cursor:default; }
+    .np-date-button { inset-inline-end:var(--np-key-inset); border-radius:9999px; }
     .np-date-picker { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; min-width:0; padding:0; }
     .np-date-picker::-webkit-calendar-picker-indicator { position:absolute; inset:0; width:100%; height:100%; cursor:pointer; }
     .np-date-button:focus-within { outline:2px solid var(--accent); outline-offset:-2px; }
@@ -263,20 +263,25 @@
         input.placeholder = 'YYYY-MM-DD';
         input.value = initial;
         input.maxLength = 10;
+        input.readOnly = true;
+        input.setAttribute('inputmode', 'none');
         const labelText = input.labels?.[0]?.textContent || 'field';
+        const openCal = (e) => {
+            if (input.disabled) return;
+            if (e && e.preventDefault) e.preventDefault();
+            if (e && e.stopPropagation) e.stopPropagation();
+            if (typeof window.waOpenCalFor === 'function') {
+                window.waOpenCalFor(input);
+            }
+        };
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'np-date-button';
         button.title = `Choose date for ${labelText}`;
         button.setAttribute('aria-label', `Choose date for ${labelText}`);
         button.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/></svg>';
-        button.addEventListener('click', (e) => {
-            if (e && e.preventDefault) e.preventDefault();
-            if (e && e.stopPropagation) e.stopPropagation();
-            if (typeof window.waOpenCalFor === 'function') {
-                window.waOpenCalFor(input);
-            }
-        });
+        button.addEventListener('click', openCal);
+        input.addEventListener('click', openCal);
         input.addEventListener('blur', () => {
             const value = Search.normalizeDate(input.value);
             if (value !== null && value !== input.value) {
@@ -306,7 +311,10 @@
             wrap.className = 'np-kb-wrap';
             input.before(wrap);
             wrap.appendChild(input);
-            if (date) addDatePicker(input, wrap);
+            if (date) {
+                addDatePicker(input, wrap);
+                return;
+            }
 
             const button = document.createElement('button');
             button.type = 'button';

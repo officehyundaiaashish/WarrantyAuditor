@@ -39,7 +39,7 @@ assert.ok(!/\.np-table-wrap\s*\{\s*display:\s*none/.test(portal));
 assert.ok(portal.includes('overscroll-behavior-inline: contain'));
 assert.ok(ui.includes('.np-kb-wrap { position:relative'));
 assert.ok(ui.includes('inset-inline-end:var(--np-key-inset); top:50%'));
-assert.ok(ui.includes('padding-inline-end:calc(2 * var(--np-key-size)'));
+assert.ok(ui.includes('padding-inline-end:calc(var(--np-key-size) + 2 * var(--np-key-inset))'));
 
 const elements = new Map();
 function element(tag, id = '', type = 'text', value = '') {
@@ -89,8 +89,9 @@ vm.runInContext(ui, context);
 context.NdmsPortalUI.mountInputs(container);
 assert.equal(vin.dataset.kbMode, 'text');
 assert.equal(amount.dataset.kbMode, 'numeric');
-assert.equal(date.dataset.kbMode, 'numeric');
+assert.equal(date.readOnly, true);
 assert.equal(date.value, '2026-12-24');
+assert.equal(date.wrap.children.length, 2);
 const dateBtn = date.wrap.children[1];
 assert.equal(dateBtn.tagName, 'BUTTON');
 assert.equal(dateBtn.className, 'np-date-button');
