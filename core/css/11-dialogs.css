@@ -1,0 +1,914 @@
+/* ══════════════════════════════════════════════════════════════════════════
+           DEPT 11 — DIALOGS, MODALS, SHEETS & OVERLAYS
+           Scope: #app-dialog, .modal*, #audit-modal, #fb-* backup modal, #user-sheet, backdrops
+           Rules: 154
+           ══════════════════════════════════════════════════════════════════════════ */
+        /* ─── Firebase Backup & Restore Summary Modal (Responsive PC & Mobile) ─── */
+        #fb-summary-modal .modal-dialog {
+            width: calc(100vw - 20px);
+            max-width: 640px;
+            max-height: 88dvh;
+            border-radius: 20px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .fb-sum-body {
+            padding: 14px 16px;
+            overflow-y: auto;
+            overflow-x: hidden;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            overscroll-behavior: contain;
+        }
+        .fb-meta-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 8px;
+        }
+        .fb-meta-box {
+            padding: 8px 10px;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            background: var(--bg-base);
+            min-width: 0;
+        }
+        .fb-meta-lbl {
+            font-size: 0.64rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: var(--text-muted);
+        }
+        .fb-meta-val {
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: var(--text-main);
+            margin-top: 2px;
+            overflow-wrap: anywhere;
+        }
+        .fb-sec-title {
+            font-size: 0.72rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: var(--text-muted);
+            margin-bottom: 6px;
+        }
+        .fb-cat-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 7px;
+        }
+        .fb-cat-card {
+            padding: 8px 10px;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            min-width: 0;
+        }
+        .fb-cat-card .fb-cat-n { font-size: 1rem; font-weight: 800; color: var(--primary); }
+        .fb-cat-card .fb-cat-k { font-size: 0.66rem; font-weight: 600; color: var(--text-muted); }
+        .fb-tbl-wrap {
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            overflow: hidden;
+            background: var(--surface);
+        }
+        .fb-tbl {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.74rem;
+        }
+        .fb-tbl th {
+            text-align: left;
+            padding: 7px 10px;
+            font-size: 0.66rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            color: var(--text-muted);
+            background: var(--bg-base);
+            border-bottom: 1px solid var(--border);
+        }
+        .fb-tbl td {
+            padding: 6px 10px;
+            border-bottom: 1px solid var(--border);
+            color: var(--text-main);
+            overflow-wrap: anywhere;
+        }
+        .fb-tbl tr:last-child td { border-bottom: 0; }
+        .fb-tbl .r { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+        .fb-diff-list { display: flex; flex-direction: column; gap: 5px; }
+        .fb-diff-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 6px 10px;
+            border-radius: 10px;
+            border: 1px solid var(--border);
+            background: var(--bg-base);
+            font-size: 0.73rem;
+        }
+        .fb-pill {
+            font-size: 0.62rem;
+            font-weight: 800;
+            padding: 2px 8px;
+            border-radius: 999px;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+        .fb-pill.add { background: rgba(16, 185, 129, 0.14); color: var(--success); }
+        .fb-pill.rep { background: rgba(245, 158, 11, 0.16); color: var(--warning); }
+        .fb-pill.keep { background: rgba(100, 116, 139, 0.14); color: var(--text-muted); }
+        .fb-pill.safe { background: rgba(26, 115, 232, 0.14); color: var(--primary); }
+        .fb-safety-note {
+            padding: 9px 12px;
+            border-radius: 12px;
+            border: 1px solid color-mix(in srgb, var(--primary) 30%, transparent);
+            background: color-mix(in srgb, var(--primary) 8%, transparent);
+            font-size: 0.74rem;
+            line-height: 1.45;
+            color: var(--text-main);
+        }
+        .fb-sum-foot {
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+            padding: 10px 16px;
+            border-top: 1px solid var(--border);
+            background: var(--bg-base);
+            flex-shrink: 0;
+        }
+        .fb-ver-card {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 9px 11px;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            background: var(--surface);
+            margin-top: 7px;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+        .fb-ver-card:hover {
+            border-color: color-mix(in srgb, var(--primary) 40%, var(--border));
+        }
+        .fb-ver-actions {
+            display: flex;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+        #audit-modal.modal-backdrop.active > .modal-dialog {
+            animation: iosSheetIn 0.34s cubic-bezier(0.32, 0.72, 0, 1) both !important;
+        }
+        #audit-modal.modal-backdrop.active.is-closing > .modal-dialog {
+            animation: iosSheetOut 0.22s cubic-bezier(0.32, 0, 0.67, 0) forwards !important;
+        }
+        #audit-modal.side-panel.active > .modal-dialog {
+            animation: iosSideIn 0.32s cubic-bezier(0.32, 0.72, 0, 1) both !important;
+        }
+        #audit-modal.side-panel.is-closing > .modal-dialog {
+            animation: iosSideOut 0.2s cubic-bezier(0.32, 0, 0.67, 0) forwards !important;
+        }
+        /* ─── Firebase Backup & Restore Summary Modal (Responsive PC & Mobile) ─── */
+        #fb-summary-modal .modal-dialog {
+            width: calc(100vw - 20px);
+            max-width: 640px;
+            max-height: 88dvh;
+            border-radius: 20px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .fb-sum-body {
+            padding: 14px 16px;
+            overflow-y: auto;
+            overflow-x: hidden;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            overscroll-behavior: contain;
+        }
+        .fb-meta-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 8px;
+        }
+        .fb-meta-box {
+            padding: 8px 10px;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            background: var(--bg-base);
+            min-width: 0;
+        }
+        .fb-meta-lbl {
+            font-size: 0.64rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: var(--text-muted);
+        }
+        .fb-meta-val {
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: var(--text-main);
+            margin-top: 2px;
+            overflow-wrap: anywhere;
+        }
+        .fb-sec-title {
+            font-size: 0.72rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: var(--text-muted);
+            margin-bottom: 6px;
+        }
+        .fb-cat-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 7px;
+        }
+        .fb-cat-card {
+            padding: 8px 10px;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            min-width: 0;
+        }
+        .fb-cat-card .fb-cat-n { font-size: 1rem; font-weight: 800; color: var(--primary); }
+        .fb-cat-card .fb-cat-k { font-size: 0.66rem; font-weight: 600; color: var(--text-muted); }
+        .fb-tbl-wrap {
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            overflow: hidden;
+            background: var(--surface);
+        }
+        .fb-tbl {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.74rem;
+        }
+        .fb-tbl th {
+            text-align: left;
+            padding: 7px 10px;
+            font-size: 0.66rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            color: var(--text-muted);
+            background: var(--bg-base);
+            border-bottom: 1px solid var(--border);
+        }
+        .fb-tbl td {
+            padding: 6px 10px;
+            border-bottom: 1px solid var(--border);
+            color: var(--text-main);
+            overflow-wrap: anywhere;
+        }
+        .fb-tbl tr:last-child td { border-bottom: 0; }
+        .fb-tbl .r { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+        .fb-diff-list { display: flex; flex-direction: column; gap: 5px; }
+        .fb-diff-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 6px 10px;
+            border-radius: 10px;
+            border: 1px solid var(--border);
+            background: var(--bg-base);
+            font-size: 0.73rem;
+        }
+        .fb-pill {
+            font-size: 0.62rem;
+            font-weight: 800;
+            padding: 2px 8px;
+            border-radius: 999px;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+        .fb-pill.add { background: rgba(16, 185, 129, 0.14); color: var(--success); }
+        .fb-pill.rep { background: rgba(245, 158, 11, 0.16); color: var(--warning); }
+        .fb-pill.keep { background: rgba(100, 116, 139, 0.14); color: var(--text-muted); }
+        .fb-pill.safe { background: rgba(26, 115, 232, 0.14); color: var(--primary); }
+        .fb-safety-note {
+            padding: 9px 12px;
+            border-radius: 12px;
+            border: 1px solid color-mix(in srgb, var(--primary) 30%, transparent);
+            background: color-mix(in srgb, var(--primary) 8%, transparent);
+            font-size: 0.74rem;
+            line-height: 1.45;
+            color: var(--text-main);
+        }
+        .fb-sum-foot {
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+            padding: 10px 16px;
+            border-top: 1px solid var(--border);
+            background: var(--bg-base);
+            flex-shrink: 0;
+        }
+        .fb-ver-card {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 9px 11px;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            background: var(--surface);
+            margin-top: 7px;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+        .fb-ver-card:hover {
+            border-color: color-mix(in srgb, var(--primary) 40%, var(--border));
+        }
+        .fb-ver-actions {
+            display: flex;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+        .modal-header {
+            padding: 24px 20px;
+            background: linear-gradient(135deg, var(--surface) 0%, var(--bg-base) 100%);
+            border-bottom: 1px solid var(--border);
+            position: relative;
+            overflow: hidden;
+        }
+        .modal-header::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 3px;
+            background: linear-gradient(90deg, var(--primary) 0%, var(--accent) 100%);
+            opacity: 0.8;
+        }
+        /* Modals */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background-color: var(--modal-overlay);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.25s ease;
+            backdrop-filter: blur(5px);
+        }
+        .modal-backdrop.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        .modal-dialog {
+            width: 100%;
+            max-width: 440px;
+            max-height: 90vh;
+            display: flex;
+            flex-direction: column;
+            margin: 16px;
+            background: var(--surface);
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.3);
+            transform: scale(0.95);
+            transition: transform 1.4s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .modal-backdrop.active .modal-dialog {
+            transform: scale(1);
+        }
+        .modal-header {
+            padding: 20px;
+            border-bottom: 1px solid var(--border);
+            background: var(--bg-base);
+        }
+        .modal-body {
+            padding: 20px;
+            overflow-y: auto;
+            flex: 1;
+        }
+        /* --- COMPACT AUDIT ENTRY MODAL OVERRIDES --- */
+        #audit-modal .modal-dialog {
+            width: calc(100vw - 16px);
+            max-width: 720px;
+            max-height: 90dvh;
+            margin: 8px auto;
+            border-radius: 14px;
+            box-sizing: border-box;
+        }
+        #audit-modal .modal-header {
+            padding: 8px 14px;
+        }
+        #audit-modal .modal-body {
+            padding: 8px 14px;
+        }
+        #audit-modal .modal-columns-wrapper {
+            display: flex;
+            gap: 16px;
+            width: 100%;
+        }
+        #audit-modal .modal-column {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+        #audit-modal .all-details-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px 12px;
+            padding: 8px 12px;
+            margin-bottom: 12px;
+        }
+        #audit-modal label {
+            margin-bottom: 3px;
+            font-size: 0.72rem;
+        }
+        #audit-modal .input {
+            padding: 8px 12px !important;
+            font-size: 0.85rem !important;
+            margin-bottom: 10px !important;
+            border-radius: 8px !important;
+        }
+        #audit-modal .custom-select-wrapper {
+            margin-bottom: 10px !important;
+        }
+        #audit-modal .custom-select-trigger {
+            padding: 8px 12px !important;
+            font-size: 0.85rem !important;
+            border-radius: 8px !important;
+        }
+        #audit-modal #modal-batch-section,
+        #audit-modal #modal-suspense-box {
+            padding: 10px 12px !important;
+            margin-top: 10px !important;
+            margin-bottom: 10px !important;
+            border-radius: 8px !important;
+        }
+        #audit-modal .grid-2 {
+            margin-top: 10px !important;
+            gap: 8px !important;
+        }
+        #audit-modal .btn {
+            padding: 8px 12px !important;
+            font-size: 0.85rem !important;
+            min-height: 50px !important;
+            border-radius: 9999px !important;
+        }
+        /* 20/24. Shortcut help overlay */
+        #shortcut-overlay {
+            position: fixed;
+            inset: 0;
+            background: var(--modal-overlay);
+            z-index: 2000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s ease;
+            backdrop-filter: blur(4px);
+        }
+        #shortcut-overlay.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        #shortcut-overlay .so-dialog {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 28px;
+            width: 100%;
+            max-width: 520px;
+            margin: 16px;
+            max-height: 85vh;
+            overflow-y: auto;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.3);
+        }
+        /* ═══════════════════════════════════════════════════════ââ€¢
+           § 3 — DROPDOWN POPUP MENU
+           ═══════════════════════════════════════════════════════ââ€¢ */
+        #user-sheet-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 9998;
+        }
+        #user-sheet {
+            display: none;
+            position: fixed;
+            top: 60px;
+            right: 16px;
+            z-index: 9999;
+            background: rgba(255, 255, 255, 0.92);
+            backdrop-filter: blur(22px) saturate(180%);
+            -webkit-backdrop-filter: blur(22px) saturate(180%);
+            border: 1px solid var(--border);
+            border-radius: 18px;
+            padding: 6px;
+            box-shadow: 0 20px 44px -8px rgba(15, 23, 42, 0.2), 0 4px 14px -2px rgba(15, 23, 42, 0.08);
+            width: 260px;
+            max-height: calc(100dvh - 72px);
+            overflow-x: hidden;
+            overflow-y: auto;
+            overscroll-behavior: contain;
+            scrollbar-width: thin;
+            transform-origin: top right;
+            transform: scale(0.92) translateY(-8px);
+            opacity: 0;
+            transition:
+                transform 0.24s cubic-bezier(0.16, 1, 0.3, 1),
+                opacity 0.18s ease;
+            will-change: transform, opacity;
+        }
+        #user-sheet .dp-item {
+            border-radius: 11px;
+            transition: background-color 0.18s ease, transform 0.15s ease;
+        }
+        #user-sheet .dp-item:hover {
+            transform: translateX(2px);
+        }
+        #user-sheet .dp-item:active {
+            transform: scale(0.98);
+        }
+        [data-theme="dark"] #user-sheet {
+            background: rgba(21, 30, 50, 0.94);
+            box-shadow: 0 18px 44px -6px rgba(0, 0, 0, 0.65);
+        }
+        #user-sheet.active {
+            transform: scale(1) translateY(0);
+            opacity: 1;
+        }
+        .dp-user-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 14px 14px 12px;
+            border-bottom: 1px solid var(--border);
+        }
+        .dp-avatar {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1rem;
+            font-weight: 800;
+            color: #fff;
+            flex-shrink: 0;
+            box-shadow: 0 2px 8px rgba(99, 102, 241, 0.35);
+        }
+        .dp-name {
+            font-size: 0.85rem;
+            font-weight: 800;
+            color: var(--text-main);
+            line-height: 1.2;
+        }
+        .dp-email {
+            font-size: 0.68rem;
+            color: var(--text-muted);
+            margin-top: 2px;
+            font-family: monospace;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 160px;
+        }
+        .dp-item {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            width: 100%;
+            padding: 6px 9px;
+            border: none;
+            border-radius: 11px;
+            margin-bottom: 1px;
+            background: transparent;
+            cursor: pointer;
+            text-align: left;
+            -webkit-tap-highlight-color: transparent;
+            transition: background 0.2s ease, transform 0.2s ease;
+        }
+        .dp-item:hover {
+            background: rgba(26, 115, 232, 0.08);
+        }
+        .dp-item:active {
+            background: rgba(26, 115, 232, 0.14);
+            transform: scale(0.98);
+        }
+        .dp-icon {
+            width: 28px;
+            height: 28px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .dp-label {
+            font-size: 0.79rem;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+        .dp-divider {
+            height: 1px;
+            background: var(--border);
+            margin: 2px 0;
+        }
+        .dp-item.dp-disabled {
+            opacity: 0.35;
+            cursor: not-allowed;
+            pointer-events: none;
+        }
+        /* --- PERFORMANCE & CALM TRANSITION OVERRIDES --- */
+        .modal-backdrop,
+        #shortcut-overlay {
+            backdrop-filter: none !important;
+            -webkit-backdrop-filter: none !important;
+        }
+        /* Crisp transitions for form controls & menus */
+        input,
+        select,
+        textarea,
+        .input,
+        .custom-select-trigger,
+        .modal-dialog,
+        .drawer,
+        .toggle-switch,
+        .custom-options,
+        .detail-item {
+            transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease !important;
+        }
+        /* Ensure dialog alerts display in front of modals, and floating widgets sit above dialogs */
+        #app-dialog {
+            z-index: 999999 !important;
+        }
+        .modal-backdrop.active .modal-dialog {
+            transition: transform 0.32s cubic-bezier(0.34, 1.35, 0.64, 1) !important;
+        }
+        #dialog-input, #dash-search, #search-claim, #new-code-id, #fc-search, #sc-search, #archive-search-input {
+            margin-bottom: 0 !important;
+        }
+        /* Audit modal Save / Clear Marking action row — clean & equal on PC and mobile */
+        .audit-modal-actions {
+            display: grid !important;
+            grid-template-columns: 1fr 1fr !important;
+            gap: 10px !important;
+            margin-top: 16px !important;
+            padding-top: 12px !important;
+            border-top: 1px solid var(--border) !important;
+            align-items: center !important;
+        }
+        .audit-modal-actions > button {
+            width: 100% !important;
+            height: 44px !important;
+            min-height: 44px !important;
+            padding: 0 14px !important;
+            margin: 0 !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            gap: 7px !important;
+            font-size: 0.82rem !important;
+            font-weight: 700 !important;
+            white-space: nowrap !important;
+            box-sizing: border-box !important;
+        }
+        /* Google Material 3 pill-rounded buttons globally */
+        button:not([onclick*="toggleKeyboardMode"]):not(.mp-yr-btn):not(.wa-cal-day),
+        .btn,
+        .ws-btn,
+        .archive-btn,
+        .mr-btn,
+        .modal-close-btn,
+        .pagination button,
+        #revision-audit-container button,
+        .fc-btn,
+        .sc-btn,
+        .nc-btn {
+            border-radius: 9999px !important;
+        }
+        .ps-side-backdrop.open {
+            animation: fadeIn 0.28s var(--ios-spring-soft) both;
+        }
+        #app-dialog .modal-content,
+        .modal-dialog {
+            animation: iosSheetSpring 0.36s var(--ios-spring-pop) both;
+        }
+        /* Fast, ultra-smooth open/close animations for modals, dialogs & overlays */
+        .modal-backdrop {
+            transition: opacity 0.16s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.16s ease !important;
+        }
+        .modal-backdrop .modal-dialog {
+            transform: scale(0.95) translateY(14px);
+            opacity: 0;
+        }
+        .modal-backdrop.active > .modal-dialog {
+            transition: none !important;
+            opacity: 1;
+        }
+        .modal-backdrop.active {
+            animation: fadeIn 0.18s ease both;
+        }
+        .modal-backdrop.active.is-closing {
+            animation: fadeOut 0.16s ease forwards !important;
+            pointer-events: none !important;
+        }
+        .modal-backdrop.active > .modal-dialog,
+        #app-dialog.active > .dialog-box {
+            animation: uiModalIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) both !important;
+        }
+        .modal-backdrop.active.is-closing > .modal-dialog,
+        #app-dialog.active.is-closing > .dialog-box {
+            animation: uiModalOut 0.16s cubic-bezier(0.4, 0, 1, 1) forwards !important;
+        }
+        /* ─── Firebase Backup & Restore Summary Modal (Responsive PC & Mobile) ─── */
+        #fb-summary-modal .modal-dialog {
+            width: calc(100vw - 20px);
+            max-width: 640px;
+            max-height: 88dvh;
+            border-radius: 20px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .fb-sum-body {
+            padding: 14px 16px;
+            overflow-y: auto;
+            overflow-x: hidden;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            overscroll-behavior: contain;
+        }
+        .fb-meta-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 8px;
+        }
+        .fb-meta-box {
+            padding: 8px 10px;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            background: var(--bg-base);
+            min-width: 0;
+        }
+        .fb-meta-lbl {
+            font-size: 0.64rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: var(--text-muted);
+        }
+        .fb-meta-val {
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: var(--text-main);
+            margin-top: 2px;
+            overflow-wrap: anywhere;
+        }
+        .fb-sec-title {
+            font-size: 0.72rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: var(--text-muted);
+            margin-bottom: 6px;
+        }
+        .fb-cat-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 7px;
+        }
+        .fb-cat-card {
+            padding: 8px 10px;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            min-width: 0;
+        }
+        .fb-cat-card .fb-cat-n { font-size: 1rem; font-weight: 800; color: var(--primary); }
+        .fb-cat-card .fb-cat-k { font-size: 0.66rem; font-weight: 600; color: var(--text-muted); }
+        .fb-tbl-wrap {
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            overflow: hidden;
+            background: var(--surface);
+        }
+        .fb-tbl {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.74rem;
+        }
+        .fb-tbl th {
+            text-align: left;
+            padding: 7px 10px;
+            font-size: 0.66rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            color: var(--text-muted);
+            background: var(--bg-base);
+            border-bottom: 1px solid var(--border);
+        }
+        .fb-tbl td {
+            padding: 6px 10px;
+            border-bottom: 1px solid var(--border);
+            color: var(--text-main);
+            overflow-wrap: anywhere;
+        }
+        .fb-tbl tr:last-child td { border-bottom: 0; }
+        .fb-tbl .r { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+        .fb-diff-list { display: flex; flex-direction: column; gap: 5px; }
+        .fb-diff-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 6px 10px;
+            border-radius: 10px;
+            border: 1px solid var(--border);
+            background: var(--bg-base);
+            font-size: 0.73rem;
+        }
+        .fb-pill {
+            font-size: 0.62rem;
+            font-weight: 800;
+            padding: 2px 8px;
+            border-radius: 999px;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+        .fb-pill.add { background: rgba(16, 185, 129, 0.14); color: var(--success); }
+        .fb-pill.rep { background: rgba(245, 158, 11, 0.16); color: var(--warning); }
+        .fb-pill.keep { background: rgba(100, 116, 139, 0.14); color: var(--text-muted); }
+        .fb-pill.safe { background: rgba(26, 115, 232, 0.14); color: var(--primary); }
+        .fb-safety-note {
+            padding: 9px 12px;
+            border-radius: 12px;
+            border: 1px solid color-mix(in srgb, var(--primary) 30%, transparent);
+            background: color-mix(in srgb, var(--primary) 8%, transparent);
+            font-size: 0.74rem;
+            line-height: 1.45;
+            color: var(--text-main);
+        }
+        .fb-sum-foot {
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+            padding: 10px 16px;
+            border-top: 1px solid var(--border);
+            background: var(--bg-base);
+            flex-shrink: 0;
+        }
+        .fb-ver-card {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 9px 11px;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            background: var(--surface);
+            margin-top: 7px;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+        .fb-ver-card:hover {
+            border-color: color-mix(in srgb, var(--primary) 40%, var(--border));
+        }
+        .fb-ver-actions {
+            display: flex;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+        #audit-modal.modal-backdrop.active > .modal-dialog {
+            animation: iosSheetIn 0.34s cubic-bezier(0.32, 0.72, 0, 1) both !important;
+        }
+        #audit-modal.modal-backdrop.active.is-closing > .modal-dialog {
+            animation: iosSheetOut 0.22s cubic-bezier(0.32, 0, 0.67, 0) forwards !important;
+        }
+        #audit-modal.side-panel.active > .modal-dialog {
+            animation: iosSideIn 0.32s cubic-bezier(0.32, 0.72, 0, 1) both !important;
+        }
+        #audit-modal.side-panel.is-closing > .modal-dialog {
+            animation: iosSideOut 0.2s cubic-bezier(0.32, 0, 0.67, 0) forwards !important;
+        }

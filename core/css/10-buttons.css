@@ -1,0 +1,523 @@
+/* ══════════════════════════════════════════════════════════════════════════
+           DEPT 10 — BUTTONS & INTERACTIVE CONTROLS
+           Scope: Material 3 pills, primary/danger/back/clear/close buttons, toggles, segmented controls
+           Rules: 74
+           ══════════════════════════════════════════════════════════════════════════ */
+        .theme-toggle {
+            border-color: color-mix(in srgb, var(--primary) 20%, var(--border));
+            color: var(--primary);
+        }
+        .btn-label {
+            display: none;
+        }
+        .theme-toggle {
+            height: 36px;
+            width: 36px;
+            border-radius: 9999px;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            box-shadow: 0 1px 2px rgba(60, 64, 67, 0.08);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+            position: relative;
+        }
+        .theme-toggle:hover {
+            border-color: color-mix(in srgb, var(--primary) 45%, transparent);
+            background: color-mix(in srgb, var(--primary) 8%, var(--surface));
+            color: var(--primary);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px color-mix(in srgb, var(--primary) 16%, transparent);
+        }
+        [data-theme="dark"] .theme-toggle {
+            background: rgba(21, 30, 50, 0.85);
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+        }
+        .theme-toggle:hover {
+            border-color: rgba(42, 181, 165, 0.45);
+            background: rgba(42, 181, 165, 0.08);
+            color: var(--primary);
+            transform: translateY(-1px);
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+        }
+        .theme-toggle svg {
+            position: absolute;
+            width: 15px;
+            height: 15px;
+            transition: all 0.4s cubic-bezier(0.68, -0.55, 0.27, 1.55);
+            stroke: var(--text-main);
+            stroke-width: 2;
+            fill: none;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+        /* Accent Color & Gradient Picker (inside #user-sheet) — ultra-compact modern pill UI */
+        .accent-picker-section { padding: 5px 8px 6px; }
+        .accent-picker-head {
+            display: flex; align-items: center; justify-content: space-between; gap: 6px;
+            font-size: 0.67rem; font-weight: 700; color: var(--text-muted); margin-bottom: 5px;
+        }
+        .accent-mode-toggle {
+            display: inline-flex; padding: 2px; border-radius: 999px;
+            background: var(--bg-base); border: 1px solid var(--border); gap: 2px;
+        }
+        .accent-mode-btn {
+            border: 0; background: transparent; color: var(--text-muted);
+            font-size: 0.61rem; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+            cursor: pointer; transition: background 0.16s ease, color 0.16s ease;
+        }
+        .accent-mode-btn.active {
+            background: var(--surface); color: var(--primary);
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+        }
+        .accent-swatch-grid {
+            display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px;
+            padding: 6px; border-radius: 12px;
+            background: var(--bg-base); border: 1px solid var(--border);
+        }
+        .accent-swatch {
+            position: relative; width: 26px; height: 26px; margin: 0 auto;
+            border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.7); padding: 0; cursor: pointer;
+            transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s ease, border-color 0.16s ease;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
+        }
+        [data-theme="dark"] .accent-swatch { border-color: rgba(255, 255, 255, 0.18); }
+        .accent-swatch:hover { transform: scale(1.16); }
+        .accent-swatch:active { transform: scale(0.92); }
+        .accent-swatch.active {
+            border-color: var(--surface);
+            box-shadow: 0 0 0 2px var(--primary), 0 2px 6px rgba(0, 0, 0, 0.2);
+        }
+        .accent-swatch.active::after {
+            content: ''; position: absolute; inset: 0; margin: auto; width: 10px; height: 10px;
+            background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E") center/contain no-repeat;
+        }
+        .accent-active-name {
+            text-align: right; font-size: 0.61rem; font-weight: 700;
+            color: var(--primary); margin-top: 3px;
+        }
+        /* Animated Buttons */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            background-color: var(--surface);
+            color: var(--text-main);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 10px 18px;
+            font-size: 0.88rem;
+            font-weight: 600;
+            letter-spacing: -0.01em;
+            cursor: pointer;
+            width: 100%;
+            margin-bottom: 10px;
+            transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, border-color 0.2s ease, background-color 0.2s ease, filter 0.2s ease;
+            outline: none;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+        }
+        .btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 16px -4px rgba(15, 23, 42, 0.1);
+            border-color: rgba(42, 181, 165, 0.45);
+        }
+        .btn:focus-visible {
+            box-shadow: 0 0 0 3px rgba(42, 181, 165, 0.28);
+        }
+        .btn:active {
+            transform: scale(0.98);
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+        }
+        .btn.primary {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-hover) 100%);
+            color: var(--primary-text);
+            border: none;
+            box-shadow: 0 4px 14px -3px rgba(42, 181, 165, 0.4);
+        }
+        .btn.primary:hover {
+            box-shadow: 0 6px 18px -3px rgba(42, 181, 165, 0.48);
+            filter: brightness(1.04);
+        }
+        [data-theme="dark"] .btn.primary {
+            box-shadow: 0 4px 14px -3px rgba(42, 181, 165, 0.32);
+        }
+        [data-theme="dark"] .btn.primary:hover {
+            box-shadow: 0 6px 18px -3px rgba(42, 181, 165, 0.42);
+        }
+        .btn.danger {
+            color: var(--danger);
+            border-color: rgba(239, 68, 68, 0.3);
+            background-color: rgba(239, 68, 68, 0.05);
+        }
+        .btn.danger:hover {
+            background-color: var(--danger);
+            color: white;
+            border-color: var(--danger);
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+        }
+        .theme-toggle {
+            border-color: color-mix(in srgb, var(--primary) 20%, var(--border));
+            color: var(--primary);
+        }
+        .screen > .flex-between .btn {
+            border-radius: 9999px !important;
+            padding: 7px 16px !important;
+            font-size: 0.78rem !important;
+        }
+        .pagination .btn {
+            border-radius: 9999px !important;
+        }
+        .pagination .btn {
+            width: auto;
+            margin: 0;
+            padding: 8px 16px;
+        }
+        .btn:focus-visible {
+            outline: 2px solid var(--accent);
+            outline-offset: 2px;
+        }
+        .user-actions .btn {
+            width: auto;
+            margin: 0;
+            padding: 6px 12px;
+            font-size: 0.75rem;
+            flex: 1;
+            min-width: 80px;
+        }
+        /* Calm transitions for buttons & interactive tiles */
+        button,
+        .btn,
+        .header-action-btn,
+        .theme-toggle,
+        .menu-card,
+        .stat-card {
+            transition: background-color 0.5s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.5s cubic-bezier(0.22, 1, 0.36, 1), color 0.5s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.5s cubic-bezier(0.22, 1, 0.36, 1), transform 0.5s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.5s cubic-bezier(0.22, 1, 0.36, 1) !important;
+        }
+        .theme-toggle:hover svg { transform: scale(1.1); }
+        .btn:active, .header-action-btn:active, .theme-toggle:active, .ws-btn:active {
+            transform: scale(0.96) !important;
+        }
+        input[type="search"]::-webkit-search-cancel-button,
+        input[type="search"]::-webkit-search-decoration,
+        input[type="search"]::-webkit-search-results-button,
+        input[type="search"]::-webkit-search-results-decoration {
+            -webkit-appearance: none;
+            appearance: none;
+            display: none;
+        }
+        /* Unified Whole-App UI Density System */
+        .density-segmented {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 3px;
+            padding: 3px;
+            border-radius: 10px;
+            background: var(--bg-base);
+            border: 1px solid var(--border);
+        }
+        .density-seg-btn {
+            border: none;
+            background: transparent;
+            color: var(--text-muted);
+            font-size: 0.64rem;
+            font-weight: 700;
+            padding: 5px 4px;
+            border-radius: 7px;
+            cursor: pointer;
+            transition: background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease, transform 0.12s ease;
+            text-align: center;
+            white-space: nowrap;
+        }
+        .density-seg-btn:hover {
+            color: var(--text-main);
+        }
+        .density-seg-btn:active {
+            transform: scale(0.96);
+        }
+        .density-seg-btn.active {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-hover) 100%);
+            color: #ffffff;
+            box-shadow: 0 2px 6px rgba(42, 181, 165, 0.32);
+        }
+        /* Keep ALL Back buttons across every screen a unique, calm dull-slate that never clashes with accent colors */
+        .screen > .flex-between .btn:not(.primary):not(.danger),
+        .nc-wrap > .flex-between #ncBtnBack,
+        .nc-btn-back,
+        .np-back-btn,
+        #npBackBtn,
+        #npBtnBack,
+        #screen-ndms-portal .np-topbar .np-icon-btn:first-child,
+        .btn-main-menu,
+        button[onclick*="showScreen('screen-menu')"] {
+            background: rgba(100, 116, 139, 0.14) !important;
+            border: 1px solid rgba(100, 116, 139, 0.30) !important;
+            color: #334155 !important;
+            font-weight: 700 !important;
+            transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease !important;
+        }
+        .screen > .flex-between .btn:not(.primary):not(.danger):hover:not(:disabled),
+        .nc-wrap > .flex-between #ncBtnBack:hover:not(:disabled),
+        .nc-btn-back:hover:not(:disabled),
+        .np-back-btn:hover:not(:disabled),
+        #npBackBtn:hover:not(:disabled),
+        #npBtnBack:hover:not(:disabled),
+        #screen-ndms-portal .np-topbar .np-icon-btn:first-child:hover:not(:disabled),
+        .btn-main-menu:hover:not(:disabled),
+        button[onclick*="showScreen('screen-menu')"]:hover:not(:disabled) {
+            background: rgba(100, 116, 139, 0.22) !important;
+            border-color: rgba(100, 116, 139, 0.44) !important;
+            color: #1e293b !important;
+        }
+        [data-theme="dark"] .screen > .flex-between .btn:not(.primary):not(.danger),
+        [data-theme="dark"] .nc-wrap > .flex-between #ncBtnBack,
+        [data-theme="dark"] .nc-btn-back,
+        [data-theme="dark"] .np-back-btn,
+        [data-theme="dark"] #npBackBtn,
+        [data-theme="dark"] #npBtnBack,
+        [data-theme="dark"] #screen-ndms-portal .np-topbar .np-icon-btn:first-child,
+        [data-theme="dark"] .btn-main-menu,
+        [data-theme="dark"] button[onclick*="showScreen('screen-menu')"] {
+            background: rgba(148, 163, 184, 0.16) !important;
+            border-color: rgba(148, 163, 184, 0.30) !important;
+            color: #cbd5e1 !important;
+        }
+        [data-theme="dark"] .screen > .flex-between .btn:not(.primary):not(.danger):hover:not(:disabled),
+        [data-theme="dark"] .nc-wrap > .flex-between #ncBtnBack:hover:not(:disabled),
+        [data-theme="dark"] .nc-btn-back:hover:not(:disabled),
+        [data-theme="dark"] .np-back-btn:hover:not(:disabled),
+        [data-theme="dark"] #npBackBtn:hover:not(:disabled),
+        [data-theme="dark"] #npBtnBack:hover:not(:disabled),
+        [data-theme="dark"] #screen-ndms-portal .np-topbar .np-icon-btn:first-child:hover:not(:disabled),
+        [data-theme="dark"] .btn-main-menu:hover:not(:disabled),
+        [data-theme="dark"] button[onclick*="showScreen('screen-menu')"]:hover:not(:disabled) {
+            background: rgba(148, 163, 184, 0.24) !important;
+            border-color: rgba(148, 163, 184, 0.44) !important;
+            color: #f1f5f9 !important;
+        }
+        /* Keep ALL Clear buttons across every screen unmistakably dull red */
+        #sc-clear-filters-btn,
+        #fc-clear-filters-btn,
+        #fc-clear-btn,
+        #ncClearFiltersBtn,
+        #nc-clear-btn,
+        #nc-clear-filters-btn,
+        #archive-clear-btn,
+        #dash-clear-btn,
+        .btn-clear-marking,
+        .np-clear-btn,
+        .np-clear,
+        button[data-veh-act="clear"],
+        button[data-ro-act="clear"],
+        button[data-scr-clear],
+        button[data-wty-clear-prev-ro],
+        #ncSearchClear,
+        button[onclick*="Clear"],
+        button[onclick*="clear"],
+        button[id*="ClearFilters"],
+        button[id*="clear-filter"],
+        button[id$="-clear-btn"] {
+            background: rgba(185, 95, 95, 0.14) !important;
+            border: 1px solid rgba(185, 95, 95, 0.34) !important;
+            color: #8f4747 !important;
+            font-weight: 700 !important;
+            transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.12s ease !important;
+        }
+        #sc-clear-filters-btn:hover:not(:disabled),
+        #fc-clear-filters-btn:hover:not(:disabled),
+        #fc-clear-btn:hover:not(:disabled),
+        #ncClearFiltersBtn:hover:not(:disabled),
+        #nc-clear-btn:hover:not(:disabled),
+        #nc-clear-filters-btn:hover:not(:disabled),
+        #archive-clear-btn:hover:not(:disabled),
+        #dash-clear-btn:hover:not(:disabled),
+        .btn-clear-marking:hover:not(:disabled),
+        .np-clear-btn:hover:not(:disabled),
+        .np-clear:hover:not(:disabled),
+        button[data-veh-act="clear"]:hover:not(:disabled),
+        button[data-ro-act="clear"]:hover:not(:disabled),
+        button[data-scr-clear]:hover:not(:disabled),
+        button[data-wty-clear-prev-ro]:hover:not(:disabled),
+        #ncSearchClear:hover:not(:disabled),
+        button[onclick*="Clear"]:hover:not(:disabled),
+        button[onclick*="clear"]:hover:not(:disabled),
+        button[id*="ClearFilters"]:hover:not(:disabled),
+        button[id*="clear-filter"]:hover:not(:disabled),
+        button[id$="-clear-btn"]:hover:not(:disabled) {
+            background: rgba(185, 95, 95, 0.22) !important;
+            border-color: rgba(185, 95, 95, 0.46) !important;
+            color: #7a3939 !important;
+        }
+        [data-theme="dark"] #sc-clear-filters-btn,
+        [data-theme="dark"] #fc-clear-filters-btn,
+        [data-theme="dark"] #fc-clear-btn,
+        [data-theme="dark"] #ncClearFiltersBtn,
+        [data-theme="dark"] #nc-clear-btn,
+        [data-theme="dark"] #nc-clear-filters-btn,
+        [data-theme="dark"] #archive-clear-btn,
+        [data-theme="dark"] #dash-clear-btn,
+        [data-theme="dark"] .btn-clear-marking,
+        [data-theme="dark"] .np-clear-btn,
+        [data-theme="dark"] .np-clear,
+        [data-theme="dark"] button[data-veh-act="clear"],
+        [data-theme="dark"] button[data-ro-act="clear"],
+        [data-theme="dark"] button[data-scr-clear],
+        [data-theme="dark"] button[data-wty-clear-prev-ro],
+        [data-theme="dark"] #ncSearchClear,
+        [data-theme="dark"] button[onclick*="Clear"],
+        [data-theme="dark"] button[onclick*="clear"],
+        [data-theme="dark"] button[id*="ClearFilters"],
+        [data-theme="dark"] button[id*="clear-filter"],
+        [data-theme="dark"] button[id$="-clear-btn"] {
+            background: rgba(205, 115, 115, 0.16) !important;
+            border-color: rgba(205, 115, 115, 0.34) !important;
+            color: #e6b2b2 !important;
+        }
+        [data-theme="dark"] #sc-clear-filters-btn:hover:not(:disabled),
+        [data-theme="dark"] #fc-clear-filters-btn:hover:not(:disabled),
+        [data-theme="dark"] #fc-clear-btn:hover:not(:disabled),
+        [data-theme="dark"] #ncClearFiltersBtn:hover:not(:disabled),
+        [data-theme="dark"] #nc-clear-btn:hover:not(:disabled),
+        [data-theme="dark"] #nc-clear-filters-btn:hover:not(:disabled),
+        [data-theme="dark"] #archive-clear-btn:hover:not(:disabled),
+        [data-theme="dark"] #dash-clear-btn:hover:not(:disabled),
+        [data-theme="dark"] .btn-clear-marking:hover:not(:disabled),
+        [data-theme="dark"] .np-clear-btn:hover:not(:disabled),
+        [data-theme="dark"] .np-clear:hover:not(:disabled),
+        [data-theme="dark"] button[data-veh-act="clear"]:hover:not(:disabled),
+        [data-theme="dark"] button[data-ro-act="clear"]:hover:not(:disabled),
+        [data-theme="dark"] button[data-scr-clear]:hover:not(:disabled),
+        [data-theme="dark"] button[data-wty-clear-prev-ro]:hover:not(:disabled),
+        [data-theme="dark"] #ncSearchClear:hover:not(:disabled),
+        [data-theme="dark"] button[onclick*="Clear"]:hover:not(:disabled),
+        [data-theme="dark"] button[onclick*="clear"]:hover:not(:disabled),
+        [data-theme="dark"] button[id*="ClearFilters"]:hover:not(:disabled),
+        [data-theme="dark"] button[id*="clear-filter"]:hover:not(:disabled),
+        [data-theme="dark"] button[id$="-clear-btn"]:hover:not(:disabled) {
+            background: rgba(205, 115, 115, 0.26) !important;
+            border-color: rgba(205, 115, 115, 0.48) !important;
+            color: #f2cccc !important;
+        }
+        /* Snappy interactive buttons across Freight Claims & Sublet Claims */
+        #screen-freight-claims .fc-btn-sm,
+        #screen-sublet-claims .sc-btn-sm,
+        #screen-freight-claims button,
+        #screen-sublet-claims button {
+            cursor: pointer !important;
+            pointer-events: auto !important;
+            border-radius: 9999px !important;
+            transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.1s ease, opacity 0.15s ease !important;
+        }
+        /* Unified Material 3 Pill Button System across all screens */
+        .btn,
+        .fc-btn-sm,
+        .sc-btn-sm,
+        .ps-pill-btn,
+        .ps-inquire-btn,
+        .ps-warn-btn,
+        .np-icon-btn,
+        .np-nav-btn,
+        .np-mode-btn,
+        .np-act-btn,
+        .np-sec-btn,
+        .archive-btn,
+        #btn-dash-period-fetch {
+            border-radius: 9999px !important;
+            font-weight: 700 !important;
+            transition: transform 0.14s ease, box-shadow 0.18s ease, background-color 0.18s ease, border-color 0.18s ease, opacity 0.18s ease;
+        }
+        .btn:active:not(:disabled),
+        .fc-btn-sm:active:not(:disabled),
+        .sc-btn-sm:active:not(:disabled),
+        .ps-inquire-btn:active:not(:disabled),
+        #btn-dash-period-fetch:active:not(:disabled) {
+            transform: scale(0.97);
+        }
+        .screen > .flex-between .ws-btn,
+        .screen > .flex-between .btn,
+        #revision-audit-container button {
+            height: 32px !important;
+            padding: 0 13px !important;
+            border-radius: 999px !important;
+            font-size: 0.74rem !important;
+            font-weight: 600 !important;
+            line-height: 1 !important;
+            min-height: 0 !important;
+            border-radius: 9999px !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            gap: 5px !important;
+            margin: 0 !important;
+            box-sizing: border-box !important;
+        }
+        .theme-toggle {
+            border-color: color-mix(in srgb, var(--primary) 20%, var(--border));
+            color: var(--primary);
+        }
+        .btn:active, .ws-btn:active, .icon-btn:active, .theme-toggle:active, .backup-tab:active {
+            transform: scale(0.96) !important;
+        }
+        /* Accent Color & Gradient Picker (inside #user-sheet) — ultra-compact modern pill UI */
+        .accent-picker-section { padding: 5px 8px 6px; }
+        .accent-picker-head {
+            display: flex; align-items: center; justify-content: space-between; gap: 6px;
+            font-size: 0.67rem; font-weight: 700; color: var(--text-muted); margin-bottom: 5px;
+        }
+        .accent-mode-toggle {
+            display: inline-flex; padding: 2px; border-radius: 999px;
+            background: var(--bg-base); border: 1px solid var(--border); gap: 2px;
+        }
+        .accent-mode-btn {
+            border: 0; background: transparent; color: var(--text-muted);
+            font-size: 0.61rem; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+            cursor: pointer; transition: background 0.16s ease, color 0.16s ease;
+        }
+        .accent-mode-btn.active {
+            background: var(--surface); color: var(--primary);
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+        }
+        .accent-swatch-grid {
+            display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px;
+            padding: 6px; border-radius: 12px;
+            background: var(--bg-base); border: 1px solid var(--border);
+        }
+        .accent-swatch {
+            position: relative; width: 26px; height: 26px; margin: 0 auto;
+            border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.7); padding: 0; cursor: pointer;
+            transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s ease, border-color 0.16s ease;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
+        }
+        [data-theme="dark"] .accent-swatch { border-color: rgba(255, 255, 255, 0.18); }
+        .accent-swatch:hover { transform: scale(1.16); }
+        .accent-swatch:active { transform: scale(0.92); }
+        .accent-swatch.active {
+            border-color: var(--surface);
+            box-shadow: 0 0 0 2px var(--primary), 0 2px 6px rgba(0, 0, 0, 0.2);
+        }
+        .accent-swatch.active::after {
+            content: ''; position: absolute; inset: 0; margin: auto; width: 10px; height: 10px;
+            background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E") center/contain no-repeat;
+        }
+        .accent-active-name {
+            text-align: right; font-size: 0.61rem; font-weight: 700;
+            color: var(--primary); margin-top: 3px;
+        }
+        .wa-cal-foot button {
+            background: var(--bg-base);
+            border: 1px solid var(--border);
+            border-radius: 7px;
+            padding: 4px 10px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            color: var(--text-main);
+            cursor: pointer;
+        }
+        #screen-settings #new-code-id + button svg {
+            width: 13px !important;
+            height: 13px !important;
+            flex-shrink: 0 !important;
+        }

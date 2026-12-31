@@ -1,0 +1,140 @@
+/* ══════════════════════════════════════════════════════════════════════════
+           DEPT 01 — THEME TOKENS & VARIABLES
+           Scope: CSS custom properties (:root), dark theme, accent & shimmer color tokens
+           Rules: 16
+           ══════════════════════════════════════════════════════════════════════════ */
+        /* --- THEME VARIABLES & COLOR SCHEMES --- */
+        :root {
+            /* Light Theme - Google Material 3 / Workspace Aesthetic */
+            --bg-base: #f0f4f9;
+            --surface: #ffffff;
+            --text-main: #1f1f1f;
+            --text-muted: #5f6368;
+            --border: #dadce0;
+            --primary: #1a73e8;
+            --primary-hover: #1557b0;
+            --primary-text: #ffffff;
+            --danger: #d93025;
+            --success: #1e8e3e;
+            --warning: #e37400;
+            --accent: #1a73e8;
+            --radius: 16px;
+            --shadow: 0 1px 2px rgba(60, 64, 67, 0.10), 0 4px 12px rgba(60, 64, 67, 0.08);
+            --modal-overlay: rgba(32, 33, 36, 0.48);
+            color-scheme: light;
+
+            /* --- SHIMMER VISIBILITY (LIGHT THEME) --- */
+            --notif-shimmer-bg: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.78) 50%, transparent 70%);
+            --notif-shimmer-crit-bg: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.90) 50%, transparent 70%);
+        }
+        [data-theme="dark"] {
+            /* Dark Theme - Google Material / Workspace Dark Aesthetic */
+            --bg-base: #202124;
+            --surface: #292a2d;
+            --text-main: #e8eaed;
+            --text-muted: #9aa0a6;
+            --border: rgba(232, 234, 237, 0.14);
+            --primary: #8ab4f8;
+            --primary-hover: #aecbfa;
+            --primary-text: #ffffff;
+            --danger: #f28b82;
+            --success: #81c995;
+            --warning: #fdd663;
+            --accent: #8ab4f8;
+            --shadow: 0 2px 8px rgba(0, 0, 0, 0.34), 0 8px 24px rgba(0, 0, 0, 0.26);
+            --modal-overlay: rgba(0, 0, 0, 0.56);
+            color-scheme: dark;
+
+            /* --- SHIMMER VISIBILITY (DARK THEME) --- */
+            --notif-shimmer-bg: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.18) 50%, transparent 70%);
+            --notif-shimmer-crit-bg: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.24) 50%, transparent 70%);
+        }
+        html[data-accent-mode="solid"] .btn.primary,
+        html[data-accent-mode="solid"] .ws-btn-primary,
+        html[data-accent-mode="solid"] .nc-btn.primary,
+        html[data-accent-mode="solid"] .np-sec-btn.primary,
+        html[data-accent-mode="solid"] .density-seg-btn.active {
+            background: var(--primary) !important;
+            border-color: var(--primary) !important;
+            color: #ffffff !important;
+        }
+        html[data-accent-mode="gradient"] .app-header::before {
+            background: var(--accent-grad, var(--primary));
+            opacity: 0.12;
+        }
+        html[data-accent-mode="gradient"] .app-header::after {
+            background: var(--accent-grad, var(--primary));
+            opacity: 0.09;
+        }
+        html[data-accent-mode="gradient"] .btn.primary,
+        html[data-accent-mode="gradient"] .ws-btn-primary,
+        html[data-accent-mode="gradient"] .nc-btn.primary,
+        html[data-accent-mode="gradient"] .np-sec-btn.primary,
+        html[data-accent-mode="gradient"] .density-seg-btn.active {
+            background: var(--accent-grad, var(--primary)) !important;
+            background-origin: border-box !important;
+            background-clip: border-box !important;
+            background-repeat: no-repeat !important;
+            background-size: 100% 100% !important;
+            border-color: transparent !important;
+            color: #ffffff !important;
+        }
+        html[data-accent-mode="solid"] .btn.primary,
+        html[data-accent-mode="solid"] .ws-btn-primary,
+        html[data-accent-mode="solid"] .nc-btn.primary,
+        html[data-accent-mode="solid"] .np-sec-btn.primary,
+        html[data-accent-mode="solid"] .density-seg-btn.active {
+            background: var(--primary) !important;
+            border-color: var(--primary) !important;
+            color: #ffffff !important;
+        }
+        html[data-accent-mode="gradient"] .app-header::before {
+            background: var(--accent-grad, var(--primary));
+            opacity: 0.12;
+        }
+        html[data-accent-mode="gradient"] .app-header::after {
+            background: var(--accent-grad, var(--primary));
+            opacity: 0.09;
+        }
+        /* ═══ Unified iPhone-Style Relaxed Spring Animation System (All Screens) ═══ */
+        :root {
+            --ios-spring: cubic-bezier(0.22, 1, 0.36, 1);
+            --ios-spring-soft: cubic-bezier(0.25, 0.9, 0.3, 1);
+            --ios-spring-pop: cubic-bezier(0.32, 1.24, 0.6, 1);
+        }
+        html[data-accent-mode="solid"] .btn.primary,
+        html[data-accent-mode="solid"] .ws-btn-primary,
+        html[data-accent-mode="solid"] .nc-btn.primary,
+        html[data-accent-mode="solid"] .np-sec-btn.primary,
+        html[data-accent-mode="solid"] .density-seg-btn.active {
+            background: var(--primary) !important;
+            border-color: var(--primary) !important;
+            color: #ffffff !important;
+        }
+        html[data-accent-mode="gradient"] .app-header::before {
+            background: var(--accent-grad, var(--primary));
+            opacity: 0.12;
+        }
+        html[data-accent-mode="gradient"] .app-header::after {
+            background: var(--accent-grad, var(--primary));
+            opacity: 0.09;
+        }
+        html[data-accent-mode="gradient"] .btn.primary,
+        html[data-accent-mode="gradient"] .ws-btn-primary,
+        html[data-accent-mode="gradient"] .nc-btn.primary,
+        html[data-accent-mode="gradient"] .np-sec-btn.primary,
+        html[data-accent-mode="gradient"] .density-seg-btn.active {
+            background: var(--accent-grad, var(--primary)) !important;
+            background-origin: border-box !important;
+            background-clip: border-box !important;
+            background-repeat: no-repeat !important;
+            background-size: 100% 100% !important;
+            border-color: transparent !important;
+            color: #ffffff !important;
+        }
+        /* Smooth open/close for <details> on modern browsers (matching calendar pop) */
+        :root { interpolate-size: allow-keywords; }
+        html[data-accent-mode="gradient"] input[type="checkbox"]:not([data-native-checkbox]):checked {
+            background: var(--accent-grad, var(--primary));
+            border-color: transparent;
+        }

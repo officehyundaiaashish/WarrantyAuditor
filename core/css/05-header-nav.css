@@ -1,0 +1,378 @@
+/* ══════════════════════════════════════════════════════════════════════════
+           DEPT 05 — APP HEADER & NAVIGATION
+           Scope: .app-header, title badge, header action pills, #header-*, nav bars
+           Rules: 70
+           ══════════════════════════════════════════════════════════════════════════ */
+        /* Global vivid accent adoption across surfaces, icons, borders & active states */
+        .app-header {
+            border-color: color-mix(in srgb, var(--primary) 24%, var(--border)) !important;
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.96) 0%, color-mix(in srgb, var(--primary) 10%, rgba(255, 255, 255, 0.92)) 100%) !important;
+        }
+        [data-theme="dark"] .app-header {
+            border-color: color-mix(in srgb, var(--primary) 26%, rgba(232, 234, 237, 0.14)) !important;
+            background: linear-gradient(135deg, rgba(41, 42, 45, 0.94) 0%, color-mix(in srgb, var(--primary) 12%, rgba(48, 49, 52, 0.92)) 100%) !important;
+        }
+        .header-action-btn {
+            border-color: color-mix(in srgb, var(--primary) 20%, var(--border));
+        }
+        .header-action-btn svg {
+            stroke: var(--primary);
+        }
+        .app-header {
+            isolation: isolate;
+        }
+        .app-header > * {
+            position: relative;
+            z-index: 1;
+        }
+        .app-header::before,
+        .app-header::after {
+            content: '';
+            position: absolute;
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 0;
+            will-change: transform;
+        }
+        .app-header::before {
+            width: 220px;
+            height: 220px;
+            left: -30px;
+            top: -95px;
+            background: radial-gradient(circle, color-mix(in srgb, var(--primary) 16%, transparent) 0%, transparent 72%);
+            filter: blur(32px);
+            animation: headerOrbDriftA 24s ease-in-out infinite alternate;
+        }
+        .app-header::after {
+            width: 190px;
+            height: 190px;
+            right: -20px;
+            bottom: -95px;
+            background: radial-gradient(circle, color-mix(in srgb, var(--primary) 12%, transparent) 0%, transparent 72%);
+            filter: blur(34px);
+            animation: headerOrbDriftB 28s ease-in-out infinite alternate;
+        }
+        [data-theme="dark"] .app-header::before {
+            background: radial-gradient(circle, color-mix(in srgb, var(--primary) 20%, transparent) 0%, transparent 72%);
+            filter: blur(34px);
+        }
+        [data-theme="dark"] .app-header::after {
+            background: radial-gradient(circle, color-mix(in srgb, var(--primary) 15%, transparent) 0%, transparent 72%);
+            filter: blur(36px);
+        }
+        [data-theme="dark"][data-accent-mode="gradient"] .app-header::before { opacity: 0.16; }
+        [data-theme="dark"][data-accent-mode="gradient"] .app-header::after { opacity: 0.12; }
+        /* Floating, layered glass app header with real depth & subtle accent wash */
+        .app-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 10px 16px 4px !important;
+            width: calc(100% - 32px) !important;
+            min-height: 60px;
+            padding: 9px 20px !important;
+            border: 1px solid color-mix(in srgb, var(--primary) 14%, var(--border)) !important;
+            border-radius: 20px !important;
+            flex-shrink: 0;
+            position: relative;
+            z-index: 50;
+            overflow: hidden;
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.96) 0%, color-mix(in srgb, var(--primary) 5%, rgba(255, 255, 255, 0.94)) 100%) !important;
+            backdrop-filter: blur(24px) saturate(190%);
+            -webkit-backdrop-filter: blur(24px) saturate(190%);
+            box-shadow:
+                0 10px 28px -12px rgba(15, 23, 42, 0.16),
+                0 2px 8px -2px rgba(15, 23, 42, 0.08),
+                inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
+            transition: background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+        }
+        [data-theme="dark"] .app-header {
+            background: linear-gradient(135deg, rgba(21, 30, 50, 0.94) 0%, color-mix(in srgb, var(--primary) 8%, rgba(15, 23, 42, 0.92)) 100%) !important;
+            border: 1px solid rgba(255, 255, 255, 0.10) !important;
+            box-shadow:
+                0 14px 34px -10px rgba(0, 0, 0, 0.65),
+                0 2px 10px rgba(0, 0, 0, 0.35),
+                inset 0 1px 0 rgba(255, 255, 255, 0.10) !important;
+        }
+        .app-title {
+            margin: 0;
+            display: inline-flex;
+            align-items: center;
+        }
+        .app-title-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            background: none;
+            border: none;
+            border-radius: 0 0 22px 22px;
+            height: auto;
+            padding: 0;
+            position: relative;
+            box-shadow: none;
+        }
+        .app-title-badge::after {
+            content: none;
+        }
+        .app-title-badge:hover {
+            transform: none;
+        }
+        [data-theme="dark"] .app-title-badge {
+            background: none;
+            border: none;
+            box-shadow: none;
+        }
+        .app-title-icon {
+            height: 40px;
+            width: auto;
+            flex-shrink: 0;
+            display: block;
+            filter: none;
+            mix-blend-mode: multiply;
+            transition: filter 0.3s ease;
+        }
+        [data-theme="dark"] .app-title-icon {
+            filter: invert(1);
+            mix-blend-mode: screen;
+        }
+        .app-title-text {
+            font-size: 1.5rem;
+            /* Slightly larger */
+            font-weight: 800;
+            /* Bold */
+            letter-spacing: -0.5px;
+            /* Tighter letter spacing */
+            white-space: nowrap;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%);
+            -webkit-background-clip: text;
+            /* Gradient text */
+            -webkit-text-fill-color: transparent;
+            color: var(--primary);
+            /* Fallback */
+            transition: opacity 0.3s ease;
+        }
+        /* Header action buttons — snappy, sleek accent-aware pills */
+        .header-action-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            height: 36px;
+            padding: 0 13px;
+            border-radius: 9999px;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            cursor: pointer;
+            color: var(--text-main);
+            font-size: 0.72rem;
+            font-weight: 650;
+            letter-spacing: 0.01em;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+            transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+            white-space: nowrap;
+        }
+        [data-theme="dark"] .header-action-btn {
+            background: rgba(255, 255, 255, 0.05);
+            border-color: rgba(255, 255, 255, 0.10);
+            color: var(--text-main);
+        }
+        .header-action-btn svg {
+            width: 14px;
+            height: 14px;
+            stroke: currentColor;
+            stroke-width: 2.1;
+            fill: none;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            flex-shrink: 0;
+            transition: transform 0.16s ease;
+        }
+        .header-action-btn:hover {
+            color: var(--primary);
+            border-color: color-mix(in srgb, var(--primary) 45%, transparent);
+            background: color-mix(in srgb, var(--primary) 8%, var(--surface));
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px color-mix(in srgb, var(--primary) 16%, transparent);
+        }
+        [data-theme="dark"] .header-action-btn:hover {
+            background: color-mix(in srgb, var(--primary) 14%, rgba(255, 255, 255, 0.04));
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+        }
+        .header-action-btn.restore-shortcut:hover {
+            color: var(--accent);
+            border-color: rgba(77, 207, 195, 0.5);
+            background: rgba(77, 207, 195, 0.05);
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+        }
+        .header-action-btn.syncing svg {
+            animation: arrow-up 0.8s ease-in-out infinite;
+        }
+        .header-action-btn.syncing {
+            color: var(--success);
+            border-color: rgba(16, 185, 129, 0.4);
+        }
+        .header-action-btn.loading svg {
+            animation: arrow-down 0.8s ease-in-out infinite;
+        }
+        .header-action-btn.loading {
+            color: var(--accent);
+            border-color: rgba(59, 130, 246, 0.4);
+        }
+        .header-action-btn.done {
+            animation: btn-pulse 0.35s ease;
+        }
+        #header-user-badge {
+            display: none;
+        }
+        #header-user-badge.visible {
+            display: inline-flex !important;
+        }
+        /* Global vivid accent adoption across surfaces, icons, borders & active states */
+        .app-header {
+            border-color: color-mix(in srgb, var(--primary) 24%, var(--border)) !important;
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.96) 0%, color-mix(in srgb, var(--primary) 10%, rgba(255, 255, 255, 0.92)) 100%) !important;
+        }
+        [data-theme="dark"] .app-header {
+            border-color: color-mix(in srgb, var(--primary) 26%, rgba(232, 234, 237, 0.14)) !important;
+            background: linear-gradient(135deg, rgba(41, 42, 45, 0.94) 0%, color-mix(in srgb, var(--primary) 12%, rgba(48, 49, 52, 0.92)) 100%) !important;
+        }
+        .header-action-btn {
+            border-color: color-mix(in srgb, var(--primary) 20%, var(--border));
+        }
+        .header-action-btn svg {
+            stroke: var(--primary);
+        }
+        .app-header {
+            isolation: isolate;
+        }
+        .app-header > * {
+            position: relative;
+            z-index: 1;
+        }
+        .app-header::before,
+        .app-header::after {
+            content: '';
+            position: absolute;
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 0;
+            will-change: transform;
+        }
+        .app-header::before {
+            width: 220px;
+            height: 220px;
+            left: -30px;
+            top: -95px;
+            background: radial-gradient(circle, color-mix(in srgb, var(--primary) 16%, transparent) 0%, transparent 72%);
+            filter: blur(32px);
+            animation: headerOrbDriftA 24s ease-in-out infinite alternate;
+        }
+        .app-header::after {
+            width: 190px;
+            height: 190px;
+            right: -20px;
+            bottom: -95px;
+            background: radial-gradient(circle, color-mix(in srgb, var(--primary) 12%, transparent) 0%, transparent 72%);
+            filter: blur(34px);
+            animation: headerOrbDriftB 28s ease-in-out infinite alternate;
+        }
+        [data-theme="dark"] .app-header::before {
+            background: radial-gradient(circle, color-mix(in srgb, var(--primary) 20%, transparent) 0%, transparent 72%);
+            filter: blur(34px);
+        }
+        [data-theme="dark"] .app-header::after {
+            background: radial-gradient(circle, color-mix(in srgb, var(--primary) 15%, transparent) 0%, transparent 72%);
+            filter: blur(36px);
+        }
+        [data-theme="dark"][data-accent-mode="gradient"] .app-header::before { opacity: 0.16; }
+        [data-theme="dark"][data-accent-mode="gradient"] .app-header::after { opacity: 0.12; }
+        .app-title-icon {
+            height: 50px !important;
+        }
+        .app-title-text {
+            font-size: 1.2rem !important;
+        }
+        .header-action-btn {
+            height: 32px !important;
+            padding: 0 10px !important;
+            font-size: 0.68rem !important;
+            border-radius: 9999px !important;
+        }
+        .header-action-btn svg {
+            width: 12px !important;
+            height: 12px !important;
+        }
+        .app-header {
+            max-width: 100%;
+            margin-left: 0;
+            margin-right: 0;
+            width: 100%;
+        }
+        .app-header, .app-footer {
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .app-header img, .app-footer img {
+            -webkit-user-drag: none;
+            user-drag: none;
+            pointer-events: none;
+        }
+        .header-action-btn:hover svg { transform: translateY(-1px); }
+        /* Global vivid accent adoption across surfaces, icons, borders & active states */
+        .app-header {
+            border-color: color-mix(in srgb, var(--primary) 24%, var(--border)) !important;
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.96) 0%, color-mix(in srgb, var(--primary) 10%, rgba(255, 255, 255, 0.92)) 100%) !important;
+        }
+        [data-theme="dark"] .app-header {
+            border-color: color-mix(in srgb, var(--primary) 26%, rgba(232, 234, 237, 0.14)) !important;
+            background: linear-gradient(135deg, rgba(41, 42, 45, 0.94) 0%, color-mix(in srgb, var(--primary) 12%, rgba(48, 49, 52, 0.92)) 100%) !important;
+        }
+        .header-action-btn {
+            border-color: color-mix(in srgb, var(--primary) 20%, var(--border));
+        }
+        .header-action-btn svg {
+            stroke: var(--primary);
+        }
+        .app-header {
+            isolation: isolate;
+        }
+        .app-header > * {
+            position: relative;
+            z-index: 1;
+        }
+        .app-header::before,
+        .app-header::after {
+            content: '';
+            position: absolute;
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 0;
+            will-change: transform;
+        }
+        .app-header::before {
+            width: 220px;
+            height: 220px;
+            left: -30px;
+            top: -95px;
+            background: radial-gradient(circle, color-mix(in srgb, var(--primary) 16%, transparent) 0%, transparent 72%);
+            filter: blur(32px);
+            animation: headerOrbDriftA 24s ease-in-out infinite alternate;
+        }
+        .app-header::after {
+            width: 190px;
+            height: 190px;
+            right: -20px;
+            bottom: -95px;
+            background: radial-gradient(circle, color-mix(in srgb, var(--primary) 12%, transparent) 0%, transparent 72%);
+            filter: blur(34px);
+            animation: headerOrbDriftB 28s ease-in-out infinite alternate;
+        }
+        [data-theme="dark"] .app-header::before {
+            background: radial-gradient(circle, color-mix(in srgb, var(--primary) 20%, transparent) 0%, transparent 72%);
+            filter: blur(34px);
+        }
+        [data-theme="dark"] .app-header::after {
+            background: radial-gradient(circle, color-mix(in srgb, var(--primary) 15%, transparent) 0%, transparent 72%);
+            filter: blur(36px);
+        }
+        [data-theme="dark"][data-accent-mode="gradient"] .app-header::before { opacity: 0.16; }
+        [data-theme="dark"][data-accent-mode="gradient"] .app-header::after { opacity: 0.12; }

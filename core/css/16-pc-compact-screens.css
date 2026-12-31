@@ -1,0 +1,868 @@
+/* Force rounded pill aesthetics on all Supabase modal fields & status feedback */
+        .supa-card input,
+        .supa-card .input,
+        .supa-field input,
+        .supa-field .input,
+        .supa-key-row input,
+        .supa-key-row .input,
+        .supa-feedback,
+        .supa-pill {
+            border-radius: 999px !important;
+        }
+        /* Hide auto keyboard/numpad toggle on ALL Supabase settings fields */
+        .supa-field button[title*="Keypad" i],
+        .supa-field button[title*="Numpad" i],
+        .supa-field button[title*="Keyboard" i],
+        .supa-field .wa-kb-toggle,
+        .supa-field button[onclick*="toggleKeyboardMode"] {
+            display: none !important;
+        }
+        /* Right-align Clear & Search buttons in Freight & Sublet Claims */
+        .fc-filter-actions,
+        .sc-filter-actions {
+            display: flex !important;
+            justify-content: flex-end !important;
+            align-items: center !important;
+            gap: 6px !important;
+            margin-left: auto !important;
+            width: auto !important;
+        }
+        /* Visually hide scrollbars on Freight & Sublet Claims (matching other screens) */
+        #screen-freight-claims .fc-table-wrap,
+        #screen-sublet-claims .sc-table-wrap,
+        #screen-freight-claims .fc-wrap,
+        #screen-sublet-claims .sc-wrap {
+            scrollbar-width: none !important;
+            -ms-overflow-style: none !important;
+        }
+        #screen-freight-claims .fc-table-wrap::-webkit-scrollbar,
+        #screen-sublet-claims .sc-table-wrap::-webkit-scrollbar,
+        #screen-freight-claims .fc-wrap::-webkit-scrollbar,
+        #screen-sublet-claims .sc-wrap::-webkit-scrollbar {
+            display: none !important;
+            width: 0 !important;
+            height: 0 !important;
+        }
+        /* Keep table scrolling active even on empty state; only wrap the placeholder nicely */
+        #screen-freight-claims .fc-table-wrap,
+        #screen-sublet-claims .sc-table-wrap,
+        #screen-ndms-claims .nc-table-wrap {
+            overflow-x: auto !important;
+            -webkit-overflow-scrolling: touch !important;
+        }
+        /* Adaptive Freight & Sublet Claims:
+         * - Default (no data, upload collapsed): fits viewport top/bottom/left/right with ZERO wasted scroll.
+         * - Expanded (Upload Excel open) or populated (data rows): grows naturally and scrolling activates automatically. */
+        #screen-freight-claims.active,
+        #screen-sublet-claims.active {
+            display: flex !important;
+            flex-direction: column !important;
+            flex: 1 1 0 !important;
+            min-height: 0 !important;
+            height: 100% !important;
+            max-height: 100% !important;
+            overflow-y: auto !important;
+            overflow-x: hidden !important;
+            -webkit-overflow-scrolling: touch !important;
+            padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)) !important;
+            box-sizing: border-box !important;
+        }
+        #screen-freight-claims .fc-wrap,
+        #screen-sublet-claims .sc-wrap {
+            flex: 1 1 0 !important;
+            min-height: 0 !important;
+            display: flex !important;
+            flex-direction: column !important;
+            box-sizing: border-box !important;
+        }
+        #screen-freight-claims .fc-ledger-card,
+        #screen-sublet-claims .sc-card {
+            overflow: hidden !important;
+            flex: 1 1 0 !important;
+            display: flex !important;
+            flex-direction: column !important;
+            min-height: 0 !important;
+            box-sizing: border-box !important;
+        }
+        #screen-freight-claims .fc-table-wrap,
+        #screen-sublet-claims .sc-table-wrap {
+            flex: 1 1 0 !important;
+            min-height: 0 !important;
+            display: flex !important;
+            flex-direction: column !important;
+            overflow-x: auto !important;
+            overflow-y: auto !important;
+            -webkit-overflow-scrolling: touch !important;
+            box-sizing: border-box !important;
+        }
+        #screen-freight-claims .fc-table-wrap tbody tr:only-child td[colspan],
+        #screen-sublet-claims .sc-table-wrap tbody tr:only-child td[colspan] {
+            height: auto !important;
+            min-height: 0 !important;
+        }
+        /* As soon as Upload Excel expands OR real rows load, switch to natural height so page scrolling activates cleanly */
+        #screen-freight-claims.active:has(#fc-upload-card.open) .fc-wrap,
+        #screen-freight-claims.active:has(tbody tr:nth-child(2)) .fc-wrap,
+        #screen-sublet-claims.active:has(tbody tr:nth-child(2)) .sc-wrap,
+        #screen-freight-claims.active:has(#fc-upload-card.open) .fc-ledger-card,
+        #screen-freight-claims.active:has(tbody tr:nth-child(2)) .fc-ledger-card,
+        #screen-sublet-claims.active:has(tbody tr:nth-child(2)) .sc-card,
+        #screen-freight-claims.active:has(#fc-upload-card.open) .fc-table-wrap,
+        #screen-freight-claims.active:has(tbody tr:nth-child(2)) .fc-table-wrap,
+        #screen-sublet-claims.active:has(tbody tr:nth-child(2)) .sc-table-wrap {
+            flex: 0 0 auto !important;
+            height: auto !important;
+            min-height: 180px !important;
+            overflow-y: visible !important;
+        }
+        #screen-freight-claims.active:has(#fc-upload-card.open),
+        #screen-freight-claims.active:has(tbody tr:nth-child(2)),
+        #screen-sublet-claims.active:has(tbody tr:nth-child(2)) {
+            padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px)) !important;
+        }
+        @media (max-width: 760px) {
+            #screen-freight-claims.active,
+            #screen-sublet-claims.active {
+                width: 100% !important;
+                max-width: 100% !important;
+                min-width: 0 !important;
+                min-height: 0 !important;
+                flex: 1 1 0 !important;
+                padding: 8px 10px calc(10px + env(safe-area-inset-bottom, 0px)) !important;
+                overflow-y: auto !important;
+                overflow-x: hidden !important;
+                -webkit-overflow-scrolling: touch !important;
+                box-sizing: border-box !important;
+            }
+            #screen-freight-claims .fc-wrap,
+            #screen-sublet-claims .sc-wrap,
+            #screen-freight-claims .fc-ledger-card,
+            #screen-sublet-claims .sc-card,
+            #screen-freight-claims .fc-upload-card,
+            #screen-sublet-claims .sc-upload-card {
+                width: 100% !important;
+                max-width: 100% !important;
+                min-width: 0 !important;
+                box-sizing: border-box !important;
+            }
+            #screen-freight-claims .fc-table-wrap,
+            #screen-sublet-claims .sc-table-wrap {
+                width: 100% !important;
+                max-width: 100% !important;
+                min-width: 0 !important;
+                overflow-x: auto !important;
+                overflow-y: auto !important;
+                -webkit-overflow-scrolling: touch !important;
+                container-type: inline-size;
+                box-sizing: border-box !important;
+            }
+            #screen-freight-claims .fc-ledger-actions,
+            #screen-sublet-claims .sc-actions {
+                display: flex !important;
+                justify-content: flex-end !important;
+                align-items: center !important;
+                gap: 6px !important;
+                margin-left: auto !important;
+                width: 100% !important;
+            }
+        }
+        /* Center empty 'Choose a date range...' / 'Choose a month...' placeholder on mobile & PC across tables */
+        .fc-empty,
+        .sc-empty,
+        .nc-empty,
+        .table-wrap tbody tr:only-child td[colspan],
+        #screen-freight-claims .fc-table-wrap tbody tr:only-child td[colspan],
+        #screen-sublet-claims .sc-table-wrap tbody tr:only-child td[colspan] {
+            text-align: center !important;
+        }
+        .wa-table-empty-inner {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            width: 100%;
+            box-sizing: border-box;
+            white-space: normal;
+            word-break: break-word;
+            overflow-wrap: break-word;
+            line-height: 1.45;
+            padding: 18px 14px;
+        }
+        @media (max-width: 760px) {
+            #screen-dashboard #dash-table-wrap,
+            #screen-ndms-claims .nc-table-wrap {
+                container-type: inline-size;
+            }
+            #screen-dashboard #dash-table tbody tr:only-child td[colspan],
+            #screen-freight-claims .fc-table-wrap tbody tr:only-child td[colspan],
+            #screen-sublet-claims .sc-table-wrap tbody tr:only-child td[colspan],
+            #screen-ndms-claims .nc-table-wrap tbody tr:only-child td[colspan] {
+                text-align: left !important;
+                padding: 0 !important;
+                vertical-align: middle !important;
+            }
+            .wa-table-empty-inner {
+                position: sticky !important;
+                left: 0 !important;
+                width: 100cqi !important;
+                max-width: calc(100vw - 44px) !important;
+                min-height: 150px !important;
+                margin: 0 !important;
+                padding: 20px 14px !important;
+                font-size: 0.82rem !important;
+                line-height: 1.45 !important;
+                box-sizing: border-box !important;
+                display: flex !important;
+                align-items: center !important;
+                justify-content: center !important;
+                text-align: center !important;
+                flex-wrap: wrap !important;
+                gap: 0 4px !important;
+            }
+            .fc-empty,
+            .sc-empty,
+            .nc-empty {
+                position: sticky !important;
+                left: 0 !important;
+                width: 100% !important;
+                max-width: calc(100vw - 40px) !important;
+                white-space: normal !important;
+                word-break: break-word !important;
+                overflow-wrap: break-word !important;
+                box-sizing: border-box !important;
+                display: flex !important;
+                flex-direction: column !important;
+                align-items: center !important;
+                justify-content: center !important;
+                text-align: center !important;
+                min-height: 150px !important;
+                padding: 20px 14px !important;
+                font-size: 0.82rem !important;
+                line-height: 1.45 !important;
+                margin: 0 auto !important;
+            }
+        }
+        /* Google-aesthetic rounded pill inputs & date pickers across the whole app */
+        .input:not(textarea),
+        input[type="date"],
+        input[type="month"],
+        input[data-wa-date="1"],
+        input[data-portal-date="true"],
+        html[data-compact] input[type="date"],
+        html[data-compact] input[type="month"],
+        html[data-compact] input[data-wa-date="1"],
+        html[data-compact] input[data-portal-date="true"],
+        html[data-compact] .mp-display,
+        html[data-compact] .fc-date-input,
+        html[data-compact] .sc-date-input,
+        input[type="text"],
+        input[type="search"],
+        input[type="number"],
+        input[type="password"],
+        input[type="email"],
+        input[type="tel"],
+        .mp-display,
+        .fc-date-input,
+        .sc-date-input,
+        .nc-input:not(textarea) {
+            border-radius: 9999px !important;
+        }
+        textarea,
+        textarea.input,
+        .nc-input[rows] {
+            border-radius: 16px !important;
+        }
+        .input:focus,
+        input[type="date"]:focus,
+        input[type="month"]:focus,
+        input[type="text"]:focus,
+        input[type="search"]:focus,
+        input[type="number"]:focus,
+        input[type="password"]:focus,
+        input[type="email"]:focus,
+        input[type="tel"]:focus,
+        .mp-display:focus,
+        .nc-input:focus {
+            border-color: var(--primary, #1a73e8) !important;
+            box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary, #1a73e8) 18%, transparent) !important;
+            outline: none !important;
+        }
+        /* Google-aesthetic rounded pill fields & dropdowns inside Entry Maker (#audit-modal) */
+        #audit-modal .input:not(textarea),
+        #audit-modal input:not([type="hidden"]),
+        #audit-modal select,
+        #audit-modal .custom-select-trigger,
+        html[data-compact] #audit-modal .input:not(textarea),
+        html[data-compact] #audit-modal input:not([type="hidden"]),
+        html[data-compact] #audit-modal select,
+        html[data-compact] #audit-modal .custom-select-trigger {
+            border-radius: 9999px !important;
+            padding-left: 16px !important;
+            padding-right: 16px !important;
+        }
+        #audit-modal select.input,
+        html[data-compact] #audit-modal select.input {
+            padding-right: 34px !important;
+            cursor: pointer;
+        }
+        #audit-modal .custom-select-trigger:focus,
+        #audit-modal .custom-select-wrapper.open .custom-select-trigger {
+            border-color: var(--primary, #1a73e8) !important;
+            box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary, #1a73e8) 18%, transparent) !important;
+            outline: none !important;
+        }
+        #audit-modal .custom-options,
+        #wrap-modal-disc.open .custom-options {
+            border-radius: 20px !important;
+            padding: 6px !important;
+        }
+        #audit-modal .custom-option {
+            border-radius: 14px !important;
+            margin: 2px 0;
+        }
+        #audit-modal .btn:not(.modal-close-btn) {
+            border-radius: 9999px !important;
+        }
+        #audit-modal #modal-batch-section,
+        #audit-modal #modal-suspense-box {
+            border-radius: 18px !important;
+        }
+        /* Always keep Workspace Save button green regardless of selected accent color */
+        #screen-workspace #ws-save-btn,
+        #screen-workspace #ws-save-btn.ws-btn-save {
+            background: #10b981 !important;
+            border: 1px solid #10b981 !important;
+            color: #ffffff !important;
+        }
+        #screen-workspace #ws-save-btn:hover {
+            background: #059669 !important;
+            border-color: #059669 !important;
+        }
+        /* Backup & Restore full fill on PC and mobile */
+        #screen-backup.active {
+            display: flex !important;
+            flex-direction: column !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            min-height: calc(100dvh - 148px) !important;
+            box-sizing: border-box !important;
+        }
+        #screen-backup > .flex-between,
+        #screen-backup > .card {
+            max-width: none !important;
+            width: 100% !important;
+            box-sizing: border-box !important;
+        }
+        #screen-backup > .card {
+            flex: 1 1 auto !important;
+            display: flex !important;
+            flex-direction: column !important;
+        }
+        #screen-backup #bpanel-local {
+            padding: 18px 20px !important;
+            flex: 1 1 auto !important;
+            display: flex !important;
+            flex-direction: column !important;
+            min-height: 0 !important;
+            box-sizing: border-box !important;
+        }
+        #screen-backup #bpanel-local .file-upload-wrapper {
+            flex: 1 1 auto !important;
+            display: flex !important;
+            flex-direction: column !important;
+            width: 100% !important;
+            min-height: 180px !important;
+            margin-bottom: 0 !important;
+            box-sizing: border-box !important;
+        }
+        #screen-backup #bpanel-local .file-upload-btn {
+            flex: 1 1 auto !important;
+            display: flex !important;
+            flex-direction: column !important;
+            align-items: center !important;
+            justify-content: center !important;
+            gap: 10px !important;
+            width: 100% !important;
+            min-height: 180px !important;
+            height: 100% !important;
+            margin: 0 !important;
+            box-sizing: border-box !important;
+        }
+        @media (max-width: 760px) {
+            #screen-backup.active {
+                min-height: calc(100dvh - 136px) !important;
+                padding: 10px 10px calc(20px + env(safe-area-inset-bottom, 0px)) !important;
+                overflow-x: hidden !important;
+                overflow-y: auto !important;
+                -webkit-overflow-scrolling: touch !important;
+            }
+            #screen-backup #bpanel-local {
+                padding: 16px !important;
+            }
+            /* Security Settings full stretch top/bottom/left/right on mobile */
+            #screen-security.active {
+                display: flex !important;
+                flex-direction: column !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                min-width: 0 !important;
+                min-height: calc(100dvh - 136px) !important;
+                padding: 10px 10px calc(20px + env(safe-area-inset-bottom, 0px)) !important;
+                overflow-x: hidden !important;
+                overflow-y: auto !important;
+                -webkit-overflow-scrolling: touch !important;
+                box-sizing: border-box !important;
+            }
+            #screen-security > .flex-between,
+            #screen-security > .card {
+                max-width: none !important;
+                width: 100% !important;
+                min-width: 0 !important;
+                margin-left: 0 !important;
+                margin-right: 0 !important;
+                box-sizing: border-box !important;
+            }
+            #screen-security > .card {
+                flex: 1 1 auto !important;
+                display: flex !important;
+                flex-direction: column !important;
+                gap: 12px !important;
+                padding: 16px !important;
+                border-radius: 16px !important;
+            }
+            #screen-security > .card > p {
+                margin: 0 !important;
+                flex: 0 0 auto !important;
+            }
+            #screen-security > .card > div {
+                flex: 1 1 auto !important;
+                display: flex !important;
+                flex-direction: column !important;
+                justify-content: center !important;
+                margin-bottom: 0 !important;
+                padding: 18px 16px !important;
+                width: 100% !important;
+                box-sizing: border-box !important;
+            }
+            /* Drafts & Previous Audits full stretch top/bottom/left/right on mobile without bottom clipping */
+            #screen-archive.active {
+                display: flex !important;
+                flex-direction: column !important;
+                flex: 1 1 0 !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                min-width: 0 !important;
+                height: 100% !important;
+                max-height: 100% !important;
+                min-height: 0 !important;
+                padding: 10px 10px calc(18px + env(safe-area-inset-bottom, 0px)) !important;
+                overflow-x: hidden !important;
+                overflow-y: auto !important;
+                -webkit-overflow-scrolling: touch !important;
+                box-sizing: border-box !important;
+            }
+            #screen-archive > .flex-between,
+            #screen-archive > .card {
+                flex: 0 0 auto !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                min-width: 0 !important;
+                box-sizing: border-box !important;
+            }
+            #screen-archive .table-wrap,
+            #screen-archive #archive-cards {
+                width: 100% !important;
+                max-width: 100% !important;
+                min-width: 0 !important;
+                box-sizing: border-box !important;
+            }
+            #screen-archive .table-wrap {
+                flex: 1 1 0 !important;
+                min-height: 200px !important;
+                margin-bottom: 0 !important;
+                overflow-x: auto !important;
+                overflow-y: auto !important;
+                -webkit-overflow-scrolling: touch !important;
+            }
+            #screen-archive #archive-cards {
+                flex: 1 1 0 !important;
+                min-height: 200px !important;
+                margin-bottom: 0 !important;
+                overflow-y: auto !important;
+                overflow-x: hidden !important;
+                -webkit-overflow-scrolling: touch !important;
+                padding: 0 0 12px 0 !important;
+                background: transparent !important;
+                border: none !important;
+                border-radius: 0 !important;
+            }
+            #screen-archive #archive-cards > .archive-empty-table {
+                flex: 1 1 auto !important;
+                display: flex !important;
+                flex-direction: column !important;
+                min-height: 100% !important;
+                box-sizing: border-box !important;
+            }
+            #screen-archive #archive-cards > .archive-empty-table > .archive-empty-body {
+                flex: 1 1 auto !important;
+                display: flex !important;
+                align-items: center !important;
+                justify-content: center !important;
+                text-align: center !important;
+                padding: 24px 14px !important;
+            }
+            #screen-archive #archive-pagination {
+                flex: 0 0 auto !important;
+                margin-top: 8px !important;
+                padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px)) !important;
+            }
+            /* Hide all scrollbars visually on mobile while keeping touch scrolling 100% active */
+            html, body, * {
+                scrollbar-width: none !important;
+                -ms-overflow-style: none !important;
+            }
+            html::-webkit-scrollbar,
+            body::-webkit-scrollbar,
+            *::-webkit-scrollbar {
+                display: none !important;
+                width: 0 !important;
+                height: 0 !important;
+            }
+        }
+        /* New Audit / Setup Audit full clean fit on mobile matching Reports & Export (no clipping) */
+        @media (max-width: 760px) {
+            #screen-new-audit.active,
+            #screen-new-audit.screen.active {
+                display: flex !important;
+                flex-direction: column !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                min-width: 0 !important;
+                min-height: calc(100dvh - 136px) !important;
+                padding: 10px 10px calc(20px + env(safe-area-inset-bottom, 0px)) !important;
+                overflow-x: hidden !important;
+                overflow-y: auto !important;
+                -webkit-overflow-scrolling: touch !important;
+                box-sizing: border-box !important;
+            }
+            #screen-new-audit > .flex-between {
+                width: 100% !important;
+                max-width: none !important;
+                margin-bottom: 12px !important;
+                box-sizing: border-box !important;
+            }
+            #screen-new-audit > .card {
+                flex: 1 1 auto !important;
+                display: flex !important;
+                flex-direction: column !important;
+                max-width: none !important;
+                width: 100% !important;
+                min-width: 0 !important;
+                margin: 0 !important;
+                padding: 16px !important;
+                border-radius: 16px !important;
+                box-sizing: border-box !important;
+            }
+            #screen-new-audit > .card > div,
+            #screen-new-audit .mp-wrapper,
+            #screen-new-audit .file-upload-wrapper,
+            #screen-new-audit .file-upload-btn,
+            #screen-new-audit .grid-2 {
+                width: 100% !important;
+                max-width: 100% !important;
+                min-width: 0 !important;
+                box-sizing: border-box !important;
+            }
+            #screen-new-audit .file-upload-wrapper {
+                flex: 1 1 auto !important;
+                display: flex !important;
+                flex-direction: column !important;
+                margin-bottom: 0 !important;
+                min-height: 180px !important;
+            }
+            #screen-new-audit .file-upload-btn {
+                flex: 1 1 auto !important;
+                display: flex !important;
+                flex-direction: column !important;
+                align-items: center !important;
+                justify-content: center !important;
+                gap: 10px !important;
+                min-height: 180px !important;
+                height: 100% !important;
+                margin: 0 !important;
+            }
+            #screen-new-audit .grid-2 {
+                grid-template-columns: 1fr !important;
+                gap: 12px !important;
+            }
+            #screen-new-audit > .card > .grid-2:last-child {
+                flex: 0 0 auto !important;
+                margin-top: 14px !important;
+                padding-top: 0 !important;
+                gap: 10px !important;
+            }
+            #screen-new-audit > .card > .grid-2:last-child .btn {
+                width: 100% !important;
+                min-height: 44px !important;
+                margin: 0 !important;
+                box-sizing: border-box !important;
+            }
+            #screen-new-audit .mp-dropdown {
+                left: 0 !important;
+                right: 0 !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                box-sizing: border-box !important;
+            }
+            #screen-settings.active {
+                overflow-x: hidden !important;
+                max-width: 100% !important;
+            }
+            #screen-settings .table-wrap {
+                min-height: 220px !important;
+                max-height: calc(100dvh - 380px) !important;
+            }
+            #settings-bulk-mark-clean-card {
+                margin-top: 8px !important;
+                padding: 10px 12px !important;
+                max-width: 100% !important;
+                box-sizing: border-box !important;
+            }
+            #settings-bulk-mark-clean-card > div {
+                gap: 8px !important;
+            }
+            #settings-bulk-mark-clean-card > div > div {
+                min-width: 0 !important;
+            }
+            #settings-bulk-mark-clean-card h4 {
+                font-size: 0.85rem !important;
+            }
+            #settings-bulk-mark-clean-card p {
+                font-size: 0.72rem !important;
+                line-height: 1.35 !important;
+            }
+        }
+        /* Compact Custom Codes (#screen-settings) to fit entirely inside one viewport on both PC and mobile */
+        #screen-settings.active {
+            display: flex !important;
+            flex-direction: column !important;
+            gap: 8px !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            box-sizing: border-box !important;
+        }
+        #screen-settings > .flex-between {
+            margin-bottom: 0 !important;
+            padding: 6px 12px !important;
+            border-radius: 12px !important;
+        }
+        #screen-settings .card {
+            padding: 10px 12px !important;
+            margin-bottom: 0 !important;
+            border-radius: 12px !important;
+            box-sizing: border-box !important;
+            display: flex !important;
+            flex-direction: column !important;
+            gap: 8px !important;
+        }
+        #screen-settings .card > p {
+            margin: 0 !important;
+            font-size: 0.74rem !important;
+            color: var(--text-muted) !important;
+        }
+        #screen-settings .card .grid-2 {
+            gap: 8px !important;
+            margin: 0 !important;
+        }
+        #screen-settings .card .grid-2 > div {
+            margin-bottom: 0 !important;
+        }
+        #screen-settings #wrap-new-code-type {
+            margin-bottom: 0 !important;
+        }
+        #screen-settings .input,
+        #screen-settings select,
+        #screen-settings .custom-select-trigger {
+            height: 34px !important;
+            min-height: 34px !important;
+            font-size: 0.76rem !important;
+            padding: 0 10px !important;
+            margin-bottom: 0 !important;
+        }
+        #screen-settings .card > .btn.primary {
+            height: 34px !important;
+            margin: 0 !important;
+            padding: 0 14px !important;
+            font-size: 0.78rem !important;
+        }
+        #screen-settings .table-wrap {
+            flex: 1 1 auto !important;
+            width: 100% !important;
+            min-height: 360px !important;
+            max-height: 460px !important;
+            overflow-y: auto !important;
+            overflow-x: auto !important;
+            margin: 0 !important;
+            border-radius: 12px !important;
+        }
+        #screen-settings .table-wrap thead th {
+            position: sticky !important;
+            top: 0 !important;
+            z-index: 4 !important;
+            background: var(--bg-base, #f8fafc) !important;
+            box-shadow: 0 1px 0 var(--border) !important;
+        }
+        .table-wrap thead th,
+        #dash-table thead th,
+        #claims-table thead th {
+            position: sticky !important;
+            top: 0 !important;
+            z-index: 4 !important;
+            background: var(--bg-base, #f8fafc) !important;
+            box-shadow: 0 1px 0 var(--border) !important;
+        }
+        /* Keep first column header & cell BOTH frozen on horizontal scroll across all tables */
+        .table-wrap thead th:first-child,
+        #screen-dashboard #dash-table thead th:first-child,
+        #dash-table thead th:first-child,
+        #claims-table thead th:first-child,
+        #screen-archive thead th:first-child,
+        .nc-table thead th:first-child,
+        .fc-table thead th:first-child,
+        .sc-table thead th:first-child {
+            position: sticky !important;
+            left: 0 !important;
+            top: 0 !important;
+            z-index: 8 !important;
+            background: var(--bg-base, #f8fafc) !important;
+            box-shadow: 1px 1px 0 var(--border) !important;
+        }
+        .table-wrap tbody td:first-child,
+        #screen-dashboard #dash-table tbody td:first-child,
+        #dash-table tbody td:first-child,
+        #claims-table tbody td:first-child,
+        #screen-archive tbody td:first-child,
+        .nc-table tbody td:first-child,
+        .fc-table tbody td:first-child,
+        .sc-table tbody td:first-child {
+            position: sticky !important;
+            left: 0 !important;
+            z-index: 2 !important;
+            background: var(--surface, #ffffff) !important;
+            box-shadow: 1px 0 0 var(--border) !important;
+        }
+        #screen-settings table th,
+        #screen-settings table td {
+            padding: 6px 8px !important;
+            font-size: 0.74rem !important;
+        }
+        @media (max-width: 760px) {
+            #screen-settings .table-wrap {
+                max-height: calc(100dvh - 340px) !important;
+            }
+            #screen-settings .card .grid-2 {
+                grid-template-columns: 1fr !important;
+            }
+        }
+        @media (min-width: 761px) {
+            /* Match Insights / Sublet Claims compact PC density across Settings (Custom Codes), Users, Auditors & Warranty Payment Ledger */
+            #screen-settings.active,
+            #screen-users.active,
+            #screen-auditors.active,
+            #screen-freight-claims.active {
+                width: 100% !important;
+                max-width: 100% !important;
+                display: flex !important;
+                flex-direction: column !important;
+                gap: 8px !important;
+                box-sizing: border-box !important;
+            }
+            #screen-settings > .flex-between,
+            #screen-users > .flex-between,
+            #screen-auditors > .flex-between,
+            #screen-freight-claims .fc-wrap > .flex-between,
+            #screen-freight-claims > .flex-between {
+                min-height: 40px !important;
+                padding: 6px 14px !important;
+                margin-bottom: 0 !important;
+                border-radius: 12px !important;
+                max-width: none !important;
+                width: 100% !important;
+            }
+            #screen-settings > .flex-between h3,
+            #screen-users > .flex-between h3,
+            #screen-auditors > .flex-between h3,
+            #screen-freight-claims h3 {
+                font-size: 0.96rem !important;
+                margin: 0 !important;
+            }
+            #screen-settings > .flex-between .btn,
+            #screen-users > .flex-between .btn,
+            #screen-auditors > .flex-between .btn,
+            #screen-freight-claims > .flex-between .btn {
+                height: 29px !important;
+                padding: 0 12px !important;
+                font-size: 0.73rem !important;
+            }
+            #screen-users .card .card,
+            #screen-users details.card {
+                margin-bottom: 14px !important;
+            }
+            #screen-settings .card,
+            #screen-users .card,
+            #screen-auditors .card,
+            #screen-freight-claims .fc-card,
+            #screen-freight-claims .card {
+                max-width: none !important;
+                width: 100% !important;
+                padding: 10px 14px !important;
+                margin-bottom: 0 !important;
+                border-radius: 12px !important;
+                box-sizing: border-box !important;
+            }
+            #screen-users > div > .card,
+            #screen-users > div > details.card {
+                margin-bottom: 16px !important;
+            }
+            #screen-users > div > .card:last-child {
+                margin-bottom: 0 !important;
+            }
+            #screen-settings .input,
+            #screen-users .input,
+            #screen-auditors .input,
+            #screen-freight-claims input,
+            #screen-freight-claims select,
+            #screen-settings select,
+            #screen-users select,
+            #screen-auditors select {
+                height: 32px !important;
+                padding: 0 10px !important;
+                font-size: 0.76rem !important;
+                margin-bottom: 0 !important;
+            }
+            #screen-settings .btn:not(.flex-between .btn),
+            #screen-users .btn:not(.flex-between .btn),
+            #screen-auditors .btn:not(.flex-between .btn) {
+                padding: 6px 12px !important;
+                font-size: 0.75rem !important;
+            }
+            #screen-settings table th,
+            #screen-users table th,
+            #screen-auditors table th,
+            #screen-freight-claims table th {
+                padding: 6px 8px !important;
+                font-size: 0.66rem !important;
+            }
+            #screen-settings table td,
+            #screen-users table td,
+            #screen-auditors table td,
+            #screen-freight-claims table td {
+                padding: 6px 8px !important;
+                font-size: 0.74rem !important;
+            }
+            #screen-freight-claims .fc-wrap {
+                max-width: 100% !important;
+                padding: 0 !important;
+                gap: 8px !important;
+            }
+        }

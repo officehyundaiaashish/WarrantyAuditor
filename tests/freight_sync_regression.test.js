@@ -101,13 +101,13 @@ function createHarness() {
 }
 
 async function runTests() {
-    // 1. Static checks on audit-it.html inline scripts & modules
-    const html = fs.readFileSync(path.join(ROOT, 'audit-it.html'), 'utf8');
-    const scripts = [...html.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)];
-    assert.ok(scripts.length > 0, 'Expected inline scripts in audit-it.html');
-    scripts.forEach((m, i) => {
-        if (i === 3) return; // ES module block
-        new Function(m[1]);
+    // 1. Static checks on audit-it.html + core/js modules
+    const { loadApp } = require('./_load_app');
+    const loadedApp = loadApp();
+    const html = loadedApp.fullApp;
+    assert.ok(loadedApp.allClassicJs.length > 0, 'Expected scripts in audit-it.html / core/js');
+    loadedApp.allClassicJs.forEach((code) => {
+        if (code.trim()) new Function(code);
     });
     assert.ok(html.includes('FreightClaimsModule.syncSession'), 'audit-it.html must call syncSession for drafts and new audits');
     assert.ok(html.includes('FreightClaimsModule.whenReady'), 'audit-it.html must await FreightClaimsModule.whenReady()');

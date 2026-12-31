@@ -1,0 +1,259 @@
+#wa-side-tabs-panel {
+            position: fixed;
+            right: 0;
+            top: 0;
+            bottom: 0;
+            transform: translateX(104%);
+            z-index: 9860;
+            width: 280px;
+            max-width: 86vw;
+            display: flex;
+            flex-direction: column;
+            border-radius: 0 !important;
+            border: 1px solid color-mix(in srgb, var(--primary, #1a73e8) 18%, var(--border, #cbd5e1));
+            border-right: none;
+            background: color-mix(in srgb, var(--surface, #ffffff) 94%, transparent);
+            backdrop-filter: blur(18px) saturate(140%);
+            -webkit-backdrop-filter: blur(18px) saturate(140%);
+            color: var(--text-main, #0f172a);
+            box-shadow: -12px 0 40px rgba(15, 23, 42, 0.20), inset 1px 0 0 rgba(255, 255, 255, 0.35);
+            transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+            overflow: hidden;
+        }
+        [data-theme="dark"] #wa-side-tabs-panel {
+            background: color-mix(in srgb, var(--surface, #292a2d) 92%, transparent);
+            box-shadow: -14px 0 44px rgba(0, 0, 0, 0.50), inset 1px 0 0 rgba(255, 255, 255, 0.08);
+        }
+        /* Match New Audit date picker open/close pop animation (uiPopIn / uiPopOut) */
+        #session-ops-modal {
+            animation: fadeIn 0.16s ease both;
+        }
+        #session-ops-modal .ops-modal-card {
+            transform-origin: center center;
+            animation: uiPopIn 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+        #session-ops-modal.is-closing {
+            pointer-events: none !important;
+            animation: fadeOut 0.15s ease forwards !important;
+        }
+        #session-ops-modal.is-closing .ops-modal-card {
+            animation: uiPopOut 0.15s cubic-bezier(0.4, 0, 1, 1) forwards !important;
+        }
+        .wa-st-inline-warn {
+            transform-origin: top center;
+            animation: uiPopIn 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+        #wa-side-tabs-panel.open {
+            transform: translateX(0);
+            animation: uiPopIn 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+        #wa-side-tabs-panel.is-closing {
+            display: flex !important;
+            pointer-events: none !important;
+            animation: uiPopOut 0.15s cubic-bezier(0.4, 0, 1, 1) forwards !important;
+        }
+        #wa-side-tabs-backdrop.open {
+            display: block;
+            animation: fadeIn 0.16s ease both;
+        }
+        #wa-side-tabs-backdrop.is-closing {
+            display: block !important;
+            pointer-events: none !important;
+            animation: fadeOut 0.15s ease forwards !important;
+        }
+        #wa-side-tabs-panel.open {
+            transform: translateX(0);
+        }
+        #wa-side-tabs-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 9855;
+            background: rgba(15, 23, 42, 0.36);
+            backdrop-filter: blur(3px);
+            -webkit-backdrop-filter: blur(3px);
+        }
+        #wa-side-tabs-backdrop.open {
+            display: block;
+        }
+        .wa-st-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 14px 16px;
+            border-bottom: 1px solid var(--border, #e2e8f0);
+            background: linear-gradient(135deg, color-mix(in srgb, var(--primary, #1a73e8) 10%, transparent), transparent);
+            font-size: 0.88rem;
+            font-weight: 800;
+            letter-spacing: -0.01em;
+        }
+        .wa-st-group-title {
+            padding: 12px 10px 4px;
+            font-size: 0.64rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--text-muted, #64748b);
+        }
+        .wa-st-list {
+            overflow-y: auto;
+            padding: 6px 10px 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        .wa-st-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 9px 10px;
+            border-radius: 12px;
+            border: 1px solid transparent;
+            background: color-mix(in srgb, var(--bg-base, #f1f5f9) 60%, transparent);
+            color: var(--text-main, #0f172a);
+            font-size: 0.78rem;
+            font-weight: 600;
+            cursor: pointer;
+            text-align: left;
+            transition: background 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+        }
+        .wa-st-item:hover {
+            background: var(--bg-base, #f1f5f9);
+            border-color: var(--border, #cbd5e1);
+        }
+        .wa-st-item.active {
+            background: color-mix(in srgb, var(--primary, #1a73e8) 13%, var(--surface, #ffffff));
+            border-color: color-mix(in srgb, var(--primary, #1a73e8) 42%, transparent);
+            color: var(--primary, #1a73e8);
+            font-weight: 700;
+            box-shadow: 0 2px 8px color-mix(in srgb, var(--primary, #1a73e8) 16%, transparent);
+        }
+        .wa-st-label {
+            flex: 1 1 auto;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .wa-st-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #f59e0b;
+            box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.22);
+            flex-shrink: 0;
+        }
+        /* Unified soft-red close buttons for text pills & Active Tabs drawer */
+        #ncDrawerClose.nc-close-btn,
+        #ops-close-btn {
+            background: rgba(220, 38, 38, 0.10) !important;
+            border: 1px solid rgba(220, 38, 38, 0.24) !important;
+            color: #dc2626 !important;
+            border-radius: 999px !important;
+            height: 30px !important;
+            padding: 0 12px !important;
+            width: auto !important;
+            font-size: 0.74rem !important;
+            font-weight: 700 !important;
+            box-shadow: none !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            gap: 5px !important;
+            transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.12s ease !important;
+        }
+        [data-theme="dark"] #ncDrawerClose.nc-close-btn,
+        [data-theme="dark"] #ops-close-btn {
+            background: rgba(239, 68, 68, 0.14) !important;
+            border-color: rgba(239, 68, 68, 0.30) !important;
+            color: #f87171 !important;
+        }
+        #ncDrawerClose.nc-close-btn:hover,
+        #ops-close-btn:hover {
+            background: #dc2626 !important;
+            border-color: #dc2626 !important;
+            color: #ffffff !important;
+            box-shadow: 0 2px 8px rgba(220, 38, 38, 0.24) !important;
+        }
+        .wa-st-close {
+            width: 24px !important;
+            height: 24px !important;
+            min-width: 24px !important;
+            min-height: 24px !important;
+            border-radius: 999px !important;
+            border: 1px solid rgba(220, 38, 38, 0.22) !important;
+            background: rgba(220, 38, 38, 0.08) !important;
+            color: #dc2626 !important;
+            font-size: 0 !important;
+            line-height: 0 !important;
+            margin: 0 0 0 auto !important;
+            padding: 0 !important;
+            box-shadow: none !important;
+            cursor: pointer !important;
+            flex-shrink: 0 !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            box-sizing: border-box !important;
+            transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.12s ease !important;
+        }
+        .wa-st-close svg {
+            display: block !important;
+            width: 12px !important;
+            height: 12px !important;
+            stroke: currentColor !important;
+            pointer-events: none !important;
+        }
+        [data-theme="dark"] .wa-st-close {
+            background: rgba(239, 68, 68, 0.14) !important;
+            border-color: rgba(239, 68, 68, 0.30) !important;
+            color: #f87171 !important;
+        }
+        .wa-st-close:hover {
+            background: #dc2626 !important;
+            border-color: #dc2626 !important;
+            color: #ffffff !important;
+        }
+        .wa-st-close:active,
+        #ncDrawerClose.nc-close-btn:active,
+        #ops-close-btn:active {
+            transform: scale(0.93) !important;
+        }
+        .modal-close-btn svg,
+        .drawer-close svg,
+        .nc-drawer-close svg,
+        .np-drawer-close svg,
+        .np-d-close svg,
+        .np-modal-close svg,
+        #ncDrawerClose.nc-close-btn svg {
+            stroke: currentColor !important;
+            color: currentColor !important;
+        }
+
+        /* Modernized Rounded Claim Entry Modal */
+        #audit-modal .modal-dialog {
+            border-radius: 22px !important;
+            overflow: hidden !important;
+            box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28) !important;
+            border: 1px solid color-mix(in srgb, var(--primary, #1a73e8) 14%, var(--border, #cbd5e1)) !important;
+        }
+        #audit-modal .modal-header {
+            border-radius: 22px 22px 0 0 !important;
+            background: linear-gradient(135deg, color-mix(in srgb, var(--primary, #1a73e8) 8%, var(--surface, #ffffff)), var(--surface, #ffffff)) !important;
+        }
+        [data-theme="dark"] #audit-modal .modal-header {
+            background: linear-gradient(135deg, color-mix(in srgb, var(--primary, #60a5fa) 12%, var(--surface, #292a2d)), var(--surface, #292a2d)) !important;
+        }
+        #audit-modal .all-details-grid .detail-item {
+            border-radius: 12px !important;
+            border: 1px solid var(--border, #e2e8f0) !important;
+            padding: 8px 10px !important;
+        }
+        #audit-modal #modal-batch-section {
+            border-radius: 16px !important;
+        }
+        [data-theme="dark"] #modal-top-prod-date {
+            background: rgba(15, 23, 42, 0.85) !important;
+            border: 1px solid rgba(255, 255, 255, 0.16) !important;
+            color: #f8fafc !important;
+        }

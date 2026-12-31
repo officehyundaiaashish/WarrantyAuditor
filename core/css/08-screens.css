@@ -1,0 +1,579 @@
+/* ══════════════════════════════════════════════════════════════════════════
+           DEPT 08 — SCREEN-SPECIFIC STYLES
+           Scope: Dashboard, Workspace, Archive, Reports, Backup/GDrive, Settings, Custom Codes
+           Rules: 94
+           ══════════════════════════════════════════════════════════════════════════ */
+        /* ◀◀ Backup Tabs (Modern Segmented Control) ◀◀ */
+        .backup-tab-bar {
+            display: flex;
+            gap: 6px;
+            margin: 14px 16px 0;
+            padding: 5px;
+            background: var(--bg-base);
+            border: 1px solid var(--border);
+            border-radius: 9999px;
+        }
+        .backup-tab {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            padding: 10px 12px;
+            border: none;
+            border-radius: 9999px;
+            background: transparent;
+            cursor: pointer;
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            transition: all 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+            position: relative;
+        }
+        .backup-tab:hover {
+            color: var(--text-main);
+            background: rgba(42, 181, 165, 0.06);
+        }
+        .backup-tab.active {
+            color: var(--primary);
+            background: var(--surface);
+            font-weight: 700;
+            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.07);
+        }
+        [data-theme="dark"] .backup-tab:hover {
+            background: rgba(255, 255, 255, 0.05);
+        }
+        [data-theme="dark"] .backup-tab.active {
+            background: var(--surface);
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+        }
+        .backup-tab-panel {
+            display: none;
+            padding: 18px 16px 20px;
+            animation: tabFadeIn 0.22s ease;
+        }
+        .backup-tab-panel.active {
+            display: block;
+        }
+        #dash-content-area .dash-subfilters-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+            gap: 6px;
+            margin-bottom: 8px;
+        }
+        .ws-btn {
+            padding: 5px 9px !important;
+            font-size: 0.72rem !important;
+            border-radius: 9999px !important;
+        }
+        .ws-btn svg {
+            width: 11px !important;
+            height: 11px !important;
+        }
+        /* ◀◀ Workspace compact action buttons ◀◀ */
+        .ws-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 7px 10px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            cursor: pointer;
+            font-size: 0.75rem;
+            font-weight: 700;
+            color: var(--text-muted);
+            white-space: nowrap;
+            transition: all 0.15s ease;
+            flex-shrink: 0;
+        }
+        .ws-btn:active {
+            transform: scale(0.96);
+        }
+        .ws-btn-primary {
+            background: var(--primary);
+            color: var(--primary-text);
+            border-color: var(--primary);
+        }
+        .ws-btn-primary:hover {
+            opacity: 0.88;
+        }
+        .ws-btn-blue {
+            color: var(--accent);
+            border-color: rgba(59, 130, 246, 0.35);
+        }
+        .ws-btn-blue:hover {
+            background: rgba(59, 130, 246, 0.07);
+        }
+        .ws-btn-danger {
+            color: var(--danger);
+            border-color: rgba(239, 68, 68, 0.35);
+        }
+        .ws-btn-danger:hover {
+            background: rgba(239, 68, 68, 0.07);
+        }
+        .ws-btn:not(.ws-btn-primary):hover {
+            border-color: var(--text-muted);
+        }
+        .perm-box {
+            background: var(--bg-base);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 10px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+            transition: 0.2s;
+            user-select: none;
+        }
+        .perm-box:hover {
+            border-color: var(--accent);
+        }
+        .perm-box label {
+            margin: 0;
+            font-size: 0.8rem;
+            cursor: pointer;
+            font-weight: 600;
+        }
+        #gdrive-refresh-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            transition: opacity 0.2s ease, transform 0.15s ease;
+        }
+        #gdrive-refresh-btn:hover { opacity: 0.85; transform: translateY(-1px); }
+        #gdrive-refresh-btn:active { transform: scale(0.96); }
+        #gdrive-refresh-btn.is-refreshing svg {
+            animation: spinRefresh 0.75s linear infinite;
+        }
+        #gdrive-restore-btn {
+            transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease, background-color 0.2s ease;
+        }
+        #gdrive-restore-btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 16px rgba(42, 181, 165, 0.22);
+        }
+        #gdrive-restore-btn:active {
+            transform: scale(0.97);
+        }
+        .archive-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 12px 14px;
+            box-shadow: var(--shadow);
+        }
+        .archive-card-header {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            margin-bottom: 6px;
+        }
+        .archive-card-period {
+            font-weight: 700;
+            font-size: 0.9rem;
+            color: var(--text-main);
+        }
+        .archive-card-date {
+            font-size: 0.68rem;
+            color: var(--text-muted);
+            margin-top: 2px;
+        }
+        .archive-card-remark {
+            font-size: 0.68rem;
+            color: var(--accent);
+            font-style: italic;
+            margin-top: 2px;
+        }
+        .archive-card-meta {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 8px;
+            flex-wrap: wrap;
+        }
+        .archive-card-actions {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+        .archive-card-actions .archive-btn {
+            padding: 5px 12px !important;
+            font-size: 0.75rem !important;
+            width: auto !important;
+            margin: 0 !important;
+        }
+        /* Distinct focused action card for Select Audit Period in Insights */
+        .dash-period-action-card {
+            background: linear-gradient(135deg, color-mix(in srgb, var(--primary, #1a73e8) 8%, var(--surface, #fff)) 0%, var(--surface, #fff) 65%);
+            border: 1.5px solid color-mix(in srgb, var(--primary, #1a73e8) 32%, var(--border, #cbd5e1));
+            border-radius: 16px;
+            padding: 13px 15px;
+            margin-bottom: 14px;
+            box-shadow: 0 8px 24px -10px color-mix(in srgb, var(--primary, #1a73e8) 28%, transparent), 0 1px 3px rgba(15,23,42,0.05);
+            transition: box-shadow 0.2s ease, border-color 0.2s ease;
+        }
+        .dash-period-action-card:hover {
+            border-color: color-mix(in srgb, var(--primary, #1a73e8) 52%, var(--border, #cbd5e1));
+            box-shadow: 0 10px 28px -10px color-mix(in srgb, var(--primary, #1a73e8) 34%, transparent), 0 2px 6px rgba(15,23,42,0.06);
+        }
+        .dash-period-action-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 8px;
+        }
+        .dash-period-action-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.8rem;
+            font-weight: 800;
+            color: var(--primary, #1a73e8);
+            letter-spacing: 0.01em;
+            margin: 0 !important;
+        }
+        .dash-period-action-pill {
+            font-size: 0.68rem;
+            font-weight: 800;
+            letter-spacing: 0.02em;
+            padding: 3px 10px;
+            border-radius: 999px;
+            background: color-mix(in srgb, var(--primary, #1a73e8) 12%, transparent);
+            border: 1px solid color-mix(in srgb, var(--primary, #1a73e8) 24%, transparent);
+            color: var(--primary, #1a73e8);
+        }
+        .dash-period-action-card #wrap-dash-scope {
+            margin-bottom: 0 !important;
+        }
+        #options-dash-scope .dash-scope-all {
+            margin-bottom: 6px;
+            padding: 10px 12px;
+            background: color-mix(in srgb, var(--primary, #1a73e8) 6%, var(--bg-base, #f8fafc));
+            border: 1px solid color-mix(in srgb, var(--primary, #1a73e8) 22%, var(--border, #e2e8f0));
+        }
+        .dash-scope-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+        .dash-scope-title-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 0.82rem; font-weight: 700; color: var(--text-main, #0f172a); }
+        .dash-scope-sub { font-size: 0.68rem; color: var(--text-muted, #64748b); font-weight: 500; }
+        .dash-scope-rev { font-size: 0.65rem; font-weight: 800; padding: 1px 6px; border-radius: 999px; background: rgba(99,102,241,0.12); color: #4f46e5; border: 1px solid rgba(99,102,241,0.24); }
+        .dash-scope-num { font-family: ui-monospace, Consolas, monospace; font-size: 0.65rem; font-weight: 700; padding: 1px 6px; border-radius: 6px; background: var(--bg-base, #f1f5f9); color: var(--text-muted, #475569); border: 1px solid var(--border, #cbd5e1); }
+        .dash-scope-pill { flex-shrink: 0; font-size: 0.64rem; font-weight: 800; letter-spacing: 0.03em; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; white-space: nowrap; }
+        .dash-scope-pill.is-frozen { background: rgba(99,102,241,0.12); color: #4338ca; border: 1px solid rgba(99,102,241,0.3); }
+        .dash-scope-pill.is-reopened { background: rgba(245,158,11,0.14); color: #b45309; border: 1px solid rgba(245,158,11,0.38); }
+        .dash-scope-pill.is-closed { background: rgba(16,185,129,0.12); color: #047857; border: 1px solid rgba(16,185,129,0.3); }
+        .dash-scope-pill.is-draft { background: rgba(100,116,139,0.12); color: #475569; border: 1px solid rgba(100,116,139,0.28); }
+        .dash-scope-pill.is-all { background: color-mix(in srgb, var(--primary, #1a73e8) 14%, transparent); color: var(--primary, #1a73e8); border: 1px solid color-mix(in srgb, var(--primary, #1a73e8) 28%, transparent); }
+        /* UNIFORM SCREEN FIT — single smooth page scroll, horizontal scroll strictly inside table box */
+        #screen-dashboard.active,
+        #screen-workspace.active,
+        #screen-archive.active,
+        #screen-freight-claims.active,
+        #screen-sublet-claims.active,
+        #screen-ndms-claims.active {
+            display: flex !important;
+            flex-direction: column !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            min-width: 0 !important;
+            min-height: calc(100dvh - 148px) !important;
+            box-sizing: border-box !important;
+        }
+        /* Ensure ALL collapsible/expandable cards always grow around their content */
+        #screen-freight-claims #fc-upload-card,
+        #screen-freight-claims .fc-upload-card,
+        .card.is-collapsible,
+        details.card {
+            flex: 0 0 auto !important;
+            height: auto !important;
+            max-height: none !important;
+            overflow: visible !important;
+            position: relative;
+            z-index: 5;
+        }
+        #screen-ndms-claims .nc-import-card {
+            flex: 0 0 auto !important;
+            height: auto !important;
+            max-height: none !important;
+            overflow: hidden !important;
+            border-radius: 14px !important;
+            position: relative;
+            z-index: 5;
+        }
+        #screen-freight-claims #fc-upload-card.open {
+            overflow: visible !important;
+            height: auto !important;
+            max-height: none !important;
+        }
+        #screen-ndms-claims .nc-import-card.open,
+        #screen-ndms-claims .nc-import-card:has([aria-expanded="true"]) {
+            overflow: hidden !important;
+            border-radius: 14px !important;
+            height: auto !important;
+            max-height: none !important;
+        }
+        #screen-freight-claims .fc-ledger-card,
+        #screen-sublet-claims .sc-card {
+            flex: 0 0 auto !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            min-width: 0 !important;
+            height: auto !important;
+            max-height: none !important;
+            display: flex !important;
+            flex-direction: column !important;
+            overflow: visible !important;
+            box-sizing: border-box !important;
+        }
+        #screen-ndms-claims .nc-card:not(.nc-import-card) {
+            flex: 1 1 auto !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            min-width: 0 !important;
+            display: flex !important;
+            flex-direction: column !important;
+            overflow: hidden !important;
+            box-sizing: border-box !important;
+            contain: inline-size;
+        }
+        #screen-dashboard .card,
+        #screen-workspace .card {
+            height: auto !important;
+            max-height: none !important;
+            flex: 0 0 auto !important;
+            overflow: visible !important;
+        }
+        #screen-freight-claims .fc-table-wrap,
+        #screen-sublet-claims .sc-table-wrap {
+            display: block !important;
+        }
+        #screen-workspace .table-wrap,
+        #screen-dashboard .table-wrap,
+        #dash-table-wrap,
+        #screen-archive .table-wrap,
+        #screen-freight-claims .fc-table-wrap,
+        #screen-sublet-claims .sc-table-wrap,
+        #screen-ndms-claims .nc-table-wrap {
+            flex: 1 1 auto !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            min-width: 0 !important;
+            min-height: 280px !important;
+            height: auto !important;
+            max-height: none !important;
+            background: var(--surface) !important;
+            border: 1px solid var(--border) !important;
+            border-radius: 12px !important;
+            overflow-y: visible !important;
+            overflow-x: auto !important;
+            -webkit-overflow-scrolling: touch !important;
+            box-sizing: border-box !important;
+            contain: inline-size;
+        }
+        #screen-dashboard #dash-table,
+        #screen-freight-claims .fc-table,
+        #screen-sublet-claims .sc-table,
+        #screen-ndms-claims .nc-table {
+            width: 100% !important;
+            max-width: 100% !important;
+            border-collapse: collapse !important;
+        }
+        /* Vertically & horizontally center empty/prompt messages inside tall table containers */
+        #screen-dashboard #dash-table tbody:has(td[colspan]):not(:has(tr:nth-child(2))),
+        #screen-freight-claims .fc-table tbody:has(td[colspan]):not(:has(tr:nth-child(2))),
+        #screen-sublet-claims .sc-table tbody:has(td[colspan]):not(:has(tr:nth-child(2))),
+        #screen-ndms-claims .nc-table tbody:has(td[colspan]):not(:has(tr:nth-child(2))) {
+            height: 100%;
+        }
+        /* Match Previous Audits: keep Insights table box fixed size with internal scrolling */
+        #screen-dashboard #dash-table-wrap {
+            width: 100% !important;
+            max-width: 100% !important;
+            min-width: 0 !important;
+            min-height: 200px !important;
+            max-height: clamp(240px, calc(100dvh - 430px), 520px) !important;
+            overflow-x: auto !important;
+            overflow-y: auto !important;
+            contain: inline-size !important;
+            box-sizing: border-box !important;
+        }
+        #screen-dashboard #dash-table thead th {
+            position: sticky !important;
+            top: 0 !important;
+            z-index: 3 !important;
+        }
+        /* Hide horizontal scrollbar visually while keeping horizontal scrolling active */
+        html,
+        body,
+        .screen,
+        #screen-menu,
+        #screen-dashboard,
+        #screen-workspace {
+            overflow-x: hidden !important;
+        }
+        .table-wrap,
+        .screen,
+        body,
+        #screen-menu,
+        #screen-dashboard,
+        #screen-dashboard *,
+        #dash-content-area,
+        #dash-table-wrap,
+        .dash-subfilters-grid,
+        #dash-amount-stats,
+        #dash-mrs-ledger-area {
+            -ms-overflow-style: none;
+        }
+        .table-wrap::-webkit-scrollbar:horizontal,
+        .screen::-webkit-scrollbar:horizontal,
+        body::-webkit-scrollbar:horizontal,
+        #screen-dashboard::-webkit-scrollbar:horizontal,
+        #screen-dashboard *::-webkit-scrollbar:horizontal,
+        #dash-content-area::-webkit-scrollbar:horizontal,
+        #dash-table-wrap::-webkit-scrollbar:horizontal,
+        .dash-subfilters-grid::-webkit-scrollbar:horizontal,
+        #dash-amount-stats::-webkit-scrollbar:horizontal,
+        #dash-mrs-ledger-area::-webkit-scrollbar:horizontal {
+            height: 0 !important;
+            display: none !important;
+        }
+        /* Remove extra gap between notification banners and menu cards */
+        #screen-menu.screen.active {
+            display: flex !important;
+            flex-direction: column !important;
+            justify-content: flex-start !important;
+            gap: 0 !important;
+        }
+        #screen-menu #mr-toolbar-slot {
+            margin: 0 !important;
+            padding: 0 !important;
+            min-height: 0 !important;
+            flex: 0 0 auto !important;
+        }
+        #screen-menu .mr-bar {
+            margin: 0 0 4px 0 !important;
+            padding: 0 !important;
+        }
+        #screen-menu .menu-groups-wrap {
+            margin-top: 0 !important;
+            flex: 0 0 auto !important;
+        }
+        #screen-freight-claims .fc-btn-sm:hover:not(:disabled),
+        #screen-sublet-claims .sc-btn-sm:hover:not(:disabled) {
+            border-color: var(--primary) !important;
+            color: var(--primary) !important;
+            background: rgba(52, 143, 133, 0.08) !important;
+        }
+        #screen-freight-claims .fc-btn-sm:active:not(:disabled),
+        #screen-sublet-claims .sc-btn-sm:active:not(:disabled) {
+            transform: scale(0.96) !important;
+        }
+        #screen-freight-claims .fc-btn-sm:disabled,
+        #screen-sublet-claims .sc-btn-sm:disabled {
+            opacity: 0.45 !important;
+            cursor: not-allowed !important;
+        }
+        /* 4. Cards, Photo Groups & Photo Items (backwards so no stuck stacking context!) */
+        .ps-group-card,
+        .ps-claim-group,
+        .ps-item,
+        .dash-period-action-card,
+        .fc-ledger-card,
+        .sc-card {
+            animation: iosCardSpring 0.38s var(--ios-spring-soft) backwards;
+        }
+        #screen-workspace > .flex-between > div {
+            display: flex !important;
+            align-items: center !important;
+            gap: 6px !important;
+            flex-shrink: 0 !important;
+            height: auto !important;
+        }
+        #screen-dashboard .legend-hint,
+        #screen-workspace .legend-hint {
+            padding: 3px 10px !important;
+            margin-bottom: 6px !important;
+            font-size: 0.66rem !important;
+            gap: 10px !important;
+            border-radius: 7px !important;
+        }
+        #screen-dashboard label[for="dash-scope"],
+        #screen-dashboard > label {
+            font-size: 0.66rem !important;
+            font-weight: 700 !important;
+            text-transform: uppercase !important;
+            letter-spacing: 0.04em !important;
+            margin: 0 0 3px !important;
+            color: var(--text-muted) !important;
+        }
+        .stats-grid,
+        #workspace-stats > .grid-2,
+        #dash-content-area > .grid-2,
+        #dash-content-area .dash-subfilters-grid,
+        #workspace-stats .dash-subfilters-grid,
+        #dash-amount-stats,
+        #dash-stats {
+            gap: 7px !important;
+            margin-bottom: 7px !important;
+        }
+        details > summary .wa-det-chevron,
+        #screen-auditors details > summary > span:last-child {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 14px;
+            height: 14px;
+            color: var(--text-muted);
+            transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), color 0.3s ease;
+            transform: rotate(0deg);
+        }
+        details[open] > summary .wa-det-chevron,
+        #screen-auditors details[open] > summary > span:last-child {
+            transform: rotate(180deg);
+            color: var(--primary);
+        }
+        .backup-tab-panel.active {
+            animation: uiScreenIn 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+        #ws-result-modal .ws-res-card {
+            transform-origin: center center;
+            animation: uiPopIn 0.2s cubic-bezier(0.22, 1, 0.36, 1) both !important;
+        }
+        #ws-result-modal.is-closing .ws-res-card {
+            animation: uiPopOut 0.15s cubic-bezier(0.4, 0, 1, 1) forwards !important;
+        }
+        /* ── Custom Codes Rounded Inputs (No Numpad Toggle Clipping) ── */
+        #screen-settings .grid-2 > div:has(#new-code-id) {
+            position: relative !important;
+            overflow: visible !important;
+            display: flex !important;
+            align-items: center !important;
+        }
+        .stat-card.active-filter,
+        .stat-card.claim-card.active-filter,
+        .ws-filter-btn.active-filter,
+        .dash-filter-btn.active-filter {
+            opacity: 1 !important;
+            background: color-mix(in srgb, var(--card-accent, var(--primary)) 11%, var(--surface)) !important;
+            border-color: var(--card-accent, var(--primary)) !important;
+            border-top-color: var(--card-accent, var(--primary)) !important;
+            box-shadow: 0 0 0 2px color-mix(in srgb, var(--card-accent, var(--primary)) 38%, transparent), 0 4px 12px color-mix(in srgb, var(--card-accent, var(--primary)) 18%, transparent) !important;
+            transform: translateY(-1px) !important;
+        }
+        [data-theme="dark"] .stat-card.active-filter,
+        [data-theme="dark"] .stat-card.claim-card.active-filter,
+        [data-theme="dark"] .ws-filter-btn.active-filter,
+        [data-theme="dark"] .dash-filter-btn.active-filter {
+            background: color-mix(in srgb, var(--card-accent, var(--primary)) 18%, var(--surface)) !important;
+            border-color: var(--card-accent, var(--primary)) !important;
+            border-top-color: var(--card-accent, var(--primary)) !important;
+            box-shadow: 0 0 0 2px color-mix(in srgb, var(--card-accent, var(--primary)) 46%, transparent), 0 4px 14px rgba(0, 0, 0, 0.35) !important;
+        }
+        .stat-card.active-filter .stat-label,
+        .stat-card.claim-card.active-filter .stat-label,
+        .ws-filter-btn.active-filter .stat-label,
+        .dash-filter-btn.active-filter .stat-label {
+            color: var(--card-accent, var(--primary)) !important;
+            font-weight: 800 !important;
+        }

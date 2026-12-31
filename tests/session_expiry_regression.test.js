@@ -29,8 +29,10 @@ function runTests() {
     assert.ok(rules.includes("'deviceId'"), 'firestore.rules must allow deviceId field for per-device sessions');
     assert.ok(!rules.includes('data.tokenHash == sessionId'), 'firestore.rules must allow per-device sessionId instead of requiring tokenHash == sessionId');
 
-    // 3. audit-it.html enforces 4-hour expiry, intercepts all ops, and shows non-dismissible dialog
-    const auditHtml = fs.readFileSync(path.join(ROOT, 'audit-it.html'), 'utf8');
+    // 3. audit-it.html + core modules enforce 4-hour expiry, intercept all ops, and show non-dismissible dialog
+    const { loadApp } = require('./_load_app');
+    const loadedApp = loadApp();
+    const auditHtml = loadedApp.fullApp;
     assert.ok(!auditHtml.includes('FIVE_HOURS_MS'), 'audit-it.html must not contain FIVE_HOURS_MS');
     assert.ok(auditHtml.includes('const FOUR_HOURS_MS = 4 * 60 * 60 * 1000;'), 'audit-it.html must define FOUR_HOURS_MS');
     assert.ok(auditHtml.includes('user.getIdTokenResult()'), 'audit-it.html must read signed auth_time from Firebase ID token');
@@ -46,12 +48,10 @@ function runTests() {
         assert.ok(snippet.includes('_guardExpiredOp'), `window.${fn} must guard against expired sessions`);
     }
 
-    // 4. Non-ES-module inline scripts in audit-it.html parse cleanly
-    const scripts = [...auditHtml.matchAll(/<script\b(?![^>]*\bsrc=)([^>]*)>([\s\S]*?)<\/script>/gi)];
-    assert.ok(scripts.length > 0, 'Expected inline scripts in audit-it.html');
-    scripts.forEach((m, i) => {
-        if (/type\s*=\s*["']module["']/i.test(m[1])) return;
-        new Function(m[2]);
+    // 4. All inline and classic core scripts parse cleanly
+    assert.ok(loadedApp.allClassicJs.length > 0, 'Expected scripts in audit-it.html / core/js');
+    loadedApp.allClassicJs.forEach((code) => {
+        if (code.trim()) new Function(code);
     });
 
     console.log('ALL SESSION EXPIRY REGRESSION TESTS PASSED');

@@ -1,0 +1,414 @@
+/* ══════════════════════════════════════════════════════════════════════════
+           DEPT 03 — ANIMATIONS, KEYFRAMES & SHIMMER
+           Scope: All @keyframes, spring entrances, .notif-shimmer, view transitions
+           Rules: 65
+           ══════════════════════════════════════════════════════════════════════════ */
+        /* ═══════════════════════════════════════════════════════ââ€¢
+           § 1 — CSS VARIABLES & BASE RESET
+           ═══════════════════════════════════════════════════════ââ€¢ */
+        .theme-switching, .theme-switching * { transition: none !important; }
+        /* Ultra-subtle drifting accent orbs behind frosted glass header */
+        @keyframes headerOrbDriftA {
+            0%   { transform: translate3d(-6%, -22%, 0) scale(1); }
+            50%  { transform: translate3d(26%, 8%, 0) scale(1.06); }
+            100% { transform: translate3d(52%, -10%, 0) scale(0.98); }
+        }
+        @keyframes headerOrbDriftB {
+            0%   { transform: translate3d(42%, 14%, 0) scale(1.04); }
+            50%  { transform: translate3d(12%, -16%, 0) scale(0.96); }
+            100% { transform: translate3d(-8%, 10%, 0) scale(1.05); }
+        }
+        @keyframes logoBreath {
+
+            0%,
+            100% {
+                opacity: 1;
+                transform: scale(1);
+            }
+
+            50% {
+                opacity: 0.82;
+                transform: scale(0.96);
+            }
+        }
+        @keyframes arrow-up {
+
+            0%,
+            100% {
+                transform: translateY(0);
+                opacity: 1
+            }
+
+            40% {
+                transform: translateY(-3px);
+                opacity: 0.4
+            }
+
+            70% {
+                transform: translateY(1px);
+                opacity: 1
+            }
+        }
+        @keyframes arrow-down {
+
+            0%,
+            100% {
+                transform: translateY(0);
+                opacity: 1
+            }
+
+            40% {
+                transform: translateY(3px);
+                opacity: 0.4
+            }
+
+            70% {
+                transform: translateY(-1px);
+                opacity: 1
+            }
+        }
+        @keyframes btn-pulse {
+
+            0%,
+            100% {
+                transform: scale(1)
+            }
+
+            50% {
+                transform: scale(1.04)
+            }
+        }
+        /* iPhone-like spring open/close animations for Entry Maker (#audit-modal) */
+        @keyframes iosSheetIn {
+            from { opacity: 0; transform: translate3d(0, 32px, 0) scale(0.95); }
+            to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+        }
+        @keyframes iosSheetOut {
+            from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+            to { opacity: 0; transform: translate3d(0, 26px, 0) scale(0.96); }
+        }
+        @keyframes iosSideIn {
+            from { opacity: 0; transform: translate3d(28px, 0, 0) scale(0.985); }
+            to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+        }
+        @keyframes iosSideOut {
+            from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+            to { opacity: 0; transform: translate3d(24px, 0, 0) scale(0.985); }
+        }
+        @keyframes tabFadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(4px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        /* Ultra-subtle drifting accent orbs behind frosted glass header */
+        @keyframes headerOrbDriftA {
+            0%   { transform: translate3d(-6%, -22%, 0) scale(1); }
+            50%  { transform: translate3d(26%, 8%, 0) scale(1.06); }
+            100% { transform: translate3d(52%, -10%, 0) scale(0.98); }
+        }
+        @keyframes headerOrbDriftB {
+            0%   { transform: translate3d(42%, 14%, 0) scale(1.04); }
+            50%  { transform: translate3d(12%, -16%, 0) scale(0.96); }
+            100% { transform: translate3d(-8%, 10%, 0) scale(1.05); }
+        }
+        @keyframes screenEnter {
+            from { opacity: 0; transform: translateY(10px) scale(0.992); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        @keyframes slideFadeUp {
+            from {
+                opacity: 0;
+                transform: translateY(15px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        @keyframes pulse-danger {
+            0% {
+                transform: scale(1);
+                box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4);
+            }
+
+            70% {
+                transform: scale(1.05);
+                box-shadow: 0 0 0 10px rgba(239, 68, 68, 0);
+            }
+
+            100% {
+                transform: scale(1);
+                box-shadow: 0 0 0 0 rgba(239, 68, 68, 0);
+            }
+        }
+        /* Notification Banner — clean, flicker-free single-axis shimmer sweep */
+        @keyframes smoothShimmer {
+            0% {
+                transform: translateX(-100%);
+            }
+            55%, 100% {
+                transform: translateX(100%);
+            }
+        }
+        .notif-shimmer,
+        .notification-banner {
+            position: relative;
+            overflow: hidden !important;
+            isolation: isolate;
+            backdrop-filter: none !important;
+            -webkit-backdrop-filter: none !important;
+        }
+        .notif-shimmer::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            background: var(--notif-shimmer-bg);
+            transform: translateX(-100%);
+            will-change: transform;
+            animation: smoothShimmer 4.5s ease-in-out infinite;
+            pointer-events: none;
+            z-index: 0;
+        }
+        .notif-shimmer.shimmer-critical::after {
+            background: var(--notif-shimmer-crit-bg);
+            animation-duration: 3.8s;
+        }
+        .notif-shimmer.shimmer-general::after {
+            animation-duration: 5.5s;
+        }
+        /* Animated top border line on stat cards — color shift only, no glow */
+        @keyframes border-green {
+
+            0%,
+            100% {
+                border-top-color: #10b981;
+            }
+
+            50% {
+                border-top-color: #34d399;
+            }
+        }
+        @keyframes border-amber {
+
+            0%,
+            100% {
+                border-top-color: #f59e0b;
+            }
+
+            50% {
+                border-top-color: #fde68a;
+            }
+        }
+        @keyframes border-muted {
+
+            0%,
+            100% {
+                border-top-color: #94a3b8;
+            }
+
+            50% {
+                border-top-color: #cbd5e1;
+            }
+        }
+        @keyframes border-accent {
+
+            0%,
+            100% {
+                border-top-color: var(--accent);
+            }
+
+            50% {
+                border-top-color: #93c5fd;
+            }
+        }
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+        @keyframes pulse {
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.3;
+            }
+        }
+        @keyframes slideFadeUpDelay {
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        @keyframes spinRefresh {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        /* Modern zero-flicker micro-animations */
+        @keyframes menuCardIn {
+            from { opacity: 0.65; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes npPopIn {
+            from { opacity: 0; transform: translateY(10px) scale(0.92); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        @keyframes waTblSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        @keyframes iosScreenSpring {
+            from { opacity: 0; transform: translate3d(0, 12px, 0) scale(0.992); }
+            to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+        }
+        @keyframes iosCardSpring {
+            from { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.985); }
+            to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+        }
+        @keyframes iosCollapseIn {
+            from { opacity: 0; transform: translate3d(0, -8px, 0) scaleY(0.97); transform-origin: top center; }
+            to   { opacity: 1; transform: translate3d(0, 0, 0) scaleY(1); transform-origin: top center; }
+        }
+        @keyframes iosPopoverIn {
+            from { opacity: 0; transform: translate3d(0, -6px, 0) scale(0.94); }
+            to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+        }
+        @keyframes iosSheetSpring {
+            from { opacity: 0; transform: translate3d(0, 18px, 0) scale(0.96); }
+            to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+        }
+        @keyframes waToastSpringIn {
+            0%   { opacity: 0; transform: translate3d(0, 26px, 0) scale(0.9); }
+            62%  { opacity: 1; transform: translate3d(0, -3px, 0) scale(1.015); }
+            100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+        }
+        @keyframes waToastSpringOut {
+            from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+            to   { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.92); }
+        }
+        /* Smooth 60fps circular reveal for Light ↔ Dark theme switch */
+        html.wa-theme-switching *,
+        html.wa-theme-switching *::before,
+        html.wa-theme-switching *::after {
+            transition: none !important;
+        }
+        ::view-transition-old(root),
+        ::view-transition-new(root) {
+            animation: none;
+            mix-blend-mode: normal;
+            transform: translateZ(0);
+        }
+        ::view-transition-new(root) {
+            z-index: 999999;
+            will-change: clip-path;
+        }
+        ::view-transition-old(root) {
+            z-index: 1;
+        }
+        @keyframes waExpandIn {
+            from { opacity: 0; transform: translateY(-8px) scale(0.97); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        /* Fast, silky-smooth global open/close animations everywhere */
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        @keyframes fadeOut {
+            from { opacity: 1; }
+            to { opacity: 0; }
+        }
+        @keyframes slideUp {
+            from { opacity: 0; transform: translate3d(0, 12px, 0); }
+            to { opacity: 1; transform: translate3d(0, 0, 0); }
+        }
+        @keyframes uiScreenIn {
+            from { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.992); }
+            to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+        }
+        @keyframes uiScreenOut {
+            from { opacity: 1; transform: translate3d(0, 0, 0); }
+            to { opacity: 0; transform: translate3d(0, -6px, 0); }
+        }
+        @keyframes uiPopIn {
+            from { opacity: 0; transform: translate3d(0, -6px, 0) scale(0.96); }
+            to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+        }
+        @keyframes uiPopInUp {
+            from { opacity: 0; transform: translate3d(0, 6px, 0) scale(0.96); }
+            to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+        }
+        @keyframes uiPopOut {
+            from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+            to { opacity: 0; transform: translate3d(0, -4px, 0) scale(0.96); }
+        }
+        @keyframes uiPopOutUp {
+            from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+            to { opacity: 0; transform: translate3d(0, 4px, 0) scale(0.96); }
+        }
+        @keyframes uiModalIn {
+            from { opacity: 0; transform: translate3d(0, 16px, 0) scale(0.94); }
+            to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+        }
+        @keyframes uiModalOut {
+            from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+            to { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.95); }
+        }
+        @keyframes uiBannerIn {
+            from { opacity: 0; transform: translate3d(0, -6px, 0) scale(0.985); }
+            to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+        }
+        /* Ultra-subtle drifting accent orbs behind frosted glass header */
+        @keyframes headerOrbDriftA {
+            0%   { transform: translate3d(-6%, -22%, 0) scale(1); }
+            50%  { transform: translate3d(26%, 8%, 0) scale(1.06); }
+            100% { transform: translate3d(52%, -10%, 0) scale(0.98); }
+        }
+        @keyframes headerOrbDriftB {
+            0%   { transform: translate3d(42%, 14%, 0) scale(1.04); }
+            50%  { transform: translate3d(12%, -16%, 0) scale(0.96); }
+            100% { transform: translate3d(-8%, 10%, 0) scale(1.05); }
+        }
+        /* iPhone-like spring open/close animations for Entry Maker (#audit-modal) */
+        @keyframes iosSheetIn {
+            from { opacity: 0; transform: translate3d(0, 32px, 0) scale(0.95); }
+            to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+        }
+        @keyframes iosSheetOut {
+            from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+            to { opacity: 0; transform: translate3d(0, 26px, 0) scale(0.96); }
+        }
+        @keyframes iosSideIn {
+            from { opacity: 0; transform: translate3d(28px, 0, 0) scale(0.985); }
+            to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+        }
+        @keyframes iosSideOut {
+            from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+            to { opacity: 0; transform: translate3d(24px, 0, 0) scale(0.985); }
+        }
+        /* ── Modern Animated Checkboxes (Global) ── */
+        @keyframes waCheckPop {
+            0% { transform: scale(0.82); }
+            55% { transform: scale(1.10); }
+            100% { transform: scale(1); }
+        }

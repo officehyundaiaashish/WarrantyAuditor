@@ -1,0 +1,1141 @@
+/* ══════════════════════════════════════════════════════════════════════════
+           DEPT 14 — RESPONSIVE & MOBILE SAFEGUARDS
+           Scope: All @media & @supports rules in exact original cascade order (incl. reduced-motion)
+           Rules: 40
+           ══════════════════════════════════════════════════════════════════════════ */
+        /* New Audit screen fits mobile viewport cleanly with zero clipping */
+        @media (max-width: 640px) {
+            #screen-new-audit.screen.active {
+                display: flex !important;
+                flex-direction: column !important;
+                height: auto !important;
+                min-height: 0 !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                padding: 8px 10px calc(24px + env(safe-area-inset-bottom, 0px)) !important;
+                overflow-x: hidden !important;
+                overflow-y: auto !important;
+                box-sizing: border-box !important;
+            }
+            #screen-new-audit > .card {
+                max-width: 100% !important;
+                width: 100% !important;
+                flex: 0 0 auto !important;
+                height: auto !important;
+                display: flex !important;
+                flex-direction: column !important;
+                margin: 0 !important;
+                padding: 14px 12px !important;
+                border-radius: 16px !important;
+                overflow: visible !important;
+                box-sizing: border-box !important;
+            }
+            #screen-new-audit > .card > .grid-2:last-child {
+                display: grid !important;
+                grid-template-columns: 1fr 1fr !important;
+                gap: 8px !important;
+                width: 100% !important;
+                margin-top: 12px !important;
+                padding-top: 0 !important;
+                box-sizing: border-box !important;
+            }
+            #screen-new-audit > .card > .grid-2:last-child .btn {
+                width: 100% !important;
+                min-width: 0 !important;
+                margin: 0 !important;
+                box-sizing: border-box !important;
+            }
+            #screen-new-audit .file-drop-zone,
+            #screen-new-audit label[for="audit-file"] {
+                min-height: 110px !important;
+                display: flex !important;
+                flex-direction: column !important;
+                align-items: center !important;
+                justify-content: center !important;
+                box-sizing: border-box !important;
+            }
+        }
+        @media (max-width: 600px) {
+            .fb-cat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .fb-meta-grid { grid-template-columns: 1fr; }
+            .fb-ver-card { flex-direction: column; align-items: stretch; }
+            .fb-ver-actions { justify-content: flex-end; }
+            .fb-sum-foot { flex-direction: column-reverse; }
+            .fb-sum-foot .btn { width: 100% !important; margin: 0 !important; }
+        }
+        @media (min-width: 440px) {
+            .btn-label {
+                display: inline;
+            }
+        }
+        /* Highlight for selected option */
+        /* New Audit screen fits mobile viewport cleanly with zero clipping */
+        @media (max-width: 640px) {
+            #screen-new-audit.screen.active {
+                display: flex !important;
+                flex-direction: column !important;
+                height: auto !important;
+                min-height: 0 !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                padding: 8px 10px calc(24px + env(safe-area-inset-bottom, 0px)) !important;
+                overflow-x: hidden !important;
+                overflow-y: auto !important;
+                box-sizing: border-box !important;
+            }
+            #screen-new-audit > .card {
+                max-width: 100% !important;
+                width: 100% !important;
+                flex: 0 0 auto !important;
+                height: auto !important;
+                display: flex !important;
+                flex-direction: column !important;
+                margin: 0 !important;
+                padding: 14px 12px !important;
+                border-radius: 16px !important;
+                overflow: visible !important;
+                box-sizing: border-box !important;
+            }
+            #screen-new-audit > .card > .grid-2:last-child {
+                display: grid !important;
+                grid-template-columns: 1fr 1fr !important;
+                gap: 8px !important;
+                width: 100% !important;
+                margin-top: 12px !important;
+                padding-top: 0 !important;
+                box-sizing: border-box !important;
+            }
+            #screen-new-audit > .card > .grid-2:last-child .btn {
+                width: 100% !important;
+                min-width: 0 !important;
+                margin: 0 !important;
+                box-sizing: border-box !important;
+            }
+            #screen-new-audit .file-drop-zone,
+            #screen-new-audit label[for="audit-file"] {
+                min-height: 110px !important;
+                display: flex !important;
+                flex-direction: column !important;
+                align-items: center !important;
+                justify-content: center !important;
+                box-sizing: border-box !important;
+            }
+        }
+        @media (max-width: 600px) {
+            .fb-cat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .fb-meta-grid { grid-template-columns: 1fr; }
+            .fb-ver-card { flex-direction: column; align-items: stretch; }
+            .fb-ver-actions { justify-content: flex-end; }
+            .fb-sum-foot { flex-direction: column-reverse; }
+            .fb-sum-foot .btn { width: 100% !important; margin: 0 !important; }
+        }
+        @media (max-width: 480px) {
+            .btn-clear-marking .btn-clear-text {
+                display: none;
+            }
+            .btn-clear-marking {
+                padding: 6px 8px !important;
+            }
+        }
+        @media (min-width: 500px) {
+            .grid-2 {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+        /* Mobile Compact Table for Custom Codes */
+        @media (max-width: 600px) {
+            #screen-settings .table-wrap table {
+                font-size: 0.7rem;
+            }
+
+            #screen-settings th,
+            #screen-settings td {
+                padding: 6px 8px;
+            }
+
+            #screen-settings th:nth-child(2),
+            #screen-settings td:nth-child(2) {
+                white-space: normal;
+                word-break: break-word;
+                min-width: 120px;
+            }
+
+            #screen-settings .btn.danger {
+                padding: 4px 8px;
+                font-size: 0.7rem;
+            }
+
+            #screen-settings td:last-child {
+                text-align: center;
+            }
+        }
+        @media (max-width: 600px) {
+            #audit-modal .modal-columns-wrapper {
+                flex-direction: column;
+                gap: 4px !important;
+            }
+            #audit-modal .modal-dialog {
+                width: calc(100vw - 10px) !important;
+                margin: 5px !important;
+                max-height: 92dvh !important;
+                border-radius: 12px !important;
+            }
+            #audit-modal .modal-header {
+                padding: 6px 10px !important;
+            }
+            #audit-modal #modal-claim-no {
+                font-size: 0.98rem !important;
+            }
+            #audit-modal #modal-part-subtitle {
+                font-size: 0.66rem !important;
+                margin-top: 1px !important;
+            }
+            #audit-modal .modal-body {
+                padding: 6px 10px 10px !important;
+            }
+            #audit-modal .all-details-grid {
+                grid-template-columns: repeat(3, 1fr) !important;
+                gap: 3px 6px !important;
+                padding: 5px 6px !important;
+                margin-bottom: 6px !important;
+                font-size: 0.65rem !important;
+            }
+            #audit-modal #modal-batch-section {
+                padding: 6px 8px !important;
+                margin-top: 4px !important;
+                margin-bottom: 6px !important;
+                border-radius: 9px !important;
+            }
+            #audit-modal #modal-batch-section .grid-2 {
+                grid-template-columns: repeat(2, 1fr) !important;
+                gap: 6px !important;
+                margin-bottom: 6px !important;
+            }
+            #audit-modal label {
+                font-size: 0.64rem !important;
+                margin-bottom: 2px !important;
+            }
+            #audit-modal .input,
+            #audit-modal .custom-select-trigger {
+                padding: 5px 8px !important;
+                font-size: 0.76rem !important;
+                margin-bottom: 6px !important;
+                min-height: 30px !important;
+            }
+            #audit-modal .custom-select-wrapper {
+                margin-bottom: 6px !important;
+            }
+            #audit-modal .btn {
+                padding: 7px 10px !important;
+                font-size: 0.76rem !important;
+            }
+        }
+        /* --- MODERN COMPACT DASHBOARD/WORKSPACE OVERRIDES --- */
+        @media (max-width: 600px) {
+            .app-header {
+                margin: 8px 10px 4px !important;
+                width: calc(100% - 20px) !important;
+                min-height: 54px !important;
+                padding: 7px 12px !important;
+                border-radius: 18px !important;
+            }
+        }
+        @media (max-width: 600px) {
+            #dash-content-area .grid-2 {
+                grid-template-columns: repeat(4, 1fr) !important;
+                gap: 4px !important;
+            }
+            #dash-content-area .dash-subfilters-grid {
+                grid-template-columns: repeat(3, 1fr);
+                gap: 4px;
+            }
+            .stat-card,
+            .stat-card.claim-card {
+                padding: 5px 4px !important;
+                border-radius: 9px !important;
+            }
+            .stat-value {
+                font-size: 0.85rem !important;
+            }
+            .stat-card.claim-card .stat-value {
+                font-size: 0.92rem !important;
+            }
+            .stat-label,
+            .stat-card.claim-card .stat-label {
+                font-size: 0.5rem !important;
+            }
+        }
+        @media (min-width: 900px) {
+            body {
+                padding: 0;
+            }
+
+            /* 28. Larger click targets on large viewport */
+            .menu-card {
+                padding: 32px 16px;
+                font-size: 0.9rem;
+            }
+
+            .menu-icon {
+                width: 38px;
+                height: 38px;
+            }
+
+            .btn {
+                padding: 13px 18px;
+                font-size: 0.88rem;
+            }
+
+            th,
+            td {
+                padding: 9px 14px;
+            }
+
+            /* 29. Font scale increase */
+            body {
+                font-size: 15px;
+            }
+
+            /* 30. Full-width & full-height screens on PC (mobile unchanged) */
+            .screen.active {
+                padding: 18px 28px !important;
+                min-height: 0;
+            }
+
+            #screen-faq.screen.active,
+            #screen-mrs-assigner.screen.active {
+                padding: 0 !important;
+            }
+
+            #screen-menu.active {
+                animation: menuFadeIn 0.16s ease both !important;
+                transform: none !important;
+            }
+            #screen-menu .app-footer {
+                margin-top: auto !important;
+                padding: 16px 0 0 !important;
+            }
+
+            #screen-new-audit > .card,
+            #screen-security > .card,
+            #screen-backup > .card,
+            #screen-settings > .card {
+                flex: 1;
+                display: flex;
+                flex-direction: column;
+            }
+
+            #screen-new-audit .file-upload-wrapper {
+                flex: 1;
+                display: flex;
+                flex-direction: column;
+            }
+
+            #screen-new-audit .file-upload-btn {
+                flex: 1;
+                min-height: 140px;
+                justify-content: center;
+            }
+
+            #screen-backup .backup-tab-bar {
+                margin: 18px 24px 0;
+            }
+
+            #screen-backup .backup-tab-panel.active {
+                flex: 1;
+                display: flex;
+                flex-direction: column;
+                padding: 20px 24px 24px;
+            }
+
+            #screen-backup #bpanel-local .file-upload-wrapper {
+                flex: 1;
+                display: flex;
+                flex-direction: column;
+                margin-bottom: 0;
+            }
+
+            #screen-backup #bpanel-local .file-upload-btn {
+                flex: 1;
+                min-height: 150px;
+                justify-content: center;
+            }
+
+            #screen-reports > .card > .btn:last-of-type,
+            #screen-reports > .card > .grid-2:last-of-type,
+            #screen-new-audit > .card > .btn:last-of-type,
+            #screen-security > .card > .btn:last-of-type,
+            #screen-settings > .card > .btn:last-of-type {
+                margin-top: auto;
+            }
+
+            #screen-reports > .card {
+                flex: 0 1 auto;
+                display: flex;
+                flex-direction: column;
+                gap: 4px;
+            }
+
+            #screen-security > .card {
+                flex: 0 1 auto;
+                justify-content: flex-start;
+                gap: 14px;
+            }
+
+            #screen-archive .table-wrap,
+            #screen-workspace .table-wrap {
+                flex: 1;
+            }
+
+            .screen > div[style*="max-width"],
+            .screen > .card[style*="max-width"],
+            .screen > .flex-between[style*="max-width"],
+            .screen [style*="max-width: 440px"],
+            .screen [style*="max-width:440px"],
+            .screen [style*="max-width: 600px"],
+            .screen [style*="max-width:600px"] {
+                max-width: 100% !important;
+                width: 100% !important;
+            }
+        }
+        /* 22. Two-column layout on wide screens: table + side panel */
+        @media (min-width: 1100px) {
+
+            #screen-workspace,
+            #screen-dashboard {
+                /* will be handled via JS class toggle when modal opens */
+            }
+
+            .wide-layout-wrapper {
+                display: grid;
+                grid-template-columns: 1fr 420px;
+                gap: 24px;
+                align-items: start;
+            }
+
+            .wide-layout-wrapper .wide-left {
+                min-width: 0;
+            }
+
+            .wide-layout-wrapper .wide-right {
+                position: sticky;
+                top: 16px;
+            }
+
+            /* Side panel audit modal */
+            #audit-modal.side-panel {
+                position: static;
+                background: none;
+                backdrop-filter: none;
+                pointer-events: auto;
+                opacity: 1;
+                display: block;
+            }
+
+            #audit-modal.side-panel .modal-dialog {
+                margin: 0;
+                max-width: 100%;
+                transform: none;
+                border: 1px solid var(--border);
+                box-shadow: var(--shadow);
+                max-height: none;
+            }
+        }
+        @media (max-width: 420px) {
+            .ws-label {
+                display: none;
+            }
+
+            .ws-btn {
+                padding: 7px 9px;
+            }
+        }
+        /* Mobile view: User actions buttons full width */
+        @media (max-width: 640px) {
+            .user-actions {
+                flex-direction: column;
+                gap: 6px;
+            }
+
+            .user-actions .btn {
+                width: 100%;
+                min-width: unset;
+                flex: none;
+            }
+        }
+        /* Mobile view: User actions buttons full width with proper spacing */
+        @media (max-width: 640px) {
+            .user-actions {
+                flex-direction: column;
+                gap: 6px;
+            }
+
+            .user-actions .btn {
+                width: 100%;
+                min-width: unset;
+            }
+        }
+        /* ◀◀ Archive Screen: Card layout on mobile ◀◀ */
+        @media (max-width: 600px) {
+
+            /* Hide the table and show nothing — JS will render cards */
+            #screen-archive .table-wrap {
+                display: none !important;
+            }
+
+            #archive-cards {
+                display: flex !important;
+                flex-direction: column;
+                gap: 10px;
+                margin-bottom: 16px;
+            }
+        }
+        @media (min-width: 601px) {
+            #archive-cards {
+                display: none !important;
+            }
+        }
+        @media (max-width: 860px) {
+            .menu-groups-wrap {
+                grid-template-columns: 1fr;
+                gap: 10px;
+            }
+        }
+        @media (max-width: 600px) {
+            .menu-groups-wrap { gap: 8px; }
+            .menu-group { padding: 9px 10px 10px; border-radius: 13px; gap: 7px; }
+            .menu-group-label { font-size: 0.64rem; padding-bottom: 5px; letter-spacing: 0.5px; }
+            .menu-group .menu-grid {
+                grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)) !important;
+                gap: 7px !important;
+            }
+            .menu-group .menu-card {
+                padding: 10px 6px !important;
+                min-height: 68px;
+                border-radius: 11px !important;
+                font-size: 0.72rem !important;
+                gap: 5px !important;
+            }
+        }
+            
+        /* Mobile Responsive Safeguards — Ultra-Compact & Zero Clipping */
+        @media (max-width: 600px) {
+            html, body {
+                max-width: 100vw !important;
+                overflow-x: hidden !important;
+            }
+            .screen.active {
+                padding: 8px 8px calc(84px + env(safe-area-inset-bottom, 0px)) !important;
+                max-width: 100vw !important;
+                overflow-x: hidden !important;
+            }
+            .screen > .flex-between {
+                padding: 8px 10px !important;
+                margin-bottom: 8px !important;
+                border-radius: 12px !important;
+                gap: 6px !important;
+                flex-wrap: wrap !important;
+            }
+            .screen > .flex-between h3 {
+                font-size: 0.92rem !important;
+            }
+            .card, .table-wrap, .notification-banner {
+                max-width: 100% !important;
+                box-sizing: border-box !important;
+            }
+
+            /* Compact homepage menu cards on mobile */
+            .menu-grid {
+                gap: 8px !important;
+            }
+            .menu-card {
+                padding: 12px 8px !important;
+                gap: 6px !important;
+                border-radius: 13px !important;
+                font-size: 0.76rem !important;
+            }
+            .menu-icon {
+                width: 22px !important;
+                height: 22px !important;
+            }
+            .card {
+                padding: 12px !important;
+                border-radius: 14px !important;
+            }
+            /* Ultra-compact stat cards on mobile */
+            .stat-card,
+            .stat-card.claim-card {
+                padding: 4px 3px !important;
+                border-radius: 8px !important;
+            }
+            .stat-value {
+                font-size: 0.78rem !important;
+                line-height: 1.1 !important;
+                margin-bottom: 1px !important;
+            }
+            .stat-card.claim-card .stat-value {
+                font-size: 0.86rem !important;
+                line-height: 1.1 !important;
+                margin-bottom: 1px !important;
+            }
+            .stat-label,
+            .stat-card.claim-card .stat-label {
+                font-size: 0.46rem !important;
+                letter-spacing: 0.15px !important;
+                line-height: 1.1 !important;
+            }
+            #dash-content-area .grid-2,
+            #dash-amount-stats > div,
+            #workspace-stats > div {
+                gap: 4px !important;
+            }
+            #workspace-stats,
+            #dash-amount-stats {
+                margin-bottom: 6px !important;
+            }
+            /* Compact audit workspace controls */
+            .legend-hint {
+                font-size: 0.66rem !important;
+                gap: 8px !important;
+                margin-bottom: 6px !important;
+                padding: 4px 8px !important;
+            }
+            #search-claim,
+            #dash-search {
+                padding: 7px 38px 7px 34px !important;
+                font-size: 0.8rem !important;
+                border-radius: 10px !important;
+            }
+            .ws-btn {
+                padding: 5px 7px !important;
+                font-size: 0.68rem !important;
+                border-radius: 8px !important;
+            }
+            .archive-btn {
+                padding: 4px 7px !important;
+                font-size: 0.68rem !important;
+            }
+            /* Compact & unclipped tables */
+            .table-wrap {
+                overflow-x: auto !important;
+                overflow-y: visible !important;
+                max-height: none !important;
+                -webkit-overflow-scrolling: touch !important;
+                border-radius: 10px !important;
+            }
+            table {
+                font-size: 0.68rem !important;
+            }
+            th, td {
+                padding: 5px 6px !important;
+                line-height: 1.25 !important;
+            }
+            .pagination {
+                gap: 6px !important;
+                padding: 8px 0 !important;
+                flex-wrap: wrap !important;
+            }
+            .pagination .btn {
+                padding: 5px 10px !important;
+                font-size: 0.72rem !important;
+            }
+            .grid-2 {
+                grid-template-columns: 1fr !important;
+            }
+            #user-sheet {
+                max-width: calc(100vw - 24px) !important;
+                right: 12px !important;
+            }
+            .modal-content,
+            #app-dialog > div {
+                max-width: calc(100vw - 20px) !important;
+                max-height: 88dvh !important;
+                overflow-y: auto !important;
+            }
+        }
+        @media (max-width: 600px) {
+            #screen-freight-claims .fc-table-wrap,
+            #screen-sublet-claims .sc-table-wrap {
+                max-height: none;
+                flex: 0 0 auto;
+            }
+
+            #screen-freight-claims .fc-ledger-card,
+            #screen-sublet-claims .sc-card {
+                padding-inline: 0;
+                border-inline: none;
+            }
+        }
+        @media (max-width: 600px) {
+            .table-wrap td {
+                max-width: 120px !important;
+            }
+            #screen-menu.active {
+                /* Keep the viewport as the containing block for the fixed footer. */
+                animation-name: menuFadeIn;
+                padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)) !important;
+            }
+            @keyframes menuFadeIn {
+                from { opacity: 0; }
+                to { opacity: 1; }
+            }
+            #screen-menu.active {
+                animation: menuFadeIn 0.16s ease both !important;
+                transform: none !important;
+            }
+            #screen-menu .app-footer {
+                position: fixed !important;
+                bottom: 0 !important;
+                left: 0 !important;
+                right: 0 !important;
+                z-index: 400 !important;
+                margin: 0 !important;
+                padding: 5px 10px calc(5px + env(safe-area-inset-bottom, 0px)) !important;
+                background: var(--surface) !important;
+                border-top: 1px solid var(--border) !important;
+                box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.08) !important;
+            }
+            #screen-menu .app-footer > div {
+                padding: 6px 10px !important;
+                border-radius: 10px !important;
+                border: none !important;
+                box-shadow: none !important;
+                background: transparent !important;
+            }
+            #screen-menu .app-footer img {
+                height: 28px !important;
+            }
+        }
+        @media (max-width: 768px) {
+            #screen-dashboard.active,
+            #screen-workspace.active,
+            #screen-archive.active,
+            #screen-freight-claims.active,
+            #screen-sublet-claims.active,
+            #screen-ndms-claims.active {
+                min-height: calc(100dvh - 124px) !important;
+                max-height: none !important;
+            }
+        }
+        @media (max-width: 760px) {
+            .wa-table-loading {
+                flex-direction: column;
+                min-height: 170px;
+                padding: 24px 12px;
+                font-size: 0.8rem;
+                gap: 8px;
+            }
+            .wa-table-spinner {
+                width: 20px;
+                height: 20px;
+            }
+        }
+        @media (max-width: 1023px) {
+            #screen-dashboard #dash-table,
+            #screen-freight-claims .fc-table,
+            #screen-sublet-claims .sc-table,
+            #screen-ndms-claims .nc-table {
+                table-layout: auto !important;
+                min-width: 0 !important;
+            }
+            #screen-dashboard #dash-table th,
+            #screen-dashboard #dash-table td,
+            #screen-freight-claims .fc-table th,
+            #screen-freight-claims .fc-table td,
+            #screen-sublet-claims .sc-table th,
+            #screen-sublet-claims .sc-table td {
+                word-break: break-word !important;
+                overflow-wrap: anywhere !important;
+            }
+        }
+        @media (max-width: 480px) {
+            #fc-search,
+            #sc-search,
+            #nc-search,
+            html[data-compact] #fc-search,
+            html[data-compact] #sc-search,
+            html[data-compact] #nc-search {
+                height: 36px !important;
+                min-height: 36px !important;
+                max-height: 36px !important;
+            }
+        }
+        @media (min-width: 1024px) {
+            #claims-table,
+            #dash-table {
+                width: max-content !important;
+                min-width: 100% !important;
+            }
+            #claims-table th,
+            #claims-table td,
+            #dash-table th,
+            #dash-table td {
+                white-space: nowrap !important;
+                word-break: normal !important;
+            }
+        }
+        /* Subtle horizontal scrollbar only on desktop hover so PC users can drag easily */
+        @media (hover: hover) and (pointer: fine) {
+            .table-wrap:hover::-webkit-scrollbar:horizontal,
+            #dash-table-wrap:hover::-webkit-scrollbar:horizontal {
+                height: 6px !important;
+                display: block !important;
+            }
+            .table-wrap:hover::-webkit-scrollbar-thumb,
+            #dash-table-wrap:hover::-webkit-scrollbar-thumb {
+                background: rgba(148, 163, 184, 0.5) !important;
+                border-radius: 999px !important;
+            }
+            .table-wrap:hover::-webkit-scrollbar-thumb:hover,
+            #dash-table-wrap:hover::-webkit-scrollbar-thumb:hover {
+                background: rgba(100, 116, 139, 0.72) !important;
+            }
+        }
+        /* Hide all scrollbars on mobile only (keep desktop scrollbars untouched) */
+        @media (max-width: 768px) {
+            html,
+            body,
+            html *,
+            body * {
+                scrollbar-width: none !important;
+                -ms-overflow-style: none !important;
+            }
+            html::-webkit-scrollbar,
+            body::-webkit-scrollbar,
+            html *::-webkit-scrollbar,
+            body *::-webkit-scrollbar,
+            html *::-webkit-scrollbar:horizontal,
+            html *::-webkit-scrollbar:vertical {
+                display: none !important;
+                width: 0 !important;
+                height: 0 !important;
+            }
+        }
+        @media (max-width: 480px) {
+            .search-with-field .custom-select-wrapper {
+                flex: 0 0 116px;
+                width: 116px;
+            }
+            .search-with-field .custom-select-trigger {
+                padding: 0 10px !important;
+                font-size: 0.68rem !important;
+            }
+        }
+        @media (max-width: 480px) {
+            .audit-modal-actions {
+                gap: 8px !important;
+            }
+            .audit-modal-actions > button {
+                height: 42px !important;
+                min-height: 42px !important;
+                font-size: 0.78rem !important;
+                padding: 0 10px !important;
+            }
+        }
+        /* Respect reduced-motion preference */
+        @media (prefers-reduced-motion: reduce) {
+            .screen.active,
+            #dash-period-body,
+            #ps-usage-body,
+            .ps-claim-list,
+            .fc-upload-body,
+            .fc-more-menu,
+            .sc-more-menu,
+            .ps-group-card,
+            .ps-claim-group,
+            .ps-item,
+            .dash-period-action-card,
+            .fc-ledger-card,
+            .sc-card,
+            #app-dialog .modal-content,
+            .modal-dialog {
+                animation: none !important;
+                transition: none !important;
+            }
+        }
+        @media (min-width: 640px) {
+            #workspace-stats > .grid-2,
+            #dash-content-area > .grid-2 {
+                grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+            }
+            #dash-content-area .dash-subfilters-grid,
+            #workspace-stats .dash-subfilters-grid {
+                grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)) !important;
+            }
+        }
+        /* Legacy duplicate Clear button override removed — unified above at dull red (#c95858 / #8f3a3a) */
+        /* Responsive mobile adaptation — zero clipping for every updated element */
+        @media (max-width: 640px) {
+            /* Top header bar & workspace action row */
+            .screen > .flex-between,
+            .screen.active > .flex-between {
+                padding: 6px 10px !important;
+                gap: 6px !important;
+                min-height: 40px !important;
+                flex-wrap: wrap !important;
+                max-width: 100% !important;
+                box-sizing: border-box !important;
+            }
+            #screen-workspace > .flex-between {
+                flex-wrap: wrap !important;
+                align-items: center !important;
+                gap: 6px 8px !important;
+            }
+            #screen-workspace > .flex-between > h3,
+            #workspace-title {
+                max-width: 100% !important;
+                flex: 1 1 100% !important;
+                font-size: 0.9rem !important;
+                line-height: 1.25 !important;
+                min-width: 0 !important;
+                white-space: normal !important;
+                overflow: visible !important;
+                text-overflow: unset !important;
+                word-break: break-word !important;
+            }
+            #screen-workspace > .flex-between > div {
+                flex: 1 1 100% !important;
+                width: 100% !important;
+                flex-wrap: wrap !important;
+                justify-content: flex-end !important;
+                gap: 5px !important;
+                max-width: 100% !important;
+            }
+            .screen > .flex-between .ws-btn,
+            .screen > .flex-between .btn,
+            #revision-audit-container button {
+                height: 28px !important;
+                padding: 0 9px !important;
+                font-size: 0.68rem !important;
+                gap: 4px !important;
+            }
+            /* Notification banners wrap cleanly with zero clipping */
+            .notification-banner,
+            #screen-menu .notification-banner {
+                padding: 8px 12px !important;
+                font-size: 0.72rem !important;
+                line-height: 1.35 !important;
+                border-radius: 16px !important;
+                white-space: normal !important;
+                word-break: break-word !important;
+            }
+            /* Legend inside collapsible Filters wraps cleanly */
+            #screen-dashboard .legend-hint,
+            #screen-workspace .legend-hint {
+                flex-wrap: wrap !important;
+                row-gap: 3px !important;
+                column-gap: 8px !important;
+                padding: 5px 9px !important;
+                font-size: 0.64rem !important;
+            }
+            /* Filter cards stay clean, readable, and never clip on phones */
+            #workspace-stats > .grid-2,
+            #dash-content-area > .grid-2,
+            #dash-content-area .dash-subfilters-grid,
+            #workspace-stats .dash-subfilters-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+                gap: 5px !important;
+                margin-bottom: 5px !important;
+            }
+            .stat-card,
+            .stat-card.claim-card {
+                min-width: 0 !important;
+                padding: 6px 9px !important;
+                gap: 4px !important;
+            }
+            .stat-card .stat-value,
+            .stat-card.claim-card .stat-value {
+                font-size: 0.84rem !important;
+            }
+            .stat-card .stat-label,
+            .stat-card.claim-card .stat-label {
+                font-size: 0.63rem !important;
+                min-width: 0 !important;
+                white-space: normal !important;
+                overflow: visible !important;
+                text-overflow: unset !important;
+                line-height: 1.15 !important;
+            }
+            /* Amount stats stack value over label on mobile so ₹ amounts never clip */
+            #dash-amount-stats .grid-2,
+            #dash-amount-stats,
+            #workspace-stats .stat-card:has(.stat-value) {
+                min-width: 0 !important;
+            }
+            #dash-amount-stats .stat-card,
+            #workspace-stats > div:last-child .stat-card {
+                flex-direction: column !important;
+                align-items: flex-start !important;
+                gap: 2px !important;
+            }
+            /* Findings & Remarks comfortable width on mobile horizontal scroll */
+            #claims-table td.claim-findings,
+            #claims-table td.claim-remarks,
+            #claims-table td.claim-part-desc,
+            #dash-table td.claim-findings,
+            #dash-table td.claim-remarks,
+            #dash-table td.claim-part-desc {
+                min-width: 120px !important;
+                max-width: 210px !important;
+            }
+            /* Keep mobile search dropdown menus strictly inside viewport */
+            .search-with-field .custom-options {
+                left: 0 !important;
+                right: auto !important;
+                min-width: 156px !important;
+                max-width: calc(100vw - 32px) !important;
+            }
+            /* Audit modal header & close button never clip */
+            #audit-modal .modal-header {
+                gap: 8px !important;
+                padding: 10px 12px !important;
+            }
+            #audit-modal #modal-claim-no {
+                font-size: 1rem !important;
+                overflow: hidden !important;
+                text-overflow: ellipsis !important;
+                white-space: nowrap !important;
+            }
+        }
+        @media (max-width: 480px) {
+            /* Compact icon-only pill buttons in workspace header on small phones */
+            #screen-workspace .ws-label {
+                display: none !important;
+            }
+            #screen-workspace > .flex-between .ws-btn {
+                padding: 0 8px !important;
+                min-width: 30px !important;
+            }
+            /* Search row fits comfortably without clipping placeholder or typing */
+            .search-with-field {
+                gap: 0 !important;
+            }
+            .search-with-field .custom-select-wrapper {
+                flex: 0 0 104px !important;
+                width: 104px !important;
+            }
+            .search-with-field .custom-select-trigger,
+            html[data-compact] .search-with-field .custom-select-trigger {
+                height: 36px !important;
+                min-height: 36px !important;
+                max-height: 36px !important;
+                padding: 0 9px !important;
+                font-size: 0.67rem !important;
+            }
+            #dash-search,
+            #search-claim,
+            html[data-compact] #dash-search,
+            html[data-compact] #search-claim,
+            html[data-compact] .search-with-field #dash-search,
+            html[data-compact] .search-with-field #search-claim {
+                height: 36px !important;
+                min-height: 36px !important;
+                max-height: 36px !important;
+                padding-left: 34px !important;
+                padding-right: 38px !important;
+                font-size: 0.78rem !important;
+            }
+            .search-input-wrap > svg {
+                left: 10px !important;
+                width: 15px !important;
+                height: 15px !important;
+            }
+        }
+        @media (max-width: 380px) {
+            .stat-card,
+            .stat-card.claim-card {
+                flex-direction: column !important;
+                align-items: flex-start !important;
+                padding: 6px 8px !important;
+            }
+            .audit-modal-actions {
+                gap: 6px !important;
+            }
+            .audit-modal-actions > button {
+                font-size: 0.74rem !important;
+                padding: 0 8px !important;
+                gap: 5px !important;
+            }
+            .search-with-field .custom-select-wrapper {
+                flex: 0 0 92px !important;
+                width: 92px !important;
+            }
+        }
+        /* New Audit screen fits mobile viewport cleanly with zero clipping */
+        @media (max-width: 640px) {
+            #screen-new-audit.screen.active {
+                display: flex !important;
+                flex-direction: column !important;
+                height: auto !important;
+                min-height: 0 !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                padding: 8px 10px calc(24px + env(safe-area-inset-bottom, 0px)) !important;
+                overflow-x: hidden !important;
+                overflow-y: auto !important;
+                box-sizing: border-box !important;
+            }
+            #screen-new-audit > .card {
+                max-width: 100% !important;
+                width: 100% !important;
+                flex: 0 0 auto !important;
+                height: auto !important;
+                display: flex !important;
+                flex-direction: column !important;
+                margin: 0 !important;
+                padding: 14px 12px !important;
+                border-radius: 16px !important;
+                overflow: visible !important;
+                box-sizing: border-box !important;
+            }
+            #screen-new-audit > .card > .grid-2:last-child {
+                display: grid !important;
+                grid-template-columns: 1fr 1fr !important;
+                gap: 8px !important;
+                width: 100% !important;
+                margin-top: 12px !important;
+                padding-top: 0 !important;
+                box-sizing: border-box !important;
+            }
+            #screen-new-audit > .card > .grid-2:last-child .btn {
+                width: 100% !important;
+                min-width: 0 !important;
+                margin: 0 !important;
+                box-sizing: border-box !important;
+            }
+            #screen-new-audit .file-drop-zone,
+            #screen-new-audit label[for="audit-file"] {
+                min-height: 110px !important;
+                display: flex !important;
+                flex-direction: column !important;
+                align-items: center !important;
+                justify-content: center !important;
+                box-sizing: border-box !important;
+            }
+        }
+        @media (max-width: 600px) {
+            .fb-cat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .fb-meta-grid { grid-template-columns: 1fr; }
+            .fb-ver-card { flex-direction: column; align-items: stretch; }
+            .fb-ver-actions { justify-content: flex-end; }
+            .fb-sum-foot { flex-direction: column-reverse; }
+            .fb-sum-foot .btn { width: 100% !important; margin: 0 !important; }
+        }
+        /* ── Mobile Right-Hand Thumb Ergonomics ── */
+        @media (max-width: 768px) {
+            .archive-card-actions {
+                justify-content: flex-end !important;
+            }
+            .auditor-card-actions {
+                display: flex !important;
+                flex-wrap: wrap !important;
+                justify-content: flex-end !important;
+                gap: 8px !important;
+            }
+            #screen-freight-claims .fc-upload-actions,
+            #screen-sublet-claims .sc-actions,
+            #screen-ndms-claims .nc-search-row,
+            #screen-ndms-claims .nc-top-row > .nc-presets {
+                justify-content: flex-end !important;
+            }
+        }

@@ -5,7 +5,8 @@ const path = require('node:path');
 const ROOT = path.resolve(__dirname, '..');
 const cloudSync = require(path.join(ROOT, 'modules/cloud_sync/cloud_sync.js'));
 const rules = fs.readFileSync(path.join(ROOT, 'firestore.rules'), 'utf8');
-const html = fs.readFileSync(path.join(ROOT, 'audit-it.html'), 'utf8');
+const { loadApp } = require('./_load_app');
+const html = loadApp().fullApp;
 const fc = fs.readFileSync(path.join(ROOT, 'modules/freight_claims/freight_claims.js'), 'utf8');
 
 // 1. safeDocId handles special chars & reserved Firestore patterns safely

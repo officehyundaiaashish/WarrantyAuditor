@@ -69,7 +69,8 @@ const loginHtml = fs.readFileSync(path.join(root, 'login.html'), 'utf8');
 assert.ok(loginHtml.includes('/api/password-reset'), 'login.html must call /api/password-reset');
 assert.ok(!loginHtml.includes('pendingNewPassword'), 'login.html must not write pendingNewPassword');
 
-const auditHtml = fs.readFileSync(path.join(root, 'audit-it.html'), 'utf8');
+const { loadApp } = require('./_load_app');
+const auditHtml = loadApp().fullApp;
 assert.ok(auditHtml.includes('/api/password-reset'), 'audit-it.html must call /api/password-reset');
 assert.ok(!auditHtml.includes('TempApprove_'), 'TempApprove_ client hack must be removed');
 assert.ok(!auditHtml.includes('pendingNewPassword: newPwd'), 'audit-it.html must not store plaintext pendingNewPassword');

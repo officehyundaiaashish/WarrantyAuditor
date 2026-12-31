@@ -1,0 +1,536 @@
+/* ══════════════════════════════════════════════════════════════════════════
+           DEPT 07 — CARDS, STATS, CHARTS & FILTERS
+           Scope: Menu grid/cards, stat cards, active-filter state, charts, legends, filter tabs
+           Rules: 86
+           ══════════════════════════════════════════════════════════════════════════ */
+        .menu-card .menu-icon {
+            color: var(--primary) !important;
+            stroke: var(--primary) !important;
+        }
+        .menu-card:hover {
+            border-color: color-mix(in srgb, var(--primary) 45%, transparent) !important;
+            background: color-mix(in srgb, var(--primary) 6%, var(--surface)) !important;
+            box-shadow: 0 6px 20px color-mix(in srgb, var(--primary) 18%, transparent), 0 1px 3px rgba(0, 0, 0, 0.06) !important;
+        }
+        .filter-collapse-badge {
+            background: color-mix(in srgb, var(--primary) 14%, transparent) !important;
+            color: var(--primary) !important;
+        }
+        .menu-card .menu-icon {
+            color: var(--primary) !important;
+            stroke: var(--primary) !important;
+        }
+        .menu-card:hover {
+            border-color: color-mix(in srgb, var(--primary) 45%, transparent) !important;
+            background: color-mix(in srgb, var(--primary) 6%, var(--surface)) !important;
+            box-shadow: 0 6px 20px color-mix(in srgb, var(--primary) 18%, transparent), 0 1px 3px rgba(0, 0, 0, 0.06) !important;
+        }
+        .filter-collapse-badge {
+            background: color-mix(in srgb, var(--primary) 14%, transparent) !important;
+            color: var(--primary) !important;
+        }
+        /* Animated Grid Menu */
+        .menu-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+            gap: 16px;
+            max-width: 100%;
+            margin: 0;
+            width: 100%;
+        }
+        .menu-card {
+            background-color: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 22px 16px;
+            text-align: center;
+            cursor: pointer;
+            transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease, color 0.2s ease;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            box-shadow: var(--shadow);
+            color: var(--text-main);
+            font-weight: 600;
+            font-size: 0.88rem;
+            letter-spacing: -0.01em;
+            position: relative;
+            overflow: hidden;
+        }
+        .menu-card::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(135deg, rgba(20, 184, 166, 0.08) 0%, transparent 60%);
+            opacity: 0;
+            transition: opacity 0.25s ease;
+            pointer-events: none;
+        }
+        .menu-card-notif {
+            position: absolute;
+            top: -8px;
+            right: -8px;
+            background: var(--danger);
+            color: white;
+            font-size: 0.65rem;
+            font-weight: 800;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            display: none;
+            /* hidden by default */
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+            border: 2px solid var(--surface);
+            z-index: 10;
+            animation: pulse-danger 2s infinite;
+        }
+        /* Force hide badge on MRS Assignor button - as per user request */
+        .menu-card[onclick*="mrs"] .menu-card-notif,
+        #mrs-assignor .menu-card-notif,
+        .menu-card[onclick*="assignor"] .menu-card-notif {
+            display: none !important;
+        }
+        .menu-card:hover {
+            border-color: rgba(42, 181, 165, 0.45);
+            transform: translateY(-2px);
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+            color: var(--primary);
+        }
+        [data-theme="dark"] .menu-card {
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), var(--shadow);
+        }
+        [data-theme="dark"] .menu-card:hover {
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 8px 20px -4px rgba(0, 0, 0, 0.45);
+        }
+        .menu-card:hover::before {
+            opacity: 1;
+        }
+        .menu-card:active {
+            transform: scale(0.98);
+        }
+        .menu-icon {
+            width: 34px;
+            height: 34px;
+            stroke: var(--primary);
+            stroke-width: 1.75;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            fill: none;
+            transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .menu-card:hover .menu-icon {
+            transform: scale(1.05);
+        }
+        /* Dashboard & Stats */
+        .stat-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            padding: 16px 12px;
+            border-radius: 16px;
+            text-align: center;
+            box-shadow: var(--shadow);
+            transition: all 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+            cursor: pointer;
+            opacity: 0.92;
+        }
+        .stat-card:hover {
+            transform: translateY(-1px);
+            opacity: 1;
+            box-shadow: 0 8px 18px -4px rgba(15, 23, 42, 0.08);
+        }
+        .stat-card.active-filter {
+            opacity: 1;
+            transform: none;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+        }
+        /* Claim count cards are bigger */
+        .stat-card.claim-card {
+            padding: 12px 10px;
+        }
+        .stat-card.claim-card .stat-value {
+            font-size: 1.8rem;
+            margin-bottom: 4px;
+        }
+        .stat-card.claim-card .stat-label {
+            font-size: 0.7rem;
+        }
+        /* Chart legend rows */
+        .chart-legend-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 4px;
+            border-radius: 8px;
+            transition: background 0.15s ease;
+        }
+        .chart-legend-row:hover {
+            background: var(--bg-base);
+        }
+        #dash-card-all,
+        #ws-filter-all {
+            animation: border-accent 2s ease-in-out infinite;
+        }
+        #dash-card-clean,
+        #ws-filter-clean {
+            animation: border-green 2s ease-in-out infinite;
+        }
+        #dash-card-unclear,
+        #ws-filter-unclear {
+            animation: border-amber 2s ease-in-out infinite;
+        }
+        #dash-card-pending,
+        #ws-filter-pending {
+            animation: border-muted 2.5s ease-in-out infinite;
+        }
+        /* Abbreviations Hint - Top Global Position */
+        .legend-hint {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            justify-content: center;
+            align-items: center;
+            padding: 12px;
+            background: var(--bg-base);
+            border-radius: 8px;
+            margin-bottom: 16px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            border: 1px solid var(--border);
+        }
+        .legend-dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 4px;
+            box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.15);
+        }
+        .menu-grid {
+            gap: 12px !important;
+        }
+        .menu-card {
+            padding: 18px 12px !important;
+            gap: 10px !important;
+            border-radius: 16px !important;
+            font-size: 0.84rem !important;
+        }
+        .menu-icon {
+            width: 28px !important;
+            height: 28px !important;
+        }
+        .stat-card {
+            padding: 6px 8px !important;
+            border-radius: 10px !important;
+        }
+        .stat-card.claim-card {
+            padding: 6px 6px !important;
+            border-radius: 10px !important;
+        }
+        .stat-card.claim-card .stat-value {
+            font-size: 1rem !important;
+            margin-bottom: 1px !important;
+            line-height: 1.15 !important;
+        }
+        .stat-card.claim-card .stat-label {
+            font-size: 0.52rem !important;
+            line-height: 1.15 !important;
+        }
+        .audit-subfilter-heading {
+            font-size: 0.64rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--text-muted);
+            margin: 8px 0 4px 2px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .audit-subfilter-heading::after {
+            content: '';
+            flex: 1;
+            height: 1px;
+            background: var(--border);
+            opacity: 0.7;
+        }
+        .menu-card:focus-visible {
+            outline: 2px solid var(--accent);
+            outline-offset: 3px;
+            border-radius: var(--radius);
+            transform: translateY(-4px);
+            box-shadow: 0 12px 20px -5px rgba(0, 0, 0, 0.1);
+            color: var(--accent);
+        }
+        /* Pre-paint Menu Group Layout — prevents unstyled-to-grid layout jump before menu_reorder.js loads */
+        .menu-groups-wrap {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 14px;
+            width: 100%;
+        }
+        .menu-group {
+            background: var(--surface, #ffffff);
+            border: 1px solid var(--border, #e2e8f0);
+            border-radius: 16px;
+            padding: 12px 14px 14px;
+            box-shadow: var(--shadow, 0 2px 8px rgba(0,0,0,0.04));
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .menu-group-label {
+            font-size: 0.72rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.65px;
+            color: var(--text-muted, #64748b);
+            padding-bottom: 7px;
+            border-bottom: 1px solid var(--border, #e2e8f0);
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+        .menu-group .menu-grid {
+            grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)) !important;
+            gap: 10px !important;
+        }
+        .menu-group .menu-card {
+            background: var(--bg-base, #f8fafc);
+            border: 1px solid var(--border, #e2e8f0);
+            padding: 14px 10px !important;
+            min-height: 92px;
+        }
+        .stat-card,
+        .stat-card.claim-card,
+        .fc-stat-card,
+        .fc-filter-pill,
+        .nc-filter-chip,
+        .nc-tab {
+            padding: 7px 12px !important;
+            border-radius: 10px !important;
+            min-height: 0 !important;
+            height: auto !important;
+            line-height: 1.2 !important;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03) !important;
+            border-top-width: 2.5px !important;
+        }
+        .stat-card,
+        .stat-card.claim-card {
+            display: flex !important;
+            flex-direction: row-reverse !important;
+            align-items: center !important;
+            justify-content: space-between !important;
+            gap: 6px !important;
+            text-align: left !important;
+        }
+        .stat-card .stat-value,
+        .stat-card.claim-card .stat-value,
+        .stat-card h3,
+        .fc-stat-card .fc-stat-val {
+            font-size: 0.95rem !important;
+            font-weight: 800 !important;
+            line-height: 1.15 !important;
+            margin: 0 !important;
+            white-space: nowrap !important;
+            flex-shrink: 0 !important;
+        }
+        .stat-card .stat-label,
+        .stat-card.claim-card .stat-label,
+        .stat-card p,
+        .fc-stat-card .fc-stat-lbl {
+            font-size: 0.7rem !important;
+            font-weight: 600 !important;
+            line-height: 1.15 !important;
+            margin: 0 !important;
+            white-space: nowrap !important;
+            overflow: hidden !important;
+            text-overflow: ellipsis !important;
+            text-transform: none !important;
+            letter-spacing: 0 !important;
+        }
+        .audit-subfilter-heading {
+            font-size: 0.6rem !important;
+            margin: 3px 0 3px !important;
+            letter-spacing: 0.05em !important;
+            opacity: 0.8 !important;
+        }
+        /* Modern Animated Collapsible Filter Tabs Bar */
+        .filter-collapse-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 5px 8px 5px 10px;
+            margin-bottom: 5px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            cursor: pointer;
+            user-select: none;
+            font-size: 0.7rem;
+            font-weight: 700;
+            color: var(--text-main);
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+            transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+        }
+        .filter-collapse-bar:hover {
+            border-color: rgba(20, 184, 166, 0.45);
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+        }
+        .filter-collapse-left {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            min-width: 0;
+        }
+        .filter-collapse-left svg {
+            color: var(--primary);
+            flex-shrink: 0;
+        }
+        .filter-collapse-badge {
+            font-size: 0.61rem;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 999px;
+            background: rgba(20, 184, 166, 0.12);
+            color: var(--primary);
+            border: 1px solid rgba(20, 184, 166, 0.22);
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            white-space: nowrap;
+            transition: background 0.2s ease, transform 0.2s ease;
+        }
+        .filter-collapse-right {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 24px;
+            height: 24px;
+            padding: 0;
+            border-radius: 999px;
+            background: var(--bg-base);
+            border: 1px solid var(--border);
+            color: var(--text-muted);
+            transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+        }
+        .filter-collapse-bar:hover .filter-collapse-right {
+            color: var(--primary);
+            border-color: rgba(20, 184, 166, 0.35);
+            background: rgba(20, 184, 166, 0.06);
+        }
+        .filter-collapse-chevron {
+            width: 14px !important;
+            height: 14px !important;
+            stroke: var(--text-muted) !important;
+            stroke-width: 2.2 !important;
+            transform: rotate(180deg);
+            transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), stroke 0.3s ease;
+        }
+        .filter-collapse-bar:not(.is-collapsed) .filter-collapse-chevron {
+            stroke: var(--primary) !important;
+        }
+        .filter-collapse-bar.is-collapsed .filter-collapse-chevron {
+            transform: rotate(0deg);
+            stroke: var(--text-muted) !important;
+        }
+        .menu-card .menu-icon {
+            color: var(--primary) !important;
+            stroke: var(--primary) !important;
+        }
+        .menu-card:hover {
+            border-color: color-mix(in srgb, var(--primary) 45%, transparent) !important;
+            background: color-mix(in srgb, var(--primary) 6%, var(--surface)) !important;
+            box-shadow: 0 6px 20px color-mix(in srgb, var(--primary) 18%, transparent), 0 1px 3px rgba(0, 0, 0, 0.06) !important;
+        }
+        .filter-collapse-badge {
+            background: color-mix(in srgb, var(--primary) 14%, transparent) !important;
+            color: var(--primary) !important;
+        }
+        .menu-card {
+            transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
+        }
+        .menu-card:hover {
+            transform: translateY(-3px) scale(1.012);
+            border-color: rgba(26, 115, 232, 0.35);
+            box-shadow: 0 4px 16px rgba(26, 115, 232, 0.12), 0 1px 3px rgba(60, 64, 67, 0.08);
+        }
+        [data-theme="dark"] .menu-card:hover {
+            border-color: rgba(42, 181, 165, 0.45);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+        }
+        .menu-card:active {
+            transform: translateY(0) scale(0.975);
+        }
+        .menu-card .menu-icon {
+            transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), color 0.2s ease;
+        }
+        .menu-card:hover .menu-icon {
+            transform: scale(1.12);
+        }
+        /* Keep all inner filter cards visually INSIDE one unified bordered Filters card */
+        .filter-collapse-bar {
+            position: relative;
+            z-index: 2;
+            margin-bottom: 0 !important;
+        }
+        .filter-collapse-bar:has(+ .filter-collapse-body:not(.is-collapsed)) {
+            border-bottom-left-radius: 0 !important;
+            border-bottom-right-radius: 0 !important;
+            border-bottom-color: transparent !important;
+        }
+        .filter-collapse-body {
+            display: grid;
+            grid-template-rows: 1fr;
+            opacity: 1;
+            transform: translateY(0) scale(1);
+            transform-origin: top center;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-top: none;
+            border-radius: 0 0 14px 14px;
+            margin-bottom: 10px;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+            transition:
+                grid-template-rows 0.25s cubic-bezier(0.16, 1, 0.3, 1),
+                opacity 0.25s cubic-bezier(0.16, 1, 0.3, 1),
+                transform 0.25s cubic-bezier(0.16, 1, 0.3, 1),
+                margin-bottom 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .filter-collapse-body > * {
+            overflow: hidden;
+            min-height: 0;
+        }
+        .filter-collapse-inner {
+            padding: 10px 12px 12px 12px;
+            box-sizing: border-box;
+            width: 100%;
+            border-top: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
+        }
+        .filter-collapse-body.is-collapsed .filter-collapse-inner {
+            padding-top: 0;
+            padding-bottom: 0;
+            border-top-color: transparent;
+        }
+        .filter-collapse-body.is-collapsed {
+            grid-template-rows: 0fr;
+            opacity: 0;
+            transform: translateY(-8px) scale(0.97);
+            margin-bottom: 6px !important;
+            border-color: transparent;
+            box-shadow: none;
+            pointer-events: none;
+        }
+        /* ── Clearly Visible Active Filter Card State (Matches Each Card's Top Accent) ── */
+        #dash-card-all, #ws-filter-all { --card-accent: var(--accent); }
+        #dash-card-clean, #ws-filter-clean, #dash-card-sublet, #ws-filter-sublet { --card-accent: var(--success); }
+        #dash-card-unclear, #ws-filter-unclear { --card-accent: var(--warning); }
+        #dash-card-pending, #ws-filter-pending { --card-accent: var(--text-muted); }
+        #dash-card-clean_sent_hmil, #ws-filter-clean_sent_hmil { --card-accent: #6366f1; }
+        #dash-card-send_to_hmi, #ws-filter-send_to_hmi { --card-accent: #d97706; }
+        #dash-card-mrs { --card-accent: var(--primary); }
+        #dash-card-suspense, #ws-filter-suspense { --card-accent: var(--danger); }

@@ -7,7 +7,9 @@ const root = path.join(__dirname, '..');
 const S = require('../modules/ndms_portal/ndms_portal_screens.js');
 const Search = require('../modules/ndms_portal/ndms_portal_search.js');
 const read = p => fs.readFileSync(path.join(root, p), 'utf8');
-const app = read('audit-it.html');
+const { loadApp } = require('./_load_app');
+const loadedApp = loadApp();
+const app = loadedApp.fullApp;
 const portal = read('modules/ndms_portal/ndms_portal.js');
 const ui = read('modules/ndms_portal/ndms_portal_ui.js');
 
@@ -101,7 +103,7 @@ for (const mode of ['floating', 'numeric', 'text']) {
     assert.equal(vin.dataset.kbMode, mode);
     assert.equal(saved.get('auditor_kb_mode_vin'), mode);
 }
-const shield = [...app.matchAll(/<script>([\s\S]*?)<\/script>/g)].find(m => m[1].includes('Aggressive Anti-Google-Password-Manager'))[1];
+const shield = loadedApp.allClassicJs.find(code => code.includes('Aggressive Anti-Google-Password-Manager'));
 vm.runInContext(shield, context);
 assert.equal(vin.type, 'search');
 assert.equal(vin.getAttribute('autocomplete'), 'off');

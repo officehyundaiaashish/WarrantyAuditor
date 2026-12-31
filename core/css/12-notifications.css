@@ -1,0 +1,316 @@
+/* ══════════════════════════════════════════════════════════════════════════
+           DEPT 12 — NOTIFICATIONS, BANNERS & TOASTS
+           Scope: .notification-banner, .wa-toast, badges, status pills, loading/empty states
+           Rules: 30
+           ══════════════════════════════════════════════════════════════════════════ */
+        .notification-banner>span,
+        .notification-banner>div,
+        .notification-banner>strong,
+        .notification-banner>svg {
+            position: relative;
+            z-index: 1;
+        }
+        .notification-banner>* {
+            position: relative;
+            z-index: 1;
+        }
+        .notification-banner {
+            background: linear-gradient(135deg, rgba(245, 158, 11, 0.11) 0%, rgba(245, 158, 11, 0.05) 100%);
+            border: 1px solid rgba(245, 158, 11, 0.28);
+            border-left: 4px solid var(--warning);
+            color: var(--warning);
+            padding: 12px 14px;
+            border-radius: 14px;
+            display: flex;
+            flex: 0 0 auto;
+            align-items: center;
+            gap: 11px;
+            font-weight: 600;
+            font-size: 0.8rem;
+            letter-spacing: -0.005em;
+            margin: 0 0 10px 0;
+            max-width: 100%;
+            width: 100%;
+            box-sizing: border-box;
+            cursor: pointer;
+            animation: none;
+            line-height: 1.45;
+            box-shadow: 0 6px 18px -6px rgba(15, 23, 42, 0.12), 0 1px 3px rgba(15, 23, 42, 0.05);
+            transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+        }
+        .notification-banner:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 10px 24px -8px rgba(15, 23, 42, 0.18), 0 2px 6px rgba(15, 23, 42, 0.07);
+            border-color: rgba(245, 158, 11, 0.42);
+        }
+        .notif-close-btn {
+            margin-left: auto;
+            flex-shrink: 0;
+            width: 24px;
+            height: 24px;
+            border-radius: 999px;
+            background: rgba(15, 23, 42, 0.05);
+            border: none;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: inherit;
+            opacity: 0.65;
+            transition: opacity 0.18s ease, background 0.18s ease, transform 0.18s ease;
+            padding: 0;
+        }
+        .notif-close-btn:hover {
+            opacity: 1;
+            background: rgba(15, 23, 42, 0.12);
+            transform: scale(1.06);
+        }
+        .notification-banner {
+            padding: 9px 12px !important;
+            margin-bottom: 10px !important;
+            font-size: 0.78rem !important;
+            border-radius: 22px !important;
+        }
+        .badge {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            background: var(--bg-base);
+            border: 1px solid var(--border);
+        }
+        .badge-active {
+            background: rgba(16, 185, 129, 0.1);
+            color: var(--success);
+            border: 1px solid rgba(16, 185, 129, 0.3);
+        }
+        .badge-blocked {
+            background: rgba(239, 68, 68, 0.1);
+            color: var(--danger);
+            border: 1px solid rgba(239, 68, 68, 0.3);
+        }
+        /* Sticky-centered empty placeholder & in-table searching spinner */
+        #screen-dashboard #dash-table tbody tr:only-child td[colspan],
+        #screen-freight-claims .fc-table tbody tr:only-child td[colspan],
+        #screen-sublet-claims .sc-table tbody tr:only-child td[colspan],
+        #screen-ndms-claims .nc-table tbody tr:only-child td[colspan],
+        .wa-table-empty-cell {
+            height: clamp(240px, 42dvh, 480px) !important;
+            vertical-align: middle !important;
+            text-align: center !important;
+            color: var(--text-muted) !important;
+            font-size: 0.88rem !important;
+            font-weight: 600 !important;
+            padding: 24px 16px !important;
+            white-space: normal !important;
+            position: sticky !important;
+            left: 0 !important;
+            box-sizing: border-box !important;
+        }
+        .wa-table-loading {
+            position: sticky;
+            left: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            width: 100%;
+            min-height: 220px;
+            padding: 28px 16px;
+            box-sizing: border-box;
+            text-align: center;
+            color: var(--primary, #1a73e8);
+            font-weight: 700;
+            font-size: 0.86rem;
+        }
+        #screen-menu .notification-banner {
+            margin: 0 0 6px 0 !important;
+            flex: 0 0 auto !important;
+            flex-shrink: 0 !important;
+            height: auto !important;
+            min-height: 0 !important;
+        }
+        /* ═══ Accent-Colored Bottom-Center iPhone Spring Toasts (All Screens) ═══ */
+        #wa-toast-stack {
+            position: fixed;
+            left: 0;
+            right: 0;
+            bottom: max(18px, env(safe-area-inset-bottom, 18px));
+            z-index: 1000000;
+            display: flex;
+            flex-direction: column-reverse;
+            align-items: center;
+            gap: 8px;
+            padding: 0 14px;
+            pointer-events: none;
+        }
+        .wa-toast {
+            position: relative;
+            overflow: hidden;
+            pointer-events: auto;
+            display: flex;
+            align-items: flex-start;
+            gap: 11px;
+            width: auto;
+            min-width: 240px;
+            max-width: min(440px, calc(100vw - 24px));
+            padding: 12px 14px 14px;
+            border-radius: 16px;
+            border: 1px solid color-mix(in srgb, var(--toast-accent, var(--primary, #1a73e8)) 30%, var(--border, #cbd5e1));
+            border-left: 4px solid var(--toast-accent, var(--primary, #1a73e8));
+            background: color-mix(in srgb, var(--surface, #ffffff) 88%, var(--toast-accent, var(--primary, #1a73e8)) 12%);
+            color: var(--text-main, #0f172a);
+            box-shadow: 0 18px 42px rgba(15, 23, 42, 0.22), 0 4px 12px rgba(15, 23, 42, 0.08);
+            backdrop-filter: blur(18px) saturate(160%);
+            -webkit-backdrop-filter: blur(18px) saturate(160%);
+            font-size: 0.82rem;
+            line-height: 1.42;
+            cursor: pointer;
+            word-break: break-word;
+            overflow-wrap: anywhere;
+            white-space: normal;
+            animation: waToastSpringIn 0.42s cubic-bezier(0.32, 1.28, 0.58, 1) both;
+            transition: transform 0.18s ease, box-shadow 0.18s ease;
+        }
+        .wa-toast:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 22px 48px rgba(15, 23, 42, 0.26), 0 6px 14px rgba(15, 23, 42, 0.1);
+        }
+        .wa-toast.is-leaving {
+            animation: waToastSpringOut 0.26s cubic-bezier(0.4, 0, 1, 1) forwards;
+        }
+        .wa-toast-icon {
+            flex: 0 0 auto;
+            width: 26px;
+            height: 26px;
+            border-radius: 999px;
+            background: color-mix(in srgb, var(--toast-accent, var(--primary, #1a73e8)) 16%, transparent);
+            box-shadow: 0 0 0 1px color-mix(in srgb, var(--toast-accent, var(--primary, #1a73e8)) 22%, transparent) inset;
+            color: var(--toast-accent, var(--primary, #1a73e8));
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            margin-top: 1px;
+        }
+        .wa-toast-body {
+            flex: 1 1 auto;
+            min-width: 0;
+        }
+        .wa-toast-title {
+            font-weight: 800;
+            font-size: 0.8rem;
+            letter-spacing: -0.01em;
+            color: var(--toast-accent, var(--primary, #1a73e8));
+            margin-bottom: 2px;
+        }
+        .wa-toast-msg {
+            font-weight: 600;
+            color: var(--text-main, #0f172a);
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+        .wa-toast-close {
+            flex: 0 0 auto;
+            width: 22px;
+            height: 22px;
+            border: none;
+            border-radius: 999px;
+            background: transparent;
+            color: var(--text-muted, #64748b);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            padding: 0;
+            font-size: 16px;
+            line-height: 1;
+            opacity: 0.7;
+            transition: background 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+        }
+        .wa-toast-close:hover {
+            background: color-mix(in srgb, var(--text-main, #0f172a) 10%, transparent);
+            color: var(--text-main, #0f172a);
+            opacity: 1;
+        }
+        /* Unified, refined soft-red close buttons globally (clean, modern, never cartoonish) */
+        .modal-close-btn,
+        .np-d-close,
+        .np-modal-close,
+        .notif-close-btn,
+        .drawer-close,
+        .nc-drawer-close,
+        .np-drawer-close,
+        .dialog-close,
+        .ndms-close-x,
+        #me-close-btn {
+            background: rgba(220, 38, 38, 0.10) !important;
+            border: 1px solid rgba(220, 38, 38, 0.24) !important;
+            color: #dc2626 !important;
+            border-radius: 999px !important;
+            width: 30px !important;
+            height: 30px !important;
+            min-width: 30px !important;
+            min-height: 30px !important;
+            padding: 0 !important;
+            margin: 0 !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            flex-shrink: 0 !important;
+            cursor: pointer !important;
+            box-shadow: none !important;
+            transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.12s ease !important;
+        }
+        [data-theme="dark"] .modal-close-btn,
+        [data-theme="dark"] .np-d-close,
+        [data-theme="dark"] .np-modal-close,
+        [data-theme="dark"] .notif-close-btn,
+        [data-theme="dark"] .drawer-close,
+        [data-theme="dark"] .nc-drawer-close,
+        [data-theme="dark"] .np-drawer-close,
+        [data-theme="dark"] .dialog-close,
+        [data-theme="dark"] .ndms-close-x,
+        [data-theme="dark"] #me-close-btn {
+            background: rgba(239, 68, 68, 0.14) !important;
+            border-color: rgba(239, 68, 68, 0.30) !important;
+            color: #f87171 !important;
+        }
+        .modal-close-btn:hover,
+        .np-d-close:hover,
+        .np-modal-close:hover,
+        .notif-close-btn:hover,
+        .drawer-close:hover,
+        .nc-drawer-close:hover,
+        .np-drawer-close:hover,
+        .dialog-close:hover,
+        .ndms-close-x:hover,
+        #me-close-btn:hover {
+            background: #dc2626 !important;
+            border-color: #dc2626 !important;
+            color: #ffffff !important;
+            box-shadow: 0 2px 8px rgba(220, 38, 38, 0.24) !important;
+        }
+        .modal-close-btn:active,
+        .np-d-close:active,
+        .np-modal-close:active,
+        .notif-close-btn:active,
+        .drawer-close:active,
+        .nc-drawer-close:active,
+        .np-drawer-close:active,
+        .dialog-close:active,
+        .ndms-close-x:active,
+        #me-close-btn:active {
+            transform: scale(0.93) !important;
+        }
+        /* Tactile interactive animations across buttons, cards, banners, tabs */
+        .btn, .ws-btn, .icon-btn, .notif-close-btn, .theme-toggle, .backup-tab {
+            transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease, box-shadow 0.18s ease, border-color 0.16s ease, color 0.16s ease;
+        }
+        .notification-banner {
+            animation: uiBannerIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+            transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease;
+        }
+        .notification-banner:hover {
+            transform: translateY(-1px);
+        }

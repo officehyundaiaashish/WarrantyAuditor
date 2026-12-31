@@ -5,8 +5,10 @@ const path = require('node:path');
 const vm = require('node:vm');
 const root = path.join(__dirname, '..');
 const moduleCode = fs.readFileSync(path.join(root, 'modules/ndms_claims/ndms_claims.js'), 'utf8');
-const app = fs.readFileSync(path.join(root, 'audit-it.html'), 'utf8');
-const mainNav = [...app.matchAll(/<script>([\s\S]*?)<\/script>/g)].find(m => m[1].includes("const screenStack = ['screen-menu']"))[1];
+const { loadApp } = require('./_load_app');
+const loadedApp = loadApp();
+const app = loadedApp.fullApp;
+const mainNav = loadedApp.allClassicJs.find(code => code.includes("const screenStack = ['screen-menu']"));
 
 const keypadFunctions = app.slice(app.indexOf('        function getSavedKeyboardMode('), app.indexOf('        function restoreSavedKeyboardModes(')) +
     app.slice(app.indexOf('        function toggleKeyboardMode('), app.indexOf('        // --- CUSTOM DROPDOWN ENGINE ---'));
