@@ -502,19 +502,19 @@
             }
         }
         @media (max-width: 600px) {
-            .menu-groups-wrap { gap: 8px; }
-            .menu-group { padding: 9px 10px 10px; border-radius: 13px; gap: 7px; }
-            .menu-group-label { font-size: 0.64rem; padding-bottom: 5px; letter-spacing: 0.5px; }
+            .menu-groups-wrap { gap: 10px; }
+            .menu-group { padding: 12px 12px 13px; border-radius: 22px !important; gap: 9px; }
+            .menu-group-label { font-size: 0.65rem; padding-bottom: 6px; letter-spacing: 0.08em; }
             .menu-group .menu-grid {
                 grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)) !important;
-                gap: 7px !important;
+                gap: 8px !important;
             }
             .menu-group .menu-card {
-                padding: 10px 6px !important;
-                min-height: 68px;
-                border-radius: 11px !important;
+                padding: 11px 7px !important;
+                min-height: 74px;
+                border-radius: 18px !important;
                 font-size: 0.72rem !important;
-                gap: 5px !important;
+                gap: 6px !important;
             }
         }
             
@@ -551,7 +551,7 @@
             .menu-card {
                 padding: 12px 8px !important;
                 gap: 6px !important;
-                border-radius: 13px !important;
+                border-radius: 18px !important;
                 font-size: 0.76rem !important;
             }
             .menu-icon {

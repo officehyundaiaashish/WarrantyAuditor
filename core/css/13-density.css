@@ -26,7 +26,7 @@
         html[data-compact="2"] th, html[data-compact="2"] td { padding: 6px 8px !important; }
         html[data-compact="2"] .stat-card, html[data-compact="2"] .stat-card.claim-card { padding: 7px 6px !important; border-radius: 10px !important; }
         html[data-compact="2"] .menu-grid { gap: 10px !important; }
-        html[data-compact="2"] .menu-card { padding: 14px 10px !important; gap: 8px !important; border-radius: 14px !important; }
+        html[data-compact="2"] .menu-card { padding: 14px 10px !important; gap: 8px !important; border-radius: 20px !important; }
         html[data-compact="2"] .menu-icon { width: 26px !important; height: 26px !important; }
         html[data-compact="2"] .btn { padding: 8px 14px !important; border-radius: 10px !important; }
         html[data-compact="2"] .input, html[data-compact="2"] .custom-select-trigger, html[data-compact="2"] .mp-display { padding: 8px 11px !important; }
@@ -36,7 +36,7 @@
         html[data-compact="3"] th, html[data-compact="3"] td { padding: 4px 6px !important; }
         html[data-compact="3"] .stat-card, html[data-compact="3"] .stat-card.claim-card { padding: 5px 5px !important; border-radius: 8px !important; }
         html[data-compact="3"] .menu-grid { gap: 8px !important; }
-        html[data-compact="3"] .menu-card { padding: 10px 8px !important; gap: 6px !important; border-radius: 12px !important; }
+        html[data-compact="3"] .menu-card { padding: 10px 8px !important; gap: 6px !important; border-radius: 18px !important; }
         html[data-compact="3"] .menu-icon { width: 21px !important; height: 21px !important; }
         html[data-compact="3"] .btn { padding: 6px 11px !important; border-radius: 9px !important; }
         html[data-compact="3"] .input, html[data-compact="3"] .custom-select-trigger, html[data-compact="3"] .mp-display { padding: 6px 9px !important; }
@@ -47,7 +47,7 @@
         html[data-compact="4"] th, html[data-compact="4"] td { padding: 3px 4px !important; }
         html[data-compact="4"] .stat-card, html[data-compact="4"] .stat-card.claim-card { padding: 4px 4px !important; border-radius: 7px !important; }
         html[data-compact="4"] .menu-grid { gap: 6px !important; }
-        html[data-compact="4"] .menu-card { padding: 8px 6px !important; gap: 4px !important; border-radius: 10px !important; }
+        html[data-compact="4"] .menu-card { padding: 8px 6px !important; gap: 4px !important; border-radius: 16px !important; }
         html[data-compact="4"] .menu-icon { width: 18px !important; height: 18px !important; }
         html[data-compact="4"] .btn { padding: 5px 9px !important; border-radius: 8px !important; }
         html[data-compact="4"] .input, html[data-compact="4"] .custom-select-trigger, html[data-compact="4"] .mp-display { padding: 5px 8px !important; margin-bottom: 6px !important; }
