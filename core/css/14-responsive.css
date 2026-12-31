@@ -673,7 +673,7 @@
             #screen-menu.active {
                 /* Keep the viewport as the containing block for the fixed footer. */
                 animation-name: menuFadeIn;
-                padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)) !important;
+                padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px)) !important;
             }
             #screen-menu .menu-groups-wrap {
                 margin-bottom: 18px !important;
@@ -682,33 +682,16 @@
                 from { opacity: 0; }
                 to { opacity: 1; }
             }
-            @keyframes mobileFooterAutoHide {
-                0% {
-                    opacity: 1;
-                    transform: translate3d(0, 0, 0);
-                    visibility: visible;
-                }
-                100% {
-                    opacity: 0;
-                    transform: translate3d(0, calc(100% + 28px), 0);
-                    pointer-events: none;
-                    visibility: hidden;
-                }
-            }
             #screen-menu.active {
                 animation: menuFadeIn 0.16s ease both !important;
                 transform: none !important;
             }
             #screen-menu .app-footer {
-                position: fixed !important;
-                bottom: max(10px, env(safe-area-inset-bottom, 10px)) !important;
-                left: 10px !important;
-                right: 10px !important;
-                width: auto !important;
-                max-width: calc(100vw - 20px) !important;
+                position: relative !important;
+                width: 100% !important;
+                max-width: 100% !important;
                 box-sizing: border-box !important;
-                z-index: 400 !important;
-                margin: 0 !important;
+                margin: 18px 0 0 !important;
                 padding: 4px 10px !important;
                 border-radius: 20px !important;
                 border: 1px solid color-mix(in srgb, var(--primary) 18%, var(--border)) !important;
@@ -720,8 +703,23 @@
                     0 2px 8px -2px rgba(15, 23, 42, 0.08),
                     inset 0 1px 0 rgba(255, 255, 255, 0.92) !important;
                 overflow: hidden !important;
+                transition: transform 0.55s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.55s ease !important;
+            }
+            #screen-menu .app-footer.is-mobile-floating {
+                position: fixed !important;
+                bottom: max(10px, env(safe-area-inset-bottom, 10px)) !important;
+                left: 10px !important;
+                right: 10px !important;
+                width: auto !important;
+                max-width: calc(100vw - 20px) !important;
+                z-index: 400 !important;
+                margin: 0 !important;
                 will-change: transform, opacity;
-                animation: mobileFooterAutoHide 0.55s cubic-bezier(0.4, 0, 0.2, 1) 5s forwards !important;
+            }
+            #screen-menu .app-footer.is-mobile-fading {
+                opacity: 0 !important;
+                transform: translate3d(0, calc(100% + 28px), 0) !important;
+                pointer-events: none !important;
             }
             [data-theme="dark"] #screen-menu .app-footer {
                 background: linear-gradient(135deg, rgba(21, 30, 50, 0.92) 0%, color-mix(in srgb, var(--primary) 10%, rgba(15, 23, 42, 0.90)) 100%) !important;
